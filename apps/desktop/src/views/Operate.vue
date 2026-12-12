@@ -11,6 +11,7 @@ import { useI18n } from "vue-i18n";
 import Composer from "../components/Composer.vue";
 import IdNotice from "../components/IdNotice.vue";
 import LinkSecurity from "../components/LinkSecurity.vue";
+import LinkSignature from "../components/LinkSignature.vue";
 import { openFrom } from "../stationMenu";
 import SessionPanel from "../components/SessionPanel.vue";
 import StationHome from "../components/StationHome.vue";
@@ -82,6 +83,7 @@ const subtitle = computed(() => {
           <h1 class="mono">{{ peer }}</h1>
           <p class="muted small"><span v-if="live" class="live-dot" aria-hidden="true"></span>{{ subtitle }}</p>
           <LinkSecurity v-if="live" />
+          <LinkSignature v-if="live" />
         </div>
         <div class="actions row">
           <button v-if="modemState === 'calling'" class="quiet" @click="cancelCall">{{ t("operate.cancel") }}</button>

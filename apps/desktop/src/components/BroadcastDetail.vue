@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n";
 import { longUtc, snrText } from "../broadcastList";
 import { currentLocale } from "../i18n";
 import { app, discovery, openPeer } from "../store";
+import SignedMark from "./SignedMark.vue";
 
 const { t } = useI18n();
 const UNKNOWN = "—";
@@ -73,6 +74,7 @@ function trap(e: KeyboardEvent) {
     <section ref="dialog" class="broadcast-detail card stack" role="dialog" aria-modal="true" aria-labelledby="h-broadcast-detail" tabindex="-1">
       <h2 id="h-broadcast-detail">{{ t("latest.detailTitle", { callsign: b.callsign }) }}</h2>
       <p class="message">{{ b.message }}</p>
+      <p v-if="b.signature" class="signature"><SignedMark :signature="b.signature" /></p>
       <dl class="facts">
         <dt>{{ t("latest.dateLabel") }}</dt>
         <dd class="when">{{ longUtc(b.atUtc, currentLocale()) }}</dd>
@@ -83,7 +85,8 @@ function trap(e: KeyboardEvent) {
         <dt>{{ t("latest.freq") }}</dt>
         <dd class="freq">{{ freq }}</dd>
       </dl>
-      <p class="muted small claimed">{{ t("latest.claimed") }}</p>
+      <p v-if="b.signature?.result === 'verified'" class="muted small claimed">{{ t("signing.help") }}</p>
+      <p v-else class="muted small claimed">{{ t("latest.claimed") }}</p>
       <div class="actions">
         <button type="button" class="converse" @click="converse">{{ t("latest.open") }}</button>
         <button ref="closer" type="button" class="primary close" @click="close">{{ t("latest.close") }}</button>

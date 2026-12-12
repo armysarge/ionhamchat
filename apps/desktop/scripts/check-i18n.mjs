@@ -253,7 +253,8 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     "stationInfo.": () => constOf("components/StationInfo.vue", "FIELDS"),
     "logbook.col.": () => constOf("views/Logbook.vue", "COLUMNS"),
     // A message has no row of its own here: the transcript lists CQs, beacons and QSY suggestions.
-    "transcript.sys.": () => unionOf("BroadcastKind.ts").filter((k) => k !== "message"),
+    // A message and its signature have no transcript row of their own.
+    "transcript.sys.": () => unionOf("BroadcastKind.ts").filter((k) => k !== "message" && k !== "signature"),
     // A refusal is worded by strip.outcome.refused.
     "broadcast.outcome.": () => taggedOf("BroadcastOutcome.ts").filter((k) => k !== "refused"),
     // Task 12b: notification kinds, and the message and modem states notify.ts names.
@@ -322,7 +323,8 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     // Waiting for a clear channel (wait-for-clear design): what waits, from the contract.
     "wait.what.": () => unionOf("WaitKind.ts"),
     // The gap between broadcasts of a kind (send gaps): each kind, from the contract.
-    "gap.": () => unionOf("BroadcastKind.ts").filter((k) => k !== "id"), // the station ID has no gap
+    "gap.": () => unionOf("BroadcastKind.ts").filter((k) => k !== "id" && k !== "signature"), // neither has a gap
+    "signing.broadcast.": () => ["verified", "noKey", "mismatch"],
     // App sounds (owner, 1 Dec).
     "sounds.kind.": () => constOf("chimes.ts", "CHIME_KINDS"),
     "sounds.result.": () => constOf("components/SoundSettings.vue", "RESULTS"),

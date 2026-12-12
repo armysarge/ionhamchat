@@ -32,6 +32,7 @@ node --test apps/desktop/scripts/apply.test.mjs
 # Desktop notifications: the pure decision (notify.ts).
 node --test apps/desktop/scripts/notify.test.mjs
 node --test apps/desktop/scripts/chatExtras.test.mjs
+node --test apps/desktop/scripts/signing.test.mjs
 # The station strip's tuning arithmetic (freqStep.ts).
 node --test apps/desktop/scripts/freqStep.test.mjs
 # Settings → Rig: which boxes show, which PTT choices fit (rigForm.ts).
