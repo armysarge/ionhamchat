@@ -36,6 +36,8 @@ pub struct EncryptionState {
     pub acknowledged: bool,
     /// The encryption switch of this profile.
     pub on: bool,
+    /// "Sign my messages" for this profile (signed messages): only with a key.
+    pub signing_on: bool,
     /// Shared by all profiles.
     pub trusted: Vec<TrustedStation>,
 }
@@ -48,6 +50,11 @@ pub fn ack_setting(profile_id: &str) -> String {
 /// The setting holding a profile's encryption switch (`true` when on).
 pub fn on_setting(profile_id: &str) -> String {
     format!("enc.on.{profile_id}")
+}
+
+/// The setting holding a profile's "Sign my messages" switch (`true` when on).
+pub fn sign_setting(profile_id: &str) -> String {
+    format!("sign.on.{profile_id}")
 }
 
 /// The setting holding the callsign a profile's public key was shared under.

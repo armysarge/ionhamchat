@@ -521,6 +521,16 @@ impl Store {
         Ok(())
     }
 
+    /// A link's signature result (signed messages) and the fingerprint it
+    /// was checked against.
+    pub fn set_session_signature(&mut self, id: &str, result: &str, fingerprint: Option<&str>) -> Result<()> {
+        self.conn.execute(
+            "UPDATE sessions SET signature = ?1, signature_fp = ?2 WHERE id = ?3",
+            params![result, fingerprint, id],
+        )?;
+        Ok(())
+    }
+
     pub fn set_session_peer_app(&mut self, id: &str, peer_app: &str) -> Result<()> {
         self.conn.execute("UPDATE sessions SET peer_app = ?1 WHERE id = ?2", params![peer_app, id])?;
         Ok(())

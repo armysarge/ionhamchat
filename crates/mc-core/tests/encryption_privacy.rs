@@ -69,6 +69,9 @@ async fn the_private_key_is_in_no_snapshot_event_log_diagnostics_file_or_error()
     let private = std::fs::read(&key_file).unwrap();
     assert_eq!(private.len(), 32);
 
+    // Signing with it (signed messages) adds no way out for it either.
+    h.call(AppCommand::SetSigningOn { on: true }).await.unwrap();
+
     let mut outputs: Vec<(&str, Vec<u8>)> = Vec::new();
     let twice = h.call(AppCommand::CreateStationKey).await.unwrap_err();
     outputs.push(("an error", format!("{twice:?} {twice}").into_bytes()));

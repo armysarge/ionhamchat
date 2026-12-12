@@ -71,6 +71,8 @@ pub struct SessionInfo {
     pub security: LinkState,
     /// The link is a ping (chat extras): a report only, no QSO record.
     pub ping: bool,
+    /// The peer's link signature, once checked; `None` while unsigned.
+    pub signature: Option<crate::crypto::sign::SignatureCheck>,
 }
 
 /// The built-in modem's own state, beside the modem state (M5 §5.4–5.5).

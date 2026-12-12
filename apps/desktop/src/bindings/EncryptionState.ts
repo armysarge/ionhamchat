@@ -27,6 +27,10 @@ acknowledged: boolean,
  */
 on: boolean, 
 /**
+ * "Sign my messages" for this profile (signed messages): only with a key.
+ */
+signingOn: boolean, 
+/**
  * Shared by all profiles.
  */
 trusted: Array<TrustedStation>, };

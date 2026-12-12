@@ -278,6 +278,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             busy_detect: true,
             builtin: None,
             encrypt: false,
+            signing: None,
         },
         reports,
         task: None,
@@ -953,6 +954,7 @@ impl App {
             }
             AppCommand::RemoveTrustedStation { callsign } => self.remove_trusted_station(&callsign),
             AppCommand::SetEncryptionOn { on } => self.set_encryption_on(on),
+            AppCommand::SetSigningOn { on } => self.set_signing_on(on),
             AppCommand::SendUnencrypted { session_id } => self.send_unencrypted(session_id),
             AppCommand::AcknowledgeEncryptionNotice => self.acknowledge_notice(),
             AppCommand::SetNotifyPrefs { prefs } => {
@@ -1841,6 +1843,7 @@ impl App {
         self.station_id_reset();
         self.end_ignore();
         self.modem_opts.busy_detect = self.busy_detect();
+        self.modem_opts.signing = target.as_ref().and_then(|p| self.signing_source(p));
         self.channel.restart(self.modem_opts.busy_detect, tokio::time::Instant::now());
         let abandoned = self.broadcasts.abandon();
         self.publish_broadcasts(abandoned);
@@ -2048,6 +2051,11 @@ impl App {
                     s.security = security;
                     self.set_session(Some(s));
                 }
+            }
+            ReportKind::Signature(check) => self.link_signed(check),
+            ReportKind::SigningNote(text) => {
+                let note = self.discovery.note("signing", text);
+                self.emit_all(vec![note]);
             }
             ReportKind::File(ev) => self.on_file(ev),
             ReportKind::SimRig(addr) => self.rig_sim(addr),
