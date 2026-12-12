@@ -8,6 +8,7 @@
     "closeToExit": "Fermez cette fenêtre pour quitter."
   },
   "games": {
+    "start": "Nouvelle partie",
     "older": "Voir les parties précédentes",
     "W": "Frequency Wars",
     "relay": "Relais",

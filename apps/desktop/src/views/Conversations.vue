@@ -3,6 +3,7 @@
 // the app's sidebar), readable whether or not a link is up. Ctrl+F searches it.
 import { onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import ChatGameButton from "../games/ChatGameButton.vue";
 import Transcript from "../components/Transcript.vue";
 import { chat } from "../store";
 
@@ -26,6 +27,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKey));
       <div class="row head">
         <h1 class="mono">{{ chat.open || t("conversations.history") }}</h1>
         <span class="grow"></span>
+        <ChatGameButton />
         <input ref="box" v-model="search" type="search" class="history-search" :aria-label="t('conversations.historySearchAria')" :placeholder="t('conversations.historySearchPlaceholder')" />
       </div>
       <Transcript class="fill" :filter="search" />

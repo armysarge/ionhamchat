@@ -21,10 +21,11 @@
   }
 </style>
 <script type="module">
-  import { createApp } from "vue";
+  import { createApp, h } from "vue";
   import "/src/ui.css";
   import Games from "/src/games/Games.vue";
-  import { app, gameMessages } from "/src/store.ts";
+  import ChatGameButton from "/src/games/ChatGameButton.vue";
+  import { app, chat, gameMessages } from "/src/store.ts";
   import { i18n } from "/src/i18n";
   const station = { id: "1", callsign: "ZS1TEST" };
   window.rows = JSON.parse(localStorage.rows || "[]");
@@ -76,5 +77,13 @@
   };
   app.view = { snapshot: { profiles: [station], activeProfileId: "1", modem: { type: "ready" } } };
   window.snap = app.view.snapshot;
-  createApp(Games, { station }).use(i18n).mount("#app");
+  if (location.search === "?chat") {
+    chat.open = "ZS2TEST";
+    chat.draft = "Unsent message";
+    window.chat = chat;
+    window.snap.session = { peer: "ZS3LIVE" };
+    createApp({ render: () => (app.page === "games" ? h(Games, { station }) : h(ChatGameButton)) })
+      .use(i18n)
+      .mount("#app");
+  } else createApp(Games, { station }).use(i18n).mount("#app");
 </script>

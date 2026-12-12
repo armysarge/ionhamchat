@@ -14,6 +14,7 @@ import LinkSecurity from "../components/LinkSecurity.vue";
 import { openFrom } from "../stationMenu";
 import SessionPanel from "../components/SessionPanel.vue";
 import StationHome from "../components/StationHome.vue";
+import ChatGameButton from "../games/ChatGameButton.vue";
 import Transcript from "../components/Transcript.vue";
 import WaitNotice from "../components/WaitNotice.vue";
 import { fileOnLink } from "../transfers";
@@ -94,6 +95,7 @@ const subtitle = computed(() => {
           >{{ t("operate.disconnect") }}</button>
           <!-- Abort (owner, 24 Nov: hide it): only while a disconnect is still draining, the way out of a stuck close. -->
           <button v-if="modemState === 'draining'" class="abort danger" :disabled="!canAbort" @click="abort">{{ t("operate.abort") }}</button>
+          <ChatGameButton />
           <button class="toggle-session quiet" :aria-pressed="panelShown" @click="toggleSession">{{ t("operate.qsoRecord") }}</button>
           <button
             class="more quiet"

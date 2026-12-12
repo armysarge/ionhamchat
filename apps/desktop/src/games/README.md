@@ -1,6 +1,9 @@
 # Turn-based games (MCG1)
 
-Open Games, enter a callsign, choose a game and select Invite. Both stations
+Choose Games from the left menu, enter a callsign, choose a game and select Invite.
+From an open chat or its history, select Start game, pick a game and select
+Invite. This uses the displayed callsign even when another station is live.
+The chat draft stays in place. Invitations queue until a link is available. Both stations
 need Games. The recipient opens Games to accept or decline. The inviter
 starts as X, White or the first player to fire. Each match has two players.
 Play multiple matches with the same or different stations. Select any match
