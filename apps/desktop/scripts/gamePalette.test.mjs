@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { hexNumber, mix } from "../src/games/palette.ts";
+import { hexNumber, lightOf, mix } from "../src/games/palette.ts";
 import { PRESETS } from "../src/themes/presets.ts";
 
 const GAME = ["game-board", "game-square", "game-mark", "game-p1", "game-p2"];
@@ -27,4 +27,10 @@ test("every theme sets the game colours", () => {
 test("the 3D scene holds no colour of its own", () => {
   const scene = readFileSync(new URL("../src/games/scene.ts", import.meta.url), "utf8");
   assert.deepEqual(scene.match(/0x[0-9a-f]{6}\b/gi) ?? [], []);
+});
+
+test("the scene is lit by the theme's brighter colour: text on dark themes, the background on light ones", () => {
+  assert.equal(lightOf({ text: 0xe8eff8, canvas: 0x0b1018 }), 0xe8eff8);
+  assert.equal(lightOf({ text: 0x162235, canvas: 0xeef2f7 }), 0xeef2f7);
+  assert.equal(lightOf({ text: 0xff0000, canvas: 0x060000 }), 0xff0000);
 });

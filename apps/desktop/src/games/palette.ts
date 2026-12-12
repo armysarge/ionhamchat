@@ -26,3 +26,9 @@ export function mix(a: number, b: number, t: number): number {
   const ch = (shift: number) => Math.round(((a >> shift) & 255) * (1 - t) + ((b >> shift) & 255) * t);
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 }
+/** Rough brightness of a colour, 0 to 255 (Rec. 709 weights; enough to pick the brighter of two). */
+const brightness = (c: number) => 0.2126 * ((c >> 16) & 255) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255);
+/** The colour the scene is lit with: the brighter of the text and the background, so a light theme's dark text never dims the board and Night Red stays red. */
+export function lightOf(c: Pick<Palette, "text" | "canvas">): number {
+  return brightness(c.text) >= brightness(c.canvas) ? c.text : c.canvas;
+}

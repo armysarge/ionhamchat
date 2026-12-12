@@ -11,7 +11,10 @@ const emit = defineEmits<{ play: [action: string] }>();
 const markSide = computed(() => (props.game.host ? "X" : "O"));
 const from = ref<Square>();
 const promotion = ref("q");
+// White takes the outline symbols and Black the filled ones, so the sides differ by shape as well
+// as by the theme's two player colours (which are close in Night Red and Amber Terminal).
 const symbols: Record<string, string> = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+const whiteSymbols: Record<string, string> = { k: "♔", q: "♕", r: "♖", b: "♗", n: "♘", p: "♙" };
 const hits = computed(() => [...props.game.shots[1].values()].filter((v) => v === "H").length);
 const size = computed(() => ({ T: 3, C: 8, B: 10, F: 7, I: 5, W: 7 })[props.game.kind]);
 const legal = computed(() => (from.value ? props.game.chess?.moves({ square: from.value, verbose: true }) : []));
@@ -30,7 +33,7 @@ const cells = computed(() => {
     const shot = g.shots[0].get(i);
     const mark = chess
       ? piece
-        ? symbols[piece.type]
+        ? (piece.color === "w" ? whiteSymbols : symbols)[piece.type]
         : ""
       : g.kind === "T"
         ? g.marks[i]

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { mix, readPalette, type Palette } from "./palette";
+import { lightOf, mix, readPalette, type Palette } from "./palette";
 
 export type Cell = {
   radio?: { owner: number; level: number; terrain: string };
@@ -19,7 +19,7 @@ export function drawBoard(canvas: HTMLCanvasElement, n: number) {
   const angle = Math.asin(0.75 / 0.92);
   camera.position.set(0, 20 * Math.sin(angle), 20 * Math.cos(angle));
   camera.lookAt(0, 0, 0);
-  // The lights take the theme's text colour, so no light the theme lacks (blue under Night Red) reaches the board.
+  // The lights take the theme's brighter colour (lightOf), so no light the theme lacks (blue under Night Red) reaches the board.
   const sun = new THREE.DirectionalLight(0, 2.4);
   sun.position.set(-5, 9, 4);
   const rim = new THREE.DirectionalLight(0, 1.7);
@@ -48,9 +48,10 @@ export function drawBoard(canvas: HTMLCanvasElement, n: number) {
     clear(tiles);
     materials.forEach((m) => m.dispose());
     materials.clear();
-    sun.color.setHex(c.text);
-    rim.color.setHex(c.text);
-    sky.color.setHex(c.text);
+    const light = lightOf(c);
+    sun.color.setHex(light);
+    rim.color.setHex(light);
+    sky.color.setHex(light);
     sky.groundColor.setHex(c.board);
     mesh(tiles, box(n + 0.12, 0.14, n + 0.12), mix(c.board, c.canvas, 0.5), 0, -0.13);
     const land = mix(c.success, c.square, 0.6);
@@ -160,6 +161,9 @@ export function drawBoard(canvas: HTMLCanvasElement, n: number) {
         mesh(g, new THREE.CylinderGeometry(top, bottom, height, 24), color, 0, y);
       const h = ({ p: 0.21, r: 0.32, n: 0.28, b: 0.39, q: 0.46, k: 0.5 } as Record<string, number>)[piece];
       disc(0.27, 0.32, 0.1, 0.05);
+      // The second player's pieces carry a dark ring: sides are told apart by more than colour
+      // (Night Red and Amber Terminal have little room between their two player colours).
+      if (!light) mesh(g, new THREE.TorusGeometry(0.27, 0.035, 8, 36), c.board, 0, 0.1).rotation.x = Math.PI / 2;
       disc(0.12, 0.24, h, 0.1 + h / 2);
       disc(0.19, 0.18, 0.06, h + 0.1);
       const y = h + 0.21;

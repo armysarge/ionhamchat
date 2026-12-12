@@ -93,7 +93,7 @@ export const nightRed: Theme = {
     "badge-beacon": "#ff3c00", "badge-cq": "#ff1a00", "badge-session": "#fc0000",
     "waterfall-low": "#1b0000", "waterfall-high": "#ff0000",
     "freq-display": "#ff0000",
-    "game-board": "#000000", "game-square": "#300000", "game-mark": "#ff0000", "game-p1": "#ff2a00", "game-p2": "#c80000",
+    "game-board": "#000000", "game-square": "#300000", "game-mark": "#ff0000", "game-p1": "#ff3c00", "game-p2": "#c80000",
     "logo-tile-from": "#2a0000", "logo-tile-to": "#060000", "logo-tile-edge": "#c80000",
     "logo-boot-from": "#ff2a00", "logo-boot-to": "#c80000", "logo-wing-from": "#ff3000", "logo-wing-to": "#d00000",
     "logo-line": "#300000", "logo-wing-line": "#1b0000",
