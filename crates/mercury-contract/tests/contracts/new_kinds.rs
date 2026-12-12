@@ -62,3 +62,36 @@ async fn kind2_one_over_refused() {
     })
     .await;
 }
+
+/// Signed messages: a broadcast signature with the longest callsign, made of
+/// KISS FEND bytes, arrives byte for byte on the listen mode.
+#[tokio::test(flavor = "multi_thread")]
+async fn kind4_longest_call_crosses() {
+    contract("kind4_longest_call_crosses", Tag::Both, |t| async move {
+        let s = BroadcastSignature::new("ABCDEFGHIJKLMN1", [0xc0; 64]).unwrap();
+        let bytes = s.encode();
+        assert_eq!(bytes.len(), 86);
+        let got = broadcast_across(&t, &bytes).await;
+        assert_eq!(got, bytes);
+        assert_eq!(classify(&got), Received::Signature(s));
+    })
+    .await;
+}
+
+/// The text goes first, unchanged, then its signature: both arrive, in order.
+#[tokio::test(flavor = "multi_thread")]
+async fn text_then_signature_both_cross() {
+    contract("text_then_signature_both_cross", Tag::Both, |t| async move {
+        let text = b"N0CTA: hello".to_vec();
+        let sig = BroadcastSignature::new("N0CTA", [0x5a; 64]).unwrap().encode();
+        assert_eq!(broadcast_across(&t, &text).await, text);
+        assert_eq!(broadcast_across(&t, &sig).await, sig);
+    })
+    .await;
+}
+
+#[test]
+fn kind4_never_exceeds_mfsk_capacity() {
+    let s = BroadcastSignature::new("ABCDEFGHIJKLMN1", [0; 64]).unwrap();
+    assert!(s.encode().len() <= listen_capacity(kiss::BROADCAST_MODE).unwrap());
+}
