@@ -1,3 +1,4 @@
+import { FRAME } from "./frame.ts";
 import { startNetwork, radioTurn, conditions, coord, type Network } from "./frequency.ts";
 import { Chess } from "chess.js";
 import type { ChatMessage } from "../bindings/ChatMessage";
@@ -161,7 +162,7 @@ function play(g: Match, a: string) {
   return true;
 }
 
-const frame = /^MCG1 ([0-9a-f]{16}) (0|[1-9]\d{0,4}) ([a-zA-Z0-9]{1,5})$/;
+const frame = FRAME;
 export function isGameRow(row: Row) {
   return (
     row.body.length <= 34 &&

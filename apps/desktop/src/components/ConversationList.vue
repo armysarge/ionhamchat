@@ -15,6 +15,7 @@ import {
   activeProfile, chat, discovery, linkPeer, openPeer, searchHistory, session,
 } from "../store";
 import { openAt, openFrom } from "../stationMenu";
+import { isGameMove } from "../games/frame.ts";
 
 const { t } = useI18n();
 const emit = defineEmits<{ opened: [peer: string] }>();
@@ -52,7 +53,7 @@ function short(utc: string): string {
 }
 /** The row's second line: the last message on one line ("You: ..." when ours), else the draft. */
 function preview(c: Conversation): string {
-  if (c.lastBody) return (c.lastOut ? t("transcript.you") + ": " : "") + c.lastBody.replace(/\s+/g, " ");
+  if (c.lastBody) return (c.lastOut ? t("transcript.you") + ": " : "") + (isGameMove(c.lastBody) ? t("games.chatMove") : c.lastBody.replace(/\s+/g, " "));
   return c.draft ? t("conversations.draft") + ": " + c.draft.replace(/\s+/g, " ") : "";
 }
 const mhz = (hz: number) => (hz / 1e6).toFixed(3);
@@ -181,7 +182,7 @@ function openEntry() {
               <b class="mono">{{ m.peer }}</b>
               <span class="small muted mono">{{ ago(m.receivedUtc ?? m.createdUtc) }}</span>
             </span>
-            <span class="small">{{ m.direction === "out" ? t("transcript.you") + ": " : "" }}{{ snippet(m.body) }}</span>
+            <span class="small">{{ m.direction === "out" ? t("transcript.you") + ": " : "" }}{{ isGameMove(m.body) ? t("games.chatMove") : snippet(m.body) }}</span>
           </button>
         </li>
       </ul>
