@@ -12,6 +12,9 @@ export const titles = {
   W: "Frequency Wars",
 };
 export type Kind = keyof typeof titles;
+/** The games a station can start, and the ones the Games page lists. Island Survival and Frequency Wars
+ *  stay in the rules but are hidden for now (owner, 12 Dec 2026): not offered, and their matches not listed. */
+export const OFFERED: readonly Kind[] = ["T", "C", "B", "F"];
 export type Row = Pick<ChatMessage, "body" | "peer" | "direction" | "seq" | "state" | "id">;
 export type Match = {
   id: string;

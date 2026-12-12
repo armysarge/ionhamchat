@@ -2,7 +2,7 @@
 
 ## Unreleased: games
 
-- **Play turn-based games with another station.** Chess, tic-tac-toe, Battleships, Four in a Row, Island Survival (played together) and Frequency Wars (a contest for signal coverage). Choose Games on the left, or Start game in a chat. Moves go as ordinary chat lines over the link and wait in the outbox until it is up; both stations need this version. Several matches can run at once, with any station, and each picks up where it left off.
+- **Play turn-based games with another station:** chess, tic-tac-toe, Battleships and Four in a Row. Choose Games on the left, or Start game in a chat. Moves go as ordinary chat lines over the link and wait in the outbox until it is up; both stations need this version. Several matches can run at once, with any station, and each picks up where it left off.
 - **3D boards, or flat ones**, in your theme's colours: every theme, Night Red and High Contrast included, has its own board colours, and they can be changed in your own theme.
 - **A move shows in chat as "Game move"**, not as its code, and raises no desktop notification. A station without games sees the code as a chat line.
 

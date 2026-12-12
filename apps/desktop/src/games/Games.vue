@@ -4,7 +4,7 @@ import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 import { call, describeError } from "../api";
 import { activeProfile, gameMessages, PAGE, snapshot } from "../store";
 import type { StationProfile } from "../bindings/StationProfile";
-import { randomFleet, validFleet, GameLog, isGameRow, report, square, wire, type Match, type Row } from "./rules";
+import { OFFERED, randomFleet, validFleet, GameLog, isGameRow, report, square, wire, type Match, type Row } from "./rules";
 import FrequencyBoard from "./FrequencyBoard.vue";
 import ExpeditionBoard from "./ExpeditionBoard.vue";
 import InviteForm from "./InviteForm.vue";
@@ -42,7 +42,7 @@ function fleet(p: string, id: string): number[] {
 }
 let log = new GameLog(fleet);
 function update() {
-  games.value = log.list();
+  games.value = log.list().filter((g) => OFFERED.includes(g.kind));
   if (game.value) selection.value = key(game.value);
 }
 function receive(row: Row) {
@@ -150,6 +150,7 @@ async function retry(g: Match) {
           v-for="g in games.slice(0, visibleCount)"
           :key="key(g)"
           :aria-pressed="g === game"
+          :data-kind="g.kind"
           @click="selection = key(g)"
         >
           <b>{{ g.peer }}</b> · {{ t(`games.${g.kind}`) }} <small>#{{ g.id.slice(-5) }}</small>

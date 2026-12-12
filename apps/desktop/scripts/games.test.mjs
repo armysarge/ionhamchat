@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameLog, validFleet, randomFleet, replay, wire } from "../src/games/rules.ts";
+import { GameLog, OFFERED, titles, validFleet, randomFleet, replay, wire } from "../src/games/rules.ts";
 
 const id = "1234567890abcdef";
 const fleet = Array.from({ length: 17 }, (_, i) => i);
@@ -260,4 +260,10 @@ test("chess requires an explicit promotion choice and accepts underpromotion", (
   const prior = series("IC", "A", "a2a4", "h7h5", "a4a5", "h5h4", "a5a6", "h4h3", "a6b7", "h3g2");
   assert.equal(game([...prior, row(10, "b7a8")]).next, 10);
   assert.equal(game([...prior, row(10, "b7a8n")]).chess.get("a8").type, "n");
+});
+
+test("only chess, tic-tac-toe, Battleships and Four in a Row are offered for now", () => {
+  // Island Survival and Frequency Wars stay in the rules but are hidden (owner, 12 Dec 2026).
+  assert.deepEqual([...OFFERED], ["T", "C", "B", "F"]);
+  assert.ok(OFFERED.every((k) => k in titles));
 });

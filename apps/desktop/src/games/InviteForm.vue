@@ -3,7 +3,7 @@ import { computed, ref } from "vue";
 import { call, describeError } from "../api";
 import { t } from "../i18n";
 import { activeProfile, chat, discovery, session, snapshot } from "../store";
-import { randomFleet, titles, wire, type Kind, type Row } from "./rules";
+import { OFFERED, randomFleet, wire, type Kind, type Row } from "./rules";
 
 const props = defineProps<{ fixedPeer?: string; disabled?: boolean }>();
 const emit = defineEmits<{ invited: [row: Row]; busy: [value: boolean] }>();
@@ -64,7 +64,7 @@ async function invite() {
       <datalist id="players"><option v-for="p in candidates" :key="p" :value="p" /></datalist>
     </template>
     <select v-model="kind" :disabled="busy" :aria-label="t('games.game')">
-      <option v-for="(_, k) in titles" :key="k" :value="k">{{ t(`games.${k}`) }}</option>
+      <option v-for="k in OFFERED" :key="k" :value="k">{{ t(`games.${k}`) }}</option>
     </select>
     <button class="primary" :disabled="disabled">{{ t("games.invite") }}</button>
   </form>

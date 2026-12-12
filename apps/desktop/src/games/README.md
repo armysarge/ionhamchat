@@ -1,5 +1,9 @@
 # Turn-based games (MCG1)
 
+The Games page offers tic-tac-toe, chess, Battleships and Four in a Row. Island Survival
+and Frequency Wars stay in the rules and their tests but are hidden for now (`OFFERED` in
+rules.ts): they are not offered, and their matches are not listed.
+
 Choose Games from the left menu, enter a callsign, choose a game and select Invite.
 From an open chat or its history, select Start game, pick a game and select
 Invite. This uses the displayed callsign even when another station is live.

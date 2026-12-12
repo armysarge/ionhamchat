@@ -25,7 +25,7 @@ try {
       await p.evaluate(() => window.reply("A"));
       await p.getByText("2D", { exact: true }).waitFor();
     };
-    for (const k of "TCBFIW") {
+    for (const k of "TCBF") {
       await send(k);
       await p.waitForTimeout(250);
       assert.ok(await p.locator("canvas").isVisible());
@@ -41,11 +41,11 @@ try {
       );
       await p.setViewportSize({ width: 860, height: 830 });
     }
-    await p.getByText("2D", { exact: true }).click();
-    await p.locator(".grid button").nth(14).click();
-    await p.getByRole("button", { name: /^Station/ }).click();
-    await p.evaluate(() => window.reply("P"));
-    assert.equal(await p.locator(".grid button").nth(14).locator("b").innerText(), "X2");
+    // Island Survival and Frequency Wars are hidden for now: not offered, and an invitation to one is not listed.
+    assert.deepEqual(await p.locator("form select option").evaluateAll((o) => o.map((x) => x.value)), ["T", "C", "B", "F"]);
+    await p.evaluate(() => window.inbox("MCG1 00000000000000aa 0 IW"));
+    await p.waitForTimeout(150);
+    assert.equal(await p.locator("aside button").count(), 4);
     await p.evaluate(() => (window.snap.receiveOnly = true));
     assert.ok(await invite.isDisabled());
     await p.evaluate(() => {
@@ -59,7 +59,7 @@ try {
     });
     await invite.click();
     await p.locator("[role=alert]").waitFor();
-    assert.equal(await p.locator("aside button").count(), 6);
+    assert.equal(await p.locator("aside button").count(), 4);
     await p.evaluate(() => {
       window.fail = false;
     });
@@ -74,7 +74,7 @@ try {
     });
     await p.reload();
     await p.locator("article").waitFor();
-    assert.equal(await p.locator("aside button").count(), 6);
+    assert.equal(await p.locator("aside button").count(), 4);
     // Accept as the guest and keep the next shot locked until a delivery receipt.
     await p.evaluate(() => window.inbox("MCG1 0123456789abcdef 0 IB"));
     await p.locator("aside button").first().click();
@@ -104,7 +104,7 @@ try {
     const dialog = chatPage.getByRole("dialog");
     await dialog.getByText(/ZS2TEST/).waitFor();
     await dialog.locator("select").waitFor();
-    assert.equal(await dialog.locator("option").count(), 6);
+    assert.equal(await dialog.locator("option").count(), 4);
     await dialog.getByRole("button", { name: "Cancel" }).click();
     assert.equal(await chatPage.evaluate(() => window.rows.length), 0);
     await start.click();

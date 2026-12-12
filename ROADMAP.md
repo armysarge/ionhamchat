@@ -66,7 +66,7 @@ In planned order. Each item needs its own protocol proposal and tests before it 
 
 ## After everything above
 
-- **Done:** **games over the air**: six turn-based games between two stations (chess, tic-tac-toe, Battleships, Four in a Row, Island Survival and Frequency Wars), carried as chat lines (`apps/desktop/src/games`, December 2026).
+- **Done:** **games over the air**: turn-based games between two stations (chess, tic-tac-toe, Battleships and Four in a Row), carried as chat lines (`apps/desktop/src/games`, December 2026). Island Survival and Frequency Wars are written but hidden for now.
 
 ## Ideas, not yet scheduled
 
