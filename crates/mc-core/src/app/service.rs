@@ -1257,7 +1257,12 @@ impl App {
                 } else {
                     m.received_utc.clone().unwrap_or_else(|| m.created_utc.clone())
                 };
-                ChatRow::Message { utc, outgoing, body: m.body.clone(), state: m.state.clone() }
+                // Only what the other station sent carries its link's signature.
+                let signature = (!outgoing)
+                    .then_some(m.session_gen)
+                    .flatten()
+                    .and_then(|g| store.session_signature(&peer, g).ok().flatten());
+                ChatRow::Message { utc, outgoing, body: m.body.clone(), state: m.state.clone(), signature }
             })
             .collect();
         rows.extend(files.iter().filter(|f| f.peer == peer).map(|f| ChatRow::File {

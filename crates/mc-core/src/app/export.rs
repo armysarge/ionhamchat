@@ -24,8 +24,21 @@ pub enum ExportFormat {
 /// One line of a conversation as exported: a message or a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ChatRow {
-    Message { utc: String, outgoing: bool, body: String, state: String },
-    File { utc: String, outgoing: bool, name: String, size: u64, state: String },
+    /// `signature`: its link's signature result (signed messages), if checked.
+    Message {
+        utc: String,
+        outgoing: bool,
+        body: String,
+        state: String,
+        signature: Option<String>,
+    },
+    File {
+        utc: String,
+        outgoing: bool,
+        name: String,
+        size: u64,
+        state: String,
+    },
 }
 
 impl ChatRow {
@@ -251,12 +264,18 @@ pub fn conversation_text(peer: &str, rows: &[ChatRow]) -> String {
     for r in rows {
         let when = utc(r.utc()).map(|u| u.text).unwrap_or_else(|| r.utc().to_string());
         let (outgoing, text) = match r {
-            ChatRow::Message { outgoing, body, state, .. } => {
+            ChatRow::Message { outgoing, body, state, signature, .. } => {
                 let note = match state.as_str() {
                     "failed" | "uncertain" | "queued" => format!("  [{state}]"),
                     _ => String::new(),
                 };
-                (*outgoing, format!("{body}{note}"))
+                let signed = match signature.as_deref() {
+                    Some("verified") => "  [signature verified]",
+                    Some("mismatch") => "  [signature does not match]",
+                    Some("noKey") => "  [signed, key not imported]",
+                    _ => "",
+                };
+                (*outgoing, format!("{body}{note}{signed}"))
             }
             ChatRow::File { outgoing, name, size, state, .. } => {
                 let dir = if *outgoing { "file sent" } else { "file received" };
@@ -454,6 +473,30 @@ mod tests {
         assert!(text.starts_with('\u{feff}'), "a BOM, so spreadsheets read UTF-8");
     }
 
+    /// Signed messages: a message from a link whose signature was checked
+    /// says so; an unsigned link's messages are unchanged.
+    #[test]
+    fn conversation_text_marks_signed_links() {
+        let row = |utc: &str, body: &str, signature: Option<&str>| ChatRow::Message {
+            utc: utc.into(),
+            outgoing: false,
+            body: body.into(),
+            state: "received".into(),
+            signature: signature.map(String::from),
+        };
+        let rows = vec![
+            row("2026-12-12T10:00:00.000Z", "one", Some("verified")),
+            row("2026-12-12T10:01:00.000Z", "two", Some("mismatch")),
+            row("2026-12-12T10:02:00.000Z", "three", Some("noKey")),
+            row("2026-12-12T10:03:00.000Z", "four", None),
+        ];
+        let text = conversation_text("ZS6ABC", &rows);
+        assert!(text.contains("ZS6ABC  one  [signature verified]\n"), "{text}");
+        assert!(text.contains("ZS6ABC  two  [signature does not match]\n"), "{text}");
+        assert!(text.contains("ZS6ABC  three  [signed, key not imported]\n"), "{text}");
+        assert!(text.contains("ZS6ABC  four\n"), "{text}");
+    }
+
     #[test]
     fn an_empty_message_keeps_its_line() {
         let rows = vec![ChatRow::Message {
@@ -461,6 +504,7 @@ mod tests {
             outgoing: false,
             body: String::new(),
             state: "received".into(),
+            signature: None,
         }];
         let text = conversation_text("ZS6ABC", &rows);
         assert!(text.contains("2026-11-23 10:15:30  ZS6ABC  \n"), "{text:?}");
@@ -481,12 +525,14 @@ mod tests {
                 outgoing: false,
                 body: "hello\nfrom Pretoria".into(),
                 state: "received".into(),
+                signature: None,
             },
             ChatRow::Message {
                 utc: "2026-11-23T10:16:02.000Z".into(),
                 outgoing: true,
                 body: "hi there".into(),
                 state: "uncertain".into(),
+                signature: None,
             },
         ];
         let text = conversation_text("ZS6ABC", &rows);

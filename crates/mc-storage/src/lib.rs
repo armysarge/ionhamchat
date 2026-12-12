@@ -535,6 +535,19 @@ impl Store {
         Ok(())
     }
 
+    /// The signature result of `peer`'s link with this generation, if checked.
+    pub fn session_signature(&self, peer: &str, generation: i64) -> Result<Option<String>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT signature FROM sessions WHERE peer = ?1 AND generation = ?2 ORDER BY started_utc DESC LIMIT 1",
+                params![peer, generation],
+                |r| r.get::<_, Option<String>>(0),
+            )
+            .optional()?
+            .flatten())
+    }
+
     pub fn set_session_peer_app(&mut self, id: &str, peer_app: &str) -> Result<()> {
         self.conn.execute("UPDATE sessions SET peer_app = ?1 WHERE id = ?2", params![peer_app, id])?;
         Ok(())
