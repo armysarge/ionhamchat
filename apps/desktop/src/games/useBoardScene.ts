@@ -1,16 +1,19 @@
 import { onMounted, onUnmounted, ref, watch, type ComputedRef } from "vue";
-import type { Cell } from "./scene";
+import type { Cell, Quad } from "./scene";
 
 // Keep the HTML board usable while Three.js loads and after GPU context loss.
 export function useBoardScene(cells: ComputedRef<Cell[]>, size: number) {
   const canvas = ref<HTMLCanvasElement>();
   const flat = ref(true);
   const available = ref(false);
+  /** The squares' outlines when the 3D view is in perspective (chess), for shaping the HTML squares. */
+  const quads = ref<Quad[] | null>(null);
   let close: (() => void) | undefined;
   let stopped = false;
   function fallback() {
     flat.value = true;
     available.value = false;
+    quads.value = null;
     close?.();
     close = undefined;
   }
@@ -39,6 +42,7 @@ export function useBoardScene(cells: ComputedRef<Cell[]>, size: number) {
         scene.close();
       };
       element.addEventListener("webglcontextlost", fallback);
+      quads.value = scene.quads;
       available.value = true;
       flat.value = false;
     } catch {
@@ -49,5 +53,5 @@ export function useBoardScene(cells: ComputedRef<Cell[]>, size: number) {
     stopped = true;
     fallback();
   });
-  return { canvas, flat, available };
+  return { canvas, flat, available, quads };
 }

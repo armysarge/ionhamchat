@@ -64,7 +64,26 @@ function choose(cell: (typeof cells.value)[number]) {
   else from.value = cell.selected ? undefined : cell.coord;
 }
 
-const { canvas, flat, available } = useBoardScene(cells, size.value);
+const { canvas, flat, available, quads } = useBoardScene(cells, size.value);
+/** In the perspective view each square takes the outline the camera draws for it (scene.ts cellQuads). */
+const tilted = computed(() => !flat.value && !!quads.value);
+function shape(i: number) {
+  const q = quads.value?.[i];
+  if (!tilted.value || !q) return undefined;
+  const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
+  const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
+  const [w, h] = [Math.max(...xs) - x0, Math.max(...ys) - y0];
+  const at = ([x, y]: [number, number]) => `${((x - x0) / w) * 100}% ${((y - y0) / h) * 100}%`;
+  // The coordinate sits a little in from the corner nearest the top left of the screen.
+  const c: [number, number] = [xs.reduce((a, b) => a + b) / 4, ys.reduce((a, b) => a + b) / 4];
+  const corner = q.reduce((a, b) => (b[0] + b[1] < a[0] + a[1] ? b : a));
+  const label: [number, number] = [corner[0] * 0.62 + c[0] * 0.38, corner[1] * 0.62 + c[1] * 0.38];
+  return {
+    left: `${x0 * 100}%`, top: `${y0 * 100}%`, width: `${w * 100}%`, height: `${h * 100}%`,
+    clipPath: `polygon(${q.map(at).join(", ")})`,
+    "--label-x": `${((label[0] - x0) / w) * 100}%`, "--label-y": `${((label[1] - y0) / h) * 100}%`,
+  };
+}
 </script>
 <template>
   <div class="tools">
@@ -85,9 +104,9 @@ const { canvas, flat, available } = useBoardScene(cells, size.value);
     </label>
     <button v-if="available" @click="flat = !flat">{{ flat ? "3D" : "2D" }}</button>
   </div>
-  <div class="board" :class="{ flat }" :style="{ '--n': size }">
+  <div class="board" :class="{ flat, wide: tilted }" :style="{ '--n': size }">
     <canvas v-show="!flat" ref="canvas" aria-hidden="true"></canvas>
-    <div class="squares">
+    <div class="squares" :class="{ tilted }">
       <button
         v-for="(c, i) in cells"
         :key="i"
@@ -95,6 +114,7 @@ const { canvas, flat, available } = useBoardScene(cells, size.value);
         :disabled="locked || !c.enabled"
         :title="c.label"
         :class="{ selected: c.selected, target: c.target, light: c.light, dark: (i + Math.floor(i / size)) % 2 }"
+        :style="shape(i)"
         @click="choose(c)"
       >
         <small v-if="size > 3">{{ c.label }}</small>{{ flat || size === 10 ? c.mark : "" }}
@@ -150,6 +170,31 @@ canvas,
   inset: 12.5% 4%;
   width: 92%;
   height: 75%;
+}
+/* The perspective chess view is drawn 4:3 (scene.ts CHESS_VIEW). */
+.board.wide {
+  width: min(100%, 640px);
+  aspect-ratio: 4 / 3;
+}
+.squares.tilted {
+  display: block;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.squares.tilted button {
+  position: absolute;
+}
+.squares.tilted button:hover:enabled,
+.squares.tilted .selected,
+.squares.tilted .target {
+  box-shadow: none;
+  background-color: color-mix(in srgb, var(--focus) 40%, transparent);
+}
+.squares.tilted small {
+  left: var(--label-x);
+  top: var(--label-y);
+  transform: translate(-50%, -50%);
 }
 .flat .squares {
   inset: 4%;

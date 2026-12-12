@@ -36,6 +36,7 @@ node --test apps/desktop/scripts/chatExtras.test.mjs
 node --test apps/desktop/scripts/games.test.mjs
 node --test apps/desktop/scripts/gameFrame.test.mjs
 node --test apps/desktop/scripts/gamePalette.test.mjs
+node --test apps/desktop/scripts/gameScene.test.mjs
 # The station strip's tuning arithmetic (freqStep.ts).
 node --test apps/desktop/scripts/freqStep.test.mjs
 # Settings → Rig: which boxes show, which PTT choices fit (rigForm.ts).

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { lightOf, mix, readPalette, type Palette } from "./palette";
+import { lightOf, mix, readPalette, type Palette } from "./palette.ts";
 
 export type Cell = {
   radio?: { owner: number; level: number; terrain: string };
@@ -8,17 +8,79 @@ export type Cell = {
   light: boolean;
 };
 
-// Orthographic projection keeps the HTML hit areas aligned on every screen.
+/** A square's outline on the canvas: four corners, each 0 to 1 across and down. */
+export type Quad = [number, number][];
+
+/** The chess view: degrees above the board, degrees turned, and the canvas's width over its height. */
+export const CHESS_VIEW = { elevation: 48, turn: -20, aspect: 4 / 3 };
+
+/** Half a square's width: the tiles are 0.974 wide on a 1-unit grid. */
+const HALF = 0.487;
+
+/**
+ * Chess is seen in perspective, from above the player's side and turned a little, so the
+ * board and its pieces read as 3D. The camera backs off until the board, with room for the
+ * tallest pieces, fits the canvas.
+ */
+export function chessCamera(n = 8, elevationDeg = CHESS_VIEW.elevation, turnDeg = CHESS_VIEW.turn): THREE.PerspectiveCamera {
+  const camera = new THREE.PerspectiveCamera(30, CHESS_VIEW.aspect, 0.1, 200);
+  const elevation = (elevationDeg * Math.PI) / 180;
+  const turn = (turnDeg * Math.PI) / 180;
+  const edge = n / 2 + 0.06;
+  const extent = [-edge, edge].flatMap((x) => [-edge, edge].flatMap((z) => [0, 0.75].map((y) => new THREE.Vector3(x, y, z))));
+  const place = (distance: number) => {
+    camera.clearViewOffset();
+    camera.position.set(distance * Math.cos(elevation) * Math.sin(turn), distance * Math.sin(elevation), distance * Math.cos(elevation) * Math.cos(turn));
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+    const p = extent.map((v) => v.clone().project(camera));
+    const xs = p.map((v) => v.x), ys = p.map((v) => v.y);
+    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  };
+  // Back off until the board's extent spans 94% of the canvas, then shift the view to centre it.
+  let distance = 4 * n;
+  for (let k = 0; k < 8; k++) {
+    const b = place(distance);
+    distance *= Math.max(b.x1 - b.x0, b.y1 - b.y0) / 2 / 0.94;
+  }
+  const b = place(distance);
+  const [w, h] = [1000, 1000 / CHESS_VIEW.aspect];
+  camera.setViewOffset(w, h, (((b.x0 + b.x1) / 2) * w) / 2, (-((b.y0 + b.y1) / 2) * h) / 2, w, h);
+  camera.updateProjectionMatrix();
+  return camera;
+}
+
+/** Where each square's top face lands on the canvas, in the board's display order. */
+export function cellQuads(camera: THREE.Camera, n: number): Quad[] {
+  return Array.from({ length: n * n }, (_, i) => {
+    const x = (i % n) - (n - 1) / 2;
+    const z = Math.floor(i / n) - (n - 1) / 2;
+    return ([[-HALF, -HALF], [HALF, -HALF], [HALF, HALF], [-HALF, HALF]] as const).map(([dx, dz]) => {
+      const p = new THREE.Vector3(x + dx, 0, z + dz).project(camera);
+      return [(p.x + 1) / 2, (1 - p.y) / 2] as [number, number];
+    });
+  });
+}
+
 // Every colour comes from the theme (readPalette), so Night Red stays red and High Contrast stays stark.
+// The other boards use an orthographic view, so a plain grid of HTML squares lies over them; chess is
+// in perspective, and its squares are shaped from cellQuads.
 export function drawBoard(canvas: HTMLCanvasElement, n: number) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-  renderer.setSize(1000, 1000, false);
+  renderer.setSize(1000, n === 8 ? 1000 / CHESS_VIEW.aspect : 1000, false);
   const scene = new THREE.Scene();
-  const radius = n / 1.84;
-  const camera = new THREE.OrthographicCamera(-radius, radius, radius, -radius, 0.1, 60);
-  const angle = Math.asin(0.75 / 0.92);
-  camera.position.set(0, 20 * Math.sin(angle), 20 * Math.cos(angle));
-  camera.lookAt(0, 0, 0);
+  const tilted = n === 8;
+  let camera: THREE.Camera;
+  if (tilted) camera = chessCamera(n);
+  else {
+    const radius = n / 1.84;
+    const flat = new THREE.OrthographicCamera(-radius, radius, radius, -radius, 0.1, 60);
+    const angle = Math.asin(0.75 / 0.92);
+    flat.position.set(0, 20 * Math.sin(angle), 20 * Math.cos(angle));
+    flat.lookAt(0, 0, 0);
+    camera = flat;
+  }
   // The lights take the theme's brighter colour (lightOf), so no light the theme lacks (blue under Night Red) reaches the board.
   const sun = new THREE.DirectionalLight(0, 2.4);
   sun.position.set(-5, 9, 4);
@@ -192,6 +254,8 @@ export function drawBoard(canvas: HTMLCanvasElement, n: number) {
   }
   return {
     paint,
+    /** The squares' outlines when the view is in perspective (chess); null for the grid-aligned boards. */
+    quads: tilted ? cellQuads(camera, n) : null,
     close() {
       clear(tiles);
       clear(pieces);
