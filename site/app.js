@@ -467,6 +467,8 @@
     "logbook": ["Logbook", "A draft record for SIM1, ready for ADIF export."],
     "settings-station": ["Settings · Station", "Station information and what is shared with other stations."],
     "settings-rig": ["Settings · Rig", "The radio connection and a link test with every step passing."],
+    "games-chess": ["Games · Chess", "A chess match with SIM1 on the 3D board, beside the list of matches."],
+    "games-four": ["Games · Four in a Row", "Four in a Row with SIM1, in the Daylight theme."],
   };
   const ORDER = Object.keys(CAPTIONS);
   const FALLBACK = ORDER.map((k) => ({ name: k + ".png", url: RAW + "design/screenshots/" + k + ".png" }));

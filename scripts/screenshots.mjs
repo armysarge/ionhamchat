@@ -21,6 +21,7 @@
 //   scroll a CSS selector to scroll into view first
 //   ready  a JS condition to wait for once the view is showing
 //   click  a CSS selector to click once the view is showing (the map's "Fit stations")
+//   game   a game kind (games/rules.ts titles): select that match on the Games page
 // Each PNG must be at most MAX_BYTES; a larger one fails the run.
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,6 +33,8 @@ import { click, compose, pill, setInput } from "../lab/windows/m2-dom.mjs";
 process.env.MC_SIM_CROWD = "1";
 
 const MAX_BYTES = 300 * 1024;
+/** The Games page shows a match on its 3D board (WebGL), not the flat fallback. */
+const GAME_3D = "!!document.querySelector('.games article canvas') && getComputedStyle(document.querySelector('.games article canvas')).display !== 'none'";
 const WIDTH = 1500;
 const HEIGHT = 920;
 const CALL = "N0CALL";
@@ -43,6 +46,9 @@ const SHOTS = [
   { name: "operate-dark", view: "operate", theme: "midnight", setup: ["session", "chat", "panel"], side: "heard" },
   { name: "qso-card", view: "operate", theme: "midnight", setup: ["session", "qso"], clip: "section.qso-card" },
   { name: "operate-light", view: "operate", theme: "daylight", setup: ["session"], side: "chats" },
+  // Games against SIM1 (it echoes every chat line, so it plays the moves typed for it).
+  { name: "games-chess", view: "games", theme: "midnight", setup: ["session", "chess"], game: "C", ready: GAME_3D },
+  { name: "games-four", view: "games", theme: "daylight", setup: ["session", "four"], game: "F", ready: GAME_3D },
   { name: "settings-station", view: "settings", theme: "midnight", setup: ["stationInfo"], tab: "station" },
   { name: "map", view: "map", theme: "midnight", setup: ["stationInfo", "session", "qso", "disconnect", "mapPins"], ready: "document.querySelectorAll('.map-page .pin').length >= 7", click: ".map-page .map-fit" },
   { name: "logbook", view: "logbook", theme: "midnight", setup: ["disconnect"] },
@@ -68,7 +74,7 @@ const shots = (listArg ? JSON.parse(readFileSync(listArg, "utf8")) : SHOTS).filt
 
 // The rail by its ids, not its labels (Operate is "Chats" there).
 const rail = (id) => `document.querySelector('.rail [data-rail=${id}]')`;
-const VIEW_RAIL = { home: "operate", operate: "chats", logbook: "logbook", settings: "settings", map: "map" };
+const VIEW_RAIL = { home: "operate", operate: "chats", logbook: "logbook", settings: "settings", map: "map", games: "games" };
 // The sidebar has no tabs (owner, 1 Dec): the rail's Chats shows the chats, any
 // other item the heard stations; Operate is the one that stays on this view.
 const sideTab = (id) =>
@@ -76,6 +82,34 @@ const sideTab = (id) =>
     ? `${rail("chats")}.click()`
     : `document.querySelector('.sidebar')?.dataset.side === 'heard' || ${rail("operate")}.click()`;
 const sim1 = `.heard .row[data-callsign="SIM1"]`;
+
+/** A game line (MCG1) as the transcript shows it: a "Game move" note with the frame as its tooltip. */
+const gameLine = (dir, body) => `!!document.querySelector('.transcript li.msg[data-direction=${dir}] .game-move[title=${JSON.stringify(body)}]')`;
+
+/**
+ * Start a `kind` match with SIM1 from the Games page and play `moves` (from sequence 1) through the
+ * composer. SIM1 echoes each line: our own moves count as ours (its echo is a duplicate), and a move
+ * typed for SIM1 counts as its move (ours is out of turn, so only the echo is valid). games/README.md.
+ */
+async function playGame(s, kind, moves) {
+  await s.eval(`${rail("games")}.click()`);
+  await until(s, "!!document.querySelector('.games form select')", "the Games page");
+  const before = await s.eval("document.querySelectorAll('.games aside button').length");
+  await s.eval(setInput(".games form input", "SIM1"));
+  await s.eval(`(() => { const e = document.querySelector('.games form select'); e.value = ${JSON.stringify(kind)}; e.dispatchEvent(new Event('change')); })()`);
+  await s.eval("document.querySelector('.games form button').click()");
+  await until(s, `document.querySelectorAll('.games aside button').length > ${before}`, "the new match", 20000);
+  await s.eval(`${rail("chats")}.click()`);
+  await s.eval(sideTab("chats"));
+  const invite = new RegExp(`^MCG1 ([0-9a-f]{16}) 0 I${kind}$`);
+  await until(s, `[...document.querySelectorAll('.transcript li.msg[data-direction=out] .game-move')].some((e) => ${invite}.test(e.title))`, "the invitation in chat", 30000);
+  const id = await s.eval(`[...document.querySelectorAll('.transcript li.msg[data-direction=out] .game-move')].map((e) => e.title).filter((t) => ${invite}.test(t)).at(-1).split(' ')[1]`);
+  for (const [i, action] of moves.entries()) {
+    const body = `MCG1 ${id} ${i + 1} ${action}`;
+    await s.eval(compose(body));
+    await until(s, gameLine("in", body), `SIM1's echo of ${body}`, 45000);
+  }
+}
 
 /** The named set-up steps. Each runs at most once per run. */
 const STEPS = {
@@ -165,6 +199,14 @@ const STEPS = {
     await s.eval("document.querySelector('.map-page .map-fit').click()");
     await sleep(400);
   },
+  // An Italian opening: SIM1 accepts (sequence 1), then three moves each.
+  async chess(s) {
+    await playGame(s, "C", ["A", "e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "f8c5"]);
+  },
+  // Four in a Row: six counters, nobody has won.
+  async four(s) {
+    await playGame(s, "F", ["A", "4", "4", "3", "5", "3", "2"]);
+  },
   async disconnect(s) {
     if ((await s.eval(pill)) !== "connected") return;
     await s.eval(`${rail("chats")}.click()`);
@@ -206,6 +248,10 @@ try {
     if (shot.theme) await setTheme(s, shot.theme);
     await s.eval(`${rail(VIEW_RAIL[shot.view] ?? "chats")}.click()`);
     if (shot.side) await s.eval(sideTab(shot.side));
+    if (shot.game) {
+      await until(s, "!!document.querySelector('.games aside button')", "the matches");
+      await s.eval(`[...document.querySelectorAll('.games aside button')].find((b) => b.dataset.kind === ${JSON.stringify(shot.game)})?.click()`);
+    }
     if (shot.ready) await until(s, shot.ready, `${shot.name} ready`, 30000);
     if (shot.click) await s.eval(`document.querySelector(${JSON.stringify(shot.click)})?.click()`);
     if (shot.tab) await s.eval(`document.getElementById(${JSON.stringify(`tab-${shot.tab}`)}).click()`);
