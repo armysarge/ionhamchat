@@ -2601,6 +2601,7 @@ name = "mc-core"
 version = "0.5.0-beta.3"
 dependencies = [
  "chrono",
+ "curve25519-dalek",
  "filetime",
  "fs4",
  "futures",
