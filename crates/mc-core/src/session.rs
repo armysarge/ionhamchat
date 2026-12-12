@@ -1153,7 +1153,8 @@ impl<'a> Session<'a> {
             | FrameType::InfoResponse
             | FrameType::Typing
             | FrameType::Reaction
-            | FrameType::Away => {
+            | FrameType::Away
+            | FrameType::LinkSignature => {
                 if !self.negotiated(f.ftype) {
                     return Err(SessionEnd::Protocol(format!("{:?} frame without its negotiated capability", f.ftype)));
                 }

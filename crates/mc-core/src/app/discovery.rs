@@ -754,6 +754,7 @@ impl Discovery {
                 out.extend(self.record(store, row(&call, "beacon"), "QSY suggestion", tuning));
                 out
             }
+            Received::Signature(_) => self.unsupported("MCB/1 kind 4, broadcast signature".to_string()),
             Received::Unsupported(kind) => self.unsupported(format!("MCB/1 kind {kind}, unknown to this version")),
             Received::Malformed(e) => self.malformed(format!("malformed MCB/1 beacon: {e}")),
             Received::Foreign => {

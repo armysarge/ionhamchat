@@ -70,6 +70,8 @@ pub enum Received {
     Extended(ExtendedBeacon),
     /// Kind 3 (M3c B5).
     Qsy(QsySuggestion),
+    /// Kind 4: the signature of the sender's broadcast just before it.
+    Signature(BroadcastSignature),
     /// MCB1 magic and version 1, with a kind this version does not know:
     /// counted as unsupported, never shown as malformed (M3c B7).
     Unsupported(u8),
@@ -89,6 +91,7 @@ pub fn classify(payload: &[u8]) -> Received {
         KIND_BEACON => Beacon::decode(payload).map(Received::Beacon),
         KIND_EXTENDED => ExtendedBeacon::decode(payload).map(Received::Extended),
         KIND_QSY => QsySuggestion::decode(payload).map(Received::Qsy),
+        KIND_SIGNATURE => BroadcastSignature::decode(payload).map(Received::Signature),
         k => return Received::Unsupported(k),
     };
     got.unwrap_or_else(Received::Malformed)
@@ -223,6 +226,8 @@ impl Beacon {
 
 pub const KIND_EXTENDED: u8 = 2;
 pub const KIND_QSY: u8 = 3;
+/// Kind 4: a broadcast signature (signed messages, 12 Dec 2026).
+pub const KIND_SIGNATURE: u8 = 4;
 /// Kind 2: the kind 1 fixed bytes plus the TLV count.
 pub const EXTENDED_FIXED_LEN: usize = FIXED_LEN + 1;
 pub const MAX_TLVS: usize = 8;
@@ -477,6 +482,48 @@ impl QsySuggestion {
         let to = calls.pop().unwrap();
         let from = calls.pop().unwrap();
         Ok(QsySuggestion { seq, from, to, candidates })
+    }
+}
+
+/// MCB/1 kind 4: `MCB1`, version, kind, callsign length and bytes, then a
+/// 64-byte signature over [`crate::signed::broadcast_message`] of the
+/// sender's `CALL: message` sent just before it. 86 bytes at most.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BroadcastSignature {
+    pub callsign: String,
+    pub signature: [u8; 64],
+}
+
+impl BroadcastSignature {
+    /// The callsign is signed exactly as sent, so it is checked, not changed.
+    pub fn new(callsign: &str, signature: [u8; 64]) -> Result<Self, BeaconError> {
+        if !valid_call(callsign) {
+            return Err(BeaconError::Callsign);
+        }
+        Ok(BroadcastSignature { callsign: callsign.to_string(), signature })
+    }
+
+    pub fn encode(&self) -> Vec<u8> {
+        let mut v = Vec::with_capacity(7 + self.callsign.len() + 64);
+        v.extend_from_slice(&MAGIC);
+        v.push(VERSION);
+        v.push(KIND_SIGNATURE);
+        v.push(self.callsign.len() as u8);
+        v.extend_from_slice(self.callsign.as_bytes());
+        v.extend_from_slice(&self.signature);
+        v
+    }
+
+    pub fn decode(p: &[u8]) -> Result<Self, BeaconError> {
+        header(p, KIND_SIGNATURE)?;
+        let n = p[6] as usize;
+        let need = 7 + n + 64;
+        if p.len() != need {
+            return Err(BeaconError::Length { need, have: p.len() });
+        }
+        let call = std::str::from_utf8(&p[7..7 + n]).map_err(|_| BeaconError::Callsign)?;
+        let signature: [u8; 64] = p[7 + n..].try_into().map_err(|_| BeaconError::Length { need, have: p.len() })?;
+        BroadcastSignature::new(call, signature)
     }
 }
 
