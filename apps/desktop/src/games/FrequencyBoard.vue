@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, ref } from "vue";
+import { useBoardScene } from "./useBoardScene";
 import { t } from "../i18n";
 import type { Match } from "./rules";
 import { terrain, actions, coverage, conditions, coord, costs, round } from "./frequency";
@@ -40,27 +41,7 @@ function info(i: number) {
     .filter(Boolean)
     .join(" · ");
 }
-const canvas = ref<HTMLCanvasElement>();
-const flat = ref(true);
-const available = ref(false);
-let dispose: (() => void) | undefined;
-onUnmounted(() => dispose?.());
-onMounted(async () => {
-  try {
-    const { drawBoard } = await import("./scene");
-    if (!canvas.value) return;
-    const scene = drawBoard(canvas.value, 7);
-    const stop = watch(cells, (v) => scene.paint(v), { immediate: true });
-    dispose = () => {
-      stop();
-      scene.close();
-    };
-    flat.value = false;
-    available.value = true;
-  } catch {
-    flat.value = true;
-  }
-});
+const { canvas, flat, available } = useBoardScene(cells, 7);
 </script>
 <template>
   <div class="row">
@@ -123,7 +104,7 @@ onMounted(async () => {
   padding: 8px;
   border-radius: 6px;
   color: white;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .X {
   background: #815024;

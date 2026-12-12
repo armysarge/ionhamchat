@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed } from "vue";
+import { useBoardScene } from "./useBoardScene";
 import { t } from "../i18n";
 import { canBuild, reachable, type Match } from "./rules";
 const props = defineProps<{ game: Match; locked: boolean }>();
@@ -8,9 +9,6 @@ const island = computed(() => props.game.island);
 const player = computed(() => (props.game.host ? 0 : 1));
 const side = computed(() => (player.value === 0 ? "X" : "O"));
 const size = island.value ? 5 : 7;
-const canvas = ref<HTMLCanvasElement>();
-const flat = ref(true);
-const available = ref(false);
 const names = computed<Record<string, string>>(() => ({
   W: t("games.wood"),
   M: t("games.metal"),
@@ -19,7 +17,7 @@ const names = computed<Record<string, string>>(() => ({
   ".": t("games.land"),
   "~": t("games.water"),
 }));
-const glyphs: Record<string, string> = { W: "🌲", M: "🪨", F: "🍎", C: "⛺", "~": "≈", ".": "" };
+const glyphs: Record<string, string> = { W: "🌲", M: "◆", F: "🍎", C: "⛺", "~": "≈", ".": "" };
 const cells = computed(() => {
   const s = island.value;
   if (!s) return ["", "", "", "", "", "", "", ...props.game.marks].map((mark) => ({ mark, light: false }));
@@ -29,24 +27,7 @@ const cells = computed(() => {
   }));
 });
 const coord = (i: number) => String.fromCharCode(65 + (i % 5)) + (1 + Math.floor(i / 5));
-let dispose: (() => void) | undefined;
-onMounted(async () => {
-  try {
-    const { drawBoard } = await import("./scene");
-    if (!canvas.value) return;
-    const scene = drawBoard(canvas.value, size);
-    const stop = watch(cells, (v) => scene.paint(v), { immediate: true });
-    dispose = () => {
-      stop();
-      scene.close();
-    };
-    available.value = true;
-    flat.value = false;
-  } catch {
-    flat.value = true;
-  }
-});
-onUnmounted(() => dispose?.());
+const { canvas, flat, available } = useBoardScene(cells, size);
 </script>
 <template>
   <div class="bar">
@@ -128,7 +109,7 @@ canvas {
   inset: 12.5% 4%;
   display: grid;
   grid-template-columns: repeat(var(--n), 1fr);
-  grid-auto-rows: 1fr;
+  grid-auto-rows: minmax(0, 1fr);
 }
 .grid button {
   position: relative;
@@ -150,7 +131,10 @@ canvas {
 }
 .column {
   display: grid;
-  grid-template-rows: repeat(7, 1fr);
+  grid-template-columns: 100%;
+  align-items: stretch;
+  gap: 0;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
 }
 .column span {
   display: grid;

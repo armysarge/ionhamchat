@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { t } from "../i18n";
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
+import { useBoardScene } from "./useBoardScene";
 import type { Square } from "chess.js";
 import type { Match } from "./rules";
 import { square } from "./rules";
@@ -10,9 +11,6 @@ const emit = defineEmits<{ play: [action: string] }>();
 const markSide = computed(() => (props.game.host ? "X" : "O"));
 const from = ref<Square>();
 const promotion = ref("q");
-const flat = ref(false);
-const unavailable = ref(false);
-const canvas = ref<HTMLCanvasElement>();
 const symbols: Record<string, string> = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
 const hits = computed(() => [...props.game.shots[1].values()].filter((v) => v === "H").length);
 const size = computed(() => ({ T: 3, C: 8, B: 10, F: 7, I: 5, W: 7 })[props.game.kind]);
@@ -63,23 +61,7 @@ function choose(cell: (typeof cells.value)[number]) {
   else from.value = cell.selected ? undefined : cell.coord;
 }
 
-let dispose: (() => void) | undefined;
-onUnmounted(() => dispose?.());
-onMounted(async () => {
-  try {
-    const { drawBoard } = await import("./scene");
-    if (!canvas.value) return;
-    const scene = drawBoard(canvas.value, size.value);
-    const stop = watch(cells, (v) => scene.paint(v), { immediate: true });
-    dispose = () => {
-      stop();
-      scene.close();
-    };
-  } catch {
-    unavailable.value = true;
-    flat.value = true;
-  }
-});
+const { canvas, flat, available } = useBoardScene(cells, size.value);
 </script>
 <template>
   <div class="tools">
@@ -98,7 +80,7 @@ onMounted(async () => {
         <option value="n">{{ t("games.knight") }}</option>
       </select>
     </label>
-    <button v-if="!unavailable" @click="flat = !flat">{{ flat ? "3D" : "2D" }}</button>
+    <button v-if="available" @click="flat = !flat">{{ flat ? "3D" : "2D" }}</button>
   </div>
   <div class="board" :class="{ flat }" :style="{ '--n': size }">
     <canvas v-show="!flat" ref="canvas" aria-hidden="true"></canvas>
@@ -194,6 +176,7 @@ canvas,
 }
 .flat .light {
   color: #fff6ce;
+  text-shadow: 0 1px 3px #102136;
 }
 .squares button:hover:enabled,
 .squares .selected,
@@ -219,6 +202,7 @@ small {
   width: min(100%, 220px);
   aspect-ratio: 1;
   gap: 2px;
+  color: white;
 }
 .fleet span {
   background: #244257;

@@ -8,6 +8,7 @@
     "closeToExit": "Cierra esta ventana para salir."
   },
   "games": {
+    "older": "Ver partidas anteriores",
     "W": "Frequency Wars",
     "relay": "Repetidor",
     "station": "Estación",

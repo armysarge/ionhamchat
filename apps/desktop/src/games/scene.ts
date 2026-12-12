@@ -1,6 +1,11 @@
 import * as THREE from "three";
 
-type Cell = { radio?: { owner: number; level: number; terrain: string }; piece?: string; mark: string; light: boolean };
+export type Cell = {
+  radio?: { owner: number; level: number; terrain: string };
+  piece?: string;
+  mark: string;
+  light: boolean;
+};
 
 // Orthographic projection keeps the HTML hit areas aligned on every screen.
 export function drawBoard(canvas: HTMLCanvasElement, n: number) {
@@ -14,7 +19,9 @@ export function drawBoard(canvas: HTMLCanvasElement, n: number) {
   camera.lookAt(0, 0, 0);
   const sun = new THREE.DirectionalLight(0xffefd4, 2.4);
   sun.position.set(-5, 9, 4);
-  scene.add(sun, new THREE.HemisphereLight(0xffffff, 0x577b90, 1.8));
+  const rim = new THREE.DirectionalLight(0xb6dfff, 1.7);
+  rim.position.set(4, 2, -5);
+  scene.add(rim, sun, new THREE.HemisphereLight(0xffffff, 0x577b90, 1.8));
   const pieces = new THREE.Group();
   scene.add(pieces);
   const materials = new Map<number, THREE.MeshStandardMaterial>();
@@ -95,7 +102,7 @@ export function drawBoard(canvas: HTMLCanvasElement, n: number) {
       const g = new THREE.Group();
       pieces.add(g);
       g.position.set((i % n) - (n - 1) / 2, 0, Math.floor(i / n) - (n - 1) / 2 + 0.12);
-      const color = n === 3 ? (light ? 0xffae51 : 0x55efeb) : light ? 0xffe9b5 : 0x142136;
+      const color = n === 3 ? (light ? 0xffae51 : 0x55efeb) : light ? 0xffe9b5 : 0x243452;
       if (n === 5 || n === 7) {
         g.position.z -= 0.12;
         if (mark === "X" || mark === "O") {
@@ -127,6 +134,7 @@ export function drawBoard(canvas: HTMLCanvasElement, n: number) {
         else mesh(g, new THREE.TorusGeometry(0.3, 0.075, 12, 42), color, 0, 0.09).rotation.x = Math.PI / 2;
         return;
       }
+      g.scale.y = 0.83;
       const disc = (top: number, bottom: number, height: number, y: number) =>
         mesh(g, new THREE.CylinderGeometry(top, bottom, height, 24), color, 0, y);
       const h = ({ p: 0.21, r: 0.32, n: 0.28, b: 0.39, q: 0.46, k: 0.5 } as Record<string, number>)[piece];
@@ -163,6 +171,7 @@ export function drawBoard(canvas: HTMLCanvasElement, n: number) {
       clear(scene);
       materials.forEach((m) => m.dispose());
       renderer.dispose();
+      if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
     },
   };
 }

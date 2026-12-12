@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test:games": "node --test scripts/games.test.mjs",
+    "test:games-ui": "node scripts/games-ui.test.mjs",
     "build": "vue-tsc --noEmit && vite build",
     "check:i18n": "node scripts/check-i18n.mjs",
     "preview": "vite preview"
@@ -22,6 +24,7 @@
     "@intlify/unplugin-vue-i18n": "11.2.8",
     "@types/three": "0.180.0",
     "@vitejs/plugin-vue": "6.0.11",
+    "playwright-core": "1.66.0",
     "typescript": "5.9.3",
     "vite": "8.3.8",
     "vue-tsc": "3.3.14"

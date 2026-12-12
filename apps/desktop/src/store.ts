@@ -207,6 +207,7 @@ export const mirror = new Mirror((v) => (app.view = v), {
   },
   event: (e) => eventListeners.forEach((fn) => fn(e)),
   resynced: () => {
+    gameRevision.value++;
     discovery.onAir = null;
     // A PTT OFF may have been among the missed events: unless the rig says
     // it is keyed, the window no longer counts as transmitting (audit L28).
@@ -447,6 +448,7 @@ function upsert(m: ChatMessage) {
 }
 
 /** A message changed or arrived. Never moves focus or switches conversations. */
+export const gameRevision = ref(0);
 export const gameMessages = new Set<(m: ChatMessage) => void>();
 function onMessage(m: ChatMessage) {
   if (m.body.startsWith("MCG1 ")) gameMessages.forEach(listener => listener(m));

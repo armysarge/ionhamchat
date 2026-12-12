@@ -1,0 +1,80 @@
+<div id="app"></div>
+<style>
+  :root {
+    --space: 10px;
+    --font-scale: 1;
+    --text: #fff;
+    --surface: #203040;
+    --raised: #354658;
+    --accent: #ffd064;
+    --border: #42546b;
+    --text-2: #cde;
+  }
+  body {
+    background: #131f26;
+    color: white;
+    font: 14px Arial;
+    margin: 0;
+  }
+  * {
+    box-sizing: border-box;
+  }
+</style>
+<script type="module">
+  import { createApp } from "vue";
+  import "/src/ui.css";
+  import Games from "/src/games/Games.vue";
+  import { app, gameMessages } from "/src/store.ts";
+  import { i18n } from "/src/i18n";
+  const station = { id: "1", callsign: "ZS1TEST" };
+  window.rows = JSON.parse(localStorage.rows || "[]");
+  function add(peer, body, direction) {
+    const r = {
+      type: "message",
+      peer,
+      body,
+      direction,
+      state: direction === "in" ? "received" : "queued",
+      seq: rows.length + 1,
+      id: String(rows.length + 1),
+    };
+    rows.push(r);
+    localStorage.rows = JSON.stringify(rows);
+    gameMessages.forEach((fn) => fn({ ...r }));
+    return r;
+  }
+  window.inbox = (body) => add("ZS2TEST", body, "in");
+  window.reply = (a) => {
+    const [, id, n] = rows.at(-1).body.split(" ");
+    add("ZS2TEST", "MCG1 " + id + " " + (+n + 1) + " " + a, "in");
+  };
+  window.accept = () => window.reply("A");
+  window.eventState = (state) => {
+    const m = rows.at(-1);
+    m.state = state;
+    gameMessages.forEach((fn) => fn({ ...m }));
+  };
+  window.__TAURI_INTERNALS__ = {
+    invoke: async (name, { cmd }) => {
+      if (cmd.type === "conversations")
+        return { type: "conversations", conversations: [{ peer: "ZS2TEST", messages: rows.length }] };
+      if (cmd.type === "history")
+        return {
+          type: "history",
+          messages: rows.filter((m) => !cmd.beforeSeq || m.seq < cmd.beforeSeq).slice(-cmd.limit),
+        };
+      if (cmd.type === "retryChat") {
+        window.eventState("delivered");
+        return rows.at(-1);
+      }
+      if (cmd.type === "sendChat") {
+        if (window.fail) throw Error("Queue full");
+        return add(cmd.peer, cmd.text, "out");
+      }
+      return {};
+    },
+  };
+  app.view = { snapshot: { profiles: [station], activeProfileId: "1", modem: { type: "ready" } } };
+  window.snap = app.view.snapshot;
+  createApp(Games, { station }).use(i18n).mount("#app");
+</script>

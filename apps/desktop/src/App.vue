@@ -9,7 +9,7 @@ import { info, measureIpc } from "./diag";
 import { onEvent as notifyOn, startNotifier, stopNotifier } from "./notifier";
 import { t } from "./i18n";
 import {
-  activeProfile, app, badges, canAbort, chat, detail, selectProfile, forgetStation, discovery, linkPeer, mirror, modemLabel, modemState, modeWord, offerFile, onAppEvent, openPeer, reloadChat, reloadDiscovery,
+  activeProfile, app, gameRevision, badges, canAbort, chat, detail, selectProfile, forgetStation, discovery, linkPeer, mirror, modemLabel, modemState, modeWord, offerFile, onAppEvent, openPeer, reloadChat, reloadDiscovery,
   reloadTransfers, session, snapshot, stopTimers, txWait, type ViewName,
 } from "./store";
 import Conversations from "./views/Conversations.vue";
@@ -576,7 +576,7 @@ onUnmounted(() => {
         <Welcome v-else-if="firstUse" />
         <Operate v-else-if="app.page === 'operate'" />
         <Conversations v-else-if="app.page === 'conversations'" />
-        <Games v-else-if="app.page === 'games' && activeProfile" :key="activeProfile.id" :station="activeProfile" />
+        <Games v-else-if="app.page === 'games' && activeProfile" :key="JSON.stringify([activeProfile.id,gameRevision])" :station="activeProfile" />
         <Files v-else-if="app.page === 'files'" />
         <Logbook v-else-if="app.page === 'logbook'" />
         <MapView v-else-if="app.page === 'map'" />

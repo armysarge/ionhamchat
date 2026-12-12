@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { randomFleet, replay, wire } from "../src/games/rules.ts";
+import { GameLog, validFleet, randomFleet, replay, wire } from "../src/games/rules.ts";
 
 const id = "1234567890abcdef";
 const fleet = Array.from({ length: 17 }, (_, i) => i);
@@ -192,4 +192,72 @@ test("Frequency Wars restores both perspectives, scores ten rounds and locks fin
   assert.equal(g.result, "won");
   assert.equal(game(reverse(rows)).result, "lost");
   assert.equal(game(series("IW", "A", ...Array(20).fill("P"))).result, "draw");
+});
+
+test("live receipts preserve chess position, other matches and move count", () => {
+  const log = new GameLog(load);
+  const rows = series("IC", "A", "e2e4");
+  log.apply(row(0, "IT", false, "ZS2BBB"));
+  rows.forEach((r) => log.apply(r));
+  const [match, other] = log.list();
+  assert.equal(log.apply({ ...rows[2], state: "delivered" }), true);
+  const [delivered, untouched] = log.list();
+  assert.equal(untouched, other);
+  assert.equal(delivered.chess, match.chess);
+  assert.equal(delivered.next, 3);
+  assert.equal(delivered.last.state, "delivered");
+  assert.equal(log.apply({ ...row(2, "e2e4"), seq: 12 }), false);
+  assert.equal(log.apply({ ...row(3, "e7e5"), seq: 13 }), true);
+  assert.deepEqual(log.list()[0].moves, ["e4", "e5"]);
+});
+test("unknown direction, invalid delivery state, unrelated text and invalid frames stay out of the index", () => {
+  const log = new GameLog(load);
+  const invite = row(0, "IC");
+  for (const r of [
+    { ...invite, direction: "unknown" },
+    { ...invite, state: "received" },
+    { ...invite, direction: "in" },
+    { ...invite, body: "hello" },
+    { ...invite, body: invite.body + " extra" },
+    { ...invite, body: invite.body.replace("MCG1", "MCG2") },
+  ])
+    assert.equal(log.apply(r), false);
+  assert.deepEqual(log.list(), []);
+  assert.ok(log.apply(invite));
+  assert.equal(log.list()[0].chess, undefined);
+});
+test("a new defender loads its own fleet on acceptance, never from the wire", () => {
+  let stored = [];
+  const log = new GameLog(() => stored);
+  const [invite, accept] = reverse(series("IB", "A"));
+  log.apply(invite);
+  stored = randomFleet();
+  log.apply(accept);
+  assert.deepEqual(log.list()[0].fleet, stored);
+  assert.equal(accept.body, wire(id, 1, "A"));
+  assert.ok(validFleet(stored));
+  assert.equal(validFleet([8, 9, 10, 11, 12, 20, 21, 22, 23, 30, 31, 32, 40, 41, 42, 50, 51]), false);
+  assert.equal(validFleet([...stored.slice(0, 16), stored[0]]), false);
+});
+test("missing private storage does not invalidate earlier hit reports on replay", () => {
+  const rows = reverse(series("IB", "A", "F00", "H"));
+  const g = replay(rows, () => [])[0];
+  assert.equal(g.next, 4);
+  assert.equal(g.shots[1].get(0), "H");
+  assert.equal(g.fleet.length, 0);
+});
+test("chess castling, en passant and threefold repetition survive restoration", () => {
+  const castle = game(series("IC", "A", "e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "f8c5", "e1g1"));
+  assert.equal(castle.moves.at(-1), "O-O");
+  assert.equal(castle.chess.get("f1").type, "r");
+  const ep = game(series("IC", "A", "e2e4", "a7a6", "e4e5", "d7d5", "e5d6"));
+  assert.equal(ep.chess.get("d5"), undefined);
+  assert.equal(ep.chess.get("d6").color, "w");
+  const cycle = ["g1f3", "g8f6", "f3g1", "f6g8"];
+  assert.equal(game(series("IC", "A", ...cycle, ...cycle)).result, "draw");
+});
+test("chess requires an explicit promotion choice and accepts underpromotion", () => {
+  const prior = series("IC", "A", "a2a4", "h7h5", "a4a5", "h5h4", "a5a6", "h4h3", "a6b7", "h3g2");
+  assert.equal(game([...prior, row(10, "b7a8")]).next, 10);
+  assert.equal(game([...prior, row(10, "b7a8n")]).chess.get("a8").type, "n");
 });

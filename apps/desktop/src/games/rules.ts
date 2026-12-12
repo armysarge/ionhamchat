@@ -32,9 +32,29 @@ export type Match = {
   pending: number | null;
 };
 
+const shipLengths = [5, 4, 3, 3, 2];
+// The original writer stores each straight ship consecutively from left or top.
+export function validFleet(f: unknown): f is number[] {
+  if (
+    !Array.isArray(f) ||
+    f.length !== 17 ||
+    new Set(f).size !== 17 ||
+    !f.every((i) => Number.isInteger(i) && i >= 0 && i < 100)
+  )
+    return false;
+  let start = 0;
+  for (const size of shipLengths) {
+    const step = f[start + 1] - f[start];
+    if ((step !== 1 && step !== 10) || (step === 1 && (f[start] % 10) + size > 10)) return false;
+    for (let j = 1; j < size; j++) if (f[start + j] !== f[start] + step * j) return false;
+    start += size;
+  }
+  return true;
+}
+
 export function randomFleet(): number[] {
   const cells = new Set<number>();
-  for (const size of [5, 4, 3, 3, 2]) {
+  for (const size of shipLengths) {
     for (;;) {
       const step = Math.random() < 0.5 ? 1 : 10;
       const start = Math.floor(Math.random() * 100);
@@ -130,7 +150,7 @@ function play(g: Match, a: string) {
     g.pending = cell;
     g.moves.push((g.mine ? "→ " : "← ") + square(cell));
   } else {
-    if ((a !== "H" && a !== "M") || (g.mine && a !== report(g))) return false;
+    if ((a !== "H" && a !== "M") || (g.mine && g.fleet.length === 17 && a !== report(g))) return false;
     const shots = g.shots[g.mine ? 1 : 0];
     shots.set(g.pending, a);
     g.moves[g.moves.length - 1] += a === "H" ? " ×" : " •";
@@ -141,19 +161,36 @@ function play(g: Match, a: string) {
   return true;
 }
 
-export function replay(rows: Row[], loadFleet: (peer: string, id: string) => number[]) {
-  const games = new Map<string, Match>();
-  for (const row of [...rows].sort((a, b) => a.seq - b.seq)) {
-    const m = /^MCG1 ([0-9a-f]{16}) (0|[1-9]\d{0,4}) ([a-zA-Z0-9]{1,5})$/.exec(row.body);
-    if (!m || (row.direction === "in" && row.state !== "received")) continue;
+const frame = /^MCG1 ([0-9a-f]{16}) (0|[1-9]\d{0,4}) ([a-zA-Z0-9]{1,5})$/;
+export function isGameRow(row: Row) {
+  return (
+    row.body.length <= 34 &&
+    frame.test(row.body) &&
+    ((row.direction === "in" && row.state === "received") ||
+      (row.direction === "out" &&
+        ["queued", "submitting", "awaiting_receipt", "delivered", "failed", "uncertain"].includes(row.state)))
+  );
+}
+
+// Apply each accepted turn once. Delivery receipts only replace the last row.
+// Invalid rows and duplicates never enter the live index.
+export class GameLog {
+  private matches = new Map<string, Match>();
+  private loadFleet: (peer: string, id: string) => number[];
+  constructor(loadFleet: (peer: string, id: string) => number[]) {
+    this.loadFleet = loadFleet;
+  }
+  apply(row: Row) {
+    if (!isGameRow(row)) return false;
+    const m = frame.exec(row.body)!;
     const [, id, n, action] = m;
     const key = row.peer + ":" + id;
     const local = row.direction === "out";
-    const g = games.get(key);
+    const g = this.matches.get(key);
     if (!g) {
-      if (n !== "0" || !/^I[TCBFIW]$/.test(action)) continue;
+      if (n !== "0" || !/^I[TCBFIW]$/.test(action)) return false;
       const kind = action[1] as Kind;
-      games.set(key, {
+      this.matches.set(key, {
         id,
         peer: row.peer,
         kind,
@@ -166,18 +203,37 @@ export function replay(rows: Row[], loadFleet: (peer: string, id: string) => num
         marks: Array(kind === "F" ? 42 : 9).fill(""),
         network: kind === "W" ? startNetwork() : undefined,
         island: kind === "I" ? newIsland() : undefined,
-        chess: kind === "C" ? new Chess() : undefined,
+
         pending: null,
-        fleet: kind === "B" ? loadFleet(row.peer, id) : [],
+        fleet: kind === "B" ? this.loadFleet(row.peer, id) : [],
         shots: [new Map(), new Map()],
       });
-    } else if (g.next === +n && local === g.mine && play(g, action)) {
-      g.mine = !g.mine;
-      g.next++;
-      g.last = row;
-    }
+    } else if (
+      g.last.seq === row.seq &&
+      g.last.id === row.id &&
+      g.last.direction === row.direction &&
+      g.last.body === row.body
+    ) {
+      if (g.last.state === row.state) return false;
+      this.matches.set(key, { ...g, last: row });
+    } else if (row.seq > g.last.seq && g.next === +n && local === g.mine && play(g, action)) {
+      if (g.kind === "C" && action === "A") g.chess = new Chess();
+      if (g.kind === "B" && action === "A" && local) g.fleet = this.loadFleet(row.peer, id);
+      // Vue computed board views compare nested state by identity.
+      if (g.network) g.network = { ...g.network };
+      if (g.island) g.island = { ...g.island };
+      this.matches.set(key, { ...g, mine: !g.mine, next: g.next + 1, last: row });
+    } else return false;
+    return true;
   }
-  return [...games.values()].sort((a, b) => b.last.seq - a.last.seq);
+  list() {
+    return [...this.matches.values()].sort((a, b) => b.last.seq - a.last.seq);
+  }
+}
+export function replay(rows: Row[], loadFleet: (peer: string, id: string) => number[]) {
+  const log = new GameLog(loadFleet);
+  for (const row of [...rows].sort((a, b) => a.seq - b.seq)) log.apply(row);
+  return log.list();
 }
 
 function newIsland() {

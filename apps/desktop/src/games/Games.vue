@@ -2,9 +2,21 @@
 import { t } from "../i18n";
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 import { call, describeError } from "../api";
-import { activeProfile, chat, discovery, gameMessages, PAGE, session } from "../store";
+import { activeProfile, chat, discovery, gameMessages, PAGE, session, snapshot } from "../store";
 import type { StationProfile } from "../bindings/StationProfile";
-import { randomFleet, replay, report, square, titles, wire, type Kind, type Match, type Row } from "./rules";
+import {
+  randomFleet,
+  validFleet,
+  GameLog,
+  isGameRow,
+  report,
+  square,
+  titles,
+  wire,
+  type Kind,
+  type Match,
+  type Row,
+} from "./rules";
 import FrequencyBoard from "./FrequencyBoard.vue";
 import ExpeditionBoard from "./ExpeditionBoard.vue";
 import Board from "./Board.vue";
@@ -22,8 +34,12 @@ const rows = new Map<number, Row>();
 const games = shallowRef<Match[]>([]);
 const key = (g: Match) => g.peer + ":" + g.id;
 const selection = ref("");
+const visibleCount = ref(40);
 const game = computed(() => games.value.find((g) => key(g) === selection.value) ?? games.value[0]);
-const locked = computed(() => sending.value || loading.value || props.station.receiveOnly);
+const receiveOnly = computed(
+  () => snapshot.value?.receiveOnlyPending || (snapshot.value?.receiveOnly ?? props.station.receiveOnly),
+);
+const locked = computed(() => sending.value || loading.value || receiveOnly.value);
 // A Battleships report and the following shot share one sender. Wait for
 // the receipt so a failed report cannot be overtaken by the next shot.
 const waitingReceipt = (g: Match) => g.mine && g.last.direction === "out" && g.last.state !== "delivered";
@@ -34,26 +50,21 @@ const fleetKey = (p: string, id: string) => JSON.stringify(["MCG1", stationId, p
 function fleet(p: string, id: string): number[] {
   try {
     const f = JSON.parse(localStorage.getItem(fleetKey(p, id)) || "[]");
-    if (
-      Array.isArray(f) &&
-      f.length === 17 &&
-      new Set(f).size === 17 &&
-      f.every((i) => Number.isInteger(i) && i >= 0 && i < 100)
-    )
-      return f;
+    if (validFleet(f)) return f;
   } catch {
     /* Never regenerate a lost fleet in an active game. */
   }
   return [];
 }
+let log = new GameLog(fleet);
 function update() {
-  games.value = replay([...rows.values()], fleet);
+  games.value = log.list();
   if (game.value) selection.value = key(game.value);
 }
 function receive(row: Row) {
-  if (!current()) return;
-  rows.set(row.seq, row);
-  if (!loading.value) update();
+  if (closed || !current() || !isGameRow(row)) return;
+  if (loading.value) rows.set(row.seq, row);
+  else if (log.apply(row)) update();
 }
 let closed = false;
 onUnmounted(() => {
@@ -61,6 +72,7 @@ onUnmounted(() => {
   gameMessages.delete(receive);
 });
 async function restore() {
+  rows.clear();
   loading.value = true;
   error.value = "";
   try {
@@ -71,12 +83,18 @@ async function restore() {
       while (!closed && current() && c.messages) {
         const page = await call({ type: "history", peer: c.peer, beforeSeq, limit: PAGE });
         if (page.type !== "history") throw Error("Cannot read game history");
-        for (const row of page.messages) if (row.body.startsWith("MCG1 ") && !rows.has(row.seq)) rows.set(row.seq, row);
+        for (const row of page.messages) if (isGameRow(row) && !rows.has(row.seq)) rows.set(row.seq, row);
         if (page.messages.length < PAGE) break;
+        if (beforeSeq !== null && page.messages[0].seq >= beforeSeq) throw Error("History cursor did not advance");
         beforeSeq = page.messages[0].seq;
       }
     }
-    if (!closed && current()) update();
+    if (closed || !current()) return;
+    log = new GameLog(fleet);
+    const ordered = [...rows.values()].sort((a, b) => a.seq - b.seq);
+    rows.clear();
+    for (const row of ordered) log.apply(row);
+    update();
     loading.value = false;
   } catch (e) {
     error.value = describeError(e);
@@ -94,9 +112,11 @@ function status(g: Match) {
   return g.mine ? t("games.mine") : t("games.theirs");
 }
 async function transmit(action: string, g?: Match) {
-  if (locked.value || !current() || (g && (!g.mine || g.result || waitingReceipt(g)))) return;
-  const to = g?.peer ?? peer.value.trim().toUpperCase();
-  if (!to || to === props.station.callsign.toUpperCase()) {
+  if (closed || locked.value || !current() || (g && (g !== game.value || !g.mine || g.result || waitingReceipt(g))))
+    return;
+  const raw = g?.peer ?? peer.value.trim();
+  const to = raw.toUpperCase();
+  if (!/^[A-Za-z0-9/-]{1,15}$/.test(raw) || !/[A-Z0-9]/.test(to) || to === props.station.callsign.toUpperCase()) {
     error.value = t("games.invalid");
     return;
   }
@@ -108,9 +128,9 @@ async function transmit(action: string, g?: Match) {
     if ((action === "IB" || (action === "A" && g?.kind === "B")) && !fleet(to, id).length)
       localStorage.setItem(fleetKey(to, id), JSON.stringify(randomFleet()));
     const reply = await call({ type: "sendChat", peer: to, text: wire(id, g?.next ?? 0, action) });
-    if (reply.type === "message" && current()) {
+    if (reply.type === "message" && !closed && current()) {
       selection.value = reply.peer + ":" + id;
-      receive(rows.get(reply.seq) ?? reply);
+      if (!games.value.some((m) => key(m) === selection.value && m.last.seq >= reply.seq)) receive(reply);
     }
   } catch (e) {
     error.value = describeError(e);
@@ -121,11 +141,12 @@ async function transmit(action: string, g?: Match) {
 const resign = ref(false);
 watch(game, () => (resign.value = false));
 async function retry(g: Match) {
-  if (!current() || locked.value) return;
+  if (closed || !current() || locked.value || g !== game.value) return;
   sending.value = true;
   error.value = "";
   try {
-    await call({ type: "retryChat", peer: g.peer, id: g.last.id });
+    const reply = await call({ type: "retryChat", peer: g.peer, id: g.last.id });
+    if (reply.type === "message" && game.value === g) receive(reply);
   } catch (e) {
     error.value = describeError(e);
   } finally {
@@ -144,18 +165,24 @@ async function retry(g: Match) {
       </select>
       <button :disabled="locked">{{ t("games.invite") }}</button>
     </form>
-    <p class="muted">{{ props.station.receiveOnly ? t("games.rx") : t("games.hint") }}</p>
+    <p class="muted">{{ receiveOnly ? t("games.rx") : t("games.hint") }}</p>
     <p v-if="error" role="alert">
       {{ error }} <button v-if="loading" @click="restore">{{ t("games.retry") }}</button>
     </p>
-    <p v-else-if="loading">{{ t("games.loading") }}</p>
-    <p v-else-if="!game">{{ t("games.empty") }}</p>
-    <div v-else class="layout">
+    <p v-if="loading && !error">{{ t("games.loading") }}</p>
+    <p v-else-if="!loading && !game">{{ t("games.empty") }}</p>
+    <div v-else-if="!loading && game" class="layout">
       <aside>
-        <button v-for="g in games" :key="key(g)" :aria-pressed="g === game" @click="selection = key(g)">
+        <button
+          v-for="g in games.slice(0, visibleCount)"
+          :key="key(g)"
+          :aria-pressed="g === game"
+          @click="selection = key(g)"
+        >
           <b>{{ g.peer }}</b> · {{ t(`games.${g.kind}`) }} <small>#{{ g.id.slice(-5) }}</small>
           <span>{{ status(g) }}</span>
         </button>
+        <button v-if="visibleCount < games.length" @click="visibleCount += 40">{{ t("games.older") }}</button>
       </aside>
       <article>
         <h3>{{ t(`games.${game.kind}`) }} · {{ game.peer }}</h3>
@@ -212,7 +239,7 @@ form {
   flex-wrap: wrap;
 }
 input {
-  max-width: 12em;
+  max-width: min(12em, 100%);
   text-transform: uppercase;
 }
 .layout {
@@ -228,6 +255,9 @@ aside {
   overflow: auto;
 }
 aside button {
+  flex: none;
+  display: block;
+  padding: 6px;
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -246,6 +276,18 @@ article {
   border-radius: 12px;
   padding: 12px;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+article > p,
+.games > p,
+form {
+  margin-block: 8px;
+}
+.games :deep(button),
+.games select {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 h3 {
   margin: 0 0 8px;
