@@ -33,7 +33,7 @@ import { applyLanguage, rememberLanguage, t } from "./i18n";
 export const MAX_BYTES = 4096; // CHT-01
 export const PAGE = 50; // messages per history page
 
-export type ViewName = "operate" | "conversations" | "files" | "logbook" | "map" | "broadcasts" | "settings" | "diagnostics";
+export type ViewName = "games" | "operate" | "conversations" | "files" | "logbook" | "map" | "broadcasts" | "settings" | "diagnostics";
 export type Drawer = "peers" | "session" | null;
 
 export const app = reactive({
@@ -447,7 +447,9 @@ function upsert(m: ChatMessage) {
 }
 
 /** A message changed or arrived. Never moves focus or switches conversations. */
+export const gameMessages = new Set<(m: ChatMessage) => void>();
 function onMessage(m: ChatMessage) {
+  if (m.body.startsWith("MCG1 ")) gameMessages.forEach(listener => listener(m));
   onAirLog.message(m, session.value?.bandwidth ?? null);
   if (m.direction === "in" && m.state === "received") {
     const onScreen = m.peer === chat.open && (app.page === "operate" || app.page === "conversations");

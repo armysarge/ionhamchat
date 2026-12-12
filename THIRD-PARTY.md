@@ -629,6 +629,7 @@ Settings → About → Licences shows the same list.
 | @vue/runtime-dom | 3.5.45 | MIT | https://www.npmjs.com/package/@vue/runtime-dom |
 | @vue/server-renderer | 3.5.45 | MIT | https://www.npmjs.com/package/@vue/server-renderer |
 | @vue/shared | 3.5.45 | MIT | https://www.npmjs.com/package/@vue/shared |
+| chess.js | 1.4.0 | BSD-2-Clause | https://www.npmjs.com/package/chess.js |
 | csstype | 3.2.3 | MIT | https://www.npmjs.com/package/csstype |
 | entities | 7.0.1 | BSD-2-Clause | https://www.npmjs.com/package/entities |
 | estree-walker | 2.0.2 | MIT | https://www.npmjs.com/package/estree-walker |
@@ -637,5 +638,6 @@ Settings → About → Licences shows the same list.
 | picocolors | 1.1.1 | ISC | https://www.npmjs.com/package/picocolors |
 | postcss | 8.5.33 | MIT | https://www.npmjs.com/package/postcss |
 | source-map-js | 1.2.2 | BSD-3-Clause | https://www.npmjs.com/package/source-map-js |
+| three | 0.180.0 | MIT | https://www.npmjs.com/package/three |
 | vue | 3.5.45 | MIT | https://www.npmjs.com/package/vue |
 | vue-i18n | 11.4.25 | MIT | https://www.npmjs.com/package/vue-i18n |
