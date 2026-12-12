@@ -14,6 +14,8 @@ fn row(n: u32, utc: &str) -> BroadcastRow {
         freq_hz: Some(7_105_000),
         freq_source: Some("telemetry".into()),
         freq_age_ms: Some(120),
+        signature: None,
+        signature_fp: None,
     }
 }
 

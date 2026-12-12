@@ -171,6 +171,10 @@ pub struct BroadcastRow {
     pub freq_hz: Option<i64>,
     pub freq_source: Option<String>,
     pub freq_age_ms: Option<i64>,
+    /// Signed messages: `verified`, `noKey` or `mismatch`; `None` unsigned.
+    pub signature: Option<String>,
+    /// The fingerprint a verified signature was checked against.
+    pub signature_fp: Option<String>,
 }
 
 /// One `qso_records` row. `state` is `draft` or `final`.

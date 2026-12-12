@@ -141,6 +141,12 @@ pub enum AppEvent {
     BroadcastHeard {
         broadcast: HeardBroadcast,
     },
+    /// A heard broadcast's signature arrived and was checked (signed messages).
+    BroadcastSigned {
+        #[ts(type = "number")]
+        id: i64,
+        signature: crate::crypto::sign::SignatureCheck,
+    },
     /// Heard observations or broadcasts from before `before_utc` were removed
     /// (the 30-day retention): the lists shown drop what is from before then.
     HeardPurged {

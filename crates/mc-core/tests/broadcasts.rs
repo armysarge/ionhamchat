@@ -284,3 +284,203 @@ async fn each_station_has_its_own_list() {
     select(&h, &mut rx, &first).await;
     assert_eq!(listed(&h).await.len(), 1);
 }
+
+// ---- signed broadcasts (signed messages, 12 Dec 2026)
+
+use mc_core::app::encryption;
+use mc_core::crypto::{keys, sign};
+use mch_protocol::beacon::{classify, BroadcastSignature, Received};
+use mch_protocol::signed::broadcast_message;
+
+fn trust(root: &Path, call: &str, public: &[u8; 32]) {
+    let stations = root.join("stations");
+    std::fs::create_dir_all(encryption::trusted_dir(&stations)).unwrap();
+    std::fs::write(encryption::trusted_file(&stations, call), public).unwrap();
+}
+
+fn kind4(private: &[u8; 32], call: &str, text: &str) -> Vec<u8> {
+    BroadcastSignature::new(call, sign::sign(private, &[&broadcast_message(call, text)])).unwrap().encode()
+}
+
+async fn signed_event(rx: &mut Receiver<EventEnvelope>, secs: u64) -> (i64, sign::SignatureCheck) {
+    wait_for(rx, secs, |e| match e {
+        AppEvent::BroadcastSigned { id, signature } => Some((*id, signature.clone())),
+        _ => None,
+    })
+    .await
+}
+
+#[tokio::test]
+async fn a_heard_signed_broadcast_is_verified() {
+    let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
+    let dir = tempfile::tempdir().unwrap();
+    let (private, public) = keys::generate();
+    trust(dir.path(), "ZS6PEER", &public);
+    let (h, mut rx, _) = ready(dir.path(), &net).await;
+    air(&net, b"ZS6PEER: net tonight 7.105");
+    let text = broadcast_event(&mut rx, 5).await;
+    assert_eq!(text.signature, None, "unsigned until its signature comes");
+    air(&net, &kind4(&private, "ZS6PEER", "net tonight 7.105"));
+    let want = sign::SignatureCheck::Verified { fingerprint: keys::fingerprint(&public) };
+    assert_eq!(signed_event(&mut rx, 10).await, (text.id, want.clone()));
+    let row = listed(&h).await.into_iter().find(|b| b.id == text.id).unwrap();
+    assert_eq!(row.signature, Some(want));
+}
+
+#[tokio::test]
+async fn no_key_and_mismatch() {
+    let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
+    let dir = tempfile::tempdir().unwrap();
+    let (private, _) = keys::generate();
+    let (h, mut rx, _) = ready(dir.path(), &net).await;
+    air(&net, b"ZS6PEER: one");
+    let one = broadcast_event(&mut rx, 5).await;
+    air(&net, &kind4(&private, "ZS6PEER", "one"));
+    assert_eq!(signed_event(&mut rx, 10).await, (one.id, sign::SignatureCheck::NoKey));
+    let (_, someone_else) = keys::generate();
+    trust(dir.path(), "ZS6PEER", &someone_else);
+    air(&net, b"ZS6PEER: two");
+    let two = loop {
+        let b = broadcast_event(&mut rx, 5).await;
+        if b.message == "two" {
+            break b;
+        }
+    };
+    air(&net, &kind4(&private, "ZS6PEER", "two"));
+    assert_eq!(signed_event(&mut rx, 10).await, (two.id, sign::SignatureCheck::Mismatch));
+    let rows = listed(&h).await;
+    assert_eq!(rows.iter().find(|b| b.id == one.id).unwrap().signature, Some(sign::SignatureCheck::NoKey));
+}
+
+#[tokio::test]
+async fn signed_broadcast_with_accents_and_padding_verifies() {
+    let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
+    let dir = tempfile::tempdir().unwrap();
+    let (private, public) = keys::generate();
+    trust(dir.path(), "ZS6PEER", &public);
+    let (_h, mut rx, _) = ready(dir.path(), &net).await;
+    air(&net, "ZS6PEER: 73 de José\r\n\0".as_bytes());
+    let text = broadcast_event(&mut rx, 5).await;
+    assert_eq!(text.message, "73 de José");
+    air(&net, &kind4(&private, "ZS6PEER", "73 de José"));
+    let want = sign::SignatureCheck::Verified { fingerprint: keys::fingerprint(&public) };
+    assert_eq!(signed_event(&mut rx, 10).await, (text.id, want));
+}
+
+/// The app's own station key, made in its data folder.
+fn own_key(root: &Path, id: &str) -> [u8; 32] {
+    let (private, public) = keys::generate();
+    encryption::write_private_key(&encryption::private_key_file(&root.join("stations"), id), &private).unwrap();
+    public
+}
+
+/// What station `from` put on the air, decoded: text broadcasts as text,
+/// MCB/1 kind 4 as a signature.
+fn sent(net: &FakeNet, from: usize) -> Vec<Result<String, BroadcastSignature>> {
+    net.broadcast_log()
+        .into_iter()
+        .filter(|(f, _)| *f == from)
+        .filter_map(|(_, p)| match classify(&p) {
+            Received::Signature(s) => Some(Err(s)),
+            Received::Foreign => String::from_utf8(p).ok().map(Ok),
+            _ => None,
+        })
+        .collect()
+}
+
+async fn message_transmitted(rx: &mut Receiver<EventEnvelope>) {
+    wait_for(rx, 20, |e| {
+        matches!(
+            e,
+            AppEvent::Broadcast {
+                kind: mc_core::app::BroadcastKind::Message,
+                outcome: mc_core::app::BroadcastOutcome::Transmitted
+            }
+        )
+        .then_some(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn a_signed_broadcast_sends_text_then_signature() {
+    let net = FakeNet::start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let (h, mut rx, id) = ready(dir.path(), &net).await;
+    let public = own_key(dir.path(), &id);
+    h.call(AppCommand::SetSigningOn { on: true }).await.unwrap();
+    h.call(AppCommand::SendBroadcastMessage { text: "QRV 40m".into() }).await.unwrap();
+    message_transmitted(&mut rx).await;
+    wait_for(&mut rx, 20, |e| {
+        matches!(
+            e,
+            AppEvent::Broadcast {
+                kind: mc_core::app::BroadcastKind::Signature,
+                outcome: mc_core::app::BroadcastOutcome::Transmitted
+            }
+        )
+        .then_some(())
+    })
+    .await;
+    let got = sent(&net, 0);
+    assert_eq!(got.len(), 2, "{got:?}");
+    assert_eq!(got[0].as_ref().unwrap(), "ZS6ABC: QRV 40m");
+    let s = got[1].as_ref().unwrap_err();
+    assert_eq!(s.callsign, "ZS6ABC");
+    assert!(sign::verify(&public, &[&broadcast_message("ZS6ABC", "QRV 40m")], &s.signature));
+}
+
+#[tokio::test]
+async fn unsigned_when_the_switch_is_off() {
+    let net = FakeNet::start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let (h, mut rx, id) = ready(dir.path(), &net).await;
+    own_key(dir.path(), &id);
+    h.call(AppCommand::SendBroadcastMessage { text: "QRV 40m".into() }).await.unwrap();
+    message_transmitted(&mut rx).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(sent(&net, 0), vec![Ok("ZS6ABC: QRV 40m".to_string())]);
+}
+
+#[tokio::test]
+async fn signature_frame_waits_for_the_text_to_be_transmitted() {
+    let net = FakeNet::start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let (h, mut rx, id) = ready(dir.path(), &net).await;
+    own_key(dir.path(), &id);
+    h.call(AppCommand::SetSigningOn { on: true }).await.unwrap();
+    h.call(AppCommand::SendBroadcastMessage { text: "QRV".into() }).await.unwrap();
+    // Every broadcast event in order: the signature is submitted only after
+    // the text's Transmitted.
+    let mut order = Vec::new();
+    while order.last() != Some(&("signature", "transmitted")) {
+        let e = wait_for(&mut rx, 20, |e| match e {
+            AppEvent::Broadcast { kind, outcome } => Some((*kind, outcome.clone())),
+            _ => None,
+        })
+        .await;
+        let k = match e.0 {
+            mc_core::app::BroadcastKind::Message => "message",
+            mc_core::app::BroadcastKind::Signature => "signature",
+            _ => "other",
+        };
+        let o = match e.1 {
+            mc_core::app::BroadcastOutcome::Submitted => "submitted",
+            mc_core::app::BroadcastOutcome::Transmitted => "transmitted",
+            _ => "other",
+        };
+        order.push((k, o));
+    }
+    assert_eq!(
+        order,
+        [
+            ("message", "submitted"),
+            ("message", "transmitted"),
+            ("signature", "submitted"),
+            ("signature", "transmitted")
+        ]
+    );
+}

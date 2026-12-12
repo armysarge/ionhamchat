@@ -31,6 +31,7 @@ mod rig;
 mod rigconfig;
 pub mod schedule;
 mod service;
+pub(crate) mod signed_broadcasts;
 mod snr_match;
 pub mod station_id;
 mod telemetry;
