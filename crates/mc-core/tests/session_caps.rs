@@ -290,3 +290,230 @@ async fn ping_marker_from_the_answerer_is_an_error() {
     let end = tokio::time::timeout(Duration::from_secs(10), a.end).await.expect("A's session ended").unwrap();
     assert!(matches!(&end, SessionEnd::Protocol(m) if m.contains("ping")), "{end:?}");
 }
+
+// ---- signed links (sign/1, minor 4)
+
+use mc_core::app::encryption;
+use mc_core::crypto::{keys, sign};
+use mc_core::session::LinkSigning;
+use mc_core::signing::SigningSource;
+use std::sync::atomic::AtomicBool;
+
+/// A station profile's keys under `root`: its private key, and the trusted
+/// public keys of the others.
+fn keys_at(root: &Path, profile: &str, private: &[u8; 32], trusted: &[(&str, [u8; 32])]) -> SigningSource {
+    encryption::write_private_key(&encryption::private_key_file(root, profile), private).unwrap();
+    std::fs::create_dir_all(encryption::trusted_dir(root)).unwrap();
+    for (call, public) in trusted {
+        std::fs::write(encryption::trusted_file(root, call), public).unwrap();
+    }
+    SigningSource { stations: root.to_path_buf(), profile_id: profile.into(), on: Arc::new(AtomicBool::new(false)) }
+}
+
+fn on(s: &SigningSource) -> SigningSource {
+    s.on.store(true, std::sync::atomic::Ordering::SeqCst);
+    s.clone()
+}
+
+/// A (signing source `sa`) calls B (`sb`, speaking `b_minor` with `b_caps`).
+async fn signed_pair(
+    dir: &Path,
+    sa: Option<SigningSource>,
+    sb: Option<SigningSource>,
+    b_minor: u8,
+    b_caps: &[&str],
+) -> (Arc<FakeNet>, Side, Side) {
+    let net = FakeNet::start().await;
+    let defaults = default_capabilities();
+    let a_caps: Vec<&str> = defaults.iter().map(String::as_str).collect();
+    let mut cfg_a =
+        StationConfig::defaults(Callsign::parse(A).unwrap(), Endpoint::base("127.0.0.1", net.a_base), &dir.join("a"));
+    cfg_a.capabilities = a_caps.iter().map(|c| c.to_string()).collect();
+    cfg_a.signing = sa;
+    let mut cfg_b =
+        StationConfig::defaults(Callsign::parse(B).unwrap(), Endpoint::base("127.0.0.1", net.b_base), &dir.join("b"));
+    cfg_b.proto_minor = b_minor;
+    cfg_b.capabilities = b_caps.iter().map(|c| c.to_string()).collect();
+    cfg_b.signing = sb;
+    let (mut a, mut b) = (Station::open(cfg_a).unwrap(), Station::open(cfg_b).unwrap());
+    a.attach().await.unwrap();
+    b.attach().await.unwrap();
+    b.set_listen(true).await.unwrap();
+    let callee = Callsign::parse(B).unwrap();
+    let (ia, ib) = tokio::join!(a.call(&callee, Duration::from_secs(10)), b.wait_incoming(Duration::from_secs(10)));
+    (net, run(a, ia.unwrap()), run(b, ib.unwrap()))
+}
+
+struct Keys {
+    a_private: keys::PrivateKey,
+    a_public: [u8; 32],
+    b_private: keys::PrivateKey,
+    b_public: [u8; 32],
+}
+
+fn two_keys() -> Keys {
+    let (a_private, a_public) = keys::generate();
+    let (b_private, b_public) = keys::generate();
+    Keys { a_private, a_public, b_private, b_public }
+}
+
+fn all_caps() -> Vec<String> {
+    default_capabilities()
+}
+
+async fn signed(side: &mut Side) -> sign::SignatureCheck {
+    match side.next("LinkSigned", |e| matches!(e, SessionEvent::LinkSigned(_))).await {
+        SessionEvent::LinkSigned(c) => c,
+        _ => unreachable!(),
+    }
+}
+
+/// No LinkSigned arrives while a chat crosses, and the session stays up.
+async fn chat_crosses_unsigned(a: &Side, b: &mut Side) {
+    a.cmds.send(SessionCommand::SendChat { id: ObjectId([6; 16]), text: "73".into() }).await.unwrap();
+    let e = b
+        .next("the chat or a signature", |e| {
+            matches!(e, SessionEvent::ChatReceived { .. } | SessionEvent::LinkSigned(_))
+        })
+        .await;
+    assert!(matches!(e, SessionEvent::ChatReceived { .. }), "{e:?}");
+    assert!(!b.end.is_finished());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn verified_with_the_trusted_key() {
+    let dir = tempfile::tempdir().unwrap();
+    let k = two_keys();
+    let sa = keys_at(&dir.path().join("ra"), "pa", &k.a_private, &[(B, k.b_public)]);
+    let sb = keys_at(&dir.path().join("rb"), "pb", &k.b_private, &[(A, k.a_public)]);
+    let caps = all_caps();
+    let caps: Vec<&str> = caps.iter().map(String::as_str).collect();
+    let (_net, mut a, mut b) = signed_pair(dir.path(), Some(on(&sa)), Some(sb), mch_protocol::MINOR, &caps).await;
+    let (_, negotiated) = a.negotiated().await;
+    assert!(negotiated.iter().any(|c| c == mch_protocol::CAP_SIGN), "{negotiated:?}");
+    assert_eq!(signed(&mut b).await, sign::SignatureCheck::Verified { fingerprint: keys::fingerprint(&k.a_public) });
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn link_signature_sent_when_on_and_negotiated() {
+    // Both sign: each sees the other verified, once.
+    let dir = tempfile::tempdir().unwrap();
+    let k = two_keys();
+    let sa = keys_at(&dir.path().join("ra"), "pa", &k.a_private, &[(B, k.b_public)]);
+    let sb = keys_at(&dir.path().join("rb"), "pb", &k.b_private, &[(A, k.a_public)]);
+    let caps = all_caps();
+    let caps: Vec<&str> = caps.iter().map(String::as_str).collect();
+    let (_net, mut a, mut b) = signed_pair(dir.path(), Some(on(&sa)), Some(on(&sb)), mch_protocol::MINOR, &caps).await;
+    assert_eq!(signed(&mut a).await, sign::SignatureCheck::Verified { fingerprint: keys::fingerprint(&k.b_public) });
+    assert_eq!(signed(&mut b).await, sign::SignatureCheck::Verified { fingerprint: keys::fingerprint(&k.a_public) });
+    chat_crosses_unsigned(&a, &mut b).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_link_signature_without_a_key() {
+    // A's switch is off: nothing is signed, nothing is claimed.
+    let dir = tempfile::tempdir().unwrap();
+    let k = two_keys();
+    let sa = keys_at(&dir.path().join("ra"), "pa", &k.a_private, &[]);
+    let sb = keys_at(&dir.path().join("rb"), "pb", &k.b_private, &[(A, k.a_public)]);
+    let caps = all_caps();
+    let caps: Vec<&str> = caps.iter().map(String::as_str).collect();
+    let (_net, a, mut b) = signed_pair(dir.path(), Some(sa), Some(sb), mch_protocol::MINOR, &caps).await;
+    b.negotiated().await;
+    chat_crosses_unsigned(&a, &mut b).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_link_signature_to_a_minor3_peer() {
+    // A signature sent to a peer without sign/1 would end its session.
+    let dir = tempfile::tempdir().unwrap();
+    let k = two_keys();
+    let sa = keys_at(&dir.path().join("ra"), "pa", &k.a_private, &[]);
+    let (_net, a, mut b) =
+        signed_pair(dir.path(), Some(on(&sa)), None, 3, &["chat", "file/2", "qsy/1", "info/1", "extras/1"]).await;
+    let (_, caps) = b.negotiated().await;
+    assert!(!caps.iter().any(|c| c == mch_protocol::CAP_SIGN), "{caps:?}");
+    chat_crosses_unsigned(&a, &mut b).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_key_held() {
+    let dir = tempfile::tempdir().unwrap();
+    let k = two_keys();
+    let sa = keys_at(&dir.path().join("ra"), "pa", &k.a_private, &[]);
+    let sb = keys_at(&dir.path().join("rb"), "pb", &k.b_private, &[]);
+    let caps = all_caps();
+    let caps: Vec<&str> = caps.iter().map(String::as_str).collect();
+    let (_net, _a, mut b) = signed_pair(dir.path(), Some(on(&sa)), Some(sb), mch_protocol::MINOR, &caps).await;
+    assert_eq!(signed(&mut b).await, sign::SignatureCheck::NoKey);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn wrong_key_is_a_mismatch() {
+    let dir = tempfile::tempdir().unwrap();
+    let k = two_keys();
+    let (_, someone_else) = keys::generate();
+    let sa = keys_at(&dir.path().join("ra"), "pa", &k.a_private, &[]);
+    let sb = keys_at(&dir.path().join("rb"), "pb", &k.b_private, &[(A, someone_else)]);
+    let caps = all_caps();
+    let caps: Vec<&str> = caps.iter().map(String::as_str).collect();
+    let (_net, a, mut b) = signed_pair(dir.path(), Some(on(&sa)), Some(sb), mch_protocol::MINOR, &caps).await;
+    assert_eq!(signed(&mut b).await, sign::SignatureCheck::Mismatch);
+    // The link stays up: the operator decides.
+    a.cmds.send(SessionCommand::SendChat { id: ObjectId([7; 16]), text: "still here".into() }).await.unwrap();
+    b.next("the chat", |e| matches!(e, SessionEvent::ChatReceived { .. })).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn replayed_signature_from_another_link_is_a_mismatch() {
+    // A real signature by A's key, but over another link's nonces.
+    let dir = tempfile::tempdir().unwrap();
+    let k = two_keys();
+    let sb = keys_at(&dir.path().join("rb"), "pb", &k.b_private, &[(A, k.a_public)]);
+    let caps = all_caps();
+    let caps: Vec<&str> = caps.iter().map(String::as_str).collect();
+    let (net, _a, mut b) = signed_pair(dir.path(), None, Some(sb), mch_protocol::MINOR, &caps).await;
+    b.negotiated().await;
+    let old = mch_protocol::signed::link_message(&ObjectId::random(), &ObjectId::random(), A, B);
+    let sig = sign::sign(&k.a_private, &[&old]);
+    net.inject(0, encode(&link_signature_frame(&sig)).unwrap());
+    assert_eq!(signed(&mut b).await, sign::SignatureCheck::Mismatch);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn duplicate_link_signature_ends_the_session() {
+    let dir = tempfile::tempdir().unwrap();
+    let k = two_keys();
+    let sa = keys_at(&dir.path().join("ra"), "pa", &k.a_private, &[]);
+    let sb = keys_at(&dir.path().join("rb"), "pb", &k.b_private, &[(A, k.a_public)]);
+    let caps = all_caps();
+    let caps: Vec<&str> = caps.iter().map(String::as_str).collect();
+    let (net, _a, mut b) = signed_pair(dir.path(), Some(on(&sa)), Some(sb), mch_protocol::MINOR, &caps).await;
+    signed(&mut b).await;
+    net.inject(0, encode(&link_signature_frame(&[1; 64])).unwrap());
+    let end = tokio::time::timeout(Duration::from_secs(10), b.end).await.expect("B's session ended").unwrap();
+    assert!(matches!(&end, SessionEnd::Protocol(m) if m.contains("duplicate LINK_SIGNATURE")), "{end:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn wrong_size_link_signature_ends_the_session() {
+    let dir = tempfile::tempdir().unwrap();
+    let caps = all_caps();
+    let caps: Vec<&str> = caps.iter().map(String::as_str).collect();
+    let (net, _a, mut b) = signed_pair(dir.path(), None, None, mch_protocol::MINOR, &caps).await;
+    b.negotiated().await;
+    let short = mch_protocol::Frame::new(FrameType::LinkSignature, ObjectId::ZERO, vec![0; 63]);
+    net.inject(0, encode(&short).unwrap());
+    let end = tokio::time::timeout(Duration::from_secs(10), b.end).await.expect("B's session ended").unwrap();
+    assert!(matches!(end, SessionEnd::Protocol(_)), "{end:?}");
+}
+
+#[test]
+fn link_signing_debug_never_shows_the_key() {
+    let (private, public) = keys::generate();
+    let s = LinkSigning { key: Some(private.clone()), peer_key: Some(public) };
+    let shown = format!("{s:?}");
+    assert!(!shown.contains(&hex::encode(*private)), "{shown}");
+    assert!(!shown.contains(&format!("{:?}", *private)), "{shown}");
+    assert!(shown.contains(&keys::fingerprint(&public)), "{shown}");
+}
