@@ -11,7 +11,8 @@ to resume. Choose 2D for a flat board. WebGL is optional.
 
 ## Transport and recovery
 
-MCG1 uses visible ASCII text in peer chat. Moves queue locally and use
+MCG1 uses visible ASCII text in peer chat. Chat shows each move as a short
+"Game move" note (the raw frame is in its tooltip) and raises no desktop notification. Moves queue locally and use
 MercuryChat's normal connection and receipts. Connect to each opponent to
 deliver queued turns. Retry failed or uncertain sends in Games or Chats.
 Invitations and shots require explicit replies. No automatic dialling.
@@ -59,7 +60,8 @@ actions. This casual protocol adds no authentication or anti-cheat layer.
 
 Both stations need the updated Games build. In Four in a Row, select a column
 to drop a counter into the lowest free space. Four matching counters in any
-straight line win. The inviter uses amber X and the guest uses cyan O.
+straight line win. The inviter plays X in the theme's first player colour and the guest plays O
+in the second player colour.
 
 Island Survival is cooperative. Start with 10 shared food and 20 actions.
 Move horizontally or vertically into an adjacent free land tile. Gather
@@ -98,5 +100,7 @@ From apps/desktop, run npm ci, node --test scripts/games.test.mjs,
 npm run check:i18n and npm run build. Add invitation codes and deterministic
 action handlers in rules.ts. Games.vue handles chat and profile state,
 Board.vue maps legal moves to controls and scene.ts renders Three.js.
+Every board colour is a theme token (`--game-*` and the status colours); scene.ts reads them
+through palette.ts and repaints when the theme changes.
 Test both perspectives and interrupted matches. Use a new version prefix
 for incompatible rule changes.

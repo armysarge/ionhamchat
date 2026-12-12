@@ -1,5 +1,11 @@
 # Planning changes
 
+## Unreleased: games
+
+- **Play turn-based games with another station.** Chess, tic-tac-toe, Battleships, Four in a Row, Island Survival (played together) and Frequency Wars (a contest for signal coverage). Choose Games on the left, or Start game in a chat. Moves go as ordinary chat lines over the link and wait in the outbox until it is up; both stations need this version. Several matches can run at once, with any station, and each picks up where it left off.
+- **3D boards, or flat ones**, in your theme's colours: every theme, Night Red and High Contrast included, has its own board colours, and they can be changed in your own theme.
+- **A move shows in chat as "Game move"**, not as its code, and raises no desktop notification. A station without games sees the code as a chat line.
+
 ## Unreleased: setup guide
 
 - **The setup guide has a "This computer" step**, after "How you operate": start MercuryChat when you sign in, start in the background, what closing the window does, the daily check for updates, and app sounds with the speaker and volume. It comes after the sound card step, so the radio's own devices are left out of the speaker list. Like the other steps it can be skipped, and Settings lists it with the skipped steps.
