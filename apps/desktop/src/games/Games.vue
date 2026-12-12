@@ -5,6 +5,7 @@ import { call, describeError } from "../api";
 import { activeProfile, chat, discovery, gameMessages, PAGE, session } from "../store";
 import type { StationProfile } from "../bindings/StationProfile";
 import { randomFleet, replay, report, square, titles, wire, type Kind, type Match, type Row } from "./rules";
+import FrequencyBoard from "./FrequencyBoard.vue";
 import ExpeditionBoard from "./ExpeditionBoard.vue";
 import Board from "./Board.vue";
 
@@ -178,7 +179,7 @@ async function retry(g: Match) {
               </button>
             </p>
             <component
-              :is="game.kind === 'F' || game.island ? ExpeditionBoard : Board"
+              :is="game.network ? FrequencyBoard : game.kind === 'F' || game.island ? ExpeditionBoard : Board"
               :key="key(game)"
               :game="game"
               :locked="locked || !game.mine || !!game.result || waitingReceipt(game)"

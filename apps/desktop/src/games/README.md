@@ -66,6 +66,29 @@ Gather five wood and three metal, then have either player stand at the
 central camp and spend an action to build the beacon. Both players win
 together, even if building uses the last food or the last action.
 
+## Frequency Wars
+
+Invite with IW. The inviter plays X from A4 and the guest plays O from G4.
+Each starts with a level 2 station and 4 power. Select a tile to inspect
+the signals. Outlined squares offer an affordable action. The game uses a
+fixed 7 by 7 terrain and a simplified propagation model.
+
+| Action | Effect |
+| --- | --- |
+| L00 to L48 | Build a level 1 repeater for 2 power |
+| S00 to S48 | Build a level 2 station for 4 power |
+| U00 to U48 | Upgrade one friendly antenna by one level for 3 power, maximum level 3 |
+| P | Recharge 2 power instead of building |
+
+Number squares in row order from A1 to G7. Build on empty squares receiving
+your signal, even if the opponent is stronger there. Each site emits its level
+plus one, plus the round modifier, plus one on hills. Signal drops by one
+per orthogonal step, or two when entering forest. Only the strongest path
+per player counts. After both players act, each square awards one point to
+the stronger signal. Equal strengths score zero. Both players regain two
+power before the next round. Highest cumulative score after ten rounds wins.
+The terrain and modifiers live in frequency.ts. Moves require no live data.
+
 ## Development
 
 From apps/desktop, run npm ci, node --test scripts/games.test.mjs,

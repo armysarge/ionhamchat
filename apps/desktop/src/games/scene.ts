@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-type Cell = { piece?: string; mark: string; light: boolean };
+type Cell = { radio?: { owner: number; level: number; terrain: string }; piece?: string; mark: string; light: boolean };
 
 // Orthographic projection keeps the HTML hit areas aligned on every screen.
 export function drawBoard(canvas: HTMLCanvasElement, n: number) {
@@ -59,7 +59,29 @@ export function drawBoard(canvas: HTMLCanvasElement, n: number) {
   }
   function paint(cells: Cell[]) {
     clear(pieces);
-    cells.forEach(({ piece, mark, light }, i) => {
+    cells.forEach(({ piece, mark, light, radio }, i) => {
+      if (radio) {
+        const g = new THREE.Group();
+        pieces.add(g);
+        g.position.set((i % 7) - 3, 0, Math.floor(i / 7) - 3);
+        const hill = radio.terrain === "H";
+        const height = hill ? 0.16 : 0.04;
+        const tint = radio.owner === 0 ? 0x97652e : radio.owner === 1 ? 0x137586 : 0x405361;
+        mesh(g, box(0.96, height, 0.96), tint, 0, height / 2);
+        const mast = light ? 0xffb341 : 0x48f2ff;
+        if (radio.level) {
+          const h = 0.32 + radio.level * 0.14;
+          mesh(g, new THREE.CylinderGeometry(0.04, 0.15, h, 6), 0xe3e7df, 0, height + h / 2);
+          for (let k = 0; k < radio.level; k++)
+            mesh(g, box(0.5 - k * 0.1, 0.055, 0.075), mast, 0, height + h - 0.12 * k);
+          mesh(g, new THREE.SphereGeometry(0.065, 8, 6), mast, 0, height + h + 0.08);
+        } else if (hill) {
+          mesh(g, new THREE.ConeGeometry(0.37, 0.45, 5), 0xb2bbc5, 0, height + 0.22);
+        } else if (radio.terrain === "F") {
+          for (const x of [-0.19, 0.15]) mesh(g, new THREE.ConeGeometry(0.2, 0.47, 6), 0x61b080, x, 0.26, x);
+        }
+        return;
+      }
       if (n === 7 && i >= 7)
         mesh(
           pieces,

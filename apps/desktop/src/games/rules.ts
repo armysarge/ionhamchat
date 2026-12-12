@@ -1,7 +1,15 @@
+import { startNetwork, radioTurn, conditions, coord, type Network } from "./frequency.ts";
 import { Chess } from "chess.js";
 import type { ChatMessage } from "../bindings/ChatMessage";
 
-export const titles = { T: "Tic-tac-toe", C: "Chess", B: "Battleships", F: "Four in a Row", I: "Island Survival" };
+export const titles = {
+  T: "Tic-tac-toe",
+  C: "Chess",
+  B: "Battleships",
+  F: "Four in a Row",
+  I: "Island Survival",
+  W: "Frequency Wars",
+};
 export type Kind = keyof typeof titles;
 export type Row = Pick<ChatMessage, "body" | "peer" | "direction" | "seq" | "state" | "id">;
 export type Match = {
@@ -17,6 +25,7 @@ export type Match = {
   marks: string[];
   winning?: number[];
   island?: Island;
+  network?: Network;
   chess?: Chess;
   fleet: number[];
   shots: [Map<number, string>, Map<number, string>];
@@ -54,6 +63,16 @@ function play(g: Match, a: string) {
   }
   if (a === "R") {
     g.result = g.mine ? "resigned" : "forfeit";
+    return true;
+  }
+  if (g.network) {
+    const s = g.network;
+    if (!radioTurn(s, a)) return false;
+    g.moves.push((g.mine === g.host ? "X" : "O") + " " + (a === "P" ? "+2" : a[0] + coord(Number(a.slice(1)))));
+    if (s.turn === conditions.length * 2) {
+      const lead = s.points[0] - s.points[1];
+      g.result = lead === 0 ? "draw" : lead > 0 === g.host ? "won" : "lost";
+    }
     return true;
   }
   if (g.island) return explore(g, g.island, a);
@@ -132,7 +151,7 @@ export function replay(rows: Row[], loadFleet: (peer: string, id: string) => num
     const local = row.direction === "out";
     const g = games.get(key);
     if (!g) {
-      if (n !== "0" || !/^I[TCBFI]$/.test(action)) continue;
+      if (n !== "0" || !/^I[TCBFIW]$/.test(action)) continue;
       const kind = action[1] as Kind;
       games.set(key, {
         id,
@@ -145,6 +164,7 @@ export function replay(rows: Row[], loadFleet: (peer: string, id: string) => num
         result: "",
         moves: [],
         marks: Array(kind === "F" ? 42 : 9).fill(""),
+        network: kind === "W" ? startNetwork() : undefined,
         island: kind === "I" ? newIsland() : undefined,
         chess: kind === "C" ? new Chess() : undefined,
         pending: null,

@@ -146,3 +146,50 @@ test("food is picked only once, starvation and storm end the match", () => {
   const path = [6, 8, 7, 9, 6, 14, 5, 9, ...Array(3).fill([6, 14, 11, 9]).flat()];
   assert.equal(game(hike(...path)).result, "storm");
 });
+
+import { actions, coverage, startNetwork, radioTurn } from "../src/games/frequency.ts";
+test("Frequency Wars rejects illegal sites, overdraws and upgrades beyond level three", () => {
+  const s = startNetwork();
+  const snapshot = structuredClone(s);
+  for (const action of ["S27", "U27", "L21", "L48", "S99", "S1", "S22x", "U22", "R"])
+    assert.equal(radioTurn(s, action), false);
+  assert.deepEqual(s, snapshot);
+  assert.deepEqual(actions(s, 22), ["L", "S"]);
+  assert.ok(radioTurn(s, "S22"));
+  assert.equal(s.power[0], 0);
+  assert.deepEqual(s.points, [0, 0]);
+  assert.ok(radioTurn(s, "P"));
+  assert.deepEqual(s.power, [2, 8]);
+  assert.equal(radioTurn(s, "U22"), false);
+  assert.ok(radioTurn(s, "P") && radioTurn(s, "P") && radioTurn(s, "U22") && radioTurn(s, "P"));
+  assert.equal(s.sites[22].level, 3);
+  assert.equal(radioTurn(s, "U22"), false);
+});
+test("Frequency Wars terrain, changing propagation and neutral ties", () => {
+  const s = startNetwork();
+  const first = coverage(s);
+  assert.equal(first.totals[0], first.totals[1]);
+  assert.equal(first.signals[0][22], 1);
+  assert.equal(first.signals[0][14], 2);
+  s.sites[24] = { owner: 0, level: 2 };
+  assert.equal(coverage(s).signals[0][24], 4);
+  s.sites[24] = null;
+  radioTurn(s, "P");
+  radioTurn(s, "P");
+  assert.equal(coverage(s).signals[0][21], 4);
+  s.sites[23] = { owner: 0, level: 2 };
+  s.sites[25] = { owner: 1, level: 2 };
+  assert.equal(coverage(s).owners[24], -1);
+});
+test("Frequency Wars restores both perspectives, scores ten rounds and locks finished games", () => {
+  const rows = series("IW", "A", "S14", ...Array(20).fill("P"));
+  for (let i = 2; i <= rows.length; i++) {
+    const h = rows.slice(0, i);
+    assert.deepEqual(game(h).network, game(reverse(h)).network);
+  }
+  const g = game(rows);
+  assert.equal(g.network.turn, 20);
+  assert.equal(g.result, "won");
+  assert.equal(game(reverse(rows)).result, "lost");
+  assert.equal(game(series("IW", "A", ...Array(20).fill("P"))).result, "draw");
+});
