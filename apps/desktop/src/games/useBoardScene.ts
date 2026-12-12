@@ -20,17 +20,21 @@ export function useBoardScene(cells: ComputedRef<Cell[]>, size: number) {
       const element = canvas.value;
       if (stopped || !element) return;
       const scene = drawBoard(element, size);
-      const stop = watch([cells, flat], ([next, hidden]) => {
-        if (!hidden) {
-          try {
-            scene.paint(next);
-          } catch {
-            fallback();
-          }
+      const draw = () => {
+        if (flat.value) return;
+        try {
+          scene.paint(cells.value);
+        } catch {
+          fallback();
         }
-      });
+      };
+      const stop = watch([cells, flat], draw);
+      // A theme change sets the root's colour tokens: repaint in the new colours.
+      const themed = new MutationObserver(draw);
+      themed.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
       close = () => {
         stop();
+        themed.disconnect();
         element.removeEventListener("webglcontextlost", fallback);
         scene.close();
       };

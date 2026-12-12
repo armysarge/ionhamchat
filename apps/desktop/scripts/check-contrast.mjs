@@ -36,6 +36,11 @@ const fixture = { aaa: false, tokens: { ...midnight.tokens, text: "#777777", "te
 const fixtureFails = checkTheme(fixture);
 if (fixtureFails.length < 5) bad(`the bad fixture theme must fail the check (it produced ${fixtureFails.length} failures)`);
 else console.log(`ok   bad fixture rejected (${fixtureFails.length} failures)`);
+// A game palette whose pieces vanish into the board must fail too.
+const faintGame = { aaa: false, tokens: { ...midnight.tokens, "game-p1": midnight.tokens["game-board"], "game-mark": midnight.tokens["game-square"] } };
+const gameFails = checkTheme(faintGame).filter((f) => f.fg.startsWith("game-"));
+if (gameFails.length < 3) bad(`a faint game palette must fail the check (it produced ${gameFails.length} game failures)`);
+else console.log(`ok   faint game palette rejected (${gameFails.length} failures)`);
 // A fixable one: the surfaces are fine, the foregrounds are not (what a user's custom accent can do).
 const fixable = { aaa: false, tokens: { ...midnight.tokens, text: "#777777", "text-2": "#5a5a5a", accent: "#1a4a55", "border-strong": "#292929", focus: "#151d29" } };
 if (checkTheme(fixable).length === 0) bad("the fixable fixture must fail before auto-fix");

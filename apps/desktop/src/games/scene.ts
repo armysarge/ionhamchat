@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mix, readPalette, type Palette } from "./palette";
 
 export type Cell = {
   radio?: { owner: number; level: number; terrain: string };
@@ -8,6 +9,7 @@ export type Cell = {
 };
 
 // Orthographic projection keeps the HTML hit areas aligned on every screen.
+// Every colour comes from the theme (readPalette), so Night Red stays red and High Contrast stays stark.
 export function drawBoard(canvas: HTMLCanvasElement, n: number) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
   renderer.setSize(1000, 1000, false);
@@ -17,13 +19,17 @@ export function drawBoard(canvas: HTMLCanvasElement, n: number) {
   const angle = Math.asin(0.75 / 0.92);
   camera.position.set(0, 20 * Math.sin(angle), 20 * Math.cos(angle));
   camera.lookAt(0, 0, 0);
-  const sun = new THREE.DirectionalLight(0xffefd4, 2.4);
+  // The lights take the theme's text colour, so no light the theme lacks (blue under Night Red) reaches the board.
+  const sun = new THREE.DirectionalLight(0, 2.4);
   sun.position.set(-5, 9, 4);
-  const rim = new THREE.DirectionalLight(0xb6dfff, 1.7);
+  const rim = new THREE.DirectionalLight(0, 1.7);
   rim.position.set(4, 2, -5);
-  scene.add(rim, sun, new THREE.HemisphereLight(0xffffff, 0x577b90, 1.8));
+  const sky = new THREE.HemisphereLight(0, 0, 1.8);
+  scene.add(rim, sun, sky);
+  const tiles = new THREE.Group();
   const pieces = new THREE.Group();
-  scene.add(pieces);
+  scene.add(tiles, pieces);
+  let shown = "";
   const materials = new Map<number, THREE.MeshStandardMaterial>();
   function mesh(group: THREE.Object3D, geo: THREE.BufferGeometry, color: number, x = 0, y = 0, z = 0) {
     if (!materials.has(color))
@@ -34,29 +40,43 @@ export function drawBoard(canvas: HTMLCanvasElement, n: number) {
     return obj;
   }
   const box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z);
-  mesh(scene, box(n + 0.12, 0.14, n + 0.12), 0x102438, 0, -0.13);
-  for (let i = 0; i < n * n; i++) {
-    const row = Math.floor(i / n);
-    mesh(
-      scene,
-      box(0.974, 0.08, 0.974),
-      n === 5
-        ? [0, 4, 20, 24].includes(i)
-          ? 0x16759a
-          : i === 12
-            ? 0xe1af61
-            : 0x79a56d
-        : n === 7
-          ? row === 0
-            ? 0x223844
-            : 0x344858
-          : (row + (i % n)) % 2
-            ? 0x395469
-            : 0x71939a,
-      (i % n) - (n - 1) / 2,
-      -0.04,
-      row - (n - 1) / 2,
-    );
+  /** The board itself, rebuilt only when the theme changes. */
+  function lay(c: Palette) {
+    const key = JSON.stringify(c);
+    if (key === shown) return;
+    shown = key;
+    clear(tiles);
+    materials.forEach((m) => m.dispose());
+    materials.clear();
+    sun.color.setHex(c.text);
+    rim.color.setHex(c.text);
+    sky.color.setHex(c.text);
+    sky.groundColor.setHex(c.board);
+    mesh(tiles, box(n + 0.12, 0.14, n + 0.12), mix(c.board, c.canvas, 0.5), 0, -0.13);
+    const land = mix(c.success, c.square, 0.6);
+    for (let i = 0; i < n * n; i++) {
+      const row = Math.floor(i / n);
+      mesh(
+        tiles,
+        box(0.974, 0.08, 0.974),
+        n === 5
+          ? [0, 4, 20, 24].includes(i)
+            ? c.board
+            : i === 12
+              ? mix(c.warning, c.square, 0.5)
+              : land
+          : n === 7
+            ? row === 0
+              ? c.board
+              : c.square
+            : (row + (i % n)) % 2
+              ? c.board
+              : c.square,
+        (i % n) - (n - 1) / 2,
+        -0.04,
+        row - (n - 1) / 2,
+      );
+    }
   }
   function clear(group: THREE.Object3D) {
     group.traverse((o) => {
@@ -64,7 +84,8 @@ export function drawBoard(canvas: HTMLCanvasElement, n: number) {
     });
     group.clear();
   }
-  function paint(cells: Cell[]) {
+  function paint(cells: Cell[], c: Palette = readPalette()) {
+    lay(c);
     clear(pieces);
     cells.forEach(({ piece, mark, light, radio }, i) => {
       if (radio) {
@@ -73,19 +94,19 @@ export function drawBoard(canvas: HTMLCanvasElement, n: number) {
         g.position.set((i % 7) - 3, 0, Math.floor(i / 7) - 3);
         const hill = radio.terrain === "H";
         const height = hill ? 0.16 : 0.04;
-        const tint = radio.owner === 0 ? 0x97652e : radio.owner === 1 ? 0x137586 : 0x405361;
+        const tint = radio.owner === 0 ? mix(c.p1, c.board, 0.5) : radio.owner === 1 ? mix(c.p2, c.board, 0.5) : c.square;
         mesh(g, box(0.96, height, 0.96), tint, 0, height / 2);
-        const mast = light ? 0xffb341 : 0x48f2ff;
+        const mast = light ? c.p1 : c.p2;
         if (radio.level) {
           const h = 0.32 + radio.level * 0.14;
-          mesh(g, new THREE.CylinderGeometry(0.04, 0.15, h, 6), 0xe3e7df, 0, height + h / 2);
+          mesh(g, new THREE.CylinderGeometry(0.04, 0.15, h, 6), c.mark, 0, height + h / 2);
           for (let k = 0; k < radio.level; k++)
             mesh(g, box(0.5 - k * 0.1, 0.055, 0.075), mast, 0, height + h - 0.12 * k);
           mesh(g, new THREE.SphereGeometry(0.065, 8, 6), mast, 0, height + h + 0.08);
         } else if (hill) {
-          mesh(g, new THREE.ConeGeometry(0.37, 0.45, 5), 0xb2bbc5, 0, height + 0.22);
+          mesh(g, new THREE.ConeGeometry(0.37, 0.45, 5), mix(c.mark, c.square, 0.5), 0, height + 0.22);
         } else if (radio.terrain === "F") {
-          for (const x of [-0.19, 0.15]) mesh(g, new THREE.ConeGeometry(0.2, 0.47, 6), 0x61b080, x, 0.26, x);
+          for (const x of [-0.19, 0.15]) mesh(g, new THREE.ConeGeometry(0.2, 0.47, 6), c.success, x, 0.26, x);
         }
         return;
       }
@@ -93,7 +114,7 @@ export function drawBoard(canvas: HTMLCanvasElement, n: number) {
         mesh(
           pieces,
           new THREE.CylinderGeometry(0.41, 0.41, 0.03, 36),
-          0x142534,
+          c.board,
           (i % 7) - 3,
           0.02,
           Math.floor(i / 7) - 3,
@@ -102,28 +123,28 @@ export function drawBoard(canvas: HTMLCanvasElement, n: number) {
       const g = new THREE.Group();
       pieces.add(g);
       g.position.set((i % n) - (n - 1) / 2, 0, Math.floor(i / n) - (n - 1) / 2 + 0.12);
-      const color = n === 3 ? (light ? 0xffae51 : 0x55efeb) : light ? 0xffe9b5 : 0x243452;
+      const color = light ? c.p1 : c.p2;
       if (n === 5 || n === 7) {
         g.position.z -= 0.12;
         if (mark === "X" || mark === "O") {
-          const tint = mark === "X" ? 0xffa334 : 0x25dce1;
+          const tint = mark === "X" ? c.p1 : c.p2;
           mesh(g, new THREE.CylinderGeometry(0.36, 0.38, 0.14, 36), tint, 0, 0.1);
           if (mark === "X") {
-            for (const a of [-1, 1]) mesh(g, box(0.43, 0.04, 0.08), 0x172536, 0, 0.18).rotation.y = (a * Math.PI) / 4;
-          } else mesh(g, new THREE.TorusGeometry(0.17, 0.04, 8, 32), 0x172536, 0, 0.18).rotation.x = Math.PI / 2;
+            for (const a of [-1, 1]) mesh(g, box(0.43, 0.04, 0.08), c.board, 0, 0.18).rotation.y = (a * Math.PI) / 4;
+          } else mesh(g, new THREE.TorusGeometry(0.17, 0.04, 8, 32), c.board, 0, 0.18).rotation.x = Math.PI / 2;
         } else if (mark === "W") {
-          mesh(g, box(0.12, 0.32, 0.12), 0x623625, 0, 0.16);
-          mesh(g, new THREE.ConeGeometry(0.33, 0.6, 7), 0x175f42, 0, 0.48);
-          mesh(g, new THREE.ConeGeometry(0.23, 0.38, 7), 0x23985a, 0, 0.68);
+          mesh(g, box(0.12, 0.32, 0.12), mix(c.warning, c.canvas, 0.6), 0, 0.16);
+          mesh(g, new THREE.ConeGeometry(0.33, 0.6, 7), mix(c.success, c.canvas, 0.35), 0, 0.48);
+          mesh(g, new THREE.ConeGeometry(0.23, 0.38, 7), c.success, 0, 0.68);
         } else if (mark === "M") {
-          mesh(g, new THREE.DodecahedronGeometry(0.3), 0x677384, 0, 0.19);
-          mesh(g, new THREE.DodecahedronGeometry(0.18), 0xadbdc4, 0.19, 0.11, 0.17);
+          mesh(g, new THREE.DodecahedronGeometry(0.3), mix(c.mark, c.board, 0.55), 0, 0.19);
+          mesh(g, new THREE.DodecahedronGeometry(0.18), mix(c.mark, c.board, 0.3), 0.19, 0.11, 0.17);
         } else if (mark === "F") {
-          for (const x of [-0.16, 0.16]) mesh(g, new THREE.SphereGeometry(0.18, 12, 10), 0xd44826, x, 0.17, 0.1);
-          mesh(g, new THREE.SphereGeometry(0.17, 12, 10), 0xf37030, 0, 0.23, -0.12);
+          for (const x of [-0.16, 0.16]) mesh(g, new THREE.SphereGeometry(0.18, 12, 10), c.danger, x, 0.17, 0.1);
+          mesh(g, new THREE.SphereGeometry(0.17, 12, 10), mix(c.danger, c.warning, 0.5), 0, 0.23, -0.12);
         } else if (mark === "C") {
-          mesh(g, new THREE.ConeGeometry(0.44, 0.55, 4), 0xf3ede1, 0, 0.28).rotation.y = Math.PI / 4;
-          mesh(g, box(0.16, 0.2, 0.18), 0x413428, 0, 0.1, 0.18);
+          mesh(g, new THREE.ConeGeometry(0.44, 0.55, 4), c.mark, 0, 0.28).rotation.y = Math.PI / 4;
+          mesh(g, box(0.16, 0.2, 0.18), c.board, 0, 0.1, 0.18);
         }
         return;
       }
@@ -168,7 +189,8 @@ export function drawBoard(canvas: HTMLCanvasElement, n: number) {
   return {
     paint,
     close() {
-      clear(scene);
+      clear(tiles);
+      clear(pieces);
       materials.forEach((m) => m.dispose());
       renderer.dispose();
       if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();

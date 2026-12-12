@@ -46,7 +46,7 @@ dialog {
   padding: 18px;
 }
 dialog::backdrop {
-  background: var(--scrim, #0009);
+  background: var(--scrim);
 }
 dialog > button {
   margin-top: 12px;

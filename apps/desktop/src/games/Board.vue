@@ -163,59 +163,61 @@ canvas,
   font:
     bold calc(66cqw / var(--n))/1 "Segoe UI Symbol",
     sans-serif;
-  color: #ff865c;
+  color: var(--game-mark);
   opacity: 1;
 }
 .flat button {
-  background: #648895;
-  color: #102136;
-  border: 1px solid #234050;
+  background: var(--game-square);
+  color: var(--game-p2);
+  border: 1px solid var(--game-board);
 }
 .flat .dark {
-  background: #426170;
+  background: var(--game-board);
+  border-color: var(--game-square);
 }
 .flat .light {
-  color: #fff6ce;
-  text-shadow: 0 1px 3px #102136;
+  color: var(--game-p1);
 }
 .squares button:hover:enabled,
 .squares .selected,
 .squares .target {
-  box-shadow: inset 0 0 0 3px #ffcb64;
-  background-color: #ffcb6433;
+  box-shadow: inset 0 0 0 3px var(--focus);
+  background-color: color-mix(in srgb, var(--focus) 20%, transparent);
 }
 .flat button:hover:enabled,
 .flat .selected,
 .flat .target {
-  background-color: #a48b55;
+  background-color: color-mix(in srgb, var(--focus) 30%, var(--game-square));
 }
 small {
   position: absolute;
   top: 1px;
   left: 1px;
   font: 9px sans-serif;
-  color: white;
-  text-shadow: 0 1px 2px black;
+  color: var(--game-mark);
+  text-shadow: 0 1px 2px var(--game-board);
 }
 .fleet {
   --n: 10;
   width: min(100%, 220px);
   aspect-ratio: 1;
   gap: 2px;
-  color: white;
+  color: var(--game-mark);
 }
 .fleet span {
-  background: #244257;
+  background: var(--game-board);
   text-align: center;
   line-height: 1;
 }
 .fleet .ship {
-  background: #8fbbc4;
+  background: var(--game-p2);
+  color: var(--game-board);
 }
 .fleet .hit {
-  background: #d95635;
+  background: var(--danger);
+  color: var(--game-board);
 }
 .fleet .incoming {
-  outline: 2px solid orange;
+  outline: 2px solid var(--focus);
 }
 </style>

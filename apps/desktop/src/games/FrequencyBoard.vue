@@ -103,14 +103,15 @@ const { canvas, flat, available } = useBoardScene(cells, 7);
   flex: 1;
   padding: 8px;
   border-radius: 6px;
-  color: white;
+  color: var(--text);
+  background: var(--raised);
   overflow-wrap: anywhere;
 }
-.X {
-  background: #815024;
+.scores > .X {
+  border-left: 6px solid var(--game-p1);
 }
-.O {
-  background: #146778;
+.scores > .O {
+  border-left: 6px solid var(--game-p2);
 }
 summary {
   cursor: pointer;
@@ -140,15 +141,15 @@ canvas {
   min-height: 0;
   border: 0;
   border-radius: 3px;
-  color: white;
+  color: var(--game-mark);
   background: transparent;
-  text-shadow: 0 1px 3px black;
+  text-shadow: 0 1px 3px var(--game-board);
 }
 .grid button.legal {
-  box-shadow: inset 0 0 0 1px #f4efc4;
+  box-shadow: inset 0 0 0 1px var(--game-mark);
 }
 .grid button:is(:hover, [aria-pressed="true"]) {
-  box-shadow: inset 0 0 0 3px #ffe084;
+  box-shadow: inset 0 0 0 3px var(--focus);
 }
 .grid small,
 .grid i,
@@ -169,20 +170,26 @@ canvas {
   bottom: 2px;
   left: 50%;
   transform: translateX(-50%);
-  background: #102439cc;
+  background: var(--game-board);
   padding: 1px 3px;
 }
 .flat .grid {
   inset: 4%;
 }
 .flat button {
-  background: #405361;
+  background: var(--game-square);
 }
 .flat button.X {
-  background: #815024;
+  border: 3px solid var(--game-p1);
 }
 .flat button.O {
-  background: #146778;
+  border: 3px solid var(--game-p2);
+}
+.grid button.X i {
+  color: var(--game-p1);
+}
+.grid button.O i {
+  color: var(--game-p2);
 }
 .flat .grid b {
   bottom: 30%;

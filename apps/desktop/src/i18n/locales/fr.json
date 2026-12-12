@@ -87,7 +87,9 @@
     "declined": "Refusée",
     "resigned": "Vous avez abandonné",
     "forfeit": "L’adversaire a abandonné",
-    "mate": "Échec et mat"
+    "mate": "Échec et mat",
+    "chatMove": "Coup d’une partie",
+    "chatOpen": "Ouvrir Jeux"
   },
   "nav": {
     "games": "Jeux",
@@ -516,7 +518,12 @@
       "badge-session": "Pastille session",
       "waterfall-low": "Cascade, discrète",
       "waterfall-high": "Cascade, forte",
-      "freq-display": "Afficheur de fréquence"
+      "freq-display": "Afficheur de fréquence",
+      "game-board": "Plateau de jeu",
+      "game-square": "Cases de jeu",
+      "game-mark": "Marques et coordonnées du jeu",
+      "game-p1": "Jeu : premier joueur",
+      "game-p2": "Jeu : second joueur"
     },
     "contrast": {
       "ok": "Respecte le contraste WCAG AA : le texte se lit facilement.",

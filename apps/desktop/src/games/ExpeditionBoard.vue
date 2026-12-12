@@ -119,7 +119,7 @@ canvas {
   border: none;
   opacity: 1;
   background: transparent;
-  color: white;
+  color: var(--game-mark);
   font: bold calc(49cqw / var(--n))/1 sans-serif;
 }
 .grid small {
@@ -127,7 +127,7 @@ canvas {
   top: 2px;
   left: 2px;
   font: 10px sans-serif;
-  text-shadow: 0 1px 2px black;
+  text-shadow: 0 1px 2px var(--game-board);
 }
 .column {
   display: grid;
@@ -139,42 +139,42 @@ canvas {
 .column span {
   display: grid;
   place-items: center;
-  color: white;
+  color: var(--game-mark);
 }
 .column span:first-child {
   font-size: 4cqw;
 }
 .flat .grid {
   inset: 4%;
-  background: #21374a;
+  background: var(--game-board);
   gap: 2px;
 }
 .flat .grid button:not(.column) {
-  background: #456c53;
+  background: var(--game-square);
 }
 .flat .grid button.camp {
-  background: #a57738;
+  background: color-mix(in srgb, var(--warning) 40%, var(--game-square));
 }
 .flat .column span:not(:first-child) {
   margin: 5%;
-  background: #122331;
+  background: var(--game-square);
   border-radius: 50%;
 }
 .bar .X,
 .flat .grid .X {
-  color: #ffb855;
+  color: var(--game-p1);
 }
 .bar .O,
 .flat .grid .O {
-  color: #44ebec;
+  color: var(--game-p2);
 }
 .grid button:not(.column):enabled,
 .grid .win {
-  box-shadow: inset 0 0 0 3px #ffe3a6;
+  box-shadow: inset 0 0 0 3px var(--focus);
 }
 .grid button:enabled:hover,
 .grid button:focus-visible {
-  background-color: #ffffff26;
-  outline: 2px solid #ffd67c;
+  background-color: color-mix(in srgb, var(--game-mark) 15%, transparent);
+  outline: 2px solid var(--focus);
 }
 </style>

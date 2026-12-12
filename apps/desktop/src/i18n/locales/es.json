@@ -87,7 +87,9 @@
     "declined": "Rechazada",
     "resigned": "Te rendiste",
     "forfeit": "El rival se rindió",
-    "mate": "Jaque mate"
+    "mate": "Jaque mate",
+    "chatMove": "Jugada de una partida",
+    "chatOpen": "Abrir Juegos"
   },
   "nav": {
     "games": "Juegos",
@@ -516,7 +518,12 @@
       "badge-session": "Insignia de sesión",
       "waterfall-low": "Cascada, suave",
       "waterfall-high": "Cascada, intensa",
-      "freq-display": "Indicador de frecuencia"
+      "freq-display": "Indicador de frecuencia",
+      "game-board": "Tablero de juego",
+      "game-square": "Casillas de juego",
+      "game-mark": "Marcas y coordenadas del juego",
+      "game-p1": "Juego: primer jugador",
+      "game-p2": "Juego: segundo jugador"
     },
     "contrast": {
       "ok": "Cumple el contraste WCAG AA: el texto se lee con facilidad.",

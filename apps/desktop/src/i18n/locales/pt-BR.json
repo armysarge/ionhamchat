@@ -87,7 +87,9 @@
     "declined": "Recusado",
     "resigned": "Você desistiu",
     "forfeit": "O oponente desistiu",
-    "mate": "Xeque-mate"
+    "mate": "Xeque-mate",
+    "chatMove": "Jogada de uma partida",
+    "chatOpen": "Abrir Jogos"
   },
   "nav": {
     "games": "Jogos",
@@ -516,7 +518,12 @@
       "badge-session": "Selo de sessão",
       "waterfall-low": "Cascata, suave",
       "waterfall-high": "Cascata, forte",
-      "freq-display": "Indicador de frequência"
+      "freq-display": "Indicador de frequência",
+      "game-board": "Tabuleiro do jogo",
+      "game-square": "Casas do jogo",
+      "game-mark": "Marcas e coordenadas do jogo",
+      "game-p1": "Jogo: primeiro jogador",
+      "game-p2": "Jogo: segundo jogador"
     },
     "contrast": {
       "ok": "Atende ao contraste WCAG AA: o texto é fácil de ler.",

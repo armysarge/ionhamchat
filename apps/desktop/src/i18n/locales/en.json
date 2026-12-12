@@ -86,7 +86,9 @@
     "declined": "Declined",
     "resigned": "You resigned",
     "forfeit": "Opponent resigned",
-    "mate": "Checkmate"
+    "mate": "Checkmate",
+    "chatMove": "Game move",
+    "chatOpen": "Open Games"
   },
   "nav": {
     "games": "Games",
@@ -515,7 +517,12 @@
       "badge-session": "Session badge",
       "waterfall-low": "Waterfall, quiet",
       "waterfall-high": "Waterfall, strong",
-      "freq-display": "Frequency read-out"
+      "freq-display": "Frequency read-out",
+      "game-board": "Game board",
+      "game-square": "Game squares",
+      "game-mark": "Game marks and coordinates",
+      "game-p1": "Game: first player",
+      "game-p2": "Game: second player"
     },
     "contrast": {
       "ok": "Passes WCAG AA contrast: text is easy to read.",
