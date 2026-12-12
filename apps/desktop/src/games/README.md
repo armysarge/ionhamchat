@@ -34,6 +34,10 @@ MCG1 80154b09b176adfe 2 e2e4
 | Action | Meaning |
 | --- | --- |
 | IT, IC, IB | Invite to tic-tac-toe, chess or Battleships |
+| IF, II | Invite to Four in a Row or Island Survival |
+| 1 through 7 | Drop a counter into a column from left to right in Four in a Row |
+| M00 through M24 | Move on the island in row order from A1 to E5 |
+| B | Build the island rescue beacon at C3 |
 | A, D | Accept or decline, invitee only |
 | R | Resign during your turn |
 | 0 through 8 | Tic-tac-toe cells in reading order |
@@ -47,6 +51,20 @@ must receive the report's chat receipt before sending the next shot.
 Random straight ships of lengths 5, 4, 3, 3 and 2 can touch but never overlap.
 17 hits win. Reports are trusted. Manually typed valid frames count as
 actions. This casual protocol adds no authentication or anti-cheat layer.
+
+## Four in a Row and Island Survival
+
+Both stations need the updated Games build. In Four in a Row, select a column
+to drop a counter into the lowest free space. Four matching counters in any
+straight line win. The inviter uses amber X and the guest uses cyan O.
+
+Island Survival is cooperative. Start with 10 shared food and 20 actions.
+Move horizontally or vertically into an adjacent free land tile. Gather
+resources once by stepping onto them. Trees yield one wood, rocks yield
+one metal and fruit gives four food. Each action consumes one food.
+Gather five wood and three metal, then have either player stand at the
+central camp and spend an action to build the beacon. Both players win
+together, even if building uses the last food or the last action.
 
 ## Development
 

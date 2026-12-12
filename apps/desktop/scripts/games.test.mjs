@@ -103,3 +103,46 @@ test("last hit ends both boards", () => {
   assert.equal(game(rows).result, "won");
   assert.equal(game(reverse(rows)).result, "lost");
 });
+
+const four = (digits) => game(series("IF", "A", ...digits));
+test("four in a row detects both diagonals, horizontal and vertical from either side", () => {
+  for (const digits of ["1212121", "1727364", "12234334544", "76654554344"]) {
+    const rows = series("IF", "A", ...digits);
+    assert.equal(game(rows).result, "won", digits);
+    assert.equal(game(reverse(rows)).result, "lost");
+    assert.equal(game(rows).winning.length, 4);
+    assert.deepEqual(game(rows).marks, game(reverse(rows)).marks);
+    assert.equal(four(digits + "2").moves.length, digits.length);
+  }
+});
+test("drops obey gravity, reject invalid or full columns and allow a draw", () => {
+  assert.equal(four("4").marks[38], "X");
+  assert.equal(four("1111111").moves.length, 6);
+  assert.equal(four("8").moves.length, 0);
+  assert.equal(four("211712743677312752132746643636564135525454").result, "draw");
+});
+const hike = (...trail) =>
+  series("II", "A", ...trail.map((n) => (typeof n === "number" ? "M" + String(n).padStart(2, "0") : n)));
+test("cooperative rescue and identical island state after resuming", () => {
+  const rows = hike(6, 8, 5, 9, 10, 14, 15, 19, 16, 18, 17, 13, 12, 8, "B");
+  for (let n = 2; n <= rows.length; n++) {
+    const history = rows.slice(0, n);
+    assert.deepEqual(game(history).island, game(reverse(history)).island);
+  }
+  assert.equal(game(rows).result, "rescued");
+  assert.equal(game(reverse(rows)).result, "rescued");
+  assert.equal(game(rows).island.wood, 5);
+  assert.equal(game(rows).island.metal, 3);
+});
+test("island rejects jumps, sea, occupied tiles and early building", () => {
+  for (const n of [0, 7, 11, 13, 25, "B"]) assert.equal(game(hike(n)).next, 2);
+  assert.equal(game(hike(6, 8, 5, 9, 0)).next, 6);
+  assert.equal(game(hike(12, 12)).next, 3);
+  assert.equal(game(hike(12, 8, "B")).next, 4);
+});
+test("food is picked only once, starvation and storm end the match", () => {
+  assert.equal(game(hike(6, 14, 11, 13, 6)).island.food, 9);
+  assert.equal(game(hike(10, 8, 11, 13, 10, 8, 11, 13, 10, 8)).result, "hungry");
+  const path = [6, 8, 7, 9, 6, 14, 5, 9, ...Array(3).fill([6, 14, 11, 9]).flat()];
+  assert.equal(game(hike(...path)).result, "storm");
+});

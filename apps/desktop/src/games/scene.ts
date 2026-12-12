@@ -33,7 +33,19 @@ export function drawBoard(canvas: HTMLCanvasElement, n: number) {
     mesh(
       scene,
       box(0.974, 0.08, 0.974),
-      (row + (i % n)) % 2 ? 0x395469 : 0x71939a,
+      n === 5
+        ? [0, 4, 20, 24].includes(i)
+          ? 0x16759a
+          : i === 12
+            ? 0xe1af61
+            : 0x79a56d
+        : n === 7
+          ? row === 0
+            ? 0x223844
+            : 0x344858
+          : (row + (i % n)) % 2
+            ? 0x395469
+            : 0x71939a,
       (i % n) - (n - 1) / 2,
       -0.04,
       row - (n - 1) / 2,
@@ -48,11 +60,44 @@ export function drawBoard(canvas: HTMLCanvasElement, n: number) {
   function paint(cells: Cell[]) {
     clear(pieces);
     cells.forEach(({ piece, mark, light }, i) => {
+      if (n === 7 && i >= 7)
+        mesh(
+          pieces,
+          new THREE.CylinderGeometry(0.41, 0.41, 0.03, 36),
+          0x142534,
+          (i % 7) - 3,
+          0.02,
+          Math.floor(i / 7) - 3,
+        );
       if (!mark || n === 10) return;
       const g = new THREE.Group();
       pieces.add(g);
       g.position.set((i % n) - (n - 1) / 2, 0, Math.floor(i / n) - (n - 1) / 2 + 0.12);
       const color = n === 3 ? (light ? 0xffae51 : 0x55efeb) : light ? 0xffe9b5 : 0x142136;
+      if (n === 5 || n === 7) {
+        g.position.z -= 0.12;
+        if (mark === "X" || mark === "O") {
+          const tint = mark === "X" ? 0xffa334 : 0x25dce1;
+          mesh(g, new THREE.CylinderGeometry(0.36, 0.38, 0.14, 36), tint, 0, 0.1);
+          if (mark === "X") {
+            for (const a of [-1, 1]) mesh(g, box(0.43, 0.04, 0.08), 0x172536, 0, 0.18).rotation.y = (a * Math.PI) / 4;
+          } else mesh(g, new THREE.TorusGeometry(0.17, 0.04, 8, 32), 0x172536, 0, 0.18).rotation.x = Math.PI / 2;
+        } else if (mark === "W") {
+          mesh(g, box(0.12, 0.32, 0.12), 0x623625, 0, 0.16);
+          mesh(g, new THREE.ConeGeometry(0.33, 0.6, 7), 0x175f42, 0, 0.48);
+          mesh(g, new THREE.ConeGeometry(0.23, 0.38, 7), 0x23985a, 0, 0.68);
+        } else if (mark === "M") {
+          mesh(g, new THREE.DodecahedronGeometry(0.3), 0x677384, 0, 0.19);
+          mesh(g, new THREE.DodecahedronGeometry(0.18), 0xadbdc4, 0.19, 0.11, 0.17);
+        } else if (mark === "F") {
+          for (const x of [-0.16, 0.16]) mesh(g, new THREE.SphereGeometry(0.18, 12, 10), 0xd44826, x, 0.17, 0.1);
+          mesh(g, new THREE.SphereGeometry(0.17, 12, 10), 0xf37030, 0, 0.23, -0.12);
+        } else if (mark === "C") {
+          mesh(g, new THREE.ConeGeometry(0.44, 0.55, 4), 0xf3ede1, 0, 0.28).rotation.y = Math.PI / 4;
+          mesh(g, box(0.16, 0.2, 0.18), 0x413428, 0, 0.1, 0.18);
+        }
+        return;
+      }
       if (!piece) {
         g.position.z -= 0.12;
         if (mark === "X")

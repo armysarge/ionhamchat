@@ -5,6 +5,7 @@ import { call, describeError } from "../api";
 import { activeProfile, chat, discovery, gameMessages, PAGE, session } from "../store";
 import type { StationProfile } from "../bindings/StationProfile";
 import { randomFleet, replay, report, square, titles, wire, type Kind, type Match, type Row } from "./rules";
+import ExpeditionBoard from "./ExpeditionBoard.vue";
 import Board from "./Board.vue";
 
 const hitCode = "H";
@@ -176,7 +177,8 @@ async function retry(g: Match) {
                 {{ report(game) === hitCode ? t("games.hit") : t("games.miss") }}
               </button>
             </p>
-            <Board
+            <component
+              :is="game.kind === 'F' || game.island ? ExpeditionBoard : Board"
               :key="key(game)"
               :game="game"
               :locked="locked || !game.mine || !!game.result || waitingReceipt(game)"

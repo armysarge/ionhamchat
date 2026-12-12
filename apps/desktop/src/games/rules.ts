@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
 import type { ChatMessage } from "../bindings/ChatMessage";
 
-export const titles = { T: "Tic-tac-toe", C: "Chess", B: "Battleships" };
+export const titles = { T: "Tic-tac-toe", C: "Chess", B: "Battleships", F: "Four in a Row", I: "Island Survival" };
 export type Kind = keyof typeof titles;
 export type Row = Pick<ChatMessage, "body" | "peer" | "direction" | "seq" | "state" | "id">;
 export type Match = {
@@ -15,6 +15,8 @@ export type Match = {
   result: string;
   moves: string[];
   marks: string[];
+  winning?: number[];
+  island?: Island;
   chess?: Chess;
   fleet: number[];
   shots: [Map<number, string>, Map<number, string>];
@@ -54,7 +56,40 @@ function play(g: Match, a: string) {
     g.result = g.mine ? "resigned" : "forfeit";
     return true;
   }
-  if (g.kind === "T") {
+  if (g.island) return explore(g, g.island, a);
+  if (g.kind === "F") {
+    if (!/^[1-7]$/.test(a)) return false;
+    const col = +a - 1;
+    if (g.marks[col]) return false;
+    let row = 5;
+    while (g.marks[row * 7 + col]) row--;
+    const mark = g.host === g.mine ? "X" : "O";
+    g.marks[row * 7 + col] = mark;
+    g.moves.push(mark + a);
+    for (const [dx, dy] of [
+      [1, 0],
+      [0, 1],
+      [1, 1],
+      [1, -1],
+    ]) {
+      const run = [row * 7 + col];
+      for (const sign of [-1, 1]) {
+        let x = col + sign * dx,
+          y = row + sign * dy;
+        while (x >= 0 && x < 7 && y >= 0 && y < 6 && g.marks[y * 7 + x] === mark) {
+          run.push(y * 7 + x);
+          x += sign * dx;
+          y += sign * dy;
+        }
+      }
+      if (run.length >= 4) {
+        g.winning = run;
+        g.result = won;
+        break;
+      }
+    }
+    if (!g.result && g.marks.every(Boolean)) g.result = "draw";
+  } else if (g.kind === "T") {
     if (!/^[0-8]$/.test(a) || g.marks[+a]) return false;
     const mark = g.host === g.mine ? "X" : "O";
     g.marks[+a] = mark;
@@ -97,7 +132,7 @@ export function replay(rows: Row[], loadFleet: (peer: string, id: string) => num
     const local = row.direction === "out";
     const g = games.get(key);
     if (!g) {
-      if (n !== "0" || !/^I[TCB]$/.test(action)) continue;
+      if (n !== "0" || !/^I[TCBFI]$/.test(action)) continue;
       const kind = action[1] as Kind;
       games.set(key, {
         id,
@@ -109,7 +144,8 @@ export function replay(rows: Row[], loadFleet: (peer: string, id: string) => num
         last: row,
         result: "",
         moves: [],
-        marks: Array(9).fill(""),
+        marks: Array(kind === "F" ? 42 : 9).fill(""),
+        island: kind === "I" ? newIsland() : undefined,
         chess: kind === "C" ? new Chess() : undefined,
         pending: null,
         fleet: kind === "B" ? loadFleet(row.peer, id) : [],
@@ -122,4 +158,52 @@ export function replay(rows: Row[], loadFleet: (peer: string, id: string) => num
     }
   }
   return [...games.values()].sort((a, b) => b.last.seq - a.last.seq);
+}
+
+function newIsland() {
+  return {
+    tiles: [...["~WMW~", "FWFWM", "M.C.F", "WMWFW", "~FWM~"].join("")],
+    positions: [11, 13],
+    wood: 0,
+    metal: 0,
+    food: 10,
+    remaining: 20,
+  };
+}
+export type Island = ReturnType<typeof newIsland>;
+export function reachable(s: Island, player: number, to: number) {
+  const from = s.positions[player];
+  return (
+    to >= 0 &&
+    to < 25 &&
+    s.tiles[to] !== "~" &&
+    !s.positions.includes(to) &&
+    Math.abs((to % 5) - (from % 5)) + Math.abs(Math.floor(to / 5) - Math.floor(from / 5)) === 1
+  );
+}
+export function canBuild(s: Island, player: number) {
+  return s.positions[player] === 12 && s.wood >= 5 && s.metal >= 3;
+}
+function explore(g: Match, s: Island, a: string) {
+  const player = g.mine === g.host ? 0 : 1;
+  if (a === "B" && canBuild(s, player)) {
+    g.result = "rescued";
+    g.moves.push("B");
+  } else {
+    if (!/^M[0-2][0-9]$/.test(a)) return false;
+    const to = Number(a.slice(1));
+    if (!reachable(s, player, to)) return false;
+    const tile = s.tiles[to];
+    s.positions[player] = to;
+    if (tile === "F") s.food += 4;
+    if (tile === "W") s.wood++;
+    if (tile === "M") s.metal++;
+    if (tile !== "C") s.tiles[to] = ".";
+    g.moves.push((player === 0 ? "X" : "O") + String.fromCharCode(65 + (to % 5)) + (1 + Math.floor(to / 5)));
+  }
+  s.food--;
+  s.remaining--;
+  if (!g.result && !s.food) g.result = "hungry";
+  if (!g.result && !s.remaining) g.result = "storm";
+  return true;
 }
