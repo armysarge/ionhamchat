@@ -36,6 +36,9 @@ pub enum BroadcastKind {
     /// The station's identification after a link, `DE <CALL>`, on the
     /// broadcast port (station-id design, 8 Dec 2026).
     Id,
+    /// The signature of the message just sent (MCB/1 kind 4, signed
+    /// messages): it follows the message, with no gap of its own.
+    Signature,
 }
 
 impl BroadcastKind {
@@ -46,6 +49,7 @@ impl BroadcastKind {
             BroadcastKind::Qsy => "QSY suggestion",
             BroadcastKind::Message => "message",
             BroadcastKind::Id => "station ID",
+            BroadcastKind::Signature => "broadcast signature",
         }
     }
 }
@@ -300,9 +304,11 @@ impl Tracker {
         let Some(f) = self.in_flight.as_mut().filter(|f| !f.left_idle) else { return Vec::new() };
         let (begin, end) = match f.kind {
             BroadcastKind::Cq => (matches!(o, Observation::Pending), matches!(o, Observation::CancelPending)),
-            BroadcastKind::Beacon | BroadcastKind::Qsy | BroadcastKind::Message | BroadcastKind::Id => {
-                (matches!(o, Observation::Ptt(true)), matches!(o, Observation::Ptt(false)))
-            }
+            BroadcastKind::Beacon
+            | BroadcastKind::Qsy
+            | BroadcastKind::Message
+            | BroadcastKind::Id
+            | BroadcastKind::Signature => (matches!(o, Observation::Ptt(true)), matches!(o, Observation::Ptt(false))),
         };
         if begin {
             f.started = true;
@@ -331,7 +337,10 @@ impl Tracker {
     /// idle is named: the modem never transmitted it.
     pub fn expired(&mut self, now: Instant) -> Outcomes {
         let Some(f) = self.in_flight.filter(|f| now >= f.deadline) else { return Vec::new() };
-        let wrapped = matches!(f.kind, BroadcastKind::Beacon | BroadcastKind::Message | BroadcastKind::Id);
+        let wrapped = matches!(
+            f.kind,
+            BroadcastKind::Beacon | BroadcastKind::Message | BroadcastKind::Id | BroadcastKind::Signature
+        );
         let silent = wrapped && f.submitted && !f.started && !f.left_idle;
         let reason = silent.then_some(NotConfirmedReason::BroadcastPortSilent);
         self.finish(BroadcastOutcome::NotConfirmed { reason })

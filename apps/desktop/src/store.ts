@@ -9,6 +9,7 @@ import type { ActivityEntry } from "./bindings/ActivityEntry";
 import type { AppEvent } from "./bindings/AppEvent";
 import { Badges } from "./badges";
 import { dropBefore, upsertLatest } from "./broadcastList";
+import { applyBroadcastSignature } from "./signing";
 import { isBusyRefusal, nextOnAir } from "./onAir";
 import { OnAirLog } from "./onAirLog";
 import { Chimes } from "./chimes";
@@ -183,6 +184,10 @@ export const mirror = new Mirror((v) => (app.view = v), {
     discovery.broadcasts = upsertLatest(discovery.broadcasts, b);
     // The open details gain the S/N too, even if the row has left the list.
     if (discovery.opened?.id === b.id) discovery.opened = b;
+  },
+  broadcastSigned: (id, signature) => {
+    discovery.broadcasts = applyBroadcastSignature(discovery.broadcasts, id, signature);
+    if (discovery.opened?.id === id) discovery.opened = { ...discovery.opened, signature };
   },
   heardPurged: (beforeUtc) => {
     discovery.broadcasts = dropBefore(discovery.broadcasts, beforeUtc);
@@ -737,6 +742,12 @@ export async function setEncryptionOn(on: boolean) {
 /** Release a link that came up unencrypted, for this session only. */
 export async function sendUnencrypted(sessionId: string) {
   await call({ type: "sendUnencrypted", sessionId });
+}
+
+/** "Sign my messages" for the selected station (signed messages). */
+export async function setSigningOn(on: boolean) {
+  await call({ type: "setSigningOn", on });
+  await refreshEncryption();
 }
 
 export async function createStationKey() {

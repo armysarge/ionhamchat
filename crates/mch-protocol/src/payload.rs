@@ -187,6 +187,18 @@ impl Away {
     }
 }
 
+// ---- signed links (sign/1, minor 4)
+
+/// LINK_SIGNATURE (0x15): this station's 64-byte signature over
+/// [`crate::signed::link_message`], sent once after HELLO_ACK.
+pub fn link_signature_frame(sig: &[u8; 64]) -> Frame {
+    Frame::new(FrameType::LinkSignature, ObjectId::ZERO, sig.to_vec())
+}
+
+pub fn link_signature(f: &Frame) -> Result<[u8; 64], ProtocolError> {
+    f.payload.as_slice().try_into().map_err(|_| bad("link signature must be 64 bytes"))
+}
+
 /// How a file's bytes travel (minor 2, M4 C1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

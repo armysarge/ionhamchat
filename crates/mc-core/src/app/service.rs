@@ -278,6 +278,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             busy_detect: true,
             builtin: None,
             encrypt: false,
+            signing: None,
         },
         reports,
         task: None,
@@ -313,6 +314,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
     if let Some(p) = &app.psk {
         app.discovery.set_psk(p.spot_sender());
     }
+    app.discovery.set_trusted_keys(crate::signing::TrustedKeys::new(app.modem_opts.stations_root.as_deref()));
     // The stored "Listen before transmit" choice, also with no profile selected.
     app.modem_opts.busy_detect = app.busy_detect();
     app.channel.restart(app.modem_opts.busy_detect, tokio::time::Instant::now());
@@ -953,6 +955,7 @@ impl App {
             }
             AppCommand::RemoveTrustedStation { callsign } => self.remove_trusted_station(&callsign),
             AppCommand::SetEncryptionOn { on } => self.set_encryption_on(on),
+            AppCommand::SetSigningOn { on } => self.set_signing_on(on),
             AppCommand::SendUnencrypted { session_id } => self.send_unencrypted(session_id),
             AppCommand::AcknowledgeEncryptionNotice => self.acknowledge_notice(),
             AppCommand::SetNotifyPrefs { prefs } => {
@@ -1254,7 +1257,12 @@ impl App {
                 } else {
                     m.received_utc.clone().unwrap_or_else(|| m.created_utc.clone())
                 };
-                ChatRow::Message { utc, outgoing, body: m.body.clone(), state: m.state.clone() }
+                // Only what the other station sent carries its link's signature.
+                let signature = (!outgoing)
+                    .then_some(m.session_gen)
+                    .flatten()
+                    .and_then(|g| store.session_signature(&peer, g).ok().flatten());
+                ChatRow::Message { utc, outgoing, body: m.body.clone(), state: m.state.clone(), signature }
             })
             .collect();
         rows.extend(files.iter().filter(|f| f.peer == peer).map(|f| ChatRow::File {
@@ -1392,9 +1400,11 @@ impl App {
         }
         let cmd = match kind {
             BroadcastKind::Cq => ModemCmd::Cq,
-            BroadcastKind::Beacon | BroadcastKind::Qsy | BroadcastKind::Message | BroadcastKind::Id => {
-                ModemCmd::Broadcast { kind, payload }
-            }
+            BroadcastKind::Beacon
+            | BroadcastKind::Qsy
+            | BroadcastKind::Message
+            | BroadcastKind::Id
+            | BroadcastKind::Signature => ModemCmd::Broadcast { kind, payload },
         };
         if !self.task.as_ref().is_some_and(|t| t.send(cmd)) {
             return Err(self.refuse_broadcast(kind, GateRefusal::Detached.message()));
@@ -1544,6 +1554,8 @@ impl App {
 
     /// Publish broadcast outcomes, each with its activity line.
     fn publish_broadcasts(&mut self, outcomes: Vec<(BroadcastKind, BroadcastOutcome)>) {
+        // A message's signature goes once its outcome is published.
+        let mut sign_after = None;
         for (kind, outcome) in outcomes {
             // Its gap starts once the modem has taken it (send gaps), and is
             // given back if the modem then never keyed it: not on the air.
@@ -1565,7 +1577,9 @@ impl App {
                 // The operator's message went out: one row for it, not a generic beacon line too.
                 (BroadcastKind::Message, BroadcastOutcome::Transmitted) if self.pending_message.is_some() => {
                     let text = self.pending_message.take().unwrap_or_default();
-                    self.discovery.note("message", format!("Message sent: {text}"))
+                    let line = self.discovery.note("message", format!("Message sent: {text}"));
+                    sign_after = Some(text);
+                    line
                 }
                 _ => {
                     // Not confirmed: the message did not (provably) go out, and is not listed as sent.
@@ -1583,6 +1597,34 @@ impl App {
             // A silent beacon's port is already reset, and stays closed (above).
             if self.broadcasts.take_unkeyed() && !silent {
                 self.reset_unkeyed_port(kind);
+            }
+        }
+        if let Some(text) = sign_after {
+            self.send_broadcast_signature(&text);
+        }
+    }
+
+    /// With "Sign my messages" on, the signature of the message just sent
+    /// (MCB/1 kind 4). A refusal is published and logged; the message stands.
+    fn send_broadcast_signature(&mut self, text: &str) {
+        let Some(p) = self.active_profile() else { return };
+        if !self.signing_on(&p.id) {
+            return;
+        }
+        let Some(root) = self.modem_opts.stations_root.clone() else { return };
+        let file = crate::app::encryption::private_key_file(&root, &p.id);
+        let key = crate::app::encryption::read_private_key_file(&file).ok().flatten();
+        let Some(key) = key else {
+            let _ = self.refuse_broadcast(BroadcastKind::Signature, "not sent: no station key".into());
+            return;
+        };
+        let sig = crate::crypto::sign::sign(&key, &[&mch_protocol::signed::broadcast_message(&p.callsign, text)]);
+        match mch_protocol::beacon::BroadcastSignature::new(&p.callsign, sig) {
+            Ok(s) => {
+                let _ = self.send_broadcast(BroadcastKind::Signature, s.encode());
+            }
+            Err(e) => {
+                let _ = self.refuse_broadcast(BroadcastKind::Signature, format!("not sent: {e}"));
             }
         }
     }
@@ -1841,6 +1883,7 @@ impl App {
         self.station_id_reset();
         self.end_ignore();
         self.modem_opts.busy_detect = self.busy_detect();
+        self.modem_opts.signing = target.as_ref().and_then(|p| self.signing_source(p));
         self.channel.restart(self.modem_opts.busy_detect, tokio::time::Instant::now());
         let abandoned = self.broadcasts.abandon();
         self.publish_broadcasts(abandoned);
@@ -2048,6 +2091,11 @@ impl App {
                     s.security = security;
                     self.set_session(Some(s));
                 }
+            }
+            ReportKind::Signature(check) => self.link_signed(check),
+            ReportKind::SigningNote(text) => {
+                let note = self.discovery.note("signing", text);
+                self.emit_all(vec![note]);
             }
             ReportKind::File(ev) => self.on_file(ev),
             ReportKind::SimRig(addr) => self.rig_sim(addr),

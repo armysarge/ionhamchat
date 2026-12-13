@@ -6,10 +6,13 @@
 //! airtime (M4 C4): about 12 s of file data in the modem queue at the rate
 //! `BUFFER` is seen to drain, so chat is not stuck behind a large backlog.
 
+use crate::crypto::keys::PrivateKey;
+use crate::crypto::sign::{self, SignatureCheck};
 use crate::files::pace::Pacer;
 use crate::files::{display_name, publish, sanitize_name, unpack_zstd, Prepared, UnpackError};
 use mc_storage::{Direction, OutState, Store, Stored, TransferRow, TransferState};
 use mch_protocol::payload::*;
+use mch_protocol::signed::link_message;
 use mch_protocol::{encode, Decoder, Frame, FrameType, ObjectId, ProtocolError};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -99,6 +102,26 @@ pub struct SessionConfig {
     /// How long Mercury has to say whether the link is encrypted. After that
     /// the link counts as in the clear (still held), so the operator can choose.
     pub link_line_wait: Duration,
+    /// This station's key when it signs, and the key held for the peer.
+    pub signing: LinkSigning,
+}
+
+/// A link's signing (sign/1): this station's key when "Sign my messages" is
+/// on, and the trusted key held for the peer's callsign, if any.
+#[derive(Clone, Default)]
+pub struct LinkSigning {
+    pub key: Option<PrivateKey>,
+    pub peer_key: Option<[u8; 32]>,
+}
+
+/// Never the key's bytes: whether it is set, and the peer key's fingerprint.
+impl std::fmt::Debug for LinkSigning {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LinkSigning")
+            .field("key", &if self.key.is_some() { "<set>" } else { "<none>" })
+            .field("peer_key", &self.peer_key.as_ref().map(crate::crypto::keys::fingerprint))
+            .finish()
+    }
 }
 
 /// After DISCONNECTED, the data port is read until quiet this long...
@@ -110,13 +133,21 @@ const AFTER_DISCONNECT_MAX: Duration = Duration::from_secs(2);
 pub const LINK_LINE_WAIT: Duration = Duration::from_secs(15);
 
 /// What this version announces in HELLO: chat, files (`file/2`, M4 C1), QSY
-/// and info (M3c B1), and the chat extras (minor 3). The old `file` is not
-/// announced: no build before M4 could accept a file.
+/// and info (M3c B1), the chat extras (minor 3) and signed links (minor 4;
+/// every station lists it, because checking is always on). The old `file`
+/// is not announced: no build before M4 could accept a file.
 pub fn default_capabilities() -> Vec<String> {
-    ["chat", mch_protocol::CAP_FILE, mch_protocol::CAP_QSY, mch_protocol::CAP_INFO, mch_protocol::CAP_EXTRAS]
-        .iter()
-        .map(|c| c.to_string())
-        .collect()
+    [
+        "chat",
+        mch_protocol::CAP_FILE,
+        mch_protocol::CAP_QSY,
+        mch_protocol::CAP_INFO,
+        mch_protocol::CAP_EXTRAS,
+        mch_protocol::CAP_SIGN,
+    ]
+    .iter()
+    .map(|c| c.to_string())
+    .collect()
 }
 
 /// A minor-1 message to or from the peer; each goes on the wire only when
@@ -311,6 +342,8 @@ pub enum SessionEvent {
     Peer(PeerMsg),
     /// The link's state: once when the session starts, then on each change.
     Security(LinkState),
+    /// The peer's link signature (sign/1), checked against the key held.
+    LinkSigned(SignatureCheck),
     /// A minor-1 send that never went on the wire.
     PeerSendRefused {
         what: &'static str,
@@ -389,6 +422,10 @@ pub struct Session<'a> {
     events: mpsc::UnboundedSender<SessionEvent>,
     decoder: Decoder,
     nonce: ObjectId,
+    /// The peer's HELLO nonce: half of what a link signature covers.
+    peer_nonce: Option<ObjectId>,
+    /// One LINK_SIGNATURE per link.
+    link_signature_seen: bool,
     peer_hello_seen: bool,
     /// The link is a ping: we marked it, or the caller did (chat extras).
     ping: bool,
@@ -447,6 +484,8 @@ impl<'a> Session<'a> {
             events,
             decoder: Decoder::new(),
             nonce: ObjectId::random(),
+            peer_nonce: None,
+            link_signature_seen: false,
             peer_hello_seen: false,
             ping,
             ack_seen: false,
@@ -486,6 +525,7 @@ impl<'a> Session<'a> {
     fn maybe_ready(&mut self) {
         if self.ready() {
             if let Some((app, ver, minor)) = self.peer_info.take() {
+                self.queue_link_signature();
                 let chunk = self.agreed_chunk();
                 let caps = self.caps.clone();
                 let max_file = self.peer_max_file;
@@ -505,6 +545,34 @@ impl<'a> Session<'a> {
 
     fn emit(&self, e: SessionEvent) {
         let _ = self.events.send(e);
+    }
+
+    /// Once, when the link is negotiated: sign it if this station signs and
+    /// the peer listed sign/1.
+    fn queue_link_signature(&mut self) {
+        let (Some(key), Some(peer_nonce)) = (self.cfg.signing.key.as_ref(), self.peer_nonce) else { return };
+        if !self.caps.iter().any(|c| c == mch_protocol::CAP_SIGN) {
+            return;
+        }
+        let m = link_message(&peer_nonce, &self.nonce, &self.cfg.local_call, &self.cfg.peer_call);
+        self.q_proto.push_back(link_signature_frame(&sign::sign(key, &[&m])));
+    }
+
+    /// The peer's LINK_SIGNATURE: what it signed is our nonce and its own,
+    /// its callsign and ours.
+    fn on_link_signature(&mut self, f: &Frame) -> Result<(), SessionEnd> {
+        if self.link_signature_seen {
+            return Err(SessionEnd::Protocol("duplicate LINK_SIGNATURE".into()));
+        }
+        self.link_signature_seen = true;
+        let sig = link_signature(f).map_err(proto_err)?;
+        let Some(peer_nonce) = self.peer_nonce else {
+            return Err(SessionEnd::Protocol("LINK_SIGNATURE before HELLO".into()));
+        };
+        let m = link_message(&self.nonce, &peer_nonce, &self.cfg.peer_call, &self.cfg.local_call);
+        let check = sign::check(self.cfg.signing.peer_key.as_ref(), &[&m], &sig);
+        self.emit(SessionEvent::LinkSigned(check));
+        Ok(())
     }
 
     fn agreed_chunk(&self) -> u32 {
@@ -1034,6 +1102,7 @@ impl<'a> Session<'a> {
                     self.ping = true;
                 }
                 self.peer_hello_seen = true;
+                self.peer_nonce = ObjectId::from_hex(&h.nonce);
                 self.peer_max_chunk = h.max_chunk;
                 self.peer_max_file = h.max_file;
                 let caps: Vec<String> =
@@ -1142,6 +1211,10 @@ impl<'a> Session<'a> {
                     }
                 }
             }
+            FrameType::LinkSignature if !self.negotiated(f.ftype) => {
+                return Err(SessionEnd::Protocol(format!("{:?} frame without its negotiated capability", f.ftype)));
+            }
+            FrameType::LinkSignature => self.on_link_signature(&f)?,
             FrameType::Error => {
                 let r = Reason::from_frame(&f).map_err(proto_err)?;
                 self.emit(SessionEvent::PeerError { code: r.code, text: r.text });
@@ -1549,6 +1622,7 @@ mod tests {
             ping: false,
             link: LinkState::Plain,
             link_line_wait: LINK_LINE_WAIT,
+            signing: LinkSigning::default(),
         }
     }
 

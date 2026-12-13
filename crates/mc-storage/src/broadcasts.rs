@@ -4,7 +4,8 @@ use crate::{BroadcastRow, Result, Store};
 use rusqlite::{params, OptionalExtension};
 
 const COLUMNS: &str =
-    "id, observed_utc, callsign, message, snr_db, snr_source, mode, freq_hz, freq_source, freq_age_ms";
+    "id, observed_utc, callsign, message, snr_db, snr_source, mode, freq_hz, freq_source, freq_age_ms, \
+                       signature, signature_fp";
 
 fn broadcast_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<BroadcastRow> {
     Ok(BroadcastRow {
@@ -18,6 +19,8 @@ fn broadcast_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<BroadcastRow> {
         freq_hz: r.get(7)?,
         freq_source: r.get(8)?,
         freq_age_ms: r.get(9)?,
+        signature: r.get(10)?,
+        signature_fp: r.get(11)?,
     })
 }
 
@@ -26,8 +29,8 @@ impl Store {
     pub fn record_broadcast(&mut self, b: &BroadcastRow) -> Result<i64> {
         self.conn.execute(
             "INSERT INTO broadcasts_heard (observed_utc, callsign, message, snr_db, snr_source, mode,
-               freq_hz, freq_source, freq_age_ms)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+               freq_hz, freq_source, freq_age_ms, signature, signature_fp)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 b.observed_utc,
                 b.callsign,
@@ -37,7 +40,9 @@ impl Store {
                 b.mode,
                 b.freq_hz,
                 b.freq_source,
-                b.freq_age_ms
+                b.freq_age_ms,
+                b.signature,
+                b.signature_fp
             ],
         )?;
         Ok(self.conn.last_insert_rowid())
@@ -48,6 +53,15 @@ impl Store {
         self.conn.execute(
             "UPDATE broadcasts_heard SET snr_db = ?1, snr_source = ?2, mode = ?3 WHERE id = ?4",
             params![snr_db, source, mode, id],
+        )?;
+        Ok(())
+    }
+
+    /// A heard broadcast's signature result (signed messages).
+    pub fn set_broadcast_signature(&mut self, id: i64, result: &str, fingerprint: Option<&str>) -> Result<()> {
+        self.conn.execute(
+            "UPDATE broadcasts_heard SET signature = ?1, signature_fp = ?2 WHERE id = ?3",
+            params![result, fingerprint, id],
         )?;
         Ok(())
     }

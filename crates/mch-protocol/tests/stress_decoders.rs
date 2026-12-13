@@ -2,7 +2,7 @@
 //! and mutated input, returns an error instead of panicking. Deterministic: a
 //! fixed xorshift seed per case, named in any failure, so it reproduces.
 
-use mch_protocol::beacon::{self, Beacon, ExtendedBeacon, Mode, QsySuggestion, Tlv};
+use mch_protocol::beacon::{self, Beacon, BroadcastSignature, ExtendedBeacon, Mode, QsySuggestion, Tlv};
 use mch_protocol::payload::*;
 use mch_protocol::*;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -110,6 +110,7 @@ fn payload_seeds() -> Vec<(FrameType, Vec<u8>)> {
         QsyAnswer::Decline { reason: Some("no".into()) }.to_frame(id).unwrap(),
         InfoRequest { what: InfoWhat::Station }.to_frame(id).unwrap(),
         info.to_frame(id).unwrap(),
+        link_signature_frame(&[0x5a; 64]),
     ];
     frames.into_iter().map(|f| (f.ftype, f.payload)).collect()
 }
@@ -127,6 +128,7 @@ fn parse_everything(f: &Frame) {
     let _ = QsyAnswer::from_frame(f);
     let _ = InfoRequest::from_frame(f);
     let _ = InfoResponse::from_frame(f);
+    let _ = link_signature(f);
 }
 
 fn check(case: &str, seed: u64, f: impl FnOnce()) {
@@ -190,7 +192,8 @@ fn broadcast_decoders_never_panic() {
     let ext = ExtendedBeacon::new(b.clone(), vec![Tlv::Name("Ann".into()), Tlv::Status("QRV 20m".into())]).unwrap();
     let qsy =
         QsySuggestion::new(9, "ZS6ABC", "ZS1XYZ", vec![(14_105_000, Mode::PktUsb), (7_042_000, Mode::Usb)]).unwrap();
-    let seeds = [b.encode(), ext.encode(), qsy.encode(), b"MCB1".to_vec()];
+    let sig = BroadcastSignature::new("ZS6ABC-7", [0x5a; 64]).unwrap();
+    let seeds = [b.encode(), ext.encode(), qsy.encode(), sig.encode(), b"MCB1".to_vec()];
     for n in 0..30_000u64 {
         let seed = 0xA076_1D64_78BD_642F ^ n;
         let mut rng = Rng(seed);
@@ -206,6 +209,7 @@ fn broadcast_decoders_never_panic() {
             let _ = Beacon::decode(&p);
             let _ = ExtendedBeacon::decode(&p);
             let _ = QsySuggestion::decode(&p);
+            let _ = BroadcastSignature::decode(&p);
             let s = String::from_utf8_lossy(&p);
             let _ = beacon::valid_grid(&s);
             let _ = beacon::normalise_grid(&s);

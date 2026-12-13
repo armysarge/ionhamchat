@@ -7,6 +7,7 @@ import type { AppCommand } from "./bindings/AppCommand";
 import type { AppEvent } from "./bindings/AppEvent";
 import type { BroadcastKind } from "./bindings/BroadcastKind";
 import type { HeardBroadcast } from "./bindings/HeardBroadcast";
+import type { SignatureCheck } from "./bindings/SignatureCheck";
 import type { BroadcastOutcome } from "./bindings/BroadcastOutcome";
 import type { HeardStation } from "./bindings/HeardStation";
 import type { Qso } from "./bindings/Qso";
@@ -74,6 +75,7 @@ export interface MirrorHooks {
   heard?: (station: HeardStation) => void;
   /** A general broadcast heard, or its S/N, which follows a moment later. */
   broadcastHeard?: (broadcast: HeardBroadcast) => void;
+  broadcastSigned?: (id: number, signature: SignatureCheck) => void;
   /** Heard stations and broadcasts from before this time were removed. */
   heardPurged?: (beforeUtc: string) => void;
   /** A line for the activity log. */
@@ -242,6 +244,9 @@ export class Mirror {
       case "heard":
       case "heardUpdated":
         this.hooks.heard?.(ev.station);
+        break;
+      case "broadcastSigned":
+        this.hooks.broadcastSigned?.(ev.id, ev.signature);
         break;
       case "broadcastHeard":
         this.hooks.broadcastHeard?.(ev.broadcast);

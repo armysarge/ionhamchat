@@ -86,6 +86,7 @@ fn cfg(dir: &std::path::Path) -> StationConfig {
         proto_minor: mch_protocol::MINOR,
         capabilities: mc_core::session::default_capabilities(),
         busy_detect: true,
+        signing: None,
     }
 }
 

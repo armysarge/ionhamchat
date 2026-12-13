@@ -71,6 +71,8 @@ pub struct StationConfig {
     pub capabilities: Vec<String>,
     /// Mercury's busy detector, sent on attach (owner, 24 Nov: on by default).
     pub busy_detect: bool,
+    /// Signed links: the key and the trusted list, read at each link start.
+    pub signing: Option<crate::signing::SigningSource>,
 }
 
 impl StationConfig {
@@ -95,6 +97,7 @@ impl StationConfig {
             proto_minor: mch_protocol::MINOR,
             capabilities: crate::session::default_capabilities(),
             busy_detect: true,
+            signing: None,
         }
     }
 }
@@ -699,6 +702,10 @@ impl Station {
         events: mpsc::UnboundedSender<SessionEvent>,
     ) -> SessionEnd {
         let generation = self.generation();
+        let (signing, signing_warning) = self.cfg.signing.as_ref().map(|s| s.for_peer(&info.peer)).unwrap_or_default();
+        if let Some(reason) = signing_warning {
+            let _ = events.send(SessionEvent::PeerSendRefused { what: "link signature", reason });
+        }
         let scfg = SessionConfig {
             link: self.link_state(),
             local_call: self.cfg.callsign.as_str().into(),
@@ -718,6 +725,7 @@ impl Station {
             outgoing: info.initiator,
             ping: info.ping && info.initiator,
             link_line_wait: crate::session::LINK_LINE_WAIT,
+            signing,
         };
         let Some(att) = self.att.as_mut() else { return SessionEnd::ControlLost };
         let (sig_tx, mut sig_rx) = mpsc::channel(256);

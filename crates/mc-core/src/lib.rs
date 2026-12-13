@@ -14,6 +14,7 @@ pub mod presets;
 pub mod profile;
 pub mod psk;
 pub mod session;
+pub mod signing;
 #[cfg(feature = "sim")]
 pub mod sim;
 pub mod station;

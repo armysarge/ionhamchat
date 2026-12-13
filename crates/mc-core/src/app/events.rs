@@ -71,6 +71,8 @@ pub struct SessionInfo {
     pub security: LinkState,
     /// The link is a ping (chat extras): a report only, no QSO record.
     pub ping: bool,
+    /// The peer's link signature, once checked; `None` while unsigned.
+    pub signature: Option<crate::crypto::sign::SignatureCheck>,
 }
 
 /// The built-in modem's own state, beside the modem state (M5 §5.4–5.5).
@@ -138,6 +140,12 @@ pub enum AppEvent {
     /// S/N is known.
     BroadcastHeard {
         broadcast: HeardBroadcast,
+    },
+    /// A heard broadcast's signature arrived and was checked (signed messages).
+    BroadcastSigned {
+        #[ts(type = "number")]
+        id: i64,
+        signature: crate::crypto::sign::SignatureCheck,
     },
     /// Heard observations or broadcasts from before `before_utc` were removed
     /// (the 30-day retention): the lists shown drop what is from before then.

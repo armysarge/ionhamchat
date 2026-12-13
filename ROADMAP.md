@@ -40,7 +40,7 @@ MercuryChat is in beta. It has not been tested on air. The dates below are targe
 ## Before 1.0
 
 - **Encryption** is the Mercury modem's own, and is *in the beta*: messages and files between two stations that hold each other's public key, never on by default. Setting up keys for your own Mercury comes later (see below). Encrypting amateur radio traffic is illegal in most countries: MercuryChat says so and requires you to acknowledge it, and lawful use is your responsibility.
-- **Signed messages**, built so that field testing covers them.
+- **Done:** **signed messages** (in the next beta), so that field testing covers them: "Sign my messages" (off by default) signs each link once at its start and each broadcast with a second frame, with the station key encryption uses; signatures received are always checked against the trusted stations.
 - **Field testing on air** between two stations with real radios, including longer sessions on links of varying quality.
 - **Modem benchmark:** Mercury against VARA HF over the same simulated channels.
 - **Raspberry Pi (ARM64)** testing and packages.

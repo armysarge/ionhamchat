@@ -79,3 +79,41 @@ fn mcb1_new_kind_vectors_match() {
         assert_eq!(classify(&hex::decode(stored.trim()).unwrap()), want, "decode {name}");
     }
 }
+
+#[test]
+fn kind4_golden_bytes() {
+    let s = BroadcastSignature::new("N0CTA", [0xab; 64]).unwrap();
+    let mut want = b"MCB1".to_vec();
+    want.extend([1, 4, 5]);
+    want.extend(b"N0CTA");
+    want.extend([0xab; 64]);
+    assert_eq!(want.len(), 76);
+    assert_eq!(s.encode(), want);
+    assert_eq!(classify(&want), Received::Signature(s.clone()));
+    assert_eq!(BroadcastSignature::decode(&want).unwrap(), s);
+}
+
+#[test]
+fn kind4_longest_call_fits_mfsk() {
+    let s = BroadcastSignature::new("ABCDEFGHIJKLMN1", [0; 64]).unwrap();
+    assert_eq!(s.encode().len(), 86);
+    assert!(s.encode().len() <= listen_capacity(11).unwrap());
+    assert_eq!(listen_capacity(11), Some(95));
+}
+
+#[test]
+fn kind4_wrong_length_is_malformed() {
+    let good = BroadcastSignature::new("N0CTA", [1; 64]).unwrap().encode();
+    let short = &good[..good.len() - 1];
+    let mut long = good.clone();
+    long.push(0);
+    assert!(matches!(classify(short), Received::Malformed(_)));
+    assert!(matches!(classify(&long), Received::Malformed(_)));
+}
+
+#[test]
+fn kind4_refuses_a_callsign_nobody_could_send() {
+    assert!(BroadcastSignature::new("zs6abc", [0; 64]).is_err());
+    assert!(BroadcastSignature::new("", [0; 64]).is_err());
+    assert!(BroadcastSignature::new("ABCDEFGHIJKLMNOP", [0; 64]).is_err());
+}
