@@ -68,6 +68,20 @@ async fn disconnect_sends_what_it_holds() {
         let payload: Vec<u8> = (0..=255u8).cycle().take(600).collect();
         let sending = std::time::Duration::from_secs_f64(payload.len() as f64 / RATE);
         a.data.write_all(&payload).await.unwrap();
+        // The bytes cross A's data socket on their own; a DISCONNECT that
+        // overtakes them finds the modem empty and rightly ends at once. So
+        // wait until the modem holds them: only then is there something
+        // for DISCONNECT to send.
+        let end = tokio::time::Instant::now() + t.arq_timeout();
+        loop {
+            a.client.query("BUFFER").await.unwrap();
+            let ev = next_event(&mut a, t.reply(), "BUFFER", |e| matches!(e, ControlEvent::Buffer(_))).await;
+            if ev != ControlEvent::Buffer(0) {
+                break;
+            }
+            assert!(tokio::time::Instant::now() < end, "the modem never held what A wrote");
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
         assert_eq!(a.client.command(&mercury_adapter::Command::Disconnect).await, Ok(mercury_adapter::Ack::Ok));
         let mut got = vec![0u8; payload.len()];
         tokio::time::timeout(t.arq_timeout() + sending, b.data.read_exact(&mut got))
