@@ -28,7 +28,7 @@ MercuryChat is in beta. It has not been tested on air. The dates below are targe
 - **Done:** release builds with the latest Mercury and Hamlib, approved by hand.
 - **Done:** a check in Firefox, Chrome and Edge that a web page cannot drive the radio or the modem (`crates/mercury-adapter/tests/browser_guard.rs`, 12 December 2026).
 - A clean install test of the Windows installer on a fresh machine.
-- Start time and memory over a long run, measured on that install.
+- **Done:** start time and memory over a long run, on the installed 0.5.0-beta.3 with a lab station (built-in Mercury, no sound card, no radio, Receive only; `lab/windows/long-run.mjs`, 13 December 2026). Cold start 586 ms median, warm start 763 ms median. Over 6.4 hours on Operate the app's private memory went 240 → 224 MB (peak 254 MB) and the built-in Mercury stayed at 229 MB: no growth. Idle CPU: the app 3.6% of one core, Mercury 15%. The run was cut short of 8 hours when the session that ran it ended; the warm starts come from a short second run.
 
 ## Beta 2 (all in 0.5.0-beta.3 or the next beta)
 
