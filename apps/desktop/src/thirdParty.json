@@ -2129,7 +2129,7 @@
  },
  {
   "name": "pin-project-lite",
-  "version": "0.2.17",
+  "version": "0.2.19",
   "licence": "Apache-2.0 OR MIT",
   "kind": "rust",
   "url": "https://github.com/taiki-e/pin-project-lite"
@@ -2570,21 +2570,21 @@
  },
  {
   "name": "serde",
-  "version": "1.0.229",
+  "version": "1.0.230",
   "licence": "MIT OR Apache-2.0",
   "kind": "rust",
   "url": "https://github.com/serde-rs/serde"
  },
  {
   "name": "serde_core",
-  "version": "1.0.229",
+  "version": "1.0.230",
   "licence": "MIT OR Apache-2.0",
   "kind": "rust",
   "url": "https://github.com/serde-rs/serde"
  },
  {
   "name": "serde_derive",
-  "version": "1.0.229",
+  "version": "1.0.230",
   "licence": "MIT OR Apache-2.0",
   "kind": "rust",
   "url": "https://github.com/serde-rs/serde"
@@ -2598,7 +2598,7 @@
  },
  {
   "name": "serde_json",
-  "version": "1.0.154",
+  "version": "1.0.157",
   "licence": "MIT OR Apache-2.0",
   "kind": "rust",
   "url": "https://github.com/serde-rs/json"
@@ -4235,6 +4235,13 @@
   "url": "https://www.npmjs.com/package/@vue/shared"
  },
  {
+  "name": "chess.js",
+  "version": "1.4.0",
+  "licence": "BSD-2-Clause",
+  "kind": "npm",
+  "url": "https://www.npmjs.com/package/chess.js"
+ },
+ {
   "name": "csstype",
   "version": "3.2.3",
   "licence": "MIT",
@@ -4289,6 +4296,13 @@
   "licence": "BSD-3-Clause",
   "kind": "npm",
   "url": "https://www.npmjs.com/package/source-map-js"
+ },
+ {
+  "name": "three",
+  "version": "0.180.0",
+  "licence": "MIT",
+  "kind": "npm",
+  "url": "https://www.npmjs.com/package/three"
  },
  {
   "name": "vue",

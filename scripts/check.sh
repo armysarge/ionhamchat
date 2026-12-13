@@ -32,6 +32,12 @@ node --test apps/desktop/scripts/apply.test.mjs
 # Desktop notifications: the pure decision (notify.ts).
 node --test apps/desktop/scripts/notify.test.mjs
 node --test apps/desktop/scripts/chatExtras.test.mjs
+# Turn-based games: the rules, what chat counts as a move, and the boards' theme colours (src/games).
+node --test apps/desktop/scripts/games.test.mjs
+node --test apps/desktop/scripts/gameFrame.test.mjs
+node --test apps/desktop/scripts/gamePalette.test.mjs
+node --test apps/desktop/scripts/gameScene.test.mjs
+# Signed messages: the settings switch and the verified marks.
 node --test apps/desktop/scripts/signing.test.mjs
 # The station strip's tuning arithmetic (freqStep.ts).
 node --test apps/desktop/scripts/freqStep.test.mjs

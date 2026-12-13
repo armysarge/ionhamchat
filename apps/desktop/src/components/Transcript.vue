@@ -13,7 +13,8 @@ import type { TransferView } from "../bindings/TransferView";
 import TransferCard from "./TransferCard.vue";
 import { REACTIONS } from "../chatExtras";
 import { extrasUi, peerTyping, react, reactRefusal } from "../chatExtrasState";
-import { chat, files, loadOlder, logbook, retry, snapshot, transmitted } from "../store";
+import { app, chat, files, loadOlder, logbook, retry, snapshot, transmitted } from "../store";
+import { isGameMove } from "../games/frame.ts";
 
 const props = defineProps<{ filter?: string }>();
 const { t } = useI18n();
@@ -193,7 +194,11 @@ watch(
           <div v-if="it.day" class="day label">{{ it.day }}</div>
           <div class="who mono small">{{ it.m.direction === "out" ? t("transcript.you") : it.m.peer }}</div>
           <div :class="['bubble', { sending: sending(it.m) }]">
-            <div class="body">{{ it.m.body }}</div>
+            <div v-if="isGameMove(it.m.body)" class="body game-move" :title="it.m.body">
+              <span>{{ t("games.chatMove") }}</span>
+              <button type="button" class="quiet open-games" @click="app.page = 'games'">{{ t("games.chatOpen") }}</button>
+            </div>
+            <div v-else class="body">{{ it.m.body }}</div>
             <div class="meta">
               <span class="when mono">{{ when(it.m) }}</span>
               <span v-if="it.m.direction === 'out'" :class="['status', status(it.m).tone]">
@@ -253,6 +258,8 @@ watch(
 /* A message not yet on the air: dashed, with a slow bar. */
 .bubble.sending { border-style: dashed; border-color: var(--text-2); }
 .body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.game-move { display: flex; align-items: center; gap: var(--space); font-style: italic; color: var(--text-2); white-space: normal; }
+.game-move .open-games { font-style: normal; padding: 2px 8px; }
 .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: flex-end; align-items: center; margin-top: 2px; color: var(--text-2); font-size: calc(11px * var(--font-scale)); }
 .status { font-size: calc(11px * var(--font-scale)); display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .progress-bar { height: 3px; margin: 6px -4px 2px; border-radius: 3px; background: color-mix(in srgb, var(--text-2) 25%, transparent); overflow: hidden; }

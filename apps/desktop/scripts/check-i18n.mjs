@@ -236,6 +236,7 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
   };
   /** Values the dynamic keys `${prefix}${x}` can take, from the app's own lists. */
   const dynamic = {
+    "games.": () => ["T", "C", "B", "I", "F", "W", "rescued", "hungry", "storm", "won", "lost", "draw", "declined", "resigned", "forfeit"],
     "theme.name.": () => PRESETS.map((p) => p.id),
     "theme.token.": () => TOKEN_KEYS.filter((k) => k !== "scrim" && k !== "shadow" && !LOGO_KEYS.includes(k)),
     "theme.file.": () => ["tooLarge", "notJson", "notTheme", "version"],

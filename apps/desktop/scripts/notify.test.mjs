@@ -120,3 +120,10 @@ test("every kind is behind its own switch", () => {
   assert.equal(shouldNotify(refused, ctx()), null, "beaconRefused is off by default");
   assert.equal(shouldNotify(refused, ctx({ prefs: { ...DEFAULT_PREFS, beaconRefused: true } })).kind, "beaconRefused");
 });
+
+test("a_game_move_does_not_notify", () => {
+  // MCG1 frames are game moves (src/games/frame.ts): the Games page shows them, not a desktop notification.
+  assert.equal(shouldNotify(msg({ body: "MCG1 80154b09b176adfe 2 e2e4" }), ctx()), null);
+  // Text that only starts like one is a message.
+  assert.ok(shouldNotify(msg({ body: "MCG1 is the games protocol" }), ctx()));
+});

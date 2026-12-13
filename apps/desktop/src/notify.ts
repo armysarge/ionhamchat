@@ -5,6 +5,7 @@
 // Later milestones add their kinds here (file offers in M4, QSY in M3c).
 import type { AppEvent } from "./bindings/AppEvent";
 import type { NotifyPrefs } from "./bindings/NotifyPrefs";
+import { isGameMove } from "./games/frame.ts";
 
 export type NoticeKind =
   | "message" | "incoming" | "callFailed" | "delivery" | "heardFavourite" | "heardAny" | "fault" | "beaconRefused";
@@ -73,6 +74,8 @@ function candidate(event: AppEvent, ctx: NotifyContext): Notice | null {
       const m = event.message;
       if (m.direction === "in" && m.state === "received") {
         if (ctx.focused && ctx.activePeer === m.peer) return null;
+        // A game move is for the Games page, not a desktop notification.
+        if (isGameMove(m.body)) return null;
         return {
           kind: "message",
           title: text("notify.message.title", { callsign: m.peer }),

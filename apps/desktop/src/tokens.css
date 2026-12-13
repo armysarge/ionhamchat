@@ -24,6 +24,11 @@
   --waterfall-low: #0e2a47;
   --waterfall-high: #ffe27a;
   --freq-display: #a8ecf6;
+  --game-board: #1d3447;
+  --game-square: #3a5a70;
+  --game-mark: #f2f6fa;
+  --game-p1: #ffb35c;
+  --game-p2: #5fe3ea;
   --logo-tile-from: #20364b;
   --logo-tile-to: #0b1018;
   --logo-tile-edge: #496479;
@@ -66,6 +71,11 @@
     --waterfall-low: #dbe8f5;
     --waterfall-high: #0b3a6b;
     --freq-display: #0b3a47;
+    --game-board: #b9cbd8;
+    --game-square: #e3ecf2;
+    --game-mark: #0f1c2c;
+    --game-p1: #8a4300;
+    --game-p2: #005f6e;
     --logo-tile-from: #20364b;
     --logo-tile-to: #0b1018;
     --logo-tile-edge: #496479;

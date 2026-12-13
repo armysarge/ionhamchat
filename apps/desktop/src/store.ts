@@ -34,7 +34,7 @@ import { applyLanguage, rememberLanguage, t } from "./i18n";
 export const MAX_BYTES = 4096; // CHT-01
 export const PAGE = 50; // messages per history page
 
-export type ViewName = "operate" | "conversations" | "files" | "logbook" | "map" | "broadcasts" | "settings" | "diagnostics";
+export type ViewName = "games" | "operate" | "conversations" | "files" | "logbook" | "map" | "broadcasts" | "settings" | "diagnostics";
 export type Drawer = "peers" | "session" | null;
 
 export const app = reactive({
@@ -212,6 +212,7 @@ export const mirror = new Mirror((v) => (app.view = v), {
   },
   event: (e) => eventListeners.forEach((fn) => fn(e)),
   resynced: () => {
+    gameRevision.value++;
     discovery.onAir = null;
     // A PTT OFF may have been among the missed events: unless the rig says
     // it is keyed, the window no longer counts as transmitting (audit L28).
@@ -452,7 +453,10 @@ function upsert(m: ChatMessage) {
 }
 
 /** A message changed or arrived. Never moves focus or switches conversations. */
+export const gameRevision = ref(0);
+export const gameMessages = new Set<(m: ChatMessage) => void>();
 function onMessage(m: ChatMessage) {
+  if (m.body.startsWith("MCG1 ")) gameMessages.forEach(listener => listener(m));
   onAirLog.message(m, session.value?.bandwidth ?? null);
   if (m.direction === "in" && m.state === "received") {
     const onScreen = m.peer === chat.open && (app.page === "operate" || app.page === "conversations");

@@ -49,6 +49,13 @@ export function rulesFor(theme: Pick<Theme, "aaa">): Rule[] {
   for (const fg of ["border-strong", "focus"] as TokenKey[]) for (const bg of BASE3) rules.push({ fg, bg, min: 3, kind: "ui" });
   rules.push({ fg: "waterfall-high", bg: "waterfall-low", min: 3, kind: "ui" });
   for (const bg of BASE3) rules.push({ fg: "border", bg, min: DECOR_MIN, kind: "decor" });
+  // Game boards: coordinates and marks are text on both kinds of square, the players' pieces are UI parts,
+  // and the two kinds of square must still be told apart.
+  for (const bg of ["game-board", "game-square"] as TokenKey[]) {
+    rules.push({ fg: "game-mark", bg, min: text, kind: "text" });
+    for (const fg of ["game-p1", "game-p2"] as TokenKey[]) rules.push({ fg, bg, min: 3, kind: "ui" });
+  }
+  rules.push({ fg: "game-square", bg: "game-board", min: DECOR_MIN, kind: "decor" });
   return rules;
 }
 
