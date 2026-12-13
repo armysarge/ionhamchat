@@ -355,6 +355,14 @@ pub async fn broadcast_port(st: &Station) -> (BroadcastPort, tokio::sync::mpsc::
 /// Both stations in `LAB_MODE`; A sends `payload` on its broadcast port, and
 /// this is what B's broadcast port delivers.
 pub async fn broadcast_across(t: &Target, payload: &[u8]) -> Vec<u8> {
+    broadcasts_across(t, &[payload]).await.remove(0)
+}
+
+/// Like `broadcast_across`, for several payloads in turn on one attachment:
+/// what B's broadcast port delivers, in order. Two `broadcast_across` calls
+/// in a row would attach twice, and the second can find the modem still
+/// holding the first client (Mercury takes one at a time).
+pub async fn broadcasts_across(t: &Target, payloads: &[&[u8]]) -> Vec<Vec<u8>> {
     let a = attach(&t.a, t).await;
     let b = attach(&t.b, t).await;
     for x in [&a, &b] {
@@ -362,17 +370,22 @@ pub async fn broadcast_across(t: &Target, payload: &[u8]) -> Vec<u8> {
     }
     let (pa, _ra) = broadcast_port(&t.a).await;
     let (_pb, mut rb) = broadcast_port(&t.b).await;
-    pa.send(payload).await.unwrap();
-    let end = tokio::time::Instant::now() + t.arq_timeout();
-    loop {
-        let f = tokio::time::timeout_at(end, rb.recv())
-            .await
-            .expect("a broadcast within the timeout")
-            .expect("broadcast port open");
-        if f.cmd == kiss::CMD_DATA_STD {
-            return f.payload;
+    let mut got = Vec::new();
+    for payload in payloads {
+        pa.send(payload).await.unwrap();
+        let end = tokio::time::Instant::now() + t.arq_timeout();
+        loop {
+            let f = tokio::time::timeout_at(end, rb.recv())
+                .await
+                .expect("a broadcast within the timeout")
+                .expect("broadcast port open");
+            if f.cmd == kiss::CMD_DATA_STD {
+                got.push(f.payload);
+                break;
+            }
         }
     }
+    got
 }
 
 /// A and B attached, B listening, A connected to B (both saw CONNECTED).
