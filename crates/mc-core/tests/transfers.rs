@@ -169,8 +169,10 @@ async fn two(root: &Path, rate: Option<f64>) -> Two {
 
 async fn connect(a: &App, b: &App) {
     a.call(AppCommand::Call { peer: B.into() }).await.unwrap();
-    let s = a.wait(15, "A's session", |s| s.session.is_some()).await;
-    b.wait(15, "B's session", |s| s.session.is_some()).await;
+    // At 40 bytes/s a HELLO (about 290 bytes) and its HELLO_ACK take about
+    // 11 s each way before anything else: 25 s leaves room on a slow runner.
+    let s = a.wait(25, "A's session", |s| s.session.is_some()).await;
+    b.wait(25, "B's session", |s| s.session.is_some()).await;
     assert!(s.session.unwrap().files, "file/2 negotiated");
 }
 

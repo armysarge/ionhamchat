@@ -94,7 +94,8 @@
       "beacon": "Enviando seu beacon… As outras transmissões aguardam até ele sair.",
       "message": "Enviando sua mensagem de transmissão… As outras transmissões aguardam até ela sair.",
       "qsy": "Enviando a mudança de frequência… As outras transmissões aguardam até ela sair.",
-      "id": "Enviando sua identificação… As outras transmissões aguardam até ela sair."
+      "id": "Enviando sua identificação… As outras transmissões aguardam até ela sair.",
+      "signature": "Enviando a assinatura da sua transmissão… As outras transmissões aguardam até que ela seja enviada."
     },
     "voiceMode": "O rádio está em {mode}, um modo de voz: assim ele transmitiria o microfone, não o áudio do Mercury. Coloque-o em USB-D (dados). O MercuryChat faz isso sozinho antes dos próprios CQs, beacons, transmissões, Sintonia e chamadas quando o rádio está ligado pelo Hamlib, mas não para uma chamada que ele atende.",
     "retry": "Tentar de novo"
@@ -356,7 +357,7 @@
       "chat": "Chat",
       "files": "Arquivos",
       "modem": "Modem",
-      "encryption": "Criptografia",
+      "encryption": "Criptografia e assinatura",
       "computer": "Este computador",
       "updates": "Atualizações"
     },
@@ -1639,7 +1640,8 @@
     }
   },
   "encryption": {
-    "title": "Criptografia",
+    "title": "Criptografia e assinatura",
+    "encryptionTitle": "Criptografia",
     "intro": "Opcional. O modem Mercury cifra o chat e os arquivos de uma conexão entre duas estações que têm a chave pública uma da outra. Com a cifragem desligada, tudo é enviado às claras.",
     "noticeTitle": "Leia isto primeiro",
     "notice": "Na maioria dos países, as regras do radioamadorismo proíbem criptografar o que você transmite. Ative a criptografia apenas onde sua licença permitir. Só você é responsável por usá-la legalmente.",
@@ -1647,7 +1649,7 @@
     "acknowledged": "Você confirmou este aviso.",
     "unavailable": {
       "noStation": "Selecione uma estação para configurar a chave dela.",
-      "ownModem": "A configuração de chaves ainda não está disponível para o seu próprio Mercury: configure-as nos ajustes do Mercury. A chave liga/desliga continua retendo uma conversa que se estabeleça sem criptografia.",
+      "ownModem": "As chaves de criptografia do seu próprio Mercury são configuradas nos ajustes do Mercury; a chave acima serve para assinar. A chave liga/desliga continua retendo uma conversa que se estabeleça sem criptografia.",
       "noEncryption": "Este modem não tem criptografia."
     },
     "key": {
@@ -1720,6 +1722,25 @@
     "composer": {
       "unknown": "Verificando a criptografia… o que você enviar aguarda.",
       "heldClear": "Retido: nada é enviado até você escolher acima."
+    }
+  },
+  "signing": {
+    "title": "Assinar minhas mensagens",
+    "body": "Prova a outras estações que seus enlaces e transmissões vêm de você. Nada é ocultado: as mensagens assinadas continuam legíveis. Desligado por padrão.",
+    "cost": "Acrescenta 64 bytes no início de cada enlace. Uma transmissão é seguida de um segundo quadro com sua assinatura (cerca de 14 segundos a mais no ar).",
+    "needsKey": "Crie primeiro uma chave de estação (abaixo).",
+    "trustedBoth": "As estações confiáveis são usadas para a criptografia e para verificar assinaturas.",
+    "help": "A assinatura de um enlace prova quem o abriu. Uma transmissão assinada prova qual estação enviou essas palavras, não quando: qualquer pessoa pode reenviar uma transmissão que ouviu.",
+    "link": {
+      "verified": "Verificado: {peer}",
+      "noKey": "Assinado, mas você não importou a chave de {peer}",
+      "mismatch": "A assinatura não corresponde à chave de {peer}. Pode não ser {peer}.",
+      "importKey": "Estações confiáveis"
+    },
+    "broadcast": {
+      "verified": "Verificado",
+      "noKey": "Assinado (chave não importada)",
+      "mismatch": "A assinatura não corresponde"
     }
   },
   "psk": {
@@ -1818,7 +1839,7 @@
       },
       "encryption": {
         "title": "Criptografia",
-        "body": "Desligada, a menos que você a ligue, e só entre estações que têm a chave uma da outra. É configurada em Configurações → Criptografia, e então o seu interruptor fica no cabeçalho. Criptografar é ilegal nas faixas de radioamador na maioria dos países."
+        "body": "Desligada, a menos que você a ligue, e só entre estações que têm a chave uma da outra. É configurada em Configurações → Criptografia e assinatura, e então o seu interruptor fica no cabeçalho. Criptografar é ilegal nas faixas de radioamador na maioria dos países."
       },
       "cq": {
         "title": "Chamar CQ",

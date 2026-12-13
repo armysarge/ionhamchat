@@ -346,9 +346,55 @@ fn migration_13_adds_reactions() {
     drop(s);
     assert_eq!(version(&path), 12);
     assert!(!has_table(&path, "reactions"));
-    let s = Store::open(&path).unwrap();
+    let s = Store::open_with_migrations(&path, &MIGRATIONS[..13]).unwrap();
     assert_eq!(s.schema_version().unwrap(), 13);
     chat_survives(&s);
     drop(s);
     assert!(has_table(&path, "reactions"));
+}
+
+/// Signed messages (12 Dec 2026): sessions and heard broadcasts gain a
+/// signature result and its fingerprint; rows already there keep everything
+/// and have neither.
+#[test]
+fn migration_14_adds_signature_columns() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("station.db");
+    let at13 = MIGRATIONS.iter().position(|m| m.to == 13).unwrap() + 1;
+    let mut s = Store::open_with_migrations(&path, &MIGRATIONS[..at13]).unwrap();
+    s.begin_session(&mc_storage::SessionRow {
+        id: "s1".into(),
+        peer: "ZS6ABC".into(),
+        generation: 1,
+        direction: "in".into(),
+        started_utc: "2026-12-12T10:00:00Z".into(),
+        ended_utc: None,
+        peer_app: None,
+        outcome: None,
+    })
+    .unwrap();
+    drop(s);
+    assert_eq!(version(&path), 13);
+    let mut s = Store::open(&path).unwrap();
+    assert_eq!(s.schema_version().unwrap(), 14);
+    let conn = Connection::open(&path).unwrap();
+    let row: (String, Option<String>, Option<String>) = conn
+        .query_row("SELECT peer, signature, signature_fp FROM sessions WHERE id = 's1'", [], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
+        .unwrap();
+    assert_eq!(row, ("ZS6ABC".into(), None, None));
+    let n: i64 = conn
+        .query_row(
+            "SELECT count(*) FROM pragma_table_info('broadcasts_heard') WHERE name IN ('signature', 'signature_fp')",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(n, 2);
+    s.set_session_signature("s1", "verified", Some("15f742d27d6487bb")).unwrap();
+    let row: (Option<String>, Option<String>) = conn
+        .query_row("SELECT signature, signature_fp FROM sessions WHERE id = 's1'", [], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap();
+    assert_eq!(row, (Some("verified".into()), Some("15f742d27d6487bb".into())));
 }

@@ -70,7 +70,7 @@ fn slot(kind: BroadcastKind) -> Option<usize> {
         BroadcastKind::Beacon => Some(1),
         BroadcastKind::Qsy => Some(2),
         BroadcastKind::Message => Some(3),
-        BroadcastKind::Id => None,
+        BroadcastKind::Id | BroadcastKind::Signature => None,
     }
 }
 
@@ -82,6 +82,7 @@ fn noun(kind: BroadcastKind) -> &'static str {
         BroadcastKind::Qsy => "QSY suggestion",
         BroadcastKind::Message => "broadcast message",
         BroadcastKind::Id => "station ID",
+        BroadcastKind::Signature => "broadcast signature",
     }
 }
 

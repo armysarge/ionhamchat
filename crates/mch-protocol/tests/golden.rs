@@ -133,7 +133,21 @@ fn vectors() -> Vec<(&'static str, Frame)> {
         ("reaction_like", Reaction { emoji: Some("👍".into()) }.to_frame(id).unwrap()),
         ("reaction_clear", Reaction { emoji: None }.to_frame(id).unwrap()),
         ("away", Away { text: "Out walking the dog".into() }.to_frame().unwrap()),
+        // Signed messages (sign/1, minor 4).
+        ("link_signature", link_signature_frame(&[0xab; 64])),
     ]
+}
+
+#[test]
+fn link_signature_round_trips_and_rejects_other_sizes() {
+    let sig: [u8; 64] = std::array::from_fn(|i| i as u8);
+    let f = link_signature_frame(&sig);
+    assert_eq!((f.ftype, f.id), (FrameType::LinkSignature, ObjectId::ZERO));
+    assert_eq!(link_signature(&f).unwrap(), sig);
+    for n in [0usize, 63, 65] {
+        let bad = Frame::new(FrameType::LinkSignature, ObjectId::ZERO, vec![7; n]);
+        assert!(link_signature(&bad).is_err(), "{n} bytes");
+    }
 }
 
 #[test]

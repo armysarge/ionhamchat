@@ -79,7 +79,8 @@ export class OnAirLog {
   /** A broadcast outcome: a send the modem took opens a row, its outcome
    *  closes it. A refusal never went out, so it is not listed. */
   broadcast(kind: BroadcastKind, outcome: BroadcastOutcome, nowUtc: string) {
-    const air: AirKind = kind === "message" ? "broadcast" : kind;
+    // A message's signature (signed messages) is a broadcast row of its own.
+    const air: AirKind = kind === "message" || kind === "signature" ? "broadcast" : kind;
     if (outcome.type === "refused") return;
     if (outcome.type === "submitted") {
       const key = `bc:${++this.seq}`;

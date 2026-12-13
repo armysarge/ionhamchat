@@ -329,6 +329,10 @@ pub enum AppCommand {
     SetEncryptionOn {
         on: bool,
     },
+    /// The active profile's "Sign my messages" switch (signed messages).
+    SetSigningOn {
+        on: bool,
+    },
     /// Keep the desktop notification preferences (quiet hours `HH:MM`, both or neither).
     SetNotifyPrefs {
         prefs: Box<NotifyPrefs>,

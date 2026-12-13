@@ -10,8 +10,12 @@ use crate::app::events::LinkState;
 use crate::app::modem::ModemCmd;
 use crate::app::Activity;
 use crate::crypto::keys;
+use crate::crypto::sign::SignatureCheck;
 use crate::profile::{ModemTarget, StationProfile};
+use crate::signing::SigningSource;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 fn refused(reason: &'static str, message: impl Into<String>) -> AppError {
     AppError::Refused { reason, message: message.into() }
@@ -75,12 +79,10 @@ impl App {
             .ok_or_else(|| AppError::Conflict { message: "there is no data folder for keys".into() })
     }
 
-    /// The selected station's private key file, if the app sets up its keys.
+    /// The selected station's private key file. Every station may have one:
+    /// it signs (signed messages), and on the built-in modem it also encrypts.
     fn own_key_file(&self) -> Result<(StationProfile, PathBuf), AppError> {
         let p = self.encryption_profile()?;
-        if !keys_here(&p) {
-            return Err(refused("encryption.refused.ownModem", "keys for your own Mercury are set up in its settings"));
-        }
         let file = encryption::private_key_file(&self.data_folder()?, &p.id);
         Ok((p, file))
     }
@@ -151,7 +153,8 @@ impl App {
 
     pub(super) fn create_station_key(&mut self) -> Result<CommandOk, AppError> {
         let (p, file) = self.own_key_file()?;
-        self.require_notice(&p.id)?;
+        // A key alone turns nothing on: Mercury is given it only with the
+        // notice acknowledged (`mercury_crypto`), and signing has its switch.
         require_key_callsign(&p)?;
         self.require_idle_for_key(&p)?;
         let (private, _) = keys::generate();
@@ -194,9 +197,11 @@ impl App {
     pub(super) fn delete_station_key(&mut self) -> Result<CommandOk, AppError> {
         let (p, file) = self.own_key_file()?;
         self.require_idle_for_key(&p)?;
-        // The switch goes first: a key that cannot be removed is not used.
+        // The switches go first: a key that cannot be removed is not used.
         self.store.delete_setting(&encryption::on_setting(&p.id)).map_err(storage)?;
         self.tell_modem_switch(false);
+        self.store.delete_setting(&encryption::sign_setting(&p.id)).map_err(storage)?;
+        self.tell_signing(&p.id, false);
         self.store.delete_setting(&encryption::shared_setting(&p.id)).map_err(storage)?;
         match std::fs::remove_file(file) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(failed("delete the key", e)),
@@ -210,6 +215,56 @@ impl App {
     /// A profile's switch, as stored.
     pub(super) fn encryption_on(&self, profile_id: &str) -> bool {
         matches!(self.store.setting(&encryption::on_setting(profile_id)), Ok(Some(v)) if v == "true")
+    }
+
+    /// A profile's "Sign my messages" switch, as stored.
+    pub(super) fn signing_on(&self, profile_id: &str) -> bool {
+        matches!(self.store.setting(&encryption::sign_setting(profile_id)), Ok(Some(v)) if v == "true")
+    }
+
+    /// Where a profile's links get their signing key and trusted keys. The
+    /// switch is shared with the modem task, so a change applies from the
+    /// next link.
+    pub(super) fn signing_source(&self, p: &StationProfile) -> Option<SigningSource> {
+        let stations = self.modem_opts.stations_root.clone()?;
+        let on = Arc::new(AtomicBool::new(self.signing_on(&p.id)));
+        Some(SigningSource { stations, profile_id: p.id.clone(), on })
+    }
+
+    fn tell_signing(&self, profile_id: &str, on: bool) {
+        if let Some(s) = self.modem_opts.signing.as_ref().filter(|s| s.profile_id == profile_id) {
+            s.on.store(on, Ordering::SeqCst);
+        }
+    }
+
+    pub(super) fn set_signing_on(&mut self, on: bool) -> Result<CommandOk, AppError> {
+        let p = self.encryption_profile()?;
+        let setting = encryption::sign_setting(&p.id);
+        if on {
+            self.own_public_key().map_err(|_| refused("signing.refused.noKey", "make a station key first"))?;
+            self.store.set_setting(&setting, "true").map_err(storage)?;
+        } else {
+            self.store.delete_setting(&setting).map_err(storage)?;
+        }
+        self.tell_signing(&p.id, on);
+        Ok(CommandOk::Done)
+    }
+
+    /// The peer's link signature: shown with the session, and in the log.
+    pub(super) fn link_signed(&mut self, check: SignatureCheck) {
+        let Some(mut s) = self.session.clone() else { return };
+        let peer = s.peer.clone();
+        let text = match &check {
+            SignatureCheck::Verified { .. } => format!("{peer}: link signature verified"),
+            SignatureCheck::NoKey => format!("{peer}: link signed, not checked: you have not imported its key"),
+            SignatureCheck::Mismatch => {
+                format!("{peer}: the link signature does not match {peer}'s key: this may not be {peer}")
+            }
+        };
+        s.signature = Some(check);
+        self.set_session(Some(s));
+        let note = self.discovery.note("signing", text);
+        self.emit_all(vec![note]);
     }
 
     pub(super) fn set_encryption_on(&mut self, on: bool) -> Result<CommandOk, AppError> {
@@ -324,7 +379,8 @@ impl App {
     /// A deleted profile takes its notice, switch and private key with it. The
     /// trusted list belongs to the app and stays.
     pub(super) fn forget_encryption(&mut self, profile_id: &str) {
-        let settings = [encryption::ack_setting, encryption::on_setting, encryption::shared_setting];
+        let settings =
+            [encryption::ack_setting, encryption::on_setting, encryption::shared_setting, encryption::sign_setting];
         for setting in settings.map(|name| name(profile_id)) {
             if let Err(e) = self.store.delete_setting(&setting) {
                 tracing::warn!("could not remove an encryption setting: {e}");
@@ -346,7 +402,6 @@ impl App {
         let root = self.modem_opts.stations_root.as_deref();
         let available = keys_here(&p) && root.is_some();
         let public = root
-            .filter(|_| available)
             .and_then(|r| encryption::read_private_key_file(&encryption::private_key_file(r, &p.id)).ok().flatten())
             .map(|private| keys::public_of(&private));
         EncryptionState {
@@ -356,6 +411,7 @@ impl App {
             acknowledged: self.acknowledged(&p.id).unwrap_or(false),
             shared_as: public.and_then(|_| self.store.setting(&encryption::shared_setting(&p.id)).ok().flatten()),
             on: self.encryption_on(&p.id),
+            signing_on: self.signing_on(&p.id),
             trusted: root.map(encryption::trusted_stations).unwrap_or_default(),
         }
     }

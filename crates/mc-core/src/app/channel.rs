@@ -73,7 +73,8 @@ impl WaitKind {
         match kind {
             BroadcastKind::Cq => WaitKind::Cq,
             BroadcastKind::Beacon => WaitKind::Beacon,
-            BroadcastKind::Message => WaitKind::Message,
+            // A signature waits as part of its message.
+            BroadcastKind::Message | BroadcastKind::Signature => WaitKind::Message,
             BroadcastKind::Qsy => WaitKind::Qsy,
             BroadcastKind::Id => WaitKind::Id,
         }

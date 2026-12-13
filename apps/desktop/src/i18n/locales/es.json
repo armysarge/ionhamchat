@@ -94,7 +94,8 @@
       "beacon": "Enviando tu baliza… Las demás difusiones esperan a que termine.",
       "message": "Enviando tu mensaje de difusión… Las demás difusiones esperan a que termine.",
       "qsy": "Enviando el cambio de frecuencia… Las demás difusiones esperan a que termine.",
-      "id": "Enviando tu identificación… Las demás difusiones esperan a que termine."
+      "id": "Enviando tu identificación… Las demás difusiones esperan a que termine.",
+      "signature": "Enviando la firma de tu difusión… Las demás difusiones esperan hasta que se haya enviado."
     },
     "voiceMode": "La radio está en {mode}, un modo de voz: así transmitiría su micrófono, no el audio de Mercury. Ponla en USB-D (datos). MercuryChat lo hace solo antes de sus propios CQ, balizas, difusiones, Sintonía y llamadas cuando la radio está enlazada mediante Hamlib, pero no para una llamada que contesta.",
     "retry": "Reintentar"
@@ -356,7 +357,7 @@
       "chat": "Chat",
       "files": "Archivos",
       "modem": "Módem",
-      "encryption": "Cifrado",
+      "encryption": "Cifrado y firma",
       "computer": "Este equipo",
       "updates": "Actualizaciones"
     },
@@ -1639,7 +1640,8 @@
     }
   },
   "encryption": {
-    "title": "Cifrado",
+    "title": "Cifrado y firma",
+    "encryptionTitle": "Cifrado",
     "intro": "Opcional. El módem Mercury cifra el chat y los archivos de una conexión entre dos estaciones que tienen la clave pública de la otra. Con el cifrado desactivado, todo se envía sin cifrar.",
     "noticeTitle": "Lee esto primero",
     "notice": "En la mayoría de los países, las normas del radioaficionado prohíben cifrar lo que transmites. Activa el cifrado solo donde tu licencia lo permita. Eres el único responsable de usarlo legalmente.",
@@ -1647,7 +1649,7 @@
     "acknowledged": "Has confirmado este aviso.",
     "unavailable": {
       "noStation": "Seleccione una estación para configurar su clave.",
-      "ownModem": "La configuración de claves aún no está disponible para su propio Mercury: configúrelas en los ajustes de Mercury. El interruptor sigue reteniendo un chat que se establezca sin cifrar.",
+      "ownModem": "Las claves de cifrado de su propio Mercury se configuran en los ajustes de Mercury; la clave de arriba sirve para firmar. El interruptor sigue reteniendo un chat que se establezca sin cifrar.",
       "noEncryption": "Este módem no tiene cifrado."
     },
     "key": {
@@ -1720,6 +1722,25 @@
     "composer": {
       "unknown": "Comprobando el cifrado… lo que envíe espera.",
       "heldClear": "Retenido: no se envía nada hasta que elija arriba."
+    }
+  },
+  "signing": {
+    "title": "Firmar mis mensajes",
+    "body": "Demuestra a otras estaciones que sus enlaces y difusiones vienen de usted. No se oculta nada: los mensajes firmados siguen siendo legibles. Desactivado por defecto.",
+    "cost": "Añade 64 bytes al inicio de cada enlace. Una difusión va seguida de una segunda trama con su firma (unos 14 segundos más en el aire).",
+    "needsKey": "Primero cree una clave de estación (abajo).",
+    "trustedBoth": "Las estaciones de confianza se usan para el cifrado y para comprobar firmas.",
+    "help": "La firma de un enlace demuestra quién abrió el enlace. Una difusión firmada demuestra qué estación envió esas palabras, no cuándo: cualquiera puede volver a enviar una difusión que haya oído.",
+    "link": {
+      "verified": "Verificado: {peer}",
+      "noKey": "Firmado, pero no ha importado la clave de {peer}",
+      "mismatch": "La firma no coincide con la clave de {peer}. Puede que no sea {peer}.",
+      "importKey": "Estaciones de confianza"
+    },
+    "broadcast": {
+      "verified": "Verificado",
+      "noKey": "Firmado (clave no importada)",
+      "mismatch": "La firma no coincide"
     }
   },
   "psk": {
@@ -1818,7 +1839,7 @@
       },
       "encryption": {
         "title": "Cifrado",
-        "body": "Apagado salvo que lo active, y solo entre estaciones que tienen la clave de la otra. Se configura en Ajustes → Cifrado, y entonces su interruptor aparece en la cabecera. Cifrar es ilegal en las bandas de aficionado en la mayoría de los países."
+        "body": "Apagado salvo que lo active, y solo entre estaciones que tienen la clave de la otra. Se configura en Ajustes → Cifrado y firma, y entonces su interruptor aparece en la cabecera. Cifrar es ilegal en las bandas de aficionado en la mayoría de los países."
       },
       "cq": {
         "title": "Llamar CQ",

@@ -6,13 +6,16 @@
 
 use super::broadcast_text;
 use super::events::{AppEvent, ModemState};
+use super::signed_broadcasts::SignedBroadcasts;
 use super::snr_match::Matcher;
 use super::station_id;
 use super::telemetry::Tuning;
 use crate::band::band_for;
+use crate::crypto::sign::SignatureCheck;
+use crate::signing::TrustedKeys;
 use crate::station::Observation;
 use mc_storage::{now_utc, BroadcastRow, HeardRow, HeardSummaryRow, StorageError, Store};
-use mch_protocol::beacon::{self, Received};
+use mch_protocol::beacon::{self, BroadcastSignature, Received};
 use mercury_adapter::kiss::{KissFrame, CMD_DATA_STD};
 use mercury_adapter::monitor::MonitorBroadcast;
 use mercury_adapter::Callsign;
@@ -142,6 +145,8 @@ pub struct HeardBroadcast {
     #[ts(as = "Option<Reading<f64>>")]
     pub freq: Option<Reading<u64>>,
     pub band: Option<String>,
+    /// Its signature, once one arrived and was checked (signed messages).
+    pub signature: Option<SignatureCheck>,
 }
 
 fn heard_broadcast(r: BroadcastRow) -> HeardBroadcast {
@@ -159,7 +164,23 @@ fn heard_broadcast(r: BroadcastRow) -> HeardBroadcast {
         age_ms: r.freq_age_ms.and_then(|a| u64::try_from(a).ok()),
     });
     let band = freq.as_ref().and_then(|f| band_for(f.value)).map(String::from);
-    HeardBroadcast { id: r.id, callsign: r.callsign, message: r.message, at_utc, snr, mode: r.mode, freq, band }
+    let signature = match r.signature.as_deref() {
+        Some("verified") => r.signature_fp.map(|fingerprint| SignatureCheck::Verified { fingerprint }),
+        Some("noKey") => Some(SignatureCheck::NoKey),
+        Some("mismatch") => Some(SignatureCheck::Mismatch),
+        _ => None,
+    };
+    HeardBroadcast {
+        id: r.id,
+        callsign: r.callsign,
+        message: r.message,
+        at_utc,
+        snr,
+        mode: r.mode,
+        freq,
+        band,
+        signature,
+    }
 }
 
 /// The latest general broadcasts, newest first.
@@ -396,6 +417,10 @@ pub struct Discovery {
     matcher: Matcher,
     /// Where stations heard are also sent, for PSK Reporter (it drops them when reporting is off).
     psk: Option<tokio::sync::mpsc::UnboundedSender<crate::psk::Spot>>,
+    /// Broadcasts waiting for their signature (signed messages).
+    signed: SignedBroadcasts,
+    /// The trusted stations' keys, read at each check.
+    keys: TrustedKeys,
 }
 
 /// Which of a CQ's two control lines made its row.
@@ -423,11 +448,18 @@ impl Default for Discovery {
             cq_halves: HashMap::new(),
             matcher: Matcher::default(),
             psk: None,
+            signed: SignedBroadcasts::default(),
+            keys: TrustedKeys::default(),
         }
     }
 }
 
 impl Discovery {
+    /// Where heard broadcast signatures are checked (the data folder's trusted list).
+    pub fn set_trusted_keys(&mut self, keys: TrustedKeys) {
+        self.keys = keys;
+    }
+
     pub fn set_psk(&mut self, tx: tokio::sync::mpsc::UnboundedSender<crate::psk::Spot>) {
         self.psk = Some(tx);
     }
@@ -700,6 +732,8 @@ impl Discovery {
             freq_hz: freq.map(|(hz, _)| hz),
             freq_source: freq.map(|(_, f)| f.source.clone()),
             freq_age_ms: freq.and_then(|(_, f)| f.age_ms).and_then(|a| i64::try_from(a).ok()),
+            signature: None,
+            signature_fp: None,
         };
         match store.record_broadcast(&row) {
             Ok(id) => row.id = id,
@@ -708,6 +742,7 @@ impl Discovery {
                 return None;
             }
         }
+        self.signed.heard(&row.callsign, &row.message, row.id, tokio::time::Instant::now());
         let line = self.note("broadcast", format!("broadcast from {}: {}", row.callsign, shown(&row.message)));
         Some((row.id, vec![AppEvent::BroadcastHeard { broadcast: heard_broadcast(row) }, line]))
     }
@@ -754,12 +789,37 @@ impl Discovery {
                 out.extend(self.record(store, row(&call, "beacon"), "QSY suggestion", tuning));
                 out
             }
+            Received::Signature(s) => self.broadcast_signature(store, s),
             Received::Unsupported(kind) => self.unsupported(format!("MCB/1 kind {kind}, unknown to this version")),
             Received::Malformed(e) => self.malformed(format!("malformed MCB/1 beacon: {e}")),
             Received::Foreign => {
                 self.unsupported(format!("another application's broadcast ({} bytes)", f.payload.len()))
             }
         }
+    }
+
+    /// MCB/1 kind 4: the signature of a broadcast heard just before it.
+    fn broadcast_signature(&mut self, store: Option<&mut Store>, s: BroadcastSignature) -> Vec<AppEvent> {
+        let Some((id, check)) = self.signed.signature(&s, tokio::time::Instant::now(), &self.keys) else {
+            return self
+                .unsupported(format!("broadcast signature from {} with no broadcast to match", shown(&s.callsign)));
+        };
+        let fingerprint = match &check {
+            SignatureCheck::Verified { fingerprint } => Some(fingerprint.clone()),
+            _ => None,
+        };
+        if let Some(store) = store {
+            if let Err(e) = store.set_broadcast_signature(id, check.as_str(), fingerprint.as_deref()) {
+                tracing::warn!("could not record a broadcast signature: {e}");
+            }
+        }
+        let what = match &check {
+            SignatureCheck::Verified { .. } => "verified".to_string(),
+            SignatureCheck::NoKey => "signed, not checked: you have not imported its key".to_string(),
+            SignatureCheck::Mismatch => format!("the signature does not match {}'s key", s.callsign),
+        };
+        let line = self.note("broadcast", format!("broadcast from {}: {what}", s.callsign));
+        vec![AppEvent::BroadcastSigned { id, signature: check }, line]
     }
 
     /// A kind 1 or kind 2 beacon: heard by its kind 1 fields, with the
@@ -855,6 +915,8 @@ mod tests {
             freq_hz: None,
             freq_source: None,
             freq_age_ms: None,
+            signature: None,
+            signature_fp: None,
         };
         store.record_broadcast(&row).unwrap();
         let events = Discovery::default().purge(&mut store);

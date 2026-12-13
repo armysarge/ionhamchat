@@ -18,14 +18,15 @@
 
 pub mod beacon;
 pub mod payload;
+pub mod signed;
 
 use std::fmt;
 
 pub const MAGIC: [u8; 4] = *b"MCH1";
 pub const MAJOR: u8 = 1;
 /// Highest minor version this implementation speaks (1: QSY and info, M3c B1-B2;
-/// 2: files; 3: the chat extras).
-pub const MINOR: u8 = 3;
+/// 2: files; 3: the chat extras; 4: signed links).
+pub const MINOR: u8 = 4;
 /// HELLO capability for QSY_PROPOSE / QSY_ANSWER.
 pub const CAP_QSY: &str = "qsy/1";
 /// HELLO capability for INFO_REQUEST / INFO_RESPONSE.
@@ -34,6 +35,9 @@ pub const CAP_INFO: &str = "info/1";
 pub const CAP_FILE: &str = "file/2";
 /// The chat extras (minor 3): TYPING, REACTION and AWAY (0x12..=0x14).
 pub const CAP_EXTRAS: &str = "extras/1";
+/// Signed links (minor 4): LINK_SIGNATURE (0x15). Every station lists it,
+/// because checking a signature is always on.
+pub const CAP_SIGN: &str = "sign/1";
 /// Listed in a caller's HELLO capabilities, it marks the link as a ping: a
 /// short call for a report only. It is never negotiated, and an answering
 /// station never lists it. An older peer ignores it as an unknown capability.
@@ -56,6 +60,7 @@ pub enum FrameType {
     Typing = 0x12,
     Reaction = 0x13,
     Away = 0x14,
+    LinkSignature = 0x15,
     FileOffer = 0x20,
     FileAccept = 0x21,
     FileReject = 0x22,
@@ -81,6 +86,7 @@ impl FrameType {
             0x12 => Typing,
             0x13 => Reaction,
             0x14 => Away,
+            0x15 => LinkSignature,
             0x20 => FileOffer,
             0x21 => FileAccept,
             0x22 => FileReject,
@@ -105,7 +111,7 @@ impl FrameType {
             HelloAck => 1024,
             Chat => MAX_CHAT_BYTES,
             ChatReceipt | FileEnd | FileReceipt | Typing => 0,
-            Reaction => 64,
+            Reaction | LinkSignature => 64,
             Away => 512,
             FileOffer => 2048,
             FileAccept => 256,
@@ -125,6 +131,7 @@ impl FrameType {
             InfoRequest | InfoResponse => Some(CAP_INFO),
             FileOffer | FileAccept | FileReject | FileChunk | FileEnd | FileReceipt | FileCancel => Some(CAP_FILE),
             Typing | Reaction | Away => Some(CAP_EXTRAS),
+            LinkSignature => Some(CAP_SIGN),
             _ => None,
         }
     }
@@ -318,8 +325,19 @@ mod tests {
     }
 
     #[test]
-    fn minor_is_3() {
-        assert_eq!(MINOR, 3);
+    fn minor_is_4() {
+        assert_eq!(MINOR, 4);
+    }
+
+    #[test]
+    fn link_signature_needs_sign_capability() {
+        use FrameType::*;
+        assert_eq!(CAP_SIGN, "sign/1");
+        assert_eq!(LinkSignature.capability(), Some(CAP_SIGN));
+        assert_eq!(
+            (LinkSignature as u8, FrameType::from_u8(0x15), LinkSignature.max_payload()),
+            (0x15, Some(LinkSignature), 64)
+        );
     }
 
     #[test]

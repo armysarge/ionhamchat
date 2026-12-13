@@ -59,6 +59,8 @@ pub struct ModemOptions {
     pub builtin: Option<BuiltInRun>,
     /// The profile's encryption switch; set per task by the actor.
     pub encrypt: bool,
+    /// The profile's signing (signed messages); set per task by the actor.
+    pub signing: Option<crate::signing::SigningSource>,
 }
 
 /// What the station takes from the profile's file settings (M4).
@@ -200,6 +202,10 @@ pub enum ReportKind {
     File(SessionEvent),
     /// The running session's link state changed.
     Security(LinkState),
+    /// The peer's link signature, checked (signed messages).
+    Signature(crate::crypto::sign::SignatureCheck),
+    /// Why this link went out unsigned with "Sign my messages" on.
+    SigningNote(String),
     /// A call the actor sent has reached the task: the states it reports from
     /// here on were decided knowing about it.
     CallTaken,
@@ -668,6 +674,7 @@ async fn attach(
     cfg.hello_timeout = opts.radio_hello_timeout.unwrap_or(crate::station::RADIO_HELLO_TIMEOUT);
     opts.files.apply(&mut cfg);
     cfg.busy_detect = opts.busy_detect;
+    cfg.signing = opts.signing.clone();
     let mut station = match open_station(cfg).await {
         Ok(s) => s,
         Err(e) => return r.fault(format!("station data: {e}")).await,
@@ -1490,6 +1497,7 @@ impl Link {
                     caps,
                     security: self.security,
                     ping,
+                    signature: None,
                 }))
                 .await;
                 // The outbox for this peer goes out in order, after HELLO.
@@ -1524,6 +1532,22 @@ impl Link {
             | SessionEvent::FileRejected { .. }
             | SessionEvent::FileFailed { .. }
             | SessionEvent::FileCancelled { .. }) => r.send(ReportKind::File(ev)).await,
+            SessionEvent::LinkSigned(check) => {
+                let fingerprint = match &check {
+                    crate::crypto::sign::SignatureCheck::Verified { fingerprint } => Some(fingerprint.clone()),
+                    _ => None,
+                };
+                if let Some(rec) = self.records.as_mut() {
+                    if let Err(e) = rec.set_session_signature(&self.session_id, check.as_str(), fingerprint.as_deref())
+                    {
+                        tracing::warn!("could not record the link signature: {e}");
+                    }
+                }
+                r.send(ReportKind::Signature(check)).await;
+            }
+            SessionEvent::PeerSendRefused { what: "link signature", reason } => {
+                r.send(ReportKind::SigningNote(reason)).await;
+            }
             SessionEvent::PeerSendRefused { what, reason } => {
                 tracing::warn!("{what} not sent: {reason}");
             }

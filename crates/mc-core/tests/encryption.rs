@@ -134,14 +134,17 @@ async fn add_trusted(h: &AppHandle, path: &str, callsign: &str, replace: bool) -
     h.call(AppCommand::AddTrustedStation { path: path.into(), callsign: callsign.into(), fingerprint, replace }).await
 }
 
+/// A key alone turns nothing on (signed messages, 12 Dec 2026): it can be
+/// made before the notice, and Mercury is given it only after.
 #[tokio::test(flavor = "multi_thread")]
-async fn create_needs_the_notice() {
+async fn a_key_can_be_made_without_the_encryption_notice() {
     let dir = tempfile::tempdir().unwrap();
     let (h, id) = builtin(dir.path(), "ZS6ABC").await;
-    refused(h.call(AppCommand::CreateStationKey).await.unwrap_err(), "encryption.refused.notice");
-    assert!(!private_key(dir.path(), &id).exists());
+    h.call(AppCommand::CreateStationKey).await.unwrap();
+    assert_eq!(std::fs::read(private_key(dir.path(), &id)).unwrap().len(), 32);
     let s = snapshot(&h).await.encryption;
-    assert!(s.available && !s.has_key && !s.on && s.fingerprint.is_none());
+    assert!(s.available && s.has_key && !s.acknowledged && !s.on && s.fingerprint.is_some());
+    refused(h.call(AppCommand::SetEncryptionOn { on: true }).await.unwrap_err(), "encryption.refused.notice");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -185,7 +188,24 @@ async fn the_switch_needs_a_key_on_the_built_in_modem_and_only_the_notice_on_you
     h.call(turn_on).await.unwrap();
     let s = snapshot(&h).await.encryption;
     assert!(s.on && !s.available);
-    refused(h.call(AppCommand::CreateStationKey).await.unwrap_err(), "encryption.refused.ownModem");
+}
+
+/// Your own Mercury's encryption keys are set up in its settings; a key here
+/// is for signing only, and encryption stays unavailable.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_own_mercury_station_can_make_a_key_for_signing() {
+    let dir = tempfile::tempdir().unwrap();
+    let (h, _) = builtin(dir.path(), "ZS6ABC").await;
+    let id = add(&h, StationProfile::new_existing("ZS6OWN")).await;
+    h.call(AppCommand::CreateStationKey).await.unwrap();
+    assert!(private_key(dir.path(), &id).exists());
+    let s = snapshot(&h).await.encryption;
+    assert!(s.has_key && s.fingerprint.is_some() && !s.available);
+    h.call(AppCommand::SetSigningOn { on: true }).await.unwrap();
+    assert!(snapshot(&h).await.encryption.signing_on);
+    h.call(AppCommand::DeleteStationKey).await.unwrap();
+    let s = snapshot(&h).await.encryption;
+    assert!(!s.has_key && !s.signing_on, "no key, no signing");
 }
 
 #[tokio::test(flavor = "multi_thread")]

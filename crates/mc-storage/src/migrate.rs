@@ -30,7 +30,18 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration { to: 11, sql: MIGRATION_11 },
     Migration { to: 12, sql: MIGRATION_12 },
     Migration { to: 13, sql: MIGRATION_13 },
+    Migration { to: 14, sql: MIGRATION_14 },
 ];
+
+/// Signed messages (12 Dec 2026): a link's or a heard broadcast's signature
+/// result (`verified`, `noKey`, `mismatch`; NULL when unsigned) and the
+/// fingerprint it was checked against.
+const MIGRATION_14: &str = r#"
+ALTER TABLE sessions ADD COLUMN signature TEXT;
+ALTER TABLE sessions ADD COLUMN signature_fp TEXT;
+ALTER TABLE broadcasts_heard ADD COLUMN signature TEXT;
+ALTER TABLE broadcasts_heard ADD COLUMN signature_fp TEXT;
+"#;
 
 /// Chat extras (9 Dec 2026): one reaction per station per message. A message
 /// is known by its peer and wire id; `by_me` says whose reaction it is.

@@ -94,7 +94,8 @@
       "beacon": "Envoi de votre balise… Les autres diffusions attendent qu'elle soit partie.",
       "message": "Envoi de votre message de diffusion… Les autres diffusions attendent qu'il soit parti.",
       "qsy": "Envoi du changement de fréquence… Les autres diffusions attendent qu'il soit parti.",
-      "id": "Envoi de votre identification… Les autres diffusions attendent qu'elle soit partie."
+      "id": "Envoi de votre identification… Les autres diffusions attendent qu'elle soit partie.",
+      "signature": "Envoi de la signature de votre diffusion… Les autres diffusions attendent qu'elle soit partie."
     },
     "voiceMode": "La radio est en {mode}, un mode phonie : elle émettrait son micro, pas l'audio de Mercury. Passez-la en USB-D (données). MercuryChat le fait lui-même avant ses propres CQ, balises, diffusions, Accord et appels quand la radio est reliée par Hamlib, mais pas pour un appel auquel il répond.",
     "retry": "Réessayer"
@@ -356,7 +357,7 @@
       "chat": "Discussion",
       "files": "Fichiers",
       "modem": "Modem",
-      "encryption": "Chiffrement",
+      "encryption": "Chiffrement et signature",
       "computer": "Cet ordinateur",
       "updates": "Mises à jour"
     },
@@ -1639,7 +1640,8 @@
     }
   },
   "encryption": {
-    "title": "Chiffrement",
+    "title": "Chiffrement et signature",
+    "encryptionTitle": "Chiffrement",
     "intro": "Facultatif. Le modem Mercury chiffre la messagerie et les fichiers d'une connexion entre deux stations qui détiennent la clé publique l'une de l'autre. Chiffrement désactivé, tout est émis en clair.",
     "noticeTitle": "À lire d'abord",
     "notice": "Dans la plupart des pays, la réglementation radioamateur interdit de chiffrer ce que vous émettez. N'activez le chiffrement que là où votre licence le permet. Vous êtes seul responsable de son usage légal.",
@@ -1647,7 +1649,7 @@
     "acknowledged": "Vous avez pris connaissance de cet avis.",
     "unavailable": {
       "noStation": "Sélectionnez une station pour configurer sa clé.",
-      "ownModem": "La configuration des clés n'est pas encore disponible pour votre propre Mercury : configurez-les dans les réglages de Mercury. L'interrupteur retient toujours une discussion établie sans chiffrement.",
+      "ownModem": "Les clés de chiffrement de votre propre Mercury se configurent dans les réglages de Mercury ; la clé ci-dessus sert à signer. L'interrupteur retient toujours une discussion établie sans chiffrement.",
       "noEncryption": "Ce modem n'a pas de chiffrement."
     },
     "key": {
@@ -1720,6 +1722,25 @@
     "composer": {
       "unknown": "Vérification du chiffrement… vos envois attendent.",
       "heldClear": "Retenu : rien ne part avant votre choix ci-dessus."
+    }
+  },
+  "signing": {
+    "title": "Signer mes messages",
+    "body": "Prouve aux autres stations que vos liaisons et diffusions viennent de vous. Rien n'est caché : les messages signés restent lisibles. Désactivé par défaut.",
+    "cost": "Ajoute 64 octets au début de chaque liaison. Une diffusion est suivie d'une seconde trame avec sa signature (environ 14 secondes de plus à l'antenne).",
+    "needsKey": "Créez d'abord une clé de station (ci-dessous).",
+    "trustedBoth": "Les stations de confiance servent au chiffrement et à la vérification des signatures.",
+    "help": "La signature d'une liaison prouve qui l'a ouverte. Une diffusion signée prouve quelle station a envoyé ces mots, pas quand : n'importe qui peut renvoyer une diffusion entendue.",
+    "link": {
+      "verified": "Vérifié : {peer}",
+      "noKey": "Signé, mais vous n'avez pas importé la clé de {peer}",
+      "mismatch": "La signature ne correspond pas à la clé de {peer}. Ce n'est peut-être pas {peer}.",
+      "importKey": "Stations de confiance"
+    },
+    "broadcast": {
+      "verified": "Vérifié",
+      "noKey": "Signé (clé non importée)",
+      "mismatch": "La signature ne correspond pas"
     }
   },
   "psk": {
@@ -1818,7 +1839,7 @@
       },
       "encryption": {
         "title": "Chiffrement",
-        "body": "Désactivé sauf si vous l'activez, et seulement entre stations qui ont la clé l'une de l'autre. Il se configure dans Réglages → Chiffrement, puis son interrupteur s'affiche dans l'en-tête. Chiffrer est illégal sur les bandes amateur dans la plupart des pays."
+        "body": "Désactivé sauf si vous l'activez, et seulement entre stations qui ont la clé l'une de l'autre. Il se configure dans Réglages → Chiffrement et signature, puis son interrupteur s'affiche dans l'en-tête. Chiffrer est illégal sur les bandes amateur dans la plupart des pays."
       },
       "cq": {
         "title": "Appel CQ",

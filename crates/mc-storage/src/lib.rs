@@ -171,6 +171,10 @@ pub struct BroadcastRow {
     pub freq_hz: Option<i64>,
     pub freq_source: Option<String>,
     pub freq_age_ms: Option<i64>,
+    /// Signed messages: `verified`, `noKey` or `mismatch`; `None` unsigned.
+    pub signature: Option<String>,
+    /// The fingerprint a verified signature was checked against.
+    pub signature_fp: Option<String>,
 }
 
 /// One `qso_records` row. `state` is `draft` or `final`.
@@ -519,6 +523,29 @@ impl Store {
             params![s.id, s.peer, s.generation, s.direction, s.started_utc, s.ended_utc, s.peer_app, s.outcome],
         )?;
         Ok(())
+    }
+
+    /// A link's signature result (signed messages) and the fingerprint it
+    /// was checked against.
+    pub fn set_session_signature(&mut self, id: &str, result: &str, fingerprint: Option<&str>) -> Result<()> {
+        self.conn.execute(
+            "UPDATE sessions SET signature = ?1, signature_fp = ?2 WHERE id = ?3",
+            params![result, fingerprint, id],
+        )?;
+        Ok(())
+    }
+
+    /// The signature result of `peer`'s link with this generation, if checked.
+    pub fn session_signature(&self, peer: &str, generation: i64) -> Result<Option<String>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT signature FROM sessions WHERE peer = ?1 AND generation = ?2 ORDER BY started_utc DESC LIMIT 1",
+                params![peer, generation],
+                |r| r.get::<_, Option<String>>(0),
+            )
+            .optional()?
+            .flatten())
     }
 
     pub fn set_session_peer_app(&mut self, id: &str, peer_app: &str) -> Result<()> {
