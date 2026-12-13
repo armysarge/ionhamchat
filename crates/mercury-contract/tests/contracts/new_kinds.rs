@@ -4,7 +4,7 @@
 
 use mch_protocol::beacon::{self, *};
 use mercury_adapter::kiss;
-use mercury_contract::{broadcast_across, contract, Tag, LAB_MODE};
+use mercury_contract::{broadcast_across, broadcasts_across, contract, Tag, LAB_MODE};
 
 /// A kind 2 beacon of exactly `len` bytes: the three known fields, then an
 /// unknown TLV (which receivers skip) to fill the rest.
@@ -84,8 +84,7 @@ async fn text_then_signature_both_cross() {
     contract("text_then_signature_both_cross", Tag::Both, |t| async move {
         let text = b"N0CTA: hello".to_vec();
         let sig = BroadcastSignature::new("N0CTA", [0x5a; 64]).unwrap().encode();
-        assert_eq!(broadcast_across(&t, &text).await, text);
-        assert_eq!(broadcast_across(&t, &sig).await, sig);
+        assert_eq!(broadcasts_across(&t, &[&text, &sig]).await, vec![text, sig]);
     })
     .await;
 }
