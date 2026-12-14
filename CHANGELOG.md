@@ -1,17 +1,21 @@
 # Planning changes
 
-## Unreleased: games
+## 0.5.0-beta.4 — 14 December 2026
+
+Its release notes were these sections.
+
+### games
 
 - **Play turn-based games with another station:** chess, tic-tac-toe, Battleships and Four in a Row. Choose Games on the left, or Start game in a chat. Moves go as ordinary chat lines over the link and wait in the outbox until it is up; both stations need this version. Several matches can run at once, with any station, and each picks up where it left off.
 - **3D boards, or flat ones**, in your theme's colours: every theme, Night Red and High Contrast included, has its own board colours, and they can be changed in your own theme.
 - **A move shows in chat as "Game move"**, not as its code, and raises no desktop notification. A station without games sees the code as a chat line.
 
-## Unreleased: setup guide
+### setup guide
 
 - **The setup guide has a "This computer" step**, after "How you operate": start MercuryChat when you sign in, start in the background, what closing the window does, the daily check for updates, and app sounds with the speaker and volume. It comes after the sound card step, so the radio's own devices are left out of the speaker list. Like the other steps it can be skipped, and Settings lists it with the skipped steps.
 - **Choose the language on the guide's first page**, so the rest of the setup reads in it. It is the same choice as Settings → Appearance.
 
-## Unreleased: signed messages
+### signed messages
 
 - **Sign my messages** (Settings → Encryption & signing, off by default). It proves to other stations that your links and broadcasts come from you. Nothing is hidden: signed messages stay readable, so it is meant for everyone, including stations that will never turn encryption on.
 - **Signatures you receive are always checked** against the stations you trust, the same list and the same key files as encryption. The chat header shows "Verified", "Signed, but you have not imported this station's key", or a clear warning when a signature does not match: "This may not be ZS6ABC." The link stays up and you decide. Heard broadcasts get the same marks, and the conversation export notes them.
@@ -19,7 +23,7 @@
 - **Every station can have a key**, including stations that run their own Mercury (for signing only; encryption there is set up in Mercury). Making a key no longer needs the encryption notice: a key alone turns nothing on.
 - **What a signature proves:** a link signature proves who opened the link. A signed broadcast proves which station sent those words, not when: anyone can send a heard broadcast again.
 
-## Unreleased: checks
+### checks
 
 - **Checked in Firefox, Chrome and Edge: a web page can't drive the radio or the modem.** A page sent radio and modem commands to MercuryChat's built-in radio control and to the bundled Mercury, and tried to open Mercury's web connection. The requests arrived, were turned away, and nothing changed. The bundled Hamlib `rigctld` wasn't changed by these browsers either, but it still has no guard of its own, so the advice in the 0.5.0-beta.1 notes stands.
 
