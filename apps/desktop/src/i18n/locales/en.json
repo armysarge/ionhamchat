@@ -102,7 +102,8 @@
     "files": "Files",
     "chats": "Chats",
     "broadcasts": "Broadcasts",
-    "map": "Map"
+    "map": "Map",
+    "propagation": "Propagation"
   },
   "modem": {
     "unavailable": "unavailable",
@@ -2102,5 +2103,38 @@
     "installing": "Not now: an update is being installed.",
     "installFailed": "Could not install the update: {reason}",
     "coreStopped": "The installer did not start, and radio control was already stopped for it. Restart MercuryChat to get it back. ({reason})"
+  },
+  "propagation": {
+    "title": "Propagation",
+    "estimateNote": "An estimate from the time of day, the season and a typical solar cycle. It is not a forecast, and real conditions vary.",
+    "setGrid": "Set your grid square in your station profile to see propagation for your location.",
+    "sun": "Sun at your station",
+    "sunrise": "Sunrise",
+    "sunset": "Sunset",
+    "sunUp": "The sun stays up all day here.",
+    "sunDown": "The sun stays down all day here.",
+    "time": "{time} UTC",
+    "path": "Path",
+    "target": "Path to",
+    "targetNone": "Regional estimate (no target)",
+    "targetGrid": "Or type a grid square",
+    "gridInvalid": "That is not a grid square (for example KG33 or JO62kn).",
+    "distance": "Distance",
+    "bearing": "Bearing",
+    "km": "{n} km",
+    "degrees": "{n}°",
+    "bandTable": "Estimated band openings by hour (UTC)",
+    "band": "Band",
+    "hour": "Hour (UTC)",
+    "now": "now",
+    "level": {
+      "none": "Closed",
+      "poor": "Poor",
+      "fair": "Fair",
+      "good": "Good"
+    },
+    "cell": "{band}, {hour}:00 UTC: {level}",
+    "cellHeard": "{band}, {hour}:00 UTC: {level}, heard here in the last 24 hours",
+    "heardKey": "Outlined: a station was heard on this band at this hour in the last 24 hours."
   }
 }

@@ -103,7 +103,8 @@
     "files": "Fichiers",
     "chats": "Discussions",
     "broadcasts": "Diffusions",
-    "map": "Carte"
+    "map": "Carte",
+    "propagation": "Propagation"
   },
   "modem": {
     "unavailable": "indisponible",
@@ -2103,5 +2104,38 @@
     "installing": "Pas maintenant : une mise à jour est en cours d'installation.",
     "installFailed": "Impossible d'installer la mise à jour : {reason}",
     "coreStopped": "Le programme d'installation n'a pas démarré, et le contrôle de la radio était déjà arrêté pour lui. Redémarrez MercuryChat pour le retrouver. ({reason})"
+  },
+  "propagation": {
+    "title": "Propagation",
+    "estimateNote": "Une estimation d'après l'heure, la saison et un cycle solaire moyen. Ce n'est pas une prévision, et les conditions réelles varient.",
+    "setGrid": "Indiquez votre carré de grille dans le profil de votre station pour voir la propagation à votre position.",
+    "sun": "Soleil à votre station",
+    "sunrise": "Lever du soleil",
+    "sunset": "Coucher du soleil",
+    "sunUp": "Ici, le soleil reste levé toute la journée.",
+    "sunDown": "Ici, le soleil reste couché toute la journée.",
+    "time": "{time} UTC",
+    "path": "Trajet",
+    "target": "Trajet vers",
+    "targetNone": "Estimation régionale (sans cible)",
+    "targetGrid": "Ou saisissez un carré de grille",
+    "gridInvalid": "Ce n'est pas un carré de grille (par exemple KG33 ou JO62kn).",
+    "distance": "Distance",
+    "bearing": "Cap",
+    "km": "{n} km",
+    "degrees": "{n}°",
+    "bandTable": "Ouvertures de bande estimées par heure (UTC)",
+    "band": "Bande",
+    "hour": "Heure (UTC)",
+    "now": "maintenant",
+    "level": {
+      "none": "Fermée",
+      "poor": "Faible",
+      "fair": "Moyenne",
+      "good": "Bonne"
+    },
+    "cell": "{band}, {hour}:00 UTC : {level}",
+    "cellHeard": "{band}, {hour}:00 UTC : {level}, entendue ici ces dernières 24 heures",
+    "heardKey": "Cerclé : une station a été entendue sur cette bande à cette heure ces dernières 24 heures."
   }
 }

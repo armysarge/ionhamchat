@@ -103,7 +103,8 @@
     "files": "Arquivos",
     "chats": "Conversas",
     "broadcasts": "Transmissões",
-    "map": "Mapa"
+    "map": "Mapa",
+    "propagation": "Propagação"
   },
   "modem": {
     "unavailable": "indisponível",
@@ -2103,5 +2104,38 @@
     "installing": "Agora não: uma atualização está sendo instalada.",
     "installFailed": "Não foi possível instalar a atualização: {reason}",
     "coreStopped": "O instalador não iniciou, e o controle do rádio já tinha sido parado para ele. Reinicie o MercuryChat para recuperá-lo. ({reason})"
+  },
+  "propagation": {
+    "title": "Propagação",
+    "estimateNote": "Uma estimativa pela hora do dia, pela estação do ano e por um ciclo solar típico. Não é uma previsão, e as condições reais variam.",
+    "setGrid": "Informe seu quadrado de grade no perfil da estação para ver a propagação na sua localização.",
+    "sun": "Sol na sua estação",
+    "sunrise": "Nascer do sol",
+    "sunset": "Pôr do sol",
+    "sunUp": "Aqui o sol fica acima do horizonte o dia todo.",
+    "sunDown": "Aqui o sol fica abaixo do horizonte o dia todo.",
+    "time": "{time} UTC",
+    "path": "Trajeto",
+    "target": "Trajeto para",
+    "targetNone": "Estimativa regional (sem destino)",
+    "targetGrid": "Ou digite um quadrado de grade",
+    "gridInvalid": "Isso não é um quadrado de grade (por exemplo KG33 ou JO62kn).",
+    "distance": "Distância",
+    "bearing": "Rumo",
+    "km": "{n} km",
+    "degrees": "{n}°",
+    "bandTable": "Aberturas de banda estimadas por hora (UTC)",
+    "band": "Banda",
+    "hour": "Hora (UTC)",
+    "now": "agora",
+    "level": {
+      "none": "Fechada",
+      "poor": "Fraca",
+      "fair": "Razoável",
+      "good": "Boa"
+    },
+    "cell": "{band}, {hour}:00 UTC: {level}",
+    "cellHeard": "{band}, {hour}:00 UTC: {level}, ouvida aqui nas últimas 24 horas",
+    "heardKey": "Com contorno: uma estação foi ouvida nesta banda nesta hora nas últimas 24 horas."
   }
 }
