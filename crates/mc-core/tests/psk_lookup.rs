@@ -145,15 +145,18 @@ async fn an_oversized_reply_is_an_error_not_unbounded_memory() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_unreachable_host_is_an_error() {
-    let fake = serve(SAMPLE.into());
-    let port = fake.port;
-    // Nothing listens on the next port up (best effort): connection refused.
+    // A server that takes the connection and hangs up: the same "could not be reached"
+    // outcome as a refused connection, with no guessing at which port is free.
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            drop(stream);
+        }
+    });
     let h = spawn_app(
         Store::open_in_memory().unwrap(),
-        AppOptions {
-            psk_query_base: Some(format!("http://127.0.0.1:{}", port.wrapping_add(1).max(1024))),
-            ..AppOptions::default()
-        },
+        AppOptions { psk_query_base: Some(format!("http://127.0.0.1:{port}")), ..AppOptions::default() },
     );
     lookup_on(&h).await;
     match spots(&h, "N1DQ").await {
