@@ -3346,6 +3346,20 @@
   "url": "https://github.com/briansmith/untrusted"
  },
  {
+  "name": "ureq",
+  "version": "3.6.0",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/algesten/ureq"
+ },
+ {
+  "name": "ureq-proto",
+  "version": "0.7.2",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/algesten/ureq-proto"
+ },
+ {
   "name": "url",
   "version": "2.5.9",
   "licence": "MIT OR Apache-2.0",
@@ -3372,6 +3386,13 @@
   "licence": "Apache-2.0 OR MIT",
   "kind": "rust",
   "url": "https://github.com/hsivonen/utf8_iter"
+ },
+ {
+  "name": "utf8-zero",
+  "version": "0.8.1",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/algesten/utf8-zero"
  },
  {
   "name": "uuid",
@@ -3501,6 +3522,13 @@
  },
  {
   "name": "webpki-root-certs",
+  "version": "1.0.12",
+  "licence": "CDLA-Permissive-2.0",
+  "kind": "rust",
+  "url": "https://github.com/rustls/webpki-roots"
+ },
+ {
+  "name": "webpki-roots",
   "version": "1.0.12",
   "licence": "CDLA-Permissive-2.0",
   "kind": "rust",

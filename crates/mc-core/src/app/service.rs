@@ -121,6 +121,9 @@ pub struct AppOptions {
     /// Where PSK Reporter reports go (`host:port`). `None`: no reporter runs, which is
     /// what every test gets; the desktop app gives the service's address.
     pub psk_endpoint: Option<String>,
+    /// Where PSK Reporter lookups go, with the scheme (tests use a local `http://` server).
+    /// `None`: PSK Reporter's own query host.
+    pub psk_query_base: Option<String>,
     /// How long sends wait for a clear channel (tests); `None` is 3 s of
     /// clear, a minute for a beacon, 2 minutes before giving up, and Ignore
     /// busy for 2 hours.
@@ -157,6 +160,7 @@ impl Default for AppOptions {
             logs_dir: None,
             purge_every: None,
             psk_endpoint: None,
+            psk_query_base: None,
             wait_timing: None,
             gap_timing: None,
             id_timing: None,
@@ -310,6 +314,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         extras: extras::ExtrasSide::new(opts.ping_windows.unwrap_or_default()),
         files: files::FilesSide::default(),
         psk: opts.psk_endpoint.map(super::psk_reporter::spawn),
+        psk_lookup: super::psk_lookup::Lookup::new(opts.psk_query_base),
     };
     if let Some(p) = &app.psk {
         app.discovery.set_psk(p.spot_sender());
@@ -388,6 +393,11 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                                         };
                                         let _ = reply.send(r);
                                     });
+                                    continue;
+                                }
+                                AppCommand::PskSpots { callsign } => {
+                                    // The lookup waits on the network: it answers from its own task.
+                                    app.psk_spots(callsign, reply);
                                     continue;
                                 }
                                 AppCommand::HamlibModels { hamlib_dir } => {
@@ -507,6 +517,7 @@ struct App {
     /// The activity log and broadcast counters; heard rows go to `chat`.
     discovery: Discovery,
     psk: Option<super::psk_reporter::PskHandle>,
+    psk_lookup: super::psk_lookup::Lookup,
     /// The modem's listen mode, for the beacon capacity gate.
     listen_mode: ListenMode,
     /// The one CQ or beacon awaiting its outcome.
@@ -920,6 +931,13 @@ impl App {
                 self.store.set_setting(super::psk_reporter::SETTING, if on { "1" } else { "0" }).map_err(storage)?;
                 self.sync_psk();
                 Ok(CommandOk::Done)
+            }
+            AppCommand::SetPskLookup { on } => {
+                self.store.set_setting(super::psk_lookup::SETTING, if on { "1" } else { "0" }).map_err(storage)?;
+                Ok(CommandOk::Done)
+            }
+            AppCommand::PskSpots { .. } => {
+                Err(AppError::Internal { message: "PskSpots is answered by the service loop".into() })
             }
             AppCommand::SetBusyDetect { on } => {
                 self.store.set_setting(BUSY_DETECT_SETTING, if on { "true" } else { "false" }).map_err(storage)?;
@@ -2253,6 +2271,44 @@ impl App {
         psk.set_receiver(if self.psk_enabled() { self.psk_receiver().ok() } else { None });
     }
 
+    fn psk_lookup_enabled(&self) -> bool {
+        self.store.setting(super::psk_lookup::SETTING).ok().flatten().is_some_and(|v| v == "1")
+    }
+
+    /// Where `callsign` was received: answered from the cache, or from PSK
+    /// Reporter in a task of its own so the service never waits on the network.
+    fn psk_spots(&self, callsign: String, reply: Reply<CommandOk>) {
+        if !self.psk_lookup_enabled() {
+            let _ = reply.send(Err(AppError::Refused {
+                reason: "psk.lookupOff",
+                message: "Looking up stations on PSK Reporter is switched off".into(),
+            }));
+            return;
+        }
+        let Some(call) = crate::psk_query::valid_callsign(&callsign) else {
+            let _ = reply.send(Err(AppError::Validation { errors: chat::field("callsign", "That is not a callsign") }));
+            return;
+        };
+        if let Some((spots, age_secs)) = self.psk_lookup.cached(&call) {
+            let _ = reply.send(Ok(CommandOk::PskSpots { spots, age_secs }));
+            return;
+        }
+        let lookup = self.psk_lookup.clone();
+        tokio::spawn(async move {
+            let (base, asked) = (lookup.base.clone(), call.clone());
+            let fetched = tokio::task::spawn_blocking(move || super::psk_lookup::fetch(&base, &asked)).await;
+            let r = match fetched {
+                Ok(Ok(spots)) => {
+                    lookup.store(&call, &spots);
+                    Ok(CommandOk::PskSpots { spots, age_secs: 0 })
+                }
+                Ok(Err(message)) => Err(AppError::Internal { message }),
+                Err(e) => Err(AppError::Internal { message: e.to_string() }),
+            };
+            let _ = reply.send(r);
+        });
+    }
+
     fn psk_view(&self) -> super::psk_reporter::PskView {
         let enabled = self.psk_enabled();
         let why = self.psk_receiver().err();
@@ -2260,6 +2316,7 @@ impl App {
             enabled,
             reporting: enabled && why.is_none() && self.psk.is_some(),
             why_not: if enabled { why.map(str::to_string) } else { None },
+            lookup_on: self.psk_lookup_enabled(),
             ..Default::default()
         };
         if let Some(p) = &self.psk {

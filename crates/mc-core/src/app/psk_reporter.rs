@@ -28,6 +28,8 @@ pub struct PskView {
     pub spots_sent: u32,
     pub last_sent_utc: Option<String>,
     pub last_error: Option<String>,
+    /// Lookups of where a station was received are switched on.
+    pub lookup_on: bool,
 }
 
 #[derive(Debug, Default)]
