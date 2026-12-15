@@ -2138,8 +2138,8 @@
       "good": "Good"
     },
     "cell": "{band}, {hour}:00 UTC: {level}",
-    "cellHeard": "{band}, {hour}:00 UTC: {level}, a station was last heard here in the past 24 hours",
-    "heardKey": "Outlined: a station was last heard on this band at this hour in the past 24 hours. Each station marks one cell, its latest.",
+    "cellHeard": "{band}, {hour}:00 UTC: {level}, a station was heard here in the last 24 hours",
+    "heardKey": "Outlined: a station was heard on this band at this hour in the last 24 hours.",
     "lookup": "Look up on PSK Reporter",
     "lookupBusy": "Looking up…",
     "lookupNeedStation": "Pick a heard station above to look it up.",

@@ -2139,8 +2139,8 @@
       "good": "Bonne"
     },
     "cell": "{band}, {hour}:00 UTC : {level}",
-    "cellHeard": "{band}, {hour}:00 UTC : {level}, une station a été entendue ici pour la dernière fois ces dernières 24 heures",
-    "heardKey": "Cerclé : une station a été entendue pour la dernière fois sur cette bande à cette heure ces dernières 24 heures. Chaque station marque une case, la plus récente.",
+    "cellHeard": "{band}, {hour}:00 UTC : {level}, une station a été entendue ici ces dernières 24 heures",
+    "heardKey": "Cerclé : une station a été entendue sur cette bande à cette heure ces dernières 24 heures.",
     "lookup": "Chercher sur PSK Reporter",
     "lookupBusy": "Recherche…",
     "lookupNeedStation": "Choisissez ci-dessus une station entendue pour la chercher.",

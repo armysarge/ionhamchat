@@ -5,7 +5,7 @@
 ### propagation
 
 - **A Propagation page, below Map on the left.** It works with no internet. It shows your station's sunrise and sunset (UTC), an estimate of which bands are likely open at each hour of the day, and the distance and bearing to a heard station or a grid square you type. It needs your grid square in your station profile.
-- **What you really heard is marked on the estimate:** a cell is outlined where a station was last heard on that band at that hour in the past 24 hours. Each station marks one cell, its latest.
+- **What you really heard is marked on the estimate:** a cell is outlined wherever a station was heard on that band at that hour in the last 24 hours, from every observation, not just each station's latest.
 - **It is an estimate, not a forecast.** It uses the time of day, the season and a typical solar cycle, with no live solar data. Live data is a possible later addition and would have its own switch.
 
 ## 0.5.0-beta.4 — 14 December 2026

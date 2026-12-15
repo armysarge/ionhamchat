@@ -272,6 +272,12 @@ pub enum AppCommand {
         from_utc: String,
         to_utc: String,
     },
+    /// Every time a station was heard from `from_utc` up to `to_utc` (ISO 8601 UTC),
+    /// with its band, for the Propagation page.
+    HeardObservations {
+        from_utc: String,
+        to_utc: String,
+    },
     /// Switch reporting of heard stations to PSK Reporter on or off (app-wide).
     SetPskReporter {
         on: bool,
@@ -639,6 +645,9 @@ pub enum CommandOk {
     },
     MapStations {
         stations: Vec<super::map::MapStation>,
+    },
+    HeardObservations {
+        observations: Vec<super::map::HeardObservation>,
     },
     /// The reports for a callsign, and how old they are (0: just fetched).
     PskSpots {

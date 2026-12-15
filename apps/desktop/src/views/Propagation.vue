@@ -8,8 +8,9 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { locatorToLatLon, validLocator } from "../map/maidenhead";
 import { call, describeError } from "../api";
+import type { HeardObservation } from "../bindings/HeardObservation";
 import type { PskSpot } from "../bindings/PskSpot";
-import { BANDS, bandCounts, bandHourGrid, heardOverlay, pathBetween, pickTarget, spotCells, sunTimes, type Level } from "../propagation";
+import { BANDS, bandCounts, bandHourGrid, heardOverlay, historyCells, pathBetween, pickTarget, spotCells, sunTimes, type Level } from "../propagation";
 import { activeProfile, discovery, snapshot } from "../store";
 
 const { t } = useI18n();
@@ -17,7 +18,23 @@ const { t } = useI18n();
 // The page's clock: the grid marks the current UTC hour, and the heard overlay looks 24 h back from it.
 const now = ref(new Date());
 let ticker: ReturnType<typeof setInterval> | undefined;
-onMounted(() => { ticker = setInterval(() => { now.value = new Date(); }, 30_000); });
+// Every time a station was heard in the last 24 hours, with its band. Read when the page opens and
+// each minute; until it arrives (or if it fails) the heard list's latest-row-per-station is used.
+const history = ref<HeardObservation[] | null>(null);
+async function loadHistory() {
+  const to = new Date();
+  const from = new Date(to.getTime() - 24 * 3600_000);
+  try {
+    const r = await call({ type: "heardObservations", fromUtc: from.toISOString(), toUtc: new Date(to.getTime() + 60_000).toISOString() });
+    if (r.type === "heardObservations") history.value = r.observations;
+  } catch {
+    history.value = null;
+  }
+}
+onMounted(() => {
+  void loadHistory();
+  ticker = setInterval(() => { now.value = new Date(); void loadHistory(); }, 30_000);
+});
 onUnmounted(() => { if (ticker) clearInterval(ticker); });
 
 const profileGrid = computed(() => activeProfile.value?.grid ?? "");
@@ -71,7 +88,7 @@ const hhmm = (d: Date | null) => (d ? `${String(d.getUTCHours()).padStart(2, "0"
 
 // ---- the band-by-hour estimate and what was really heard
 const grid = computed(() => (me.value ? bandHourGrid(me.value, target.value, now.value.getUTCMonth() + 1) : []));
-const heard = computed(() => heardOverlay(discovery.heard, now.value));
+const heard = computed(() => (history.value ? historyCells(history.value, now.value) : heardOverlay(discovery.heard, now.value)));
 const hours = Array.from({ length: 24 }, (_, h) => h);
 const nowHour = computed(() => now.value.getUTCHours());
 // A shape as well as a colour, so the level does not rely on colour alone.

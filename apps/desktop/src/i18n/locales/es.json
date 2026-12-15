@@ -2139,8 +2139,8 @@
       "good": "Buena"
     },
     "cell": "{band}, {hour}:00 UTC: {level}",
-    "cellHeard": "{band}, {hour}:00 UTC: {level}, una estación se escuchó aquí por última vez en las últimas 24 horas",
-    "heardKey": "Con contorno: una estación se escuchó por última vez en esta banda a esta hora en las últimas 24 horas. Cada estación marca una casilla, la más reciente.",
+    "cellHeard": "{band}, {hour}:00 UTC: {level}, se escuchó una estación aquí en las últimas 24 horas",
+    "heardKey": "Con contorno: se escuchó una estación en esta banda a esta hora en las últimas 24 horas.",
     "lookup": "Consultar en PSK Reporter",
     "lookupBusy": "Consultando…",
     "lookupNeedStation": "Elija arriba una estación escuchada para consultarla.",
