@@ -4,7 +4,7 @@
 // of rules of thumb, and the "heard" overlay from the heard list. It is an
 // ESTIMATE, a mid-solar-cycle rule of thumb, never a forecast.
 
-import type { LatLon } from "./map/maidenhead.ts";
+import { locatorToLatLon, validLocator, type LatLon } from "./map/maidenhead.ts";
 
 /** The amateur bands, lowest first: the names ADIF and `HeardStation.band` use (crates/mc-core/src/band.rs). */
 export const BANDS: readonly string[] = ["160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m"];
@@ -57,7 +57,11 @@ export interface SunTimes {
   polar: "day" | "night" | null;
 }
 
-/** Sunrise and sunset (UTC) on the date's UTC day at a place. */
+/**
+ * Sunrise and sunset at a place for the date's UTC day. Only the UTC time of
+ * day is meaningful: where the sun rises or sets on the neighbouring UTC day
+ * (far east or west), the Date still carries the asked day's date.
+ */
 export function sunTimes(lat: number, lon: number, date: Date): SunTimes {
   const none: SunTimes = { sunriseUtc: null, sunsetUtc: null, polar: null };
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isFinite(date.getTime())) return none;
@@ -69,7 +73,7 @@ export function sunTimes(lat: number, lon: number, date: Date): SunTimes {
   if (arg < -1) return { sunriseUtc: null, sunsetUtc: null, polar: "day" };
   const ha = Math.acos(arg) / RAD;
   const eqt = equationOfTime(noon);
-  const at = (minutes: number) => new Date(midnight + ((minutes % 1440) + 1440) % 1440 * 60_000);
+  const at = (minutes: number) => new Date(midnight + (((minutes % 1440) + 1440) % 1440) * 60_000);
   return { sunriseUtc: at(720 - 4 * (lon + ha) - eqt), sunsetUtc: at(720 - 4 * (lon - ha) - eqt), polar: null };
 }
 
@@ -84,6 +88,17 @@ export function pathBetween(a: LatLon, b: LatLon): { km: number; bearing: number
   const y = Math.sin(dl) * Math.cos(p2);
   const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
   return { km, bearing: ((Math.atan2(y, x) / RAD) + 360) % 360 };
+}
+
+/**
+ * The place a path goes to: a grid square typed in when it is valid, else the
+ * picked station's grid, else none. A half-typed grid therefore never hides
+ * the picked station.
+ */
+export function pickTarget(typed: string, pickedGrid: string | null): LatLon | null {
+  const text = typed.trim();
+  if (validLocator(text)) return locatorToLatLon(text);
+  return pickedGrid ? locatorToLatLon(pickedGrid) : null;
 }
 
 /** The point halfway along the great circle from `a` to `b`. */
@@ -157,7 +172,12 @@ export function bandHourGrid(a: LatLon, b: LatLon | null, month: number): Level[
 
 // ---- what the station really heard
 
-/** The `"<band>|<hour UTC>"` cells where a station was heard in the 24 hours before `now`. Rows with no known band or time are ignored. */
+/**
+ * The `"<band>|<hour UTC>"` cells where a station was LAST heard in the 24
+ * hours before `now`. The heard list keeps one row per callsign (its latest
+ * band and time), so a station that moved between bands marks only its latest
+ * cell. Rows with no known band or time are ignored.
+ */
 export function heardOverlay(heard: { band: string | null; lastHeardUtc: string | null }[], now: Date): Set<string> {
   const out = new Set<string>();
   const nowMs = now.getTime();

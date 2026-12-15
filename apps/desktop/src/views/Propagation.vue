@@ -7,7 +7,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { locatorToLatLon, validLocator } from "../map/maidenhead";
-import { BANDS, bandHourGrid, heardOverlay, pathBetween, sunTimes, type Level } from "../propagation";
+import { BANDS, bandHourGrid, heardOverlay, pathBetween, pickTarget, sunTimes, type Level } from "../propagation";
 import { activeProfile, discovery } from "../store";
 
 const { t } = useI18n();
@@ -18,19 +18,16 @@ let ticker: ReturnType<typeof setInterval> | undefined;
 onMounted(() => { ticker = setInterval(() => { now.value = new Date(); }, 30_000); });
 onUnmounted(() => { if (ticker) clearInterval(ticker); });
 
-const me = computed(() => (activeProfile.value?.grid ? locatorToLatLon(activeProfile.value.grid) : null));
+const profileGrid = computed(() => activeProfile.value?.grid ?? "");
+const me = computed(() => (profileGrid.value ? locatorToLatLon(profileGrid.value) : null));
 
-// ---- the target: a heard station with a grid, or a grid typed in (typing wins)
+// ---- the target: a heard station with a grid, or a valid grid typed in (a valid typed grid wins)
 const picked = ref("");
 const typed = ref("");
 const heardWithGrid = computed(() => discovery.heard.filter((h) => h.grid && locatorToLatLon(h.grid)));
 const typedText = computed(() => typed.value.trim());
 const gridInvalid = computed(() => typedText.value !== "" && !validLocator(typedText.value));
-const target = computed(() => {
-  if (typedText.value) return gridInvalid.value ? null : locatorToLatLon(typedText.value);
-  const h = heardWithGrid.value.find((s) => s.callsign === picked.value);
-  return h?.grid ? locatorToLatLon(h.grid) : null;
-});
+const target = computed(() => pickTarget(typed.value, heardWithGrid.value.find((s) => s.callsign === picked.value)?.grid ?? null));
 const path = computed(() => (me.value && target.value ? pathBetween(me.value, target.value) : null));
 
 // ---- the sun at this station
@@ -57,7 +54,7 @@ const cellWords = (band: string, hour: number, l: Level) =>
     </header>
     <div class="body">
       <p class="note">{{ t("propagation.estimateNote") }}</p>
-      <p v-if="!me" class="prompt" role="status">{{ t("propagation.setGrid") }}</p>
+      <p v-if="!me" class="prompt" role="status">{{ profileGrid ? t("propagation.gridBad") : t("propagation.setGrid") }}</p>
       <template v-else>
         <div class="panels">
           <section class="panel" aria-labelledby="prop-sun">
@@ -76,7 +73,7 @@ const cellWords = (band: string, hour: number, l: Level) =>
             <h2 id="prop-path">{{ t("propagation.path") }}</h2>
             <label class="field">
               {{ t("propagation.target") }}
-              <select v-model="picked" :disabled="typedText !== ''">
+              <select v-model="picked" :disabled="typedText !== '' && !gridInvalid">
                 <option value="">{{ t("propagation.targetNone") }}</option>
                 <option v-for="h in heardWithGrid" :key="h.callsign" :value="h.callsign">{{ h.callsign }} ({{ h.grid }})</option>
               </select>
@@ -95,9 +92,10 @@ const cellWords = (band: string, hour: number, l: Level) =>
           </section>
         </div>
 
-        <h2 class="table-title">{{ t("propagation.bandTable") }}</h2>
+        <h2 id="prop-table-title" class="table-title">{{ t("propagation.bandTable") }}</h2>
+        <p id="prop-hour-note" class="sr-only">{{ t("propagation.hour") }}</p>
         <div class="table-wrap">
-          <table class="grid">
+          <table class="grid" aria-labelledby="prop-table-title" aria-describedby="prop-hour-note">
             <thead>
               <tr>
                 <th scope="col">{{ t("propagation.band") }}</th>

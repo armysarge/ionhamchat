@@ -2109,6 +2109,7 @@
     "title": "Propagation",
     "estimateNote": "Une estimation d'après l'heure, la saison et un cycle solaire moyen. Ce n'est pas une prévision, et les conditions réelles varient.",
     "setGrid": "Indiquez votre carré de grille dans le profil de votre station pour voir la propagation à votre position.",
+    "gridBad": "Le carré de grille du profil de votre station n'est pas valide. Corrigez-le pour voir la propagation à votre position.",
     "sun": "Soleil à votre station",
     "sunrise": "Lever du soleil",
     "sunset": "Coucher du soleil",
@@ -2135,7 +2136,7 @@
       "good": "Bonne"
     },
     "cell": "{band}, {hour}:00 UTC : {level}",
-    "cellHeard": "{band}, {hour}:00 UTC : {level}, entendue ici ces dernières 24 heures",
-    "heardKey": "Cerclé : une station a été entendue sur cette bande à cette heure ces dernières 24 heures."
+    "cellHeard": "{band}, {hour}:00 UTC : {level}, une station a été entendue ici pour la dernière fois ces dernières 24 heures",
+    "heardKey": "Cerclé : une station a été entendue pour la dernière fois sur cette bande à cette heure ces dernières 24 heures. Chaque station marque une case, la plus récente."
   }
 }

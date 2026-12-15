@@ -2109,6 +2109,7 @@
     "title": "Propagação",
     "estimateNote": "Uma estimativa pela hora do dia, pela estação do ano e por um ciclo solar típico. Não é uma previsão, e as condições reais variam.",
     "setGrid": "Informe seu quadrado de grade no perfil da estação para ver a propagação na sua localização.",
+    "gridBad": "O quadrado de grade do perfil da estação não é válido. Corrija-o para ver a propagação na sua localização.",
     "sun": "Sol na sua estação",
     "sunrise": "Nascer do sol",
     "sunset": "Pôr do sol",
@@ -2135,7 +2136,7 @@
       "good": "Boa"
     },
     "cell": "{band}, {hour}:00 UTC: {level}",
-    "cellHeard": "{band}, {hour}:00 UTC: {level}, ouvida aqui nas últimas 24 horas",
-    "heardKey": "Com contorno: uma estação foi ouvida nesta banda nesta hora nas últimas 24 horas."
+    "cellHeard": "{band}, {hour}:00 UTC: {level}, uma estação foi ouvida aqui pela última vez nas últimas 24 horas",
+    "heardKey": "Com contorno: uma estação foi ouvida pela última vez nesta banda nesta hora nas últimas 24 horas. Cada estação marca uma célula, a mais recente."
   }
 }

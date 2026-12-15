@@ -4,10 +4,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { locatorToLatLon } from "../src/map/maidenhead.ts";
-import { BANDS, bandHourGrid, bandLevel, heardOverlay, pathBetween, sunElevation, sunTimes } from "../src/propagation.ts";
+import { BANDS, bandHourGrid, bandLevel, heardOverlay, pathBetween, pickTarget, sunElevation, sunTimes } from "../src/propagation.ts";
 
 const minutes = (d) => d.getUTCHours() * 60 + d.getUTCMinutes();
-// A mid-latitude path of about 6000 km: Johannesburg (KG33) to Cairo-ish (KM50).
+// Johannesburg (KG33) and London (IO91), about 9000 km apart.
 const A = locatorToLatLon("KG33");
 const LONG = locatorToLatLon("IO91");
 
@@ -89,4 +89,25 @@ test("invalid_dates_and_nan_never_throw", () => {
   assert.doesNotThrow(() => sunTimes(NaN, 0, new Date("x")));
   assert.doesNotThrow(() => bandHourGrid({ lat: NaN, lon: NaN }, null, 13));
   assert.doesNotThrow(() => heardOverlay([], new Date("x")));
+});
+
+test("a_valid_typed_grid_wins_over_the_picked_station", () => {
+  const t = pickTarget("JO62", "KG33");
+  assert.ok(Math.abs(t.lat - 52.5) < 1e-9 && Math.abs(t.lon - 13) < 1e-9);
+});
+
+test("an_invalid_typed_grid_falls_back_to_the_picked_station_then_to_none", () => {
+  const picked = pickTarget("KG3", "IO91");
+  assert.ok(Math.abs(picked.lat - 51.5) < 1e-9);
+  assert.equal(pickTarget("KG3", null), null);
+  assert.equal(pickTarget("  ", null), null);
+  assert.equal(pickTarget("", "not a grid"), null);
+});
+
+test("sun_times_stay_on_the_asked_utc_day_and_wrap_without_error", () => {
+  // Honolulu-ish: sunset is after midnight UTC, so only the time of day is meaningful.
+  const t = sunTimes(21.3, -157.9, new Date("2026-06-21T12:00:00Z"));
+  assert.ok(t.sunsetUtc instanceof Date && t.sunriseUtc instanceof Date);
+  assert.ok(minutes(t.sunsetUtc) < 600, `sunset ${t.sunsetUtc.toISOString()}`);
+  assert.equal(t.sunsetUtc.getUTCDate(), 21);
 });
