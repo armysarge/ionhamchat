@@ -103,7 +103,8 @@
     "files": "Archivos",
     "chats": "Chats",
     "broadcasts": "Difusiones",
-    "map": "Mapa"
+    "map": "Mapa",
+    "propagation": "Propagación"
   },
   "modem": {
     "unavailable": "no disponible",
@@ -2103,5 +2104,39 @@
     "installing": "Ahora no: se está instalando una actualización.",
     "installFailed": "No se pudo instalar la actualización: {reason}",
     "coreStopped": "El instalador no se inició y el control de la radio ya se había detenido para él. Reinicia MercuryChat para recuperarlo. ({reason})"
+  },
+  "propagation": {
+    "title": "Propagación",
+    "estimateNote": "Una estimación según la hora del día, la estación del año y un ciclo solar típico. No es un pronóstico y las condiciones reales varían.",
+    "setGrid": "Indique su cuadrícula en el perfil de su estación para ver la propagación en su ubicación.",
+    "gridBad": "La cuadrícula del perfil de su estación no es válida. Corríjala para ver la propagación en su ubicación.",
+    "sun": "Sol en su estación",
+    "sunrise": "Salida del sol",
+    "sunset": "Puesta del sol",
+    "sunUp": "Aquí el sol no se pone en todo el día.",
+    "sunDown": "Aquí el sol no sale en todo el día.",
+    "time": "{time} UTC",
+    "path": "Trayecto",
+    "target": "Trayecto a",
+    "targetNone": "Estimación regional (sin destino)",
+    "targetGrid": "O escriba una cuadrícula",
+    "gridInvalid": "Eso no es una cuadrícula (por ejemplo KG33 o JO62kn).",
+    "distance": "Distancia",
+    "bearing": "Rumbo",
+    "km": "{n} km",
+    "degrees": "{n}°",
+    "bandTable": "Aperturas de banda estimadas por hora (UTC)",
+    "band": "Banda",
+    "hour": "Hora (UTC)",
+    "now": "ahora",
+    "level": {
+      "none": "Cerrada",
+      "poor": "Mala",
+      "fair": "Regular",
+      "good": "Buena"
+    },
+    "cell": "{band}, {hour}:00 UTC: {level}",
+    "cellHeard": "{band}, {hour}:00 UTC: {level}, una estación se escuchó aquí por última vez en las últimas 24 horas",
+    "heardKey": "Con contorno: una estación se escuchó por última vez en esta banda a esta hora en las últimas 24 horas. Cada estación marca una casilla, la más reciente."
   }
 }

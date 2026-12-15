@@ -34,7 +34,7 @@ import { applyLanguage, rememberLanguage, t } from "./i18n";
 export const MAX_BYTES = 4096; // CHT-01
 export const PAGE = 50; // messages per history page
 
-export type ViewName = "games" | "operate" | "conversations" | "files" | "logbook" | "map" | "broadcasts" | "settings" | "diagnostics";
+export type ViewName = "games" | "operate" | "conversations" | "files" | "logbook" | "map" | "propagation" | "broadcasts" | "settings" | "diagnostics";
 export type Drawer = "peers" | "session" | null;
 
 export const app = reactive({
