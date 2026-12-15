@@ -11,4 +11,8 @@ reporting: boolean,
 /**
  * Why not, when switched on but not reporting: `noStation`, `noLocator`, `simulator`.
  */
-whyNot: string | null, spotsSent: number, lastSentUtc: string | null, lastError: string | null, };
+whyNot: string | null, spotsSent: number, lastSentUtc: string | null, lastError: string | null, 
+/**
+ * Lookups of where a station was received are switched on.
+ */
+lookupOn: boolean, };

@@ -765,3 +765,49 @@ async fn a_lookalike_is_not_an_id() {
     assert_eq!(line.text, "another application's broadcast (12 bytes)");
     assert!(heard(&h).await.iter().all(|s| s.callsign != "ZS1XYZ"));
 }
+
+/// Propagation: every observation in the window comes back with its own band,
+/// not just each station's latest one.
+#[tokio::test(flavor = "multi_thread")]
+async fn heard_observations_keep_every_band_in_the_window() {
+    let net = FakeNet::start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let h = spawn_app(Store::open_in_memory().unwrap(), opts(dir.path()));
+    let id = save(&h, existing(&net)).await;
+    let ago =
+        |mins: i64| (chrono::Utc::now() - chrono::Duration::minutes(mins)).format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
+    {
+        let db = station_db(dir.path(), &id);
+        std::fs::create_dir_all(db.parent().unwrap()).unwrap();
+        let mut store = Store::open(&db).unwrap();
+        let row = |at: String, hz: Option<i64>| HeardRow {
+            id: 0,
+            callsign: "ZS6MOVE".into(),
+            observed_utc: at,
+            kind: "cq".into(),
+            bandwidth: None,
+            grid: None,
+            caps: None,
+            snr_db: None,
+            snr_source: None,
+            freq_hz: hz,
+            freq_source: None,
+            freq_age_ms: None,
+        };
+        store.record_heard(&row(ago(180), Some(14_074_000))).unwrap();
+        store.record_heard(&row(ago(60), Some(7_074_000))).unwrap();
+        store.record_heard(&row(ago(30), None)).unwrap();
+        store.record_heard(&row(ago(60 * 30), Some(21_074_000))).unwrap(); // outside the window
+    }
+    let mut rx = h.subscribe();
+    select(&h, &mut rx, &id).await;
+    let from = ago(24 * 60);
+    let to = ago(-5);
+    let CommandOk::HeardObservations { observations } =
+        h.call(AppCommand::HeardObservations { from_utc: from, to_utc: to }).await.unwrap()
+    else {
+        panic!("wrong answer")
+    };
+    let bands: Vec<Option<&str>> = observations.iter().map(|o| o.band.as_deref()).collect();
+    assert_eq!(bands, [Some("20m"), Some("40m"), None], "{observations:?}");
+}

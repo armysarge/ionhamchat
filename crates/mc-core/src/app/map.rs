@@ -64,6 +64,31 @@ pub fn merge(heard: &[HeardRow], qsos: &[QsoRow]) -> Vec<MapStation> {
     out
 }
 
+/// One time a station was heard, with the amateur band of the frequency it was
+/// heard on (when that was known), for the Propagation page's "heard" overlay.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct HeardObservation {
+    pub callsign: String,
+    /// The band (ADIF name) of the frequency, or none when no frequency was known.
+    pub band: Option<String>,
+    /// When it was heard (UTC).
+    pub observed_utc: String,
+}
+
+/// Every heard observation, oldest first as stored, with its band.
+pub fn observations(heard: &[HeardRow]) -> Vec<HeardObservation> {
+    heard
+        .iter()
+        .map(|h| HeardObservation {
+            callsign: h.callsign.clone(),
+            band: h.freq_hz.and_then(|hz| u64::try_from(hz).ok()).and_then(crate::band::band_for).map(str::to_string),
+            observed_utc: h.observed_utc.clone(),
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -138,5 +163,20 @@ mod tests {
         let m = merge(&[heard("ZS6PEER", "2026-12-02T08:00:00.000Z", Some("hello"))], &[]);
         assert_eq!(m[0].grid, None);
         assert_eq!(m[0].count, 1);
+    }
+
+    #[test]
+    fn observations_keep_every_row_with_its_own_band() {
+        let mut a = heard("ZS6AAA", "2026-12-15T08:00:00.000Z", None);
+        a.freq_hz = Some(14_074_000);
+        let mut b = heard("ZS6AAA", "2026-12-15T11:00:00.000Z", None);
+        b.freq_hz = Some(7_074_000);
+        let c = heard("ZS6BBB", "2026-12-15T11:30:00.000Z", None);
+        let mut d = heard("ZS6CCC", "2026-12-15T12:00:00.000Z", None);
+        d.freq_hz = Some(1_000);
+        let out = observations(&[a, b, c, d]);
+        let got: Vec<(&str, Option<&str>)> = out.iter().map(|o| (o.callsign.as_str(), o.band.as_deref())).collect();
+        assert_eq!(got, [("ZS6AAA", Some("20m")), ("ZS6AAA", Some("40m")), ("ZS6BBB", None), ("ZS6CCC", None)]);
+        assert_eq!(out[1].observed_utc, "2026-12-15T11:00:00.000Z");
     }
 }

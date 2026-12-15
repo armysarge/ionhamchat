@@ -13,6 +13,7 @@ pub mod macros;
 pub mod presets;
 pub mod profile;
 pub mod psk;
+pub mod psk_query;
 pub mod session;
 pub mod signing;
 #[cfg(feature = "sim")]

@@ -37,6 +37,10 @@ curve25519-dalek = { version = "4", features = ["zeroize"] }
 zeroize = "1"
 zstd = "0.13"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+# PSK Reporter lookups (psk_query, app::psk_lookup): a small blocking HTTP client with rustls.
+# The `ring` provider rustls already uses in this build (the updater), not aws-lc (it needs cmake).
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 zip = { version = "9.8.2", default-features = false, features = ["deflate-flate2"] }
 
 # Stopping the built-in Mercury asks it to quit first (SIGTERM, M5 §5.4).

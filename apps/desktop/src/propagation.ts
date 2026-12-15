@@ -173,10 +173,11 @@ export function bandHourGrid(a: LatLon, b: LatLon | null, month: number): Level[
 // ---- what the station really heard
 
 /**
- * The `"<band>|<hour UTC>"` cells where a station was LAST heard in the 24
- * hours before `now`. The heard list keeps one row per callsign (its latest
- * band and time), so a station that moved between bands marks only its latest
- * cell. Rows with no known band or time are ignored.
+ * The `"<band>|<hour UTC>"` cells where a station was heard in the 24 hours
+ * before `now`, from rows that carry a band and a time. Fed the heard LIST
+ * (one row per callsign, its latest) it marks only each station's latest cell,
+ * so the page feeds it the full history (`historyCells`) and keeps the list as
+ * the fallback. Rows with no known band or time are ignored.
  */
 export function heardOverlay(heard: { band: string | null; lastHeardUtc: string | null }[], now: Date): Set<string> {
   const out = new Set<string>();
@@ -189,4 +190,30 @@ export function heardOverlay(heard: { band: string | null; lastHeardUtc: string 
     out.add(`${h.band}|${new Date(t).getUTCHours()}`);
   }
   return out;
+}
+
+/** The same cells from the full observation history (every time a station was heard, with its band). */
+export function historyCells(obs: { band: string | null; observedUtc: string }[], now: Date): Set<string> {
+  return heardOverlay(obs.map((o) => ({ band: o.band, lastHeardUtc: o.observedUtc })), now);
+}
+
+// ---- where PSK Reporter says a station was received
+
+/** The `"<band>|<hour UTC>"` cells where a station's signal was reported in the 24 hours before `now`. Reports with no known band or time are ignored. */
+export function spotCells(spots: { band: string | null; flowStartUtc: string }[], now: Date): Set<string> {
+  const out = new Set<string>();
+  const nowMs = now.getTime();
+  if (!Number.isFinite(nowMs)) return out;
+  for (const s of spots) {
+    if (!s.band || !BANDS.includes(s.band)) continue;
+    const t = Date.parse(s.flowStartUtc);
+    if (!Number.isFinite(t) || nowMs - t > DAY_MS || nowMs - t < -60_000) continue;
+    out.add(`${s.band}|${new Date(t).getUTCHours()}`);
+  }
+  return out;
+}
+
+/** How many reports each band has, in band order (bands with none are left out). */
+export function bandCounts(spots: { band: string | null }[]): { band: string; n: number }[] {
+  return BANDS.map((band) => ({ band, n: spots.filter((s) => s.band === band).length })).filter((c) => c.n > 0);
 }
