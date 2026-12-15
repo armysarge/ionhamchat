@@ -43,7 +43,6 @@ MercuryChat is in beta. It has not been tested on air. The dates below are targe
 - **Done:** **signed messages** (in 0.5.0-beta.4), so that field testing covers them: "Sign my messages" (off by default) signs each link once at its start and each broadcast with a second frame, with the station key encryption uses; signatures received are always checked against the trusted stations.
 - **Field testing on air** between two stations with real radios, including longer sessions on links of varying quality.
 - **Modem benchmark:** Mercury against VARA HF over the same simulated channels.
-- **Raspberry Pi (ARM64)** testing and packages.
 - **Busy detector calibration:** measure the channel and suggest how loud a signal must be to count as busy, with manual settings too, for noisy locations. Waits for Mercury to take these settings by command ([Rhizomatica/mercury#781](https://github.com/Rhizomatica/mercury/pull/781)).
 
 ## After 1.0
@@ -63,6 +62,7 @@ In planned order. Each item needs its own protocol proposal and tests before it 
 7. **Other integrations:** logging programs, forms and an email gateway, each as a separate option with its own internet permission. A station that runs a gateway (email, AI) can advertise it in its beacon with a short abbreviation, with a switch per gateway, and only once that gateway is set up and working.
 8. **Frequency slots:** first dial-offset slots set through rig control, later audio slots inside the passband, which need a change to Mercury.
 9. **User manual:** a PDF with screenshots generated from the app.
+10. **Raspberry Pi (ARM64)** testing and packages. Moved from before 1.0 (owner's decision, 15 December 2026).
 
 ## After everything above
 
