@@ -14,6 +14,7 @@ import {
 } from "./store";
 import Conversations from "./views/Conversations.vue";
 import MapView from "./views/Map.vue";
+import Propagation from "./views/Propagation.vue";
 import Diagnostics from "./views/Diagnostics.vue";
 import Files from "./views/Files.vue";
 import Logbook from "./views/Logbook.vue";
@@ -76,6 +77,7 @@ const RAIL: RailItem[] = [
   { id: "logbook", page: "logbook", label: "nav.logbook", icon: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Zm0 13a3 3 0 0 1 3-3h11M9 8h6" },
   { id: "games", page: "games", label: "nav.games", icon: "M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18M5 5l2 2m0-2L5 7" },
   { id: "map", page: "map", label: "nav.map", icon: "M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10Zm0-8a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" },
+  { id: "propagation", page: "propagation", label: "nav.propagation", icon: "M12 4v2M5.6 7.6 7 9M18.4 7.6 17 9M3 16h2M19 16h2M7 16a5 5 0 0 1 10 0M3 20h18" },
   { id: "diagnostics", page: "diagnostics", label: "nav.diagnostics", icon: "M3 13h4l3-7 4 12 3-5h4" },
   { id: "settings", page: "settings", label: "nav.settings", icon: "M4 6h5m4 0h7M4 12h9m4 0h3M4 18h3m4 0h9M9 4h4v4H9zM13 10h4v4h-4zM7 16h4v4H7z" },
 ];
@@ -580,6 +582,7 @@ onUnmounted(() => {
         <Files v-else-if="app.page === 'files'" />
         <Logbook v-else-if="app.page === 'logbook'" />
         <MapView v-else-if="app.page === 'map'" />
+        <Propagation v-else-if="app.page === 'propagation'" />
         <Broadcasts v-else-if="app.page === 'broadcasts'" />
         <Settings v-else-if="app.page === 'settings'" />
         <Diagnostics v-else />
