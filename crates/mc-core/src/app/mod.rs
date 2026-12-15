@@ -25,6 +25,7 @@ mod logbook;
 pub mod map;
 mod modem;
 mod notify;
+pub mod psk_lookup;
 pub mod psk_reporter;
 pub mod qsy;
 mod rig;

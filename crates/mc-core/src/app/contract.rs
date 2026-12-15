@@ -272,9 +272,25 @@ pub enum AppCommand {
         from_utc: String,
         to_utc: String,
     },
+    /// Every time a station was heard from `from_utc` up to `to_utc` (ISO 8601 UTC),
+    /// with its band, for the Propagation page.
+    HeardObservations {
+        from_utc: String,
+        to_utc: String,
+    },
     /// Switch reporting of heard stations to PSK Reporter on or off (app-wide).
     SetPskReporter {
         on: bool,
+    },
+    /// Switch looking up where a station was received (PSK Reporter's query
+    /// service) on or off. Off by default: a lookup sends the callsign asked about.
+    SetPskLookup {
+        on: bool,
+    },
+    /// Where `callsign` was received in the last 24 hours, from PSK Reporter.
+    /// Needs the lookup switched on; answered from a 5-minute cache when it can.
+    PskSpots {
+        callsign: String,
     },
     /// Turn Mercury's busy detector on or off: at once, and on every attach.
     SetBusyDetect {
@@ -629,6 +645,15 @@ pub enum CommandOk {
     },
     MapStations {
         stations: Vec<super::map::MapStation>,
+    },
+    HeardObservations {
+        observations: Vec<super::map::HeardObservation>,
+    },
+    /// The reports for a callsign, and how old they are (0: just fetched).
+    PskSpots {
+        spots: Vec<crate::psk_query::PskSpot>,
+        #[ts(type = "number")]
+        age_secs: u64,
     },
     Profile(StationProfile),
     Message(ChatMessage),

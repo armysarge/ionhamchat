@@ -1845,7 +1845,10 @@
       "noStation": "Choisissez une station pour signaler pour elle.",
       "noLocator": "Ajoutez votre locator (par exemple KG33) dans les informations de la station pour commencer.",
       "simulator": "Le simulateur n'est jamais signalé."
-    }
+    },
+    "lookupSwitch": "Chercher où une station est reçue",
+    "lookupWhat": "Quand vous appuyez sur Chercher dans la page Propagation, l'indicatif demandé est envoyé à pskreporter.info, qui répond avec les stations qui l'ont reçu ces dernières 24 heures. Rien d'autre n'est envoyé. Désactivé par défaut.",
+    "lookupOff": "Activez d'abord les recherches : Réglages, Station, PSK Reporter."
   },
   "map": {
     "title": "Carte",
@@ -2136,7 +2139,22 @@
       "good": "Bonne"
     },
     "cell": "{band}, {hour}:00 UTC : {level}",
-    "cellHeard": "{band}, {hour}:00 UTC : {level}, une station a été entendue ici pour la dernière fois ces dernières 24 heures",
-    "heardKey": "Cerclé : une station a été entendue pour la dernière fois sur cette bande à cette heure ces dernières 24 heures. Chaque station marque une case, la plus récente."
+    "cellHeard": "{band}, {hour}:00 UTC : {level}, une station a été entendue ici ces dernières 24 heures",
+    "heardKey": "Cerclé : une station a été entendue sur cette bande à cette heure ces dernières 24 heures.",
+    "lookup": "Chercher sur PSK Reporter",
+    "lookupBusy": "Recherche…",
+    "lookupNeedStation": "Choisissez ci-dessus une station entendue pour la chercher.",
+    "lookupOffHint": "Les recherches sont désactivées. Activez-les dans Réglages, Station, PSK Reporter.",
+    "spotsTitle": "Où {callsign} a été reçu",
+    "spotsNone": "PSK Reporter n'a aucun rapport de {callsign} ces dernières 24 heures.",
+    "spotsAge": "Obtenu il y a {n} min",
+    "spotsFresh": "Obtenu à l'instant",
+    "colReceiver": "Récepteur",
+    "colGrid": "Grille",
+    "colBand": "Bande",
+    "colTime": "Heure (UTC)",
+    "spotBand": "{band} : {n}",
+    "spotsKey": "Contour en pointillés : un rapport de cette station a été reçu sur cette bande à cette heure ces dernières 24 heures.",
+    "cellSpot": "{band}, {hour}:00 UTC : {level}, signalé par PSK Reporter pour la station recherchée"
   }
 }

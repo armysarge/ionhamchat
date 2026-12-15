@@ -1845,7 +1845,10 @@
       "noStation": "Escolha uma estação para informar por ela.",
       "noLocator": "Adicione seu locator (por exemplo KG33) nas informações da estação para começar.",
       "simulator": "O simulador nunca é informado."
-    }
+    },
+    "lookupSwitch": "Consultar onde uma estação é recebida",
+    "lookupWhat": "Ao pressionar Consultar na página Propagação, o indicativo consultado é enviado a pskreporter.info, que responde com as estações que o receberam nas últimas 24 horas. Nada mais é enviado. Desativado por padrão.",
+    "lookupOff": "Ative primeiro as consultas: Configurações, Estação, PSK Reporter."
   },
   "map": {
     "title": "Mapa",
@@ -2136,7 +2139,22 @@
       "good": "Boa"
     },
     "cell": "{band}, {hour}:00 UTC: {level}",
-    "cellHeard": "{band}, {hour}:00 UTC: {level}, uma estação foi ouvida aqui pela última vez nas últimas 24 horas",
-    "heardKey": "Com contorno: uma estação foi ouvida pela última vez nesta banda nesta hora nas últimas 24 horas. Cada estação marca uma célula, a mais recente."
+    "cellHeard": "{band}, {hour}:00 UTC: {level}, uma estação foi ouvida aqui nas últimas 24 horas",
+    "heardKey": "Com contorno: uma estação foi ouvida nesta banda nesta hora nas últimas 24 horas.",
+    "lookup": "Consultar no PSK Reporter",
+    "lookupBusy": "Consultando…",
+    "lookupNeedStation": "Escolha acima uma estação ouvida para consultá-la.",
+    "lookupOffHint": "As consultas estão desativadas. Ative-as em Configurações, Estação, PSK Reporter.",
+    "spotsTitle": "Onde {callsign} foi recebida",
+    "spotsNone": "O PSK Reporter não tem relatórios de {callsign} nas últimas 24 horas.",
+    "spotsAge": "Obtido há {n} min",
+    "spotsFresh": "Obtido agora",
+    "colReceiver": "Receptor",
+    "colGrid": "Grade",
+    "colBand": "Banda",
+    "colTime": "Hora (UTC)",
+    "spotBand": "{band}: {n}",
+    "spotsKey": "Contorno tracejado: um relatório desta estação foi recebido nesta banda nesta hora nas últimas 24 horas.",
+    "cellSpot": "{band}, {hour}:00 UTC: {level}, informado pelo PSK Reporter para a estação consultada"
   }
 }
