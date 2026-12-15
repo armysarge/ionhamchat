@@ -46,6 +46,8 @@ node --test apps/desktop/scripts/rigForm.test.mjs
 node --test apps/desktop/scripts/heardRun.test.mjs
 # The Map: Maidenhead locators to positions, and the grid lines (map/maidenhead.ts).
 node --test apps/desktop/scripts/maidenhead.test.mjs
+# The Propagation page: sun, path, band estimate and heard overlay (propagation.ts).
+node --test apps/desktop/scripts/propagation.test.mjs
 node --test apps/desktop/scripts/trustedForm.test.mjs
 node --test apps/desktop/scripts/linkSecurity.test.mjs
 # Callsigns Mercury cannot place calls or send a CQ from (callsignLimit.ts).
