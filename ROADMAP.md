@@ -4,7 +4,7 @@ MercuryChat is in beta. It has not been tested on air. The dates below are targe
 
 | Release | Target |
 | --- | --- |
-| Public beta (Windows and Linux) | Out: 0.5.0-beta.1 (6 December), beta.2 (9 December) and beta.3 (12 December 2026) |
+| Public beta (Windows and Linux) | Out: 0.5.0-beta.1 (6 December), beta.2 (9 December), beta.3 (12 December) and beta.4 (14 December 2026) |
 | 1.0 | February 2027 |
 
 ## Built so far
@@ -30,7 +30,7 @@ MercuryChat is in beta. It has not been tested on air. The dates below are targe
 - A clean install test of the Windows installer on a fresh machine.
 - **Done:** start time and memory over a long run, on the installed 0.5.0-beta.3 with a lab station (built-in Mercury, no sound card, no radio, Receive only; `lab/windows/long-run.mjs`, 13 December 2026). Cold start 586 ms median, warm start 763 ms median. Over 6.4 hours on Operate the app's private memory went 240 → 224 MB (peak 254 MB) and the built-in Mercury stayed at 229 MB: no growth. Idle CPU: the app 3.6% of one core, Mercury 15%. The run was cut short of 8 hours when the session that ran it ended; the warm starts come from a short second run.
 
-## Beta 2 (all in 0.5.0-beta.3 or the next beta)
+## Beta 2 (all in 0.5.0-beta.3 or 0.5.0-beta.4)
 
 - **Done:** **automatic updates**: a check once a day, on by default, one switch to turn it off (Settings → Updates). On Windows a signed update installs only on Install now or at quit, and only while the station is idle; Linux shows a notice.
 - **Done:** **start when I sign in**, with a **system tray icon** and a start-in-the-background option, and **when I close the window**: a setting to quit or keep running in the tray, so notifications and sounds still come through (Settings → This computer).
@@ -40,7 +40,7 @@ MercuryChat is in beta. It has not been tested on air. The dates below are targe
 ## Before 1.0
 
 - **Encryption** is the Mercury modem's own, and is *in the beta*: messages and files between two stations that hold each other's public key, never on by default. Setting up keys for your own Mercury comes later (see below). Encrypting amateur radio traffic is illegal in most countries: MercuryChat says so and requires you to acknowledge it, and lawful use is your responsibility.
-- **Done:** **signed messages** (in the next beta), so that field testing covers them: "Sign my messages" (off by default) signs each link once at its start and each broadcast with a second frame, with the station key encryption uses; signatures received are always checked against the trusted stations.
+- **Done:** **signed messages** (in 0.5.0-beta.4), so that field testing covers them: "Sign my messages" (off by default) signs each link once at its start and each broadcast with a second frame, with the station key encryption uses; signatures received are always checked against the trusted stations.
 - **Field testing on air** between two stations with real radios, including longer sessions on links of varying quality.
 - **Modem benchmark:** Mercury against VARA HF over the same simulated channels.
 - **Raspberry Pi (ARM64)** testing and packages.
@@ -66,7 +66,7 @@ In planned order. Each item needs its own protocol proposal and tests before it 
 
 ## After everything above
 
-- **Done:** **games over the air**: turn-based games between two stations (chess, tic-tac-toe, Battleships and Four in a Row), carried as chat lines (`apps/desktop/src/games`, December 2026). Island Survival and Frequency Wars are written but hidden for now.
+- **Done:** **games over the air**: turn-based games between two stations (chess, tic-tac-toe, Battleships and Four in a Row), carried as chat lines (`apps/desktop/src/games`, in 0.5.0-beta.4). Island Survival and Frequency Wars are written but hidden for now.
 
 ## Ideas, not yet scheduled
 
