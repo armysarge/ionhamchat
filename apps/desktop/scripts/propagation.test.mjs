@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { locatorToLatLon } from "../src/map/maidenhead.ts";
-import { BANDS, bandHourGrid, bandLevel, heardOverlay, pathBetween, pickTarget, sunElevation, sunTimes } from "../src/propagation.ts";
+import { BANDS, bandHourGrid, bandLevel, bandCounts, heardOverlay, pathBetween, pickTarget, spotCells, sunElevation, sunTimes } from "../src/propagation.ts";
 
 const minutes = (d) => d.getUTCHours() * 60 + d.getUTCMinutes();
 // Johannesburg (KG33) and London (IO91), about 9000 km apart.
@@ -110,4 +110,26 @@ test("sun_times_stay_on_the_asked_utc_day_and_wrap_without_error", () => {
   assert.ok(t.sunsetUtc instanceof Date && t.sunriseUtc instanceof Date);
   assert.ok(minutes(t.sunsetUtc) < 600, `sunset ${t.sunsetUtc.toISOString()}`);
   assert.equal(t.sunsetUtc.getUTCDate(), 21);
+});
+
+const spot = (band, flowStartUtc) => ({ band, flowStartUtc });
+
+test("spot_cells_use_band_and_hour_and_skip_unknown_bands", () => {
+  const now = new Date("2026-12-15T12:30:00Z");
+  const cells = spotCells(
+    [spot("20m", "2026-12-15T08:05:00Z"), spot("20m", "2026-12-15T08:55:00Z"), spot("40m", "2026-12-15T11:00:00Z"), spot(null, "2026-12-15T11:00:00Z"), spot("99m", "2026-12-15T11:00:00Z")],
+    now,
+  );
+  assert.deepEqual([...cells].sort(), ["20m|8", "40m|11"]);
+});
+
+test("spot_cells_ignore_spots_older_than_24h_and_bad_dates_never_throw", () => {
+  const now = new Date("2026-12-15T12:30:00Z");
+  assert.deepEqual([...spotCells([spot("20m", "2026-12-14T12:00:00Z"), spot("20m", "nope"), spot("20m", "")], now)], []);
+  assert.doesNotThrow(() => spotCells([spot("20m", "2026-12-15T11:00:00Z")], new Date("x")));
+});
+
+test("band_counts_group_by_band_in_band_order", () => {
+  const counts = bandCounts([spot("40m", "x"), spot("20m", "x"), spot("20m", "x"), spot(null, "x"), spot("99m", "x")]);
+  assert.deepEqual(counts, [{ band: "40m", n: 1 }, { band: "20m", n: 2 }]);
 });

@@ -4,11 +4,13 @@
 // chosen station and an overlay of what this station really heard. All of it
 // is calculated here (propagation.ts) and nothing is fetched. The band grid is
 // an ESTIMATE from the time of day and season, never a forecast.
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { locatorToLatLon, validLocator } from "../map/maidenhead";
-import { BANDS, bandHourGrid, heardOverlay, pathBetween, pickTarget, sunTimes, type Level } from "../propagation";
-import { activeProfile, discovery } from "../store";
+import { call, describeError } from "../api";
+import type { PskSpot } from "../bindings/PskSpot";
+import { BANDS, bandCounts, bandHourGrid, heardOverlay, pathBetween, pickTarget, spotCells, sunTimes, type Level } from "../propagation";
+import { activeProfile, discovery, snapshot } from "../store";
 
 const { t } = useI18n();
 
@@ -30,6 +32,39 @@ const gridInvalid = computed(() => typedText.value !== "" && !validLocator(typed
 const target = computed(() => pickTarget(typed.value, heardWithGrid.value.find((s) => s.callsign === picked.value)?.grid ?? null));
 const path = computed(() => (me.value && target.value ? pathBetween(me.value, target.value) : null));
 
+// ---- PSK Reporter: where the picked station was received (user-triggered, off by default in Settings)
+const lookupOn = computed(() => snapshot.value?.psk.lookupOn ?? false);
+const spots = ref<PskSpot[]>([]);
+const spotsFor = ref("");
+const spotsAge = ref(0);
+const spotsBusy = ref(false);
+const spotsError = ref("");
+// A new pick clears the last result: its reports belong to the station that was looked up.
+watch(picked, () => { spots.value = []; spotsFor.value = ""; spotsError.value = ""; });
+async function lookup() {
+  const callsign = picked.value;
+  if (!callsign || spotsBusy.value) return;
+  spotsBusy.value = true;
+  spotsError.value = "";
+  try {
+    const r = await call({ type: "pskSpots", callsign });
+    if (r.type === "pskSpots" && picked.value === callsign) {
+      spots.value = r.spots;
+      spotsFor.value = callsign;
+      spotsAge.value = Math.floor(r.age_secs / 60);
+    }
+  } catch (err) {
+    spotsError.value = describeError(err);
+  } finally {
+    spotsBusy.value = false;
+  }
+}
+/** `MM-DD HH:MM` of a report's UTC start. */
+const spotTime = (utc: string) => utc.slice(5, 16).replace("T", " ");
+const spotList = computed(() => [...spots.value].sort((a, b) => b.flowStartUtc.localeCompare(a.flowStartUtc)).slice(0, 50));
+const spotBands = computed(() => bandCounts(spots.value));
+const spotMarks = computed(() => spotCells(spots.value, now.value));
+
 // ---- the sun at this station
 const sun = computed(() => (me.value ? sunTimes(me.value.lat, me.value.lon, now.value) : null));
 const hhmm = (d: Date | null) => (d ? `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}` : "");
@@ -43,8 +78,11 @@ const nowHour = computed(() => now.value.getUTCHours());
 const GLYPH = ["", "○", "◐", "●"] as const;
 const levelWords = computed(() => [t("propagation.level.none"), t("propagation.level.poor"), t("propagation.level.fair"), t("propagation.level.good")]);
 const levelWord = (l: Level) => levelWords.value[l] ?? "";
-const cellWords = (band: string, hour: number, l: Level) =>
-  t(heard.value.has(`${band}|${hour}`) ? "propagation.cellHeard" : "propagation.cell", { band, hour: String(hour).padStart(2, "0"), level: levelWord(l) });
+const cellWords = (band: string, hour: number, l: Level) => {
+  const key = `${band}|${hour}`;
+  const words = t(heard.value.has(key) ? "propagation.cellHeard" : "propagation.cell", { band, hour: String(hour).padStart(2, "0"), level: levelWord(l) });
+  return spotMarks.value.has(key) ? `${words}. ${t("propagation.cellSpot", { band, hour: String(hour).padStart(2, "0"), level: levelWord(l) })}` : words;
+};
 </script>
 
 <template>
@@ -83,6 +121,14 @@ const cellWords = (band: string, hour: number, l: Level) =>
               <input v-model="typed" type="text" class="mono" maxlength="8" autocomplete="off" spellcheck="false" :aria-invalid="gridInvalid" />
             </label>
             <p v-if="gridInvalid" class="err" role="alert">{{ t("propagation.gridInvalid") }}</p>
+            <div class="lookup">
+              <button type="button" :disabled="!picked || !lookupOn || spotsBusy" @click="lookup">
+                {{ spotsBusy ? t("propagation.lookupBusy") : t("propagation.lookup") }}
+              </button>
+              <p v-if="!lookupOn" class="small muted">{{ t("propagation.lookupOffHint") }}</p>
+              <p v-else-if="!picked" class="small muted">{{ t("propagation.lookupNeedStation") }}</p>
+            </div>
+            <p v-if="spotsError" class="err" role="alert">{{ spotsError }}</p>
             <dl v-if="path" class="facts">
               <dt>{{ t("propagation.distance") }}</dt>
               <dd class="mono">{{ t("propagation.km", { n: Math.round(path.km) }) }}</dd>
@@ -91,6 +137,37 @@ const cellWords = (band: string, hour: number, l: Level) =>
             </dl>
           </section>
         </div>
+
+        <section v-if="spotsFor" class="panel spots" aria-labelledby="prop-spots">
+          <h2 id="prop-spots">{{ t("propagation.spotsTitle", { callsign: spotsFor }) }}</h2>
+          <p class="small muted">{{ spotsAge > 0 ? t("propagation.spotsAge", { n: spotsAge }) : t("propagation.spotsFresh") }}</p>
+          <p v-if="!spots.length">{{ t("propagation.spotsNone", { callsign: spotsFor }) }}</p>
+          <template v-else>
+            <ul class="chips">
+              <li v-for="c in spotBands" :key="c.band" class="mono">{{ t("propagation.spotBand", { band: c.band, n: c.n }) }}</li>
+            </ul>
+            <div class="table-wrap">
+              <table class="spot-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ t("propagation.colReceiver") }}</th>
+                    <th scope="col">{{ t("propagation.colGrid") }}</th>
+                    <th scope="col">{{ t("propagation.colBand") }}</th>
+                    <th scope="col">{{ t("propagation.colTime") }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(s, i) in spotList" :key="i">
+                    <td class="mono">{{ s.receiverCallsign }}</td>
+                    <td class="mono">{{ s.receiverLocator ?? "" }}</td>
+                    <td class="mono">{{ s.band ?? "" }}</td>
+                    <td class="mono">{{ spotTime(s.flowStartUtc) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
+        </section>
 
         <h2 id="prop-table-title" class="table-title">{{ t("propagation.bandTable") }}</h2>
         <p id="prop-hour-note" class="sr-only">{{ t("propagation.hour") }}</p>
@@ -111,7 +188,7 @@ const cellWords = (band: string, hour: number, l: Level) =>
                 <td
                   v-for="h in hours"
                   :key="h"
-                  :class="[`lvl-${grid[r]![h]}`, { heard: heard.has(`${band}|${h}`), now: h === nowHour }]"
+                  :class="[`lvl-${grid[r]![h]}`, { heard: heard.has(`${band}|${h}`), spot: spotMarks.has(`${band}|${h}`), now: h === nowHour }]"
                 >
                   <span aria-hidden="true">{{ GLYPH[grid[r]![h]!] }}</span>
                   <span class="sr-only">{{ cellWords(band, h, grid[r]![h]!) }}</span>
@@ -123,6 +200,7 @@ const cellWords = (band: string, hour: number, l: Level) =>
         <ul class="legend">
           <li v-for="(w, i) in levelWords" :key="i"><span :class="['swatch', `lvl-${i}`]" aria-hidden="true">{{ GLYPH[i] }}</span> {{ w }}</li>
           <li><span class="swatch heard" aria-hidden="true"></span> {{ t("propagation.heardKey") }}</li>
+          <li v-if="spotsFor"><span class="swatch spot" aria-hidden="true"></span> {{ t("propagation.spotsKey") }}</li>
         </ul>
       </template>
     </div>
@@ -157,7 +235,16 @@ const cellWords = (band: string, hour: number, l: Level) =>
 .lvl-3 { background: color-mix(in srgb, var(--success) 55%, var(--surface)); }
 td.now { box-shadow: inset 2px 0 0 var(--accent), inset -2px 0 0 var(--accent); }
 td.heard { outline: 2px solid var(--text); outline-offset: -3px; }
+td.spot { outline: 2px dashed var(--accent-text); outline-offset: -6px; }
+td.heard.spot { outline-offset: -3px; box-shadow: inset 0 0 0 4px var(--surface), inset 0 0 0 6px var(--accent-text); }
 .legend { display: flex; flex-wrap: wrap; gap: var(--space) calc(var(--space) * 2); list-style: none; padding: 0; margin: var(--space) 0 0; font-size: calc(12px * var(--font-scale)); }
 .swatch { display: inline-block; width: 22px; height: 18px; line-height: 18px; text-align: center; border: 1px solid var(--border); vertical-align: middle; }
+.swatch.spot { outline: 2px dashed var(--accent-text); outline-offset: -4px; background: var(--canvas); }
+.lookup { margin-bottom: var(--space); }
+.spots { margin-bottom: calc(var(--space) * 2); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space); list-style: none; padding: 0; margin: 0 0 var(--space); }
+.chips li { border: 1px solid var(--border); border-radius: var(--radius); padding: 2px calc(var(--space) * 1.5); }
+.spot-table { border-collapse: collapse; width: 100%; font-size: calc(12px * var(--font-scale)); }
+.spot-table th, .spot-table td { border-bottom: 1px solid var(--border); padding: 3px calc(var(--space) * 1.5); text-align: left; }
 .swatch.heard { outline: 2px solid var(--text); outline-offset: -3px; background: var(--canvas); }
 </style>

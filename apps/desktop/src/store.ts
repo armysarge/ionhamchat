@@ -783,6 +783,13 @@ export async function removeTrustedStation(callsign: string) {
 }
 
 
+/** Look up where a station was received on PSK Reporter (app-wide; off by default). */
+export async function setPskLookup(on: boolean) {
+  await call({ type: "setPskLookup", on });
+  const r = await call({ type: "snapshot" });
+  if (r.type === "snapshot") mirror.patch({ psk: r.psk });
+}
+
 /** Report the stations heard to PSK Reporter (app-wide; on by default). */
 export async function setPskReporter(on: boolean) {
   await call({ type: "setPskReporter", on });

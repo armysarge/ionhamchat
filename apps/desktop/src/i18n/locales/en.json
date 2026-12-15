@@ -1844,7 +1844,10 @@
       "noStation": "Choose a station to report for it.",
       "noLocator": "Add your grid locator under Station information (for example KG33) to start reporting.",
       "simulator": "The simulator is never reported."
-    }
+    },
+    "lookupSwitch": "Look up where stations are received",
+    "lookupWhat": "When you press Look up on the Propagation page, the callsign you ask about is sent to pskreporter.info, which answers with the stations that received it in the last 24 hours. Nothing else is sent. Off by default.",
+    "lookupOff": "Switch on lookups first: Settings, Station, PSK Reporter."
   },
   "map": {
     "title": "Map",
@@ -2136,6 +2139,21 @@
     },
     "cell": "{band}, {hour}:00 UTC: {level}",
     "cellHeard": "{band}, {hour}:00 UTC: {level}, a station was last heard here in the past 24 hours",
-    "heardKey": "Outlined: a station was last heard on this band at this hour in the past 24 hours. Each station marks one cell, its latest."
+    "heardKey": "Outlined: a station was last heard on this band at this hour in the past 24 hours. Each station marks one cell, its latest.",
+    "lookup": "Look up on PSK Reporter",
+    "lookupBusy": "Looking up…",
+    "lookupNeedStation": "Pick a heard station above to look it up.",
+    "lookupOffHint": "Lookups are off. Switch them on in Settings, Station, PSK Reporter.",
+    "spotsTitle": "Where {callsign} was received",
+    "spotsNone": "PSK Reporter has no reports of {callsign} in the last 24 hours.",
+    "spotsAge": "Fetched {n} min ago",
+    "spotsFresh": "Fetched just now",
+    "colReceiver": "Receiver",
+    "colGrid": "Grid",
+    "colBand": "Band",
+    "colTime": "Time (UTC)",
+    "spotBand": "{band}: {n}",
+    "spotsKey": "Dashed outline: a report of this station was received on this band at this hour in the last 24 hours.",
+    "cellSpot": "{band}, {hour}:00 UTC: {level}, reported by PSK Reporter for the station you looked up"
   }
 }
