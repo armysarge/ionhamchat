@@ -470,6 +470,28 @@ fn proto_err(e: impl std::fmt::Display) -> SessionEnd {
     SessionEnd::Protocol(e.to_string())
 }
 
+/// A session whose future was dropped before `run` could clean up (the
+/// sockets were dropped, or the station stopped mid-session) still removes
+/// the files it holds: nothing waits in tmp/ or `.partial` until the next
+/// station selection (audit 2 L6). After `run` these are already taken.
+impl Drop for Session<'_> {
+    fn drop(&mut self) {
+        if let Some(of) = self.out_file.take() {
+            let _ = std::fs::remove_file(&of.prepared.path);
+        }
+        for (_, p) in self.queued_files.drain(..) {
+            let _ = std::fs::remove_file(&p.path);
+        }
+        if let Some(inf) = self.in_file.take() {
+            drop(inf.file);
+            let _ = std::fs::remove_file(&inf.wire);
+            // A check still running writes `out` on its own thread: that
+            // stray `.part` goes at the next station selection, as before.
+            let _ = std::fs::remove_file(&inf.out);
+        }
+    }
+}
+
 impl<'a> Session<'a> {
     pub fn new(cfg: SessionConfig, store: &'a mut Store, events: mpsc::UnboundedSender<SessionEvent>) -> Self {
         let pacer = Pacer::new(cfg.nominal_bps, cfg.chunk as usize);
@@ -1656,6 +1678,34 @@ mod tests {
             n = reader => n,
             _ = session.run(&mut ours, &mut cmd_rx, &mut sig_rx) => panic!("the session ended early"),
         }
+    }
+
+    /// Audit 2 L6: a session whose future is dropped before its own cleanup
+    /// (the sockets were dropped) still removes the files it was holding.
+    #[test]
+    fn a_dropped_session_removes_its_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open_in_memory().unwrap();
+        let (ev_tx, _ev_rx) = mpsc::unbounded_channel();
+        let prepared = dir.path().join("queued.prep");
+        std::fs::write(&prepared, b"bytes").unwrap();
+        let mut session = Session::new(cfg(dir.path()), &mut store, ev_tx);
+        session.queued_files.push_back((
+            ObjectId([3; 16]),
+            crate::files::Prepared {
+                path: prepared.clone(),
+                name: "a.txt".into(),
+                size: 5,
+                sha256: String::new(),
+                wire_size: 5,
+                encoding: None,
+                shrunk: false,
+                keeps_metadata: false,
+                mime: None,
+            },
+        ));
+        drop(session);
+        assert!(!prepared.exists(), "the prepared file was left in tmp");
     }
 
     /// The peer's last frames are on the data port and DISCONNECTED is
