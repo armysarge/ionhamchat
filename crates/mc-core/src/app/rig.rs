@@ -29,6 +29,9 @@ pub const PTT_WINDOW: Duration = Duration::from_millis(500);
 /// once: the built-in CAT engine's limit, as a backstop on the other paths
 /// (audit 2 L9). Mercury's longest transmission is about 33 s.
 pub const TX_LIMIT: Duration = mercury_adapter::cat::server::TX_LIMIT;
+/// While the radio still reads keyed past the limit, PTT off is sent again
+/// this often (the CAT engine's own retry).
+pub const TX_STOP_RETRY: Duration = mercury_adapter::cat::server::TX_STOP_RETRY;
 /// PTT unknown for this long while the link is up: "PTT check off".
 pub const PTT_CHECK_OFF_AFTER: Duration = Duration::from_secs(3);
 /// Good readings that agree with Mercury, in a row, to clear a fault.
@@ -157,7 +160,10 @@ pub enum RigAction {
     /// Send rigctld `T 0` once.
     SendPttOff,
     /// Mercury has kept the radio keyed past [`TX_LIMIT`]: send `T 0`.
-    TxLimit,
+    /// `attempt` counts from 1 while the radio still reads keyed.
+    TxLimit {
+        attempt: u32,
+    },
     Banner(RigBanner),
 }
 
@@ -328,9 +334,11 @@ pub struct RigPolicy {
     rig_ptt: RigPttView,
     unknown_since: Option<Instant>,
     mercury_ptt: Option<bool>,
-    /// Since when Mercury has said PTT ON, and whether the limit acted on it.
+    /// Since when Mercury has said PTT ON; the limit's last PTT off and how
+    /// many it has sent for this keying.
     mercury_keyed_since: Option<Instant>,
-    limit_sent: bool,
+    limit_sent_at: Option<Instant>,
+    limit_tries: u32,
     activity: Activity,
     check: Check,
     fault: Option<RigBanner>,
@@ -364,7 +372,8 @@ impl RigPolicy {
             unknown_since: None,
             mercury_ptt: None,
             mercury_keyed_since: None,
-            limit_sent: false,
+            limit_sent_at: None,
+            limit_tries: 0,
             activity: Activity::Idle,
             check: Check::None,
             fault: None,
@@ -435,6 +444,10 @@ impl RigPolicy {
         self.banners = old.banners.clone();
         self.fault = old.fault;
         self.mercury_ptt = old.mercury_ptt;
+        // A keying's transmit limit runs on across new settings.
+        self.mercury_keyed_since = old.mercury_keyed_since;
+        self.limit_sent_at = old.limit_sent_at;
+        self.limit_tries = old.limit_tries;
         self.recovery = old.recovery.clone();
         if matches!(old.link, RigLinkView::Lost { .. }) {
             self.link = old.link.clone();
@@ -459,7 +472,8 @@ impl RigPolicy {
             self.mercury_keyed_since = None;
         } else if self.mercury_keyed_since.is_none() {
             self.mercury_keyed_since = Some(now);
-            self.limit_sent = false;
+            self.limit_sent_at = None;
+            self.limit_tries = 0;
         }
         self.check = Check::Pending { want: on, since: now };
         let r = &mut self.recovery;
@@ -558,12 +572,16 @@ impl RigPolicy {
         self.unknown_since = None;
         let mut actions = vec![];
 
-        // The transmit limit: only keying Mercury asked for.
-        if keyed && self.mercury_ptt == Some(true) && !self.limit_sent {
+        // The transmit limit: only keying Mercury asked for, and again while
+        // the radio still reads keyed (a PTT off can fail or be lost).
+        if keyed && self.mercury_ptt == Some(true) {
             if let Some(since) = self.mercury_keyed_since {
-                if now.saturating_duration_since(since) >= TX_LIMIT {
-                    self.limit_sent = true;
-                    actions.push(RigAction::TxLimit);
+                let due = now.saturating_duration_since(since) >= TX_LIMIT;
+                let again = self.limit_sent_at.is_none_or(|t| now.saturating_duration_since(t) >= TX_STOP_RETRY);
+                if due && again {
+                    self.limit_sent_at = Some(now);
+                    self.limit_tries += 1;
+                    actions.push(RigAction::TxLimit { attempt: self.limit_tries });
                 }
             }
         }
@@ -842,18 +860,35 @@ mod tests {
         let mut p = up(Some(false), t0);
         p.on_mercury_ptt(true, t0);
         let keyed = |p: &mut RigPolicy, at: Instant| p.on_msg(&RigMsg::Ptt(PttReading::On), at);
-        assert!(!keyed(&mut p, t0 + Duration::from_secs(30)).contains(&RigAction::TxLimit));
-        assert!(keyed(&mut p, t0 + TX_LIMIT + MS).contains(&RigAction::TxLimit));
-        assert!(!keyed(&mut p, t0 + TX_LIMIT + 2 * TX_LIMIT).contains(&RigAction::TxLimit), "once per keying");
+        let limit = |a: Vec<RigAction>| {
+            a.into_iter().find_map(|a| match a {
+                RigAction::TxLimit { attempt } => Some(attempt),
+                _ => None,
+            })
+        };
+        assert_eq!(limit(keyed(&mut p, t0 + Duration::from_secs(30))), None);
+        let at = t0 + TX_LIMIT + MS;
+        assert_eq!(limit(keyed(&mut p, at)), Some(1));
+        // Still keyed: sent again, at most once a second, until it unkeys.
+        assert_eq!(limit(keyed(&mut p, at + TX_STOP_RETRY / 2)), None);
+        assert_eq!(limit(keyed(&mut p, at + TX_STOP_RETRY)), Some(2));
+        p.on_msg(&RigMsg::Ptt(PttReading::Off), at + 2 * TX_STOP_RETRY);
         // Mercury unkeys, then keys again: a new keying, a new limit.
         let t1 = t0 + 4 * TX_LIMIT;
         p.on_mercury_ptt(false, t1);
         p.on_mercury_ptt(true, t1);
-        assert!(keyed(&mut p, t1 + TX_LIMIT + MS).contains(&RigAction::TxLimit));
+        assert_eq!(limit(keyed(&mut p, t1 + TX_LIMIT + MS)), Some(1));
 
         // The operator keys by hand: Mercury never said PTT ON.
         let mut p = up(Some(false), t0);
-        assert!(!keyed(&mut p, t0 + 3 * TX_LIMIT).contains(&RigAction::TxLimit));
+        assert_eq!(limit(keyed(&mut p, t0 + 3 * TX_LIMIT)), None);
+
+        // New rig settings mid-keying (a new policy) keep the keying's start.
+        let mut old = up(Some(true), t0);
+        old.on_mercury_ptt(true, t0);
+        let mut new = up(Some(true), t0 + Duration::from_secs(50));
+        new.carry_safety(&old);
+        assert_eq!(limit(keyed(&mut new, t0 + TX_LIMIT + MS)), Some(1), "the deadline survives new settings");
     }
 
     /// A policy with the link up and the rig reading `ptt`.

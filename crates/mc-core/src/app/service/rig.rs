@@ -1169,13 +1169,15 @@ impl App {
     fn rig_actions(&mut self, actions: Vec<RigAction>) {
         for a in actions {
             let text = match a {
-                RigAction::TxLimit => {
+                RigAction::TxLimit { attempt } => {
                     self.rig.ptt_off = self.rig_request(RigRequest::PttOff);
                     let secs = super::super::rig::TX_LIMIT.as_secs();
-                    if self.rig.ptt_off.is_some() {
-                        format!("Mercury kept the radio keyed for over {secs} s: sent PTT off")
-                    } else {
-                        format!("Mercury kept the radio keyed for over {secs} s and PTT off could not be sent: unkey the radio by hand")
+                    match (attempt, self.rig.ptt_off.is_some()) {
+                        (1, true) => format!("Mercury kept the radio keyed for over {secs} s: sent PTT off"),
+                        (2, _) => "the radio is still keyed: PTT off is sent again until it unkeys; unkey it by hand if it does not".to_string(),
+                        (1, false) => format!("Mercury kept the radio keyed for over {secs} s and PTT off could not be sent: unkey the radio by hand"),
+                        // Later tries are not noted again.
+                        _ => continue,
                     }
                 }
                 RigAction::SendPttOff => {
