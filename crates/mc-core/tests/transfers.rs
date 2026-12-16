@@ -548,3 +548,21 @@ async fn disconnect_cancels_a_file_in_progress_on_both_sides() {
     t.a.wait(45, "A idle", |s| s.session.is_none()).await;
     assert!(files_in(&t.b.station_dir().join("files")).is_empty(), "no part of the file was kept");
 }
+
+/// A file prepared during one link is not sent on the next one, even to the
+/// same station: it was offered for that session only.
+#[tokio::test(flavor = "multi_thread")]
+async fn prepared_file_cannot_follow_a_new_link() {
+    let dir = tempfile::tempdir().unwrap();
+    let t = two(dir.path(), None).await;
+    connect(&t.a, &t.b).await;
+    let p = t.a.prepare(&source(dir.path(), "private.txt", b"first link only")).await;
+    t.a.call(AppCommand::Disconnect).await.unwrap();
+    for side in [&t.a, &t.b] {
+        side.wait(15, "idle", |s| s.session.is_none() && s.modem == ModemState::Listening).await;
+    }
+    connect(&t.a, &t.b).await;
+    assert!(t.a.call(AppCommand::SendFile { prep_id: p.prep_id }).await.is_err());
+    assert!(t.a.transfers().await.is_empty());
+    assert!(files_in(&t.a.station_dir().join("tmp")).is_empty());
+}
