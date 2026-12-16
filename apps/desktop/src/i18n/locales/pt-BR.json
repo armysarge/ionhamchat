@@ -272,6 +272,7 @@
     "history": "Histórico",
     "callsign": "Indicativo",
     "callsignExample": "ex.: ZS1ABC",
+    "notCallsign": "Não é um indicativo: só letras, dígitos, \"/\" e \"-\", até 15.",
     "searchAria": "Pesquisar nas conversas",
     "searchPlaceholder": "Buscar indicativos e mensagens",
     "listAria": "Conversas",

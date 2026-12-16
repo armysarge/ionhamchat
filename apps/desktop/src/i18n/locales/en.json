@@ -271,6 +271,7 @@
     "history": "History",
     "callsign": "Callsign",
     "callsignExample": "e.g. ZS1ABC",
+    "notCallsign": "Not a callsign: letters, digits, \"/\" and \"-\" only, up to 15.",
     "searchAria": "Search conversations",
     "searchPlaceholder": "Search callsigns and messages",
     "listAria": "Conversations",

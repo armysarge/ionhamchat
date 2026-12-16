@@ -272,6 +272,7 @@
     "history": "Historique",
     "callsign": "Indicatif",
     "callsignExample": "p. ex. ZS1ABC",
+    "notCallsign": "Ce n'est pas un indicatif : lettres, chiffres, « / » et « - » seulement, 15 au plus.",
     "searchAria": "Rechercher dans les discussions",
     "searchPlaceholder": "Chercher indicatifs et messages",
     "listAria": "Discussions",

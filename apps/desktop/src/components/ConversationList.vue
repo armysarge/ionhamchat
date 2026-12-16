@@ -16,11 +16,15 @@ import {
 } from "../store";
 import { openAt, openFrom } from "../stationMenu";
 import { isGameMove } from "../games/frame.ts";
+import { isCallsign } from "../callsignLimit";
 
 const { t } = useI18n();
 const emit = defineEmits<{ opened: [peer: string] }>();
 const query = ref("");
 const entry = ref("");
+// Text that is not a callsign opens nothing: said beside the box (audit 2 L36).
+const entryBad = ref(false);
+watch(entry, () => (entryBad.value = false));
 
 /** The chips filter by how the station was last heard (Heard list). */
 const CHIPS: { id: "all" | HeardSource; label: string }[] = [
@@ -109,7 +113,12 @@ async function open(peer: string) {
 }
 function openEntry() {
   const p = entry.value.trim();
-  if (p) void open(p);
+  if (!p) return;
+  if (!isCallsign(p)) {
+    entryBad.value = true;
+    return;
+  }
+  void open(p);
 }
 </script>
 
@@ -134,9 +143,11 @@ function openEntry() {
           spellcheck="false"
           :disabled="!activeProfile"
           :placeholder="t('conversations.callsignExample')"
+          :aria-invalid="entryBad"
           @change="openEntry"
         />
       </label>
+      <p v-if="entryBad" class="err small not-callsign" role="alert">{{ t("conversations.notCallsign") }}</p>
     </form>
     <section v-for="sec in sections" :key="sec.id" :class="['section', sec.id]">
       <h3 v-if="sec.title" class="label">{{ t(sec.title) }}</h3>
