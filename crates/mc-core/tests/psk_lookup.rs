@@ -19,6 +19,11 @@ struct Fake {
 }
 
 fn serve(body: Vec<u8>) -> Fake {
+    serve_after(body, Duration::ZERO)
+}
+
+/// As [`serve`], answering each request only after `delay`.
+fn serve_after(body: Vec<u8>, delay: Duration) -> Fake {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let hits = Arc::new(AtomicUsize::new(0));
@@ -30,6 +35,7 @@ fn serve(body: Vec<u8>) -> Fake {
             h.fetch_add(1, Ordering::SeqCst);
             let head = read_head(&mut s);
             *l.lock().unwrap() = head;
+            std::thread::sleep(delay);
             let _ = s.write_all(
                 format!(
                     "HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
@@ -176,4 +182,45 @@ async fn the_snapshot_says_whether_lookup_is_on() {
     assert!(!on(h.call(AppCommand::Snapshot).await.unwrap()));
     lookup_on(&h).await;
     assert!(on(h.call(AppCommand::Snapshot).await.unwrap()));
+}
+
+/// Audit 2 L11: a second press while the first request is out asks nothing
+/// more: both get the one answer.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lookup_already_asked_for_is_not_asked_again() {
+    let fake = serve_after(SAMPLE.into(), Duration::from_millis(500));
+    let h = app(&fake);
+    lookup_on(&h).await;
+    let (a, b) = tokio::join!(spots(&h, "N1DQ"), spots(&h, "N1DQ"));
+    assert_eq!(a.unwrap().0.len(), 1);
+    assert_eq!(b.unwrap().0.len(), 1);
+    assert_eq!(fake.hits.load(Ordering::SeqCst), 1);
+}
+
+/// Audit 2 L11: a failed request counts for the five minutes too: pressing
+/// again gives the same error without asking the service again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_lookup_is_not_asked_again_at_once() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let hits = Arc::new(AtomicUsize::new(0));
+    let counted = hits.clone();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            counted.fetch_add(1, Ordering::SeqCst);
+            drop(stream);
+        }
+    });
+    let h = spawn_app(
+        Store::open_in_memory().unwrap(),
+        AppOptions { psk_query_base: Some(format!("http://127.0.0.1:{port}")), ..AppOptions::default() },
+    );
+    lookup_on(&h).await;
+    for _ in 0..2 {
+        match spots(&h, "N1DQ").await {
+            Err(AppError::Internal { message }) => assert!(message.contains("could not be reached"), "{message}"),
+            other => panic!("expected an error, got {other:?}"),
+        }
+    }
+    assert_eq!(hits.load(Ordering::SeqCst), 1);
 }

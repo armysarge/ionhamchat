@@ -2315,24 +2315,31 @@ impl App {
             let _ = reply.send(Err(AppError::Validation { errors: chat::field("callsign", "That is not a callsign") }));
             return;
         };
-        if let Some((spots, age_secs)) = self.psk_lookup.cached(&call) {
-            let _ = reply.send(Ok(CommandOk::PskSpots { spots, age_secs }));
-            return;
-        }
+        let answered = |answer: super::psk_lookup::Answer, age_secs: u64| match answer {
+            Ok(spots) => Ok(CommandOk::PskSpots { spots, age_secs }),
+            Err(message) => Err(AppError::Internal { message }),
+        };
         let lookup = self.psk_lookup.clone();
-        tokio::spawn(async move {
-            let (base, asked) = (lookup.base.clone(), call.clone());
-            let fetched = tokio::task::spawn_blocking(move || super::psk_lookup::fetch(&base, &asked)).await;
-            let r = match fetched {
-                Ok(Ok(spots)) => {
-                    lookup.store(&call, &spots);
-                    Ok(CommandOk::PskSpots { spots, age_secs: 0 })
-                }
-                Ok(Err(message)) => Err(AppError::Internal { message }),
-                Err(e) => Err(AppError::Internal { message: e.to_string() }),
-            };
-            let _ = reply.send(r);
-        });
+        match lookup.turn(&call) {
+            super::psk_lookup::Turn::Kept(answer, age) => {
+                let _ = reply.send(answered(answer, age));
+            }
+            super::psk_lookup::Turn::Wait(rx) => {
+                tokio::spawn(async move {
+                    let answer = rx.await.unwrap_or_else(|_| Err("the lookup was dropped".into()));
+                    let _ = reply.send(answered(answer, 0));
+                });
+            }
+            super::psk_lookup::Turn::Ask => {
+                tokio::spawn(async move {
+                    let (base, asked) = (lookup.base.clone(), call.clone());
+                    let fetched = tokio::task::spawn_blocking(move || super::psk_lookup::fetch(&base, &asked)).await;
+                    let answer = fetched.unwrap_or_else(|e| Err(e.to_string()));
+                    lookup.finish(&call, &answer);
+                    let _ = reply.send(answered(answer, 0));
+                });
+            }
+        }
     }
 
     fn psk_view(&self) -> super::psk_reporter::PskView {
