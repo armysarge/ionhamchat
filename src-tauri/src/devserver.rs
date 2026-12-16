@@ -48,9 +48,14 @@ li {{ margin: 6px 0; }}
 
 /// Write the page to a file in the temp folder and return its `file:` URL
 /// (Tauri loads `data:` URLs only with an extra feature and crate).
+/// A new file of this run's own (`create_new`): never one already there,
+/// nor a link someone put in the temp folder (audit 2 L28).
 pub fn page_file(url: &Url) -> Option<Url> {
-    let path = std::env::temp_dir().join("mercurychat-dev-server-missing.html");
-    std::fs::write(&path, page(url)).ok()?;
+    use std::io::Write;
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let path = std::env::temp_dir().join(format!("mercurychat-dev-server-missing-{}-{nanos}.html", std::process::id()));
+    let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&path).ok()?;
+    f.write_all(page(url).as_bytes()).ok()?;
     Url::from_file_path(&path).ok()
 }
 
@@ -86,5 +91,20 @@ mod tests {
         assert_eq!(file.scheme(), "file");
         let written = std::fs::read_to_string(file.to_file_path().unwrap()).unwrap();
         assert_eq!(written, html);
+        let _ = std::fs::remove_file(file.to_file_path().unwrap());
+    }
+
+    /// Audit 2 L28: the page goes to a new file of its own each run, never
+    /// to a fixed name someone else could have put in the temp folder first.
+    #[test]
+    fn the_page_never_writes_over_a_file_already_there() {
+        let planted = std::env::temp_dir().join("mercurychat-dev-server-missing.html");
+        std::fs::write(&planted, "planted").unwrap();
+        let url = Url::parse("http://127.0.0.1:5173/").unwrap();
+        let file = page_file(&url).expect("a file: URL").to_file_path().unwrap();
+        assert_ne!(file, planted);
+        assert_eq!(std::fs::read_to_string(&planted).unwrap(), "planted");
+        let _ = std::fs::remove_file(&planted);
+        let _ = std::fs::remove_file(&file);
     }
 }
