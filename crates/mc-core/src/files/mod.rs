@@ -36,22 +36,26 @@ pub fn sanitize_name(offered: &str) -> String {
     let mut s: String =
         base.chars().map(|c| if c.is_control() || is_format(c) || "<>:\"|?*".contains(c) { '_' } else { c }).collect();
     s = s.trim_matches(|c: char| c == '.' || c == ' ').to_string();
-    if s.is_empty() {
-        s = "file".into();
-    }
-    if RESERVED.contains(&device_stem(&s).as_str()) {
-        s = format!("_{s}");
-    }
-    if s.len() > 120 {
-        // Cut the stem, not the extension, so the file still opens (audit 2 L16).
+    if s.len() > 119 {
+        // Cut the stem, not the extension, so the file still opens (audit 2
+        // L16); one byte is kept for the device-name guard's `_`.
         let ext = match s.rfind('.') {
             Some(dot) if dot > 0 && s.len() - dot <= 16 => s.split_off(dot),
             _ => String::new(),
         };
-        while s.len() + ext.len() > 120 {
+        while s.len() + ext.len() > 119 {
             s.pop();
         }
+        s = s.trim_end_matches([' ', '.']).to_string();
         s.push_str(&ext);
+    }
+    // Leading dots were trimmed above, so one here means the cut left no stem.
+    if s.is_empty() || s.starts_with('.') {
+        s = format!("file{s}");
+    }
+    // Last, on the name as it will be saved.
+    if RESERVED.contains(&device_stem(&s).as_str()) {
+        s = format!("_{s}");
     }
     s
 }
@@ -162,6 +166,16 @@ fn while_denied(mut op: impl FnMut() -> std::io::Result<()>) -> std::io::Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The device-name check runs on the name as finally cut: a long name
+    /// whose cut stem is a device (`COM1` and spaces) is still guarded.
+    #[test]
+    fn a_cut_name_is_still_checked_for_device_names() {
+        let s = sanitize_name(&format!("COM1{}x.txt", " ".repeat(200)));
+        assert!(s.starts_with('_'), "{s:?}");
+        assert!(s.len() <= 120);
+        assert!(!s.trim_end_matches(".txt").ends_with(' '), "{s:?}");
+    }
 
     /// Audit 2 L16: a long name is cut in its stem, so the file keeps its
     /// extension and still opens.
