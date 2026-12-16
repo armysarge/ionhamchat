@@ -146,7 +146,10 @@ pub enum TuneResult {
     Stopped,
     /// Not carried out; the reason in plain words. `off`: it was a
     /// `TUNE OFF`, so the carrier may still be on.
-    Refused { off: bool, why: String },
+    Refused {
+        off: bool,
+        why: String,
+    },
 }
 
 /// What the modem tells the actor, for the generation it was started in.

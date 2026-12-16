@@ -1042,10 +1042,9 @@ impl App {
                     Some(why) => Err(format!("the radio did not take data mode ({why})")),
                     // Checked again: things may have changed while the radio
                     // answered (audit 2 M3). Then the channel: with it busy, Tune waits.
-                    None => self
-                        .tune_checks()
-                        .and_then(|()| self.send_when_clear(Waiting::Tune))
-                        .map_err(|e| e.to_string()),
+                    None => {
+                        self.tune_checks().and_then(|()| self.send_when_clear(Waiting::Tune)).map_err(|e| e.to_string())
+                    }
                 };
                 if let Err(why) = result {
                     let line = self.discovery.note("rig", format!("Tune not started: {why}"));
