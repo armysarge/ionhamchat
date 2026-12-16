@@ -13,6 +13,8 @@ import { finaliseQso, updateQso } from "../store";
 
 const { t } = useI18n();
 const props = defineProps<{ qso: Qso }>();
+// The Logbook holds a switch to another record while edits are unsaved (audit 2 M15).
+const emit = defineEmits<{ dirty: [boolean] }>();
 
 const TEXT = ["rstSent", "rstRcvd", "name", "qth", "myPower", "notes"] as const;
 type Field = (typeof TEXT)[number];
@@ -23,6 +25,16 @@ const status = ref("");
 const error = ref("");
 const busy = ref(false);
 const dirty = ref(false);
+watch(dirty, (d) => emit("dirty", d));
+
+/** Drop the edits and show the record as stored. */
+function discard() {
+  dirty.value = false;
+  status.value = "";
+  error.value = "";
+  fill(props.qso, true);
+}
+defineExpose({ discard });
 
 /** Show the record's values; an edit in progress is kept until it is saved. */
 function fill(q: Qso, force: boolean) {

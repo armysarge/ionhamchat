@@ -814,6 +814,8 @@
     "open": "Ouvrir la fiche avec {peer}",
     "editAria": "Fiche avec {peer}",
     "editTitle": "{peer}, {start} UTC",
+    "unsaved": "Enregistrez ou abandonnez les modifications de cet enregistrement avant d’en ouvrir un autre.",
+    "discard": "Abandonner les modifications",
     "col": {
       "start": "Début (UTC)",
       "peer": "Station",

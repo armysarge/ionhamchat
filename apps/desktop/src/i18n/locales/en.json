@@ -813,6 +813,8 @@
     "open": "Open the record with {peer}",
     "editAria": "Record with {peer}",
     "editTitle": "{peer}, {start} UTC",
+    "unsaved": "Save or discard the changes to this record before opening another.",
+    "discard": "Discard changes",
     "col": {
       "start": "Start (UTC)",
       "peer": "Station",

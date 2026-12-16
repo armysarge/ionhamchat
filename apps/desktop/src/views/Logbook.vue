@@ -22,6 +22,23 @@ type Column = (typeof COLUMNS)[number];
 const sortBy = ref<Column>("start");
 const ascending = ref(false);
 const selected = ref<string | null>(null);
+// Unsaved edits in the open record hold a switch to another (audit 2 M15).
+const formDirty = ref(false);
+const held = ref(false);
+const form = ref<InstanceType<typeof QsoForm> | null>(null);
+function choose(id: string) {
+  if (formDirty.value && id !== selected.value) {
+    held.value = true;
+    return;
+  }
+  held.value = false;
+  selected.value = id;
+}
+function discardEdits() {
+  form.value?.discard();
+  formDirty.value = false;
+  held.value = false;
+}
 
 function value(q: Qso, c: Column): string | number {
   switch (c) {
@@ -136,10 +153,10 @@ async function exportNow() {
               :data-id="q.id"
               :data-state="q.state"
               :class="{ chosen: q.id === selected }"
-              @click="selected = q.id"
+              @click="choose(q.id)"
             >
               <td class="mono start">{{ when(q.startUtc) }}</td>
-              <td class="mono peer"><button class="link quiet" :aria-label="t('logbook.open', { peer: q.peer })" @click.stop="selected = q.id">{{ q.peer }}</button></td>
+              <td class="mono peer"><button class="link quiet" :aria-label="t('logbook.open', { peer: q.peer })" @click.stop="choose(q.id)">{{ q.peer }}</button></td>
               <td class="mono band">{{ q.band ?? "" }}</td>
               <td class="mono freq" :title="q.freq ? q.freq.source : t('qso.freqNone')">{{ mhz(q) }}</td>
               <td class="mono bandwidth">{{ q.bandwidth ?? "" }}</td>
@@ -152,7 +169,11 @@ async function exportNow() {
       </div>
       <section v-if="chosen" class="card stack editor" :aria-label="t('logbook.editAria', { peer: chosen.peer })">
         <span class="label">{{ t("logbook.editTitle", { peer: chosen.peer, start: when(chosen.startUtc) }) }}</span>
-        <QsoForm :qso="chosen" />
+        <p v-if="held" class="err small" role="status">
+          {{ t("logbook.unsaved") }}
+          <button type="button" class="link" @click="discardEdits">{{ t("logbook.discard") }}</button>
+        </p>
+        <QsoForm ref="form" :qso="chosen" @dirty="(d) => { formDirty = d; if (!d) held = false; }" />
       </section>
     </div>
     <p v-else class="muted">{{ t("logbook.empty") }}</p>

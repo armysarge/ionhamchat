@@ -814,6 +814,8 @@
     "open": "Abrir el registro con {peer}",
     "editAria": "Registro con {peer}",
     "editTitle": "{peer}, {start} UTC",
+    "unsaved": "Guarda o descarta los cambios de este registro antes de abrir otro.",
+    "discard": "Descartar cambios",
     "col": {
       "start": "Inicio (UTC)",
       "peer": "Estación",
