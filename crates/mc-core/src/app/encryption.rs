@@ -146,17 +146,68 @@ pub fn read_private_key_file(path: &Path) -> io::Result<Option<keys::PrivateKey>
     Ok(<[u8; 32]>::try_from(bytes.as_slice()).ok().map(zeroize::Zeroizing::new))
 }
 
+/// A new file (never over one) that only its owner can open: a protected
+/// access list, so nothing is inherited from the folder, even one other local
+/// users may read (audit 2 L13). Made in one step: no moment with wider access.
+#[cfg(windows)]
+fn create_owner_only(path: &Path) -> io::Result<std::fs::File> {
+    use std::os::windows::ffi::OsStrExt;
+    use std::os::windows::io::FromRawHandle;
+    use windows_sys::Win32::Foundation::{LocalFree, GENERIC_WRITE, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Security::Authorization::{
+        ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
+    };
+    use windows_sys::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
+    use windows_sys::Win32::Storage::FileSystem::{CreateFileW, CREATE_NEW, FILE_ATTRIBUTE_NORMAL};
+    // Protected; full access for the file's owner (OWNER RIGHTS) and SYSTEM
+    // (as the user's own profile folder allows), no one else.
+    let sddl: Vec<u16> = "D:P(A;;FA;;;OW)(A;;FA;;;SY)".encode_utf16().chain([0]).collect();
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    let mut sd: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
+    // SAFETY: NUL-terminated strings; `sd` is freed with LocalFree once the
+    // file is made; the handle is owned by the returned File.
+    unsafe {
+        if ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl.as_ptr(),
+            SDDL_REVISION_1,
+            &mut sd,
+            std::ptr::null_mut(),
+        ) == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        let sa = SECURITY_ATTRIBUTES {
+            nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: sd,
+            bInheritHandle: 0,
+        };
+        let handle =
+            CreateFileW(wide.as_ptr(), GENERIC_WRITE, 0, &sa, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, std::ptr::null_mut());
+        let err = io::Error::last_os_error();
+        LocalFree(sd);
+        if handle == INVALID_HANDLE_VALUE {
+            return Err(err);
+        }
+        Ok(std::fs::File::from_raw_handle(handle))
+    }
+}
+
 /// Create a private key file that only the user can read; never over an
 /// existing one.
 pub fn write_private_key(path: &Path, key: &[u8; 32]) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    let mut file = options.open(path)?;
+    #[cfg(windows)]
+    let mut file = create_owner_only(path)?;
+    #[cfg(not(windows))]
+    let mut file = {
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        options.open(path)?
+    };
     let written = file.write_all(key).and_then(|()| file.sync_all());
     if written.is_err() {
         drop(file);
@@ -180,4 +231,71 @@ pub fn trusted_stations(stations: &Path) -> Vec<TrustedStation> {
         .collect();
     list.sort_by(|a, b| a.callsign.cmp(&b.callsign));
     list
+}
+
+#[cfg(all(test, windows))]
+mod key_file_tests {
+    use super::write_private_key;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::LocalFree;
+    use windows_sys::Win32::Security::Authorization::{
+        ConvertSecurityDescriptorToStringSecurityDescriptorW, GetNamedSecurityInfoW, SDDL_REVISION_1, SE_FILE_OBJECT,
+    };
+    use windows_sys::Win32::Security::{DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR};
+
+    /// The file's access list in SDDL ("D:P(A;;FA;;;OW)..." and so on).
+    fn dacl(path: &std::path::Path) -> String {
+        let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+        let mut sd: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
+        let mut text: *mut u16 = std::ptr::null_mut();
+        // SAFETY: a NUL-terminated path; the out pointers are freed with LocalFree.
+        unsafe {
+            let r = GetNamedSecurityInfoW(
+                wide.as_ptr(),
+                SE_FILE_OBJECT,
+                DACL_SECURITY_INFORMATION,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                &mut sd,
+            );
+            assert_eq!(r, 0, "GetNamedSecurityInfoW");
+            let ok = ConvertSecurityDescriptorToStringSecurityDescriptorW(
+                sd,
+                SDDL_REVISION_1,
+                DACL_SECURITY_INFORMATION,
+                &mut text,
+                std::ptr::null_mut(),
+            );
+            assert_ne!(ok, 0, "ConvertSecurityDescriptorToStringSecurityDescriptorW");
+            let len = (0..).take_while(|&i| *text.add(i) != 0).count();
+            let s = String::from_utf16_lossy(std::slice::from_raw_parts(text, len));
+            LocalFree(text.cast());
+            LocalFree(sd);
+            s
+        }
+    }
+
+    /// Audit 2 L13: in a folder other local users may read, the private key
+    /// is still readable by its owner only (a protected list, no inheritance).
+    #[test]
+    fn the_private_key_is_readable_by_its_owner_only() {
+        let dir = tempfile::tempdir().unwrap();
+        // BUILTIN\Users (by SID, any language) may read what is made in here.
+        let granted = std::process::Command::new("icacls")
+            .arg(dir.path())
+            .args(["/grant", "*S-1-5-32-545:(OI)(CI)R"])
+            .output()
+            .unwrap();
+        assert!(granted.status.success(), "{granted:?}");
+        let key = dir.path().join("station.key");
+        write_private_key(&key, &[7u8; 32]).unwrap();
+        let list = dacl(&key);
+        assert!(list.starts_with("D:P"), "the list must not inherit the folder's: {list}");
+        for other in [";BU)", ";WD)", ";AU)"] {
+            assert!(!list.contains(other), "{other} may read the key: {list}");
+        }
+        assert_eq!(std::fs::read(&key).unwrap(), [7u8; 32]);
+    }
 }
