@@ -29,6 +29,7 @@ pub(super) fn transmits(cmd: &AppCommand) -> bool {
             | AppCommand::TuneToEntry { .. }
             | AppCommand::TuneSuggested { .. }
             | AppCommand::TestRig { .. }
+            | AppCommand::SuggestQsy { .. }
     )
 }
 

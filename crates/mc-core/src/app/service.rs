@@ -1370,6 +1370,11 @@ impl App {
     /// if the gate allows it now (DSC-02), once the channel is clear. A
     /// refusal is answered, published and logged, never queued.
     fn send_broadcast(&mut self, kind: BroadcastKind, payload: Vec<u8>) -> Result<(), AppError> {
+        // Every broadcast comes through here, the station ID and a QSY
+        // suggestion too: none starts while an update is installed (audit 2 M1).
+        if self.update_hold {
+            return Err(self.refuse_broadcast(kind, "not sent: an update is being installed".into()));
+        }
         let len = (kind != BroadcastKind::Cq).then_some(payload.len());
         if let Err(why) = self.broadcast_checks(len) {
             return Err(self.refuse_broadcast(kind, why));
@@ -1903,6 +1908,7 @@ impl App {
         self.task = None;
         self.call_unseen = false;
         self.drop_wait("the station changed");
+        self.extras_station_changed();
         self.station_id_reset();
         self.end_ignore();
         self.modem_opts.busy_detect = self.busy_detect();
