@@ -28,7 +28,7 @@ import RigSettings from "../components/RigSettings.vue";
 import StationInfo from "../components/StationInfo.vue";
 import ThemePicker from "../components/ThemePicker.vue";
 import LanguagePicker from "../components/LanguagePicker.vue";
-import { activeProfile, setBusyDetect, setFinaliseOnDisconnect, snapshot } from "../store";
+import { activeProfile, inSession, setBusyDetect, setFinaliseOnDisconnect, snapshot } from "../store";
 import Switch from "../components/Switch.vue";
 import { builtin, settingsTabRequest } from "../builtin";
 import type { WizardStep } from "../bindings/WizardStep";
@@ -190,8 +190,9 @@ async function chooseFinalise(on: boolean) {
             <button :disabled="working" @click="confirming = null">{{ t("settings.cancel") }}</button>
           </template>
           <template v-else>
-            <button v-if="p.id === snapshot.activeProfileId" :disabled="working" @click="select(null)">{{ t("settings.stopUsing") }}</button>
-            <button v-else :disabled="working" @click="select(p.id)">{{ t("settings.use") }}</button>
+            <!-- Not mid-link, as the station strip's switch (audit 2 H1). -->
+            <button v-if="p.id === snapshot.activeProfileId" :disabled="working || inSession" @click="select(null)">{{ t("settings.stopUsing") }}</button>
+            <button v-else :disabled="working || inSession" @click="select(p.id)">{{ t("settings.use") }}</button>
             <button class="quiet" :disabled="working" :aria-label="t('settings.deleteAria', { callsign: p.callsign })" @click="confirming = p.id">{{ t("settings.delete") }}</button>
           </template>
         </li>

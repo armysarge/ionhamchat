@@ -170,6 +170,32 @@ mod supervisor {
         assert_eq!(got, 14_074_000);
     }
 
+    /// Audit 2 H1/H2: stopping our own rigctld while the radio is keyed (a
+    /// station switch, or quitting) unkeys the radio first.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn shutdown_unkeys_the_radio_first() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let dir = tempfile::tempdir().unwrap();
+        let ptt = dir.path().join("ptt");
+        let addr = free_addr();
+        let (d, mut rx) = start(addr, &[("FAKE_RIGCTLD_PTT_FILE", ptt.to_str().unwrap())]);
+        assert_eq!(next(&mut rx).await, DaemonState::Starting);
+        assert_eq!(next(&mut rx).await, DaemonState::Running);
+        // Mercury keys the radio through it.
+        let mut s = tokio::net::TcpStream::connect(addr).await.unwrap();
+        s.write_all(b"T 1\n").await.unwrap();
+        let mut buf = [0u8; 64];
+        let _ = tokio::time::timeout(Duration::from_secs(2), s.read(&mut buf)).await;
+        let read = || std::fs::read_to_string(&ptt).unwrap_or_default();
+        let end = tokio::time::Instant::now() + Duration::from_secs(2);
+        while read() != "1" && tokio::time::Instant::now() < end {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert_eq!(read(), "1", "keyed");
+        d.shutdown().await;
+        assert_eq!(read(), "0", "the radio was left keyed when rigctld stopped");
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn foreign_daemon_is_reused_and_not_killed() {
         let fake = FakeRigctld::start().await;

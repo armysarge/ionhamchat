@@ -629,20 +629,15 @@ impl App {
 
     /// The app is exiting: stop MercuryChat's own rigctld and answer once it
     /// has gone (a dropped handle would only be killed if the runtime lived on).
+    /// Stopping it unkeys the radio first, so a radio Mercury was keying
+    /// through it is not left transmitting (audit 2 H2: a rigctld "left
+    /// running" was killed with the app anyway on Windows).
     pub(super) fn shutdown(&mut self, reply: super::Reply<CommandOk>) {
-        // Busy or keyed: Mercury may be keying through this rigctld, and its
-        // unkey must still reach the radio. Leave it running (final review).
-        let keyed = self.busy_refusal().is_some() || self.rig.policy.rig_ptt() == crate::app::rig::RigPttView::On;
         self.rig.task = None;
         self.rig.tx = None;
         self.rig.daemon_bridge = None;
         let cat = self.rig.cat_engine.take().map(CatEngine::stop);
-        let mut daemon = self.rig.daemon.take();
-        if keyed {
-            if let Some(d) = daemon.take() {
-                d.leave_running();
-            }
-        }
+        let daemon = self.rig.daemon.take();
         tokio::spawn(async move {
             if let Some(d) = daemon {
                 d.shutdown().await;

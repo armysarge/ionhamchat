@@ -1420,10 +1420,12 @@ mod m3b1 {
         h.call(AppCommand::CancelCall).await.unwrap();
     }
 
-    // Final review: closing the app while busy must not kill the rigctld
-    // Mercury may be keying through (its unkey would go nowhere): leave it.
+    // Audit 2 H2 (replaces "leave it running while busy"): a rigctld left
+    // running was killed with the app anyway on Windows, unkey or not. Closing
+    // while busy now stops it, sending it `T 0` first (that the radio is
+    // unkeyed is proven in mercury-adapter's rigctld_daemon tests).
     #[tokio::test(flavor = "multi_thread")]
-    async fn shutdown_leaves_rigctld_while_busy() {
+    async fn shutdown_stops_rigctld_while_busy() {
         let dir = tempfile::tempdir().unwrap();
         let net = FakeNet::start().await;
         let listen = free_addr();
@@ -1442,7 +1444,7 @@ mod m3b1 {
         let answers = tokio::time::timeout(Duration::from_millis(500), tokio::net::TcpStream::connect(listen))
             .await
             .is_ok_and(|r| r.is_ok());
-        assert!(answers, "MercuryChat's rigctld was stopped while the station was busy");
+        assert!(!answers, "MercuryChat's rigctld is still running after the app said it was done");
     }
 }
 

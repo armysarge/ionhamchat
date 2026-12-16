@@ -256,16 +256,9 @@ impl RigctldDaemon {
         RigctldDaemon { log, stop, task: Some(task) }
     }
 
-    /// Let rigctld outlive this handle: the app is exiting while Mercury may
-    /// be keying through it, and a radio left keyed is worse than a rigctld
-    /// left running. The handle is forgotten on purpose: dropping it, or its
-    /// stop signal, would kill rigctld.
-    pub fn leave_running(self) {
-        std::mem::forget(self);
-    }
-
     /// Stop rigctld, if this handle started it, and return once it has exited
-    /// (its port is free). The app calls this on exit: a dropped handle is
+    /// (its port is free). It is sent `T 0` first, so a radio keyed through it
+    /// is not left transmitting. The app calls this on exit: a dropped handle is
     /// not enough then, as the runtime may stop before the kill is sent.
     pub async fn shutdown(mut self) {
         let _ = self.stop.send(true);
@@ -333,6 +326,28 @@ async fn supervise(
     }
 }
 
+/// How long a stopping rigctld is given to answer its last `T 0`.
+const UNKEY_WITHIN: Duration = Duration::from_secs(2);
+
+/// Send `T 0` to the rigctld at `addr` and wait for its answer, briefly.
+async fn unkey(addr: SocketAddr) {
+    let attempt = async {
+        let mut s = tokio::net::TcpStream::connect(addr).await.ok()?;
+        s.write_all(b"T 0\n").await.ok()?;
+        let mut text = String::new();
+        let mut buf = [0u8; 64];
+        while !text.contains("RPRT") && text.len() < 256 {
+            let n = s.read(&mut buf).await.ok()?;
+            if n == 0 {
+                break;
+            }
+            text.push_str(&String::from_utf8_lossy(&buf[..n]));
+        }
+        Some(())
+    };
+    let _ = tokio::time::timeout(UNKEY_WITHIN, attempt).await;
+}
+
 /// Resolves once `stop` says stop (or its sender has gone).
 async fn stopped(stop: &mut watch::Receiver<bool>) {
     let _ = stop.wait_for(|s| *s).await;
@@ -352,7 +367,7 @@ async fn run_once(
     owned: bool,
 ) -> Option<String> {
     // A built-in station's rigctld is tied to the app; the M3b.1 one is not
-    // (it may be left running at exit while Mercury keys through it).
+    // (an M3b.1 one may be someone's to keep; ours is stopped, unkeying first).
     let mut cmd = if owned { crate::child::command(exe) } else { tokio::process::Command::new(exe) };
     cmd.args(args)
         .envs(env.iter().map(|(k, v)| (k, v)))
@@ -413,6 +428,10 @@ async fn run_once(
     let status = tokio::select! {
         s = child.wait() => s,
         _ = stopped(stop) => {
+            // Mercury may be keying the radio through this rigctld: unkey
+            // it before rigctld goes, or a CAT-keyed radio stays keyed
+            // (audit 2 H1, H2). Harmless when it is not keyed.
+            unkey(listen).await;
             let _ = child.kill().await;
             return None;
         }
