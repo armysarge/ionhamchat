@@ -288,8 +288,13 @@ impl App {
         Ok(CommandOk::Done)
     }
 
-    /// Mercury's buffer is empty: what we sent so far has gone out.
+    /// Mercury's buffer is empty: what we sent so far has gone out. Not on a
+    /// held link: what the operator sent waits in the session, unwritten, so
+    /// an empty buffer says nothing of it (audit 2 L1).
     pub(super) fn extras_buffer_empty(&mut self) {
+        if self.session.as_ref().is_some_and(|s| s.security.holds()) {
+            return;
+        }
         self.extras.unsent.clear();
     }
 

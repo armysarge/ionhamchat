@@ -830,6 +830,8 @@ impl<'a> Session<'a> {
     fn set_link(&mut self, link: LinkState) {
         self.link = link;
         if !link.holds() {
+            // "Is typing" from the hold is stale now (audit 2 L1).
+            self.held.retain(|f| f.ftype != FrameType::Typing);
             // Ahead of anything queued since, in the order they were made.
             while let Some(f) = self.held.pop_back() {
                 self.q_proto.push_front(f);
