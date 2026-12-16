@@ -6,7 +6,7 @@ import { onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { call, describeError } from "../api";
 import type { PhotoSize } from "../bindings/PhotoSize";
-import { activeProfile, loadFileSettings } from "../store";
+import { activeProfile } from "../store";
 
 const { t } = useI18n();
 const SIZES: PhotoSize[] = ["small", "medium", "large", "original"];
@@ -17,11 +17,22 @@ const error = ref("");
 const saved = ref(false);
 // The form shows once the stored values are in, so nothing typed is overwritten.
 const loaded = ref(false);
+// Why the stored values could not be read (audit 2 L38): shown with a Retry.
+const loadError = ref("");
 
 async function load() {
   loaded.value = false;
-  const s = await loadFileSettings();
-  if (!s) return;
+  loadError.value = "";
+  if (!activeProfile.value) return;
+  let s;
+  try {
+    const r = await call({ type: "fileSettings" });
+    if (r.type !== "fileSettings") return;
+    s = r;
+  } catch (e) {
+    loadError.value = t("files.settings.loadFailed", { reason: describeError(e) });
+    return;
+  }
   kib.value = Math.round(Number(s.maxIncoming) / 1024);
   dir.value = s.receiveDir;
   photo.value = s.photoDefault;
@@ -78,6 +89,12 @@ async function save() {
         <button type="submit">{{ t("files.settings.save") }}</button>
       </div>
     </form>
+    <div v-else-if="loadError" class="stack">
+      <p class="err" role="alert">{{ loadError }}</p>
+      <div class="actions">
+        <button type="button" class="quiet retry" @click="load">{{ t("files.settings.retry") }}</button>
+      </div>
+    </div>
     <p class="muted small">{{ t("files.settings.note") }}</p>
   </section>
 </template>

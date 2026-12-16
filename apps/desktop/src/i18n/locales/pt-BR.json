@@ -1411,7 +1411,9 @@
       "photoDefault": "Tamanho de foto inicial",
       "save": "Salvar",
       "saved": "Salvo",
-      "note": "Uma alteração vale a partir da próxima sessão. O MercuryChat nunca abre arquivos recebidos."
+      "note": "Uma alteração vale a partir da próxima sessão. O MercuryChat nunca abre arquivos recebidos.",
+      "loadFailed": "Não foi possível ler as configurações de arquivos desta estação: {reason}",
+      "retry": "Tentar de novo"
     },
     "refused": {
       "noSession": "não há sessão",

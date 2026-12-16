@@ -1410,7 +1410,9 @@
       "photoDefault": "Photo size to start with",
       "save": "Save",
       "saved": "Saved",
-      "note": "A change applies from the next session. Received files are never opened by MercuryChat."
+      "note": "A change applies from the next session. Received files are never opened by MercuryChat.",
+      "loadFailed": "Could not read this station's file settings: {reason}",
+      "retry": "Retry"
     },
     "refused": {
       "noSession": "there is no session",
