@@ -1,0 +1,53 @@
+<div id="app"></div>
+<script type="module">
+  // The real store with the shell replaced: every command waits until the
+  // test answers it (window.reply), so replies can arrive in any order.
+  import { createApp } from "vue";
+  import * as store from "/src/store.ts";
+  import * as api from "/src/api.ts";
+  import { i18n } from "/src/i18n";
+  window.pending = [];
+  window.sent = [];
+  window.__TAURI_INTERNALS__ = {
+    invoke: (_, { cmd }) => {
+      window.sent.push(cmd);
+      if (["discardPrepared", "selectProfile"].includes(cmd.type)) return Promise.resolve({ type: "done" });
+      return new Promise((resolve, reject) => window.pending.push({ cmd, resolve, reject }));
+    },
+  };
+  /** Answer the oldest waiting command of `type`. */
+  window.reply = (type, fields = {}) => {
+    const i = window.pending.findIndex((p) => p.cmd.type === type);
+    if (i < 0) throw Error("nothing waiting for " + type);
+    window.pending.splice(i, 1)[0].resolve({ type, ...fields });
+  };
+  window.fail = (type, message) => {
+    const i = window.pending.findIndex((p) => p.cmd.type === type);
+    if (i < 0) throw Error("nothing waiting for " + type);
+    window.pending.splice(i, 1)[0].reject({ kind: "conflict", message });
+  };
+  window.tick = () => new Promise((r) => setTimeout(r, 0));
+  window.mountDialog = (component) =>
+    createApp(component).use(i18n).mount(document.body.appendChild(document.createElement("div")));
+  store.app.view = {
+    snapshot: {
+      seq: 1,
+      generation: 1,
+      profiles: [{ id: "1", callsign: "ZS1TEST" }, { id: "2", callsign: "ZS9OTHER" }],
+      activeProfileId: "1",
+      modem: { type: "ready" },
+      rig: { ptt: "off" },
+      stationId: {},
+      beacon: {},
+    },
+  };
+  window.snap = store.app.view.snapshot;
+  window.store = store;
+  window.api = api;
+  // What the store asks for on its own at start-up stays unanswered: each
+  // scenario answers only its own commands.
+  await window.tick();
+  window.pending.length = 0;
+  window.sent.length = 0;
+  window.ready = true;
+</script>

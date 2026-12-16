@@ -9,7 +9,7 @@ import { useI18n } from "vue-i18n";
 import { call, describeError } from "../api";
 import type { PhotoSize } from "../bindings/PhotoSize";
 import type { PreparedView } from "../bindings/PreparedView";
-import { files, loadFileSettings } from "../store";
+import { files, loadFileSettings, session } from "../store";
 import { airtime, formatSize, isPhotoName } from "../transfers";
 
 const { t } = useI18n();
@@ -21,12 +21,15 @@ const error = ref("");
 const name = computed(() => files.sending?.split(/[\\/]/).pop() ?? "");
 const isPhoto = computed(() => isPhotoName(name.value));
 let generation = 0;
+/** The prepared file a Send is carrying: never discarded (the core owns it). */
+let sendingId: string | null = null;
 
 function discard(p: PreparedView | null) {
-  if (p) call({ type: "discardPrepared", prepId: p.prepId }).catch(() => {});
+  if (p && p.prepId !== sendingId) call({ type: "discardPrepared", prepId: p.prepId }).catch(() => {});
 }
 
-async function prepare() {
+/** Prepare the picked file again; `defaults` first reads the photo size to use. */
+async function prepare(defaults = false) {
   const path = files.sending;
   if (!path) return;
   const mine = ++generation;
@@ -35,6 +38,11 @@ async function prepare() {
   busy.value = true;
   error.value = "";
   try {
+    if (defaults) {
+      const settings = await loadFileSettings();
+      if (mine !== generation) return;
+      photo.value = settings?.photoDefault ?? "medium";
+    }
     const r = await call({ type: "prepareFile", path, photo: photo.value });
     if (r.type !== "prepared") return;
     const { type: _type, ...view } = r;
@@ -48,42 +56,52 @@ async function prepare() {
   }
 }
 
+/** The dialog closed, or another file was picked: what was prepared goes at
+ *  once, so Send never carries the file before. */
 watch(
   () => files.sending,
-  async (path) => {
-    if (!path) return;
-    photo.value = (await loadFileSettings())?.photoDefault ?? "medium";
-    await prepare();
+  (path) => {
+    if (path) return void prepare(true);
+    generation++;
+    discard(prep.value);
+    prep.value = null;
+    busy.value = false;
+    error.value = "";
   },
+  { flush: "sync" },
+);
+
+/** A file is prepared for one link (the core refuses it on the next): a new
+ *  link, or none, closes the dialog unless a Send is on its way. */
+watch(
+  () => session.value?.sessionId,
+  () => {
+    if (!sendingId) files.sending = null;
+  },
+  { flush: "sync" },
 );
 
 /** The send is on its way: the dialog stays to show how it ends (audit L36). */
-let sendingNow = false;
 function close() {
-  if (sendingNow) return;
-  generation++;
-  discard(prep.value);
-  prep.value = null;
-  busy.value = false;
-  error.value = "";
-  files.sending = null;
+  if (!sendingId) files.sending = null;
 }
 
 async function send() {
   const p = prep.value;
-  if (!p) return;
+  if (!p || busy.value) return;
   busy.value = true;
-  sendingNow = true;
+  sendingId = p.prepId;
   try {
     await call({ type: "sendFile", prepId: p.prepId });
-    prep.value = null; // sent: the core owns it now
-    sendingNow = false;
+    if (prep.value === p) prep.value = null; // sent: the core owns it now
+    sendingId = null;
     close();
   } catch (e) {
-    error.value = describeError(e);
-    busy.value = false;
-  } finally {
-    sendingNow = false;
+    sendingId = null;
+    if (prep.value === p) {
+      error.value = describeError(e);
+      busy.value = false;
+    }
   }
 }
 
@@ -102,7 +120,7 @@ const air = computed(() => {
       <div class="mono name">{{ name }}</div>
       <label v-if="isPhoto" class="stack">
         <span class="label">{{ t("files.dialog.photoSize") }}</span>
-        <select v-model="photo" name="photo" :disabled="busy" @change="prepare">
+        <select v-model="photo" name="photo" :disabled="busy" @change="prepare()">
           <option v-for="s in SIZES" :key="s" :value="s">{{ t(`files.photo.${s}`) }}</option>
         </select>
       </label>

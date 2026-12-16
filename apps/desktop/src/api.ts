@@ -276,6 +276,12 @@ export class Mirror {
       case "profilesChanged": {
         const fresh = await snapshot();
         v.snapshot = fresh;
+        // Newer than this event: it took later events with it, whose hooks
+        // never ran (history, transfers, the logbook): reload those too.
+        if (fresh.seq > env.seq) {
+          this.publish();
+          this.hooks.resynced?.();
+        }
         return; // the snapshot is at least as new as this event
       }
     }

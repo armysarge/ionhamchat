@@ -208,7 +208,7 @@ export const mirror = new Mirror((v) => (app.view = v), {
   qso: upsertQso,
   transfer: (v: TransferView) => {
     onAirLog.transfer(v, session.value?.bandwidth ?? null);
-    applyTransfer(files.t, v);
+    if (applyTransfer(files.t, v)) transfersSince?.set(v.id, v);
   },
   event: (e) => eventListeners.forEach((fn) => fn(e)),
   resynced: () => {
@@ -241,17 +241,29 @@ export const sendFileBlock = computed(() => {
   return null;
 });
 
+/** Transfer events since the last reload asked: they may be newer than its reply. */
+let transfersSince: Map<string, TransferView> | null = null;
+
 /** Re-read the transfers (start-up, resync, a new station). */
 export async function reloadTransfers() {
+  transfersSince = null;
   if (!activeProfile.value) {
     files.t = emptyTransfers();
     return;
   }
+  const profile = activeProfile.value.id;
+  const since = new Map<string, TransferView>();
+  transfersSince = since;
   try {
     const r = await call({ type: "transfers" });
-    if (r.type === "transfers") loadTransfers(files.t, r.transfers);
+    // A later reload or another station replaced this one.
+    if (transfersSince !== since || profile !== activeProfile.value?.id || r.type !== "transfers") return;
+    loadTransfers(files.t, r.transfers);
+    for (const v of since.values()) applyTransfer(files.t, v);
   } catch {
     // Shown as empty; the next event or resync fills it.
+  } finally {
+    if (transfersSince === since) transfersSince = null;
   }
 }
 
@@ -471,9 +483,40 @@ function onMessage(m: ChatMessage) {
   convTimer = setTimeout(() => void loadConversations().catch(() => {}), 300);
 }
 
+/** Bumped by each list request and each change of station: a reply for an
+ *  older one is dropped. */
+let conversationsAsked = 0;
+/** Bumped when a conversation is opened or the station changes. */
+let historyAsked = 0;
+
+/** A check that the conversation open now is still the one open, on the same
+ *  station, when a reply comes back: replies can be overtaken. */
+export function chatContext(): () => boolean {
+  const profile = activeProfile.value?.id;
+  const asked = historyAsked;
+  const peer = chat.open;
+  return () => profile === activeProfile.value?.id && asked === historyAsked && peer === chat.open;
+}
+
+/** A page of history joined with what is shown: rows that arrived live while
+ *  it loaded are kept (they are newer), and take the page's reactions, which
+ *  a change of state does not carry. */
+function mergeHistory(page: ChatMessage[]) {
+  const key = (m: ChatMessage) => m.direction + m.id;
+  const rows = new Map(page.map((m) => [key(m), m]));
+  for (const m of chat.messages) {
+    const saved = rows.get(key(m));
+    const bare = !m.reactions.mine && !m.reactions.theirs;
+    rows.set(key(m), saved && bare ? { ...m, reactions: saved.reactions } : m);
+  }
+  chat.messages = [...rows.values()].sort((a, b) => a.seq - b.seq);
+  chat.hasOlder = page.length === PAGE;
+}
+
 export async function loadConversations() {
+  const asked = ++conversationsAsked;
   const r = await call({ type: "conversations" });
-  if (r.type === "conversations") chat.conversations = r.conversations;
+  if (asked === conversationsAsked && r.type === "conversations") chat.conversations = r.conversations;
 }
 
 /** Open `peer`'s conversation: the latest page of history and its draft. */
@@ -489,15 +532,14 @@ export async function openPeer(peer: string) {
   chat.hasOlder = false;
   chat.arrived = {};
   delete chat.unread[p];
+  historyAsked++;
   if (!p || !activeProfile.value) return;
+  const current = chatContext();
   try {
     const h = await call({ type: "history", peer: p, beforeSeq: null, limit: PAGE });
-    if (h.type === "history" && chat.open === p) {
-      chat.messages = h.messages;
-      chat.hasOlder = h.messages.length === PAGE;
-    }
+    if (h.type === "history" && current()) mergeHistory(h.messages);
   } catch (e) {
-    chat.error = describeError(e);
+    if (current()) chat.error = describeError(e);
   }
 }
 
@@ -507,15 +549,14 @@ export const closePeer = () => openPeer("");
 export async function loadOlder() {
   const first = chat.messages[0];
   if (!first || !chat.open) return;
-  const p = chat.open;
+  const same = chatContext();
+  // A second scroll before this page arrived asked for the same page.
+  const current = () => same() && chat.messages[0]?.seq === first.seq;
   try {
-    const h = await call({ type: "history", peer: p, beforeSeq: first.seq, limit: PAGE });
-    if (h.type === "history" && chat.open === p) {
-      chat.messages = [...h.messages, ...chat.messages];
-      chat.hasOlder = h.messages.length === PAGE;
-    }
+    const h = await call({ type: "history", peer: chat.open, beforeSeq: first.seq, limit: PAGE });
+    if (h.type === "history" && current()) mergeHistory(h.messages);
   } catch (e) {
-    chat.error = describeError(e);
+    if (current()) chat.error = describeError(e);
   }
 }
 
@@ -526,6 +567,14 @@ let firstLoad = true;
  *  broadcasts stays on screen (its unread counts, open conversation, draft
  *  and broadcast outcomes belong to that station). */
 export function forgetStation() {
+  // Replies still on their way are the last station's.
+  historyAsked++;
+  conversationsAsked++;
+  clearTimeout(convTimer);
+  transfersSince = null;
+  qsosSince = null;
+  chat.conversations = [];
+  files.sending = null;
   chat.open = "";
   chat.messages = [];
   chat.hasOlder = false;
@@ -570,11 +619,20 @@ export async function act(step: () => Promise<unknown>) {
   }
 }
 
-export function send(text: string) {
-  const to = chat.open;
+/** Send `text` to the open conversation. True when it was queued and the
+ *  same conversation is still open (its draft may be cleared). */
+export async function send(text: string): Promise<boolean> {
+  const current = chatContext();
   // The message itself arrives as MessageChanged events, which may overtake
   // the reply: never apply the reply's "queued" over a newer state.
-  return act(() => call({ type: "sendChat", peer: to, text }));
+  chat.error = "";
+  try {
+    await call({ type: "sendChat", peer: chat.open, text });
+    return current();
+  } catch (e) {
+    if (current()) chat.error = describeError(e);
+    return false;
+  }
 }
 
 /** Drafts this window has typed, by station and peer: newer than the list. */
@@ -690,21 +748,35 @@ export const transmitted = computed(() =>
 export const logbook = reactive({ qsos: [] as Qso[], error: "" });
 
 function upsertQso(q: Qso) {
+  qsosSince?.set(q.id, q);
   const i = logbook.qsos.findIndex((x) => x.id === q.id);
   if (i >= 0) logbook.qsos.splice(i, 1, q);
   else logbook.qsos.unshift(q);
 }
 
+/** Log entries changed since the last reload asked: newer than its reply. */
+let qsosSince: Map<string, Qso> | null = null;
+
 export async function reloadLogbook() {
+  qsosSince = null;
   if (!activeProfile.value) {
     logbook.qsos = [];
     return;
   }
+  const profile = activeProfile.value.id;
+  const since = new Map<string, Qso>();
+  qsosSince = since;
+  const current = () => qsosSince === since && profile === activeProfile.value?.id;
   try {
     const r = await call({ type: "qsos", limit: LOGBOOK_MAX });
-    if (r.type === "qsos") logbook.qsos = r.qsos;
+    if (!current() || r.type !== "qsos") return;
+    qsosSince = null;
+    logbook.qsos = r.qsos;
+    for (const q of since.values()) upsertQso(q);
   } catch (e) {
-    logbook.error = describeError(e);
+    if (current()) logbook.error = describeError(e);
+  } finally {
+    if (qsosSince === since) qsosSince = null;
   }
 }
 
