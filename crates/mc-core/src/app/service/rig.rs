@@ -517,9 +517,15 @@ impl App {
                             let limit_out = out_tx.clone();
                             let stop_owed = r.policy.owes_tx_stop();
                             let (stop, stop_rx) = tokio::sync::oneshot::channel::<tokio::sync::oneshot::Sender<()>>();
+                            // Our rigctld may have the same serial port: it is
+                            // stopped, and gone, before the port is opened (audit 2 A2-8).
+                            let previous_daemon = previous.take();
                             let previous = previous_engine;
                             // The engine runs for as long as this profile does.
                             tokio::spawn(async move {
+                                if let Some(d) = previous_daemon {
+                                    d.shutdown().await;
+                                }
                                 if let Some(prev) = previous {
                                     let _ = tokio::time::timeout(Duration::from_secs(3), prev).await;
                                 }
