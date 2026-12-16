@@ -1,0 +1,185 @@
+// Replies that arrive late or out of order, against the real window store
+// (store-fixture.html holds every command until a scenario answers it).
+// Carried over from fix/mercurychat-audit (65d2cdc), one scenario per race.
+// Run: node scripts/store-races.test.mjs (from apps/desktop; needs Chrome).
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import { createServer } from "vite";
+
+const PEER = "ZS2TEST";
+
+/** Each scenario runs in its own page: a fresh store. */
+const scenarios = {
+  // A message that arrives while the conversation's history is loading is not
+  // wiped by the history reply; the reactions only history knows are kept.
+  async live_message_survives_opening(peer) {
+    const row = (seq, extra = {}) => ({ peer, seq, id: String(seq), direction: "out", body: "hi",
+      state: "queued", reactions: { mine: null, theirs: null }, ...extra });
+    const opening = store.openPeer(peer);
+    store.mirror.hooks.message(row(2, { state: "delivered" }));
+    store.mirror.hooks.message(row(3));
+    reply("history", { messages: [row(1), row(2, { reactions: { mine: "+", theirs: null } })] });
+    await opening;
+    return store.chat.messages.map((m) => [m.seq, m.state, m.reactions.mine]);
+  },
+
+  // Scrolling up twice before the first page arrives does not show it twice.
+  async older_page_once(peer) {
+    const row = (seq) => ({ peer, seq, id: String(seq), direction: "in", body: "hi",
+      state: "received", reactions: { mine: null, theirs: null } });
+    const opening = store.openPeer(peer);
+    reply("history", { messages: [row(5)] });
+    await opening;
+    const both = [store.loadOlder(), store.loadOlder()];
+    reply("history", { messages: [row(4)] });
+    reply("history", { messages: [row(4)] });
+    await Promise.all(both);
+    return store.chat.messages.map((m) => m.seq);
+  },
+
+  // Another station was selected: the last one's late replies (its history,
+  // its conversation list with drafts, its send's error) do not show on it.
+  async old_station_replies_ignored(peer) {
+    const row = (seq) => ({ peer, seq, id: String(seq), direction: "in", body: "hi",
+      state: "received", reactions: { mine: null, theirs: null } });
+    const old = store.openPeer(peer);
+    const list = store.loadConversations();
+    const sending = store.send("from the old station");
+    snap.activeProfileId = "2";
+    store.forgetStation();
+    const fresh = store.openPeer(peer);
+    // The new station's history first, then the old one's, late.
+    window.pending.reverse();
+    reply("history", { messages: [row(9)] });
+    reply("history", { messages: [row(8)] });
+    reply("conversations", { conversations: [{ peer, draft: "private" }] });
+    fail("sendChat", "Queue full");
+    await Promise.all([old, fresh, list]);
+    const sent = await sending;
+    return { ids: store.chat.messages.map((m) => m.seq), conversations: store.chat.conversations,
+      error: store.chat.error, sent };
+  },
+
+  // Live changes that overtake a reload are not put back to the database's
+  // older copy: a log entry finalised, a file further along.
+  async live_changes_survive_reload(peer) {
+    const log = store.reloadLogbook();
+    const files = store.reloadTransfers();
+    store.mirror.hooks.qso({ id: "q1", state: "final" });
+    store.mirror.hooks.transfer({ id: "t1", peer, state: "receiving", bytesDone: 90, size: 100 });
+    reply("qsos", { qsos: [{ id: "q1", state: "draft" }] });
+    reply("transfers", { transfers: [{ id: "t1", peer, state: "receiving", bytesDone: 20, size: 100 }] });
+    await Promise.all([log, files]);
+    return [store.logbook.qsos[0].state, store.files.t.byId.t1.bytesDone];
+  },
+
+  // A station change in the order the window makes it (the store's own
+  // watcher reloads the logbook, then App forgets the last station): the new
+  // station's log shows, and the last one's late reply does not.
+  async station_change_shows_new_logbook() {
+    const old = store.reloadLogbook();
+    snap.activeProfileId = "2";
+    await tick();
+    store.forgetStation();
+    window.pending.reverse();
+    reply("qsos", { qsos: [{ id: "new", state: "final" }] });
+    reply("qsos", { qsos: [{ id: "old", state: "final" }] });
+    await old;
+    await tick();
+    return store.logbook.qsos.map((q) => q.id);
+  },
+
+  // A station change whose snapshot is newer than its event took the events
+  // between with it: what lives outside the snapshot is reloaded.
+  async newer_snapshot_reloads() {
+    let syncs = 0;
+    const mirror = new api.Mirror(() => {}, { resynced: () => syncs++ });
+    const start = mirror.resync();
+    reply("snapshot", { ...snap, seq: 1 });
+    await start;
+    const changed = mirror.receive({ seq: 2, generation: 1, event: { type: "profilesChanged" } });
+    reply("snapshot", { ...snap, seq: 3 });
+    await changed;
+    return syncs;
+  },
+
+  // The send dialog: a second file dropped on it stops Send until it is
+  // ready, and a new link closes it, discarding what was prepared for the old.
+  async send_dialog_follows_file_and_link(peer) {
+    const { default: Dialog } = await import("/src/components/SendFileDialog.vue");
+    snap.modem = { type: "connected" };
+    snap.session = { peer, sessionId: "a", files: true };
+    mountDialog(Dialog);
+    store.offerFile("one.txt");
+    await tick();
+    reply("fileSettings", {});
+    await tick();
+    reply("prepareFile", { type: "prepared", prepId: "one", name: "one.txt", size: 10, wireSize: 10, airtimeS: 1 });
+    await tick();
+    store.offerFile("two.txt");
+    await tick();
+    const sendOff = document.querySelector(".send-file .send")?.disabled;
+    reply("fileSettings", {});
+    await tick();
+    snap.session = { peer, sessionId: "b", files: true };
+    await tick();
+    reply("prepareFile", { type: "prepared", prepId: "two", name: "two.txt", size: 10, wireSize: 10, airtimeS: 1 });
+    await tick();
+    await tick();
+    const discarded = window.sent.filter((c) => c.type === "discardPrepared").map((c) => c.prepId);
+    return { sendOff, discarded, open: store.files.sending };
+  },
+};
+
+const expected = {
+  live_message_survives_opening: [[1, "queued", null], [2, "delivered", "+"], [3, "queued", null]],
+  older_page_once: [4, 5],
+  old_station_replies_ignored: { ids: [9], conversations: [], error: "", sent: false },
+  live_changes_survive_reload: ["final", 90],
+  station_change_shows_new_logbook: ["new"],
+  newer_snapshot_reloads: 2,
+  send_dialog_follows_file_and_link: { sendOff: true, discarded: ["one", "two"], open: null },
+};
+
+const server = await createServer({ server: { port: 0, strictPort: false, host: "127.0.0.1", hmr: false } });
+await server.listen();
+let failed = 0;
+try {
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "chrome", headless: true });
+  try {
+    for (const [name, run] of Object.entries(scenarios)) {
+      const page = await browser.newPage();
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      try {
+        await page.goto(server.resolvedUrls.local[0] + "scripts/store-fixture.html");
+        await page.waitForFunction(() => window.ready);
+        const body = `(${run.toString().replace(/^async \w+/, "async function")})(${JSON.stringify(PEER)})`;
+        // A reply the scenario never gets would hang it: give up after 10 s.
+        const actual = await Promise.race([
+          page.evaluate(body),
+          new Promise((_, no) => setTimeout(() => no(Error("timed out; still waiting: " + "see pending")), 10000)),
+        ]).catch(async (e) => {
+          const waiting = await page.evaluate(() => window.pending.map((p) => p.cmd.type)).catch(() => "?");
+          throw Error(e.message.split("\n")[0] + " | commands unanswered: " + JSON.stringify(waiting));
+        });
+        assert.deepEqual(errors, []);
+        assert.deepEqual(actual, expected[name]);
+        console.log("PASS", name);
+      } catch (e) {
+        failed++;
+        console.log("FAIL", name, "\n ", e.message.split("\n").slice(0, 12).join("\n  "));
+      } finally {
+        await page.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+} finally {
+  await server.close();
+}
+if (failed) {
+  console.log(`${failed} failed`);
+  process.exit(1);
+}

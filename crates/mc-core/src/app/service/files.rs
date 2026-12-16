@@ -19,6 +19,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::time::Instant;
 
+/// Prepared files by id, each with the link it was prepared on: a file is
+/// sent only on that link, never on a later one (audit carry-over).
+type PreparedFiles = Arc<Mutex<HashMap<String, (Option<String>, Prepared)>>>;
+
 /// Progress events per transfer, at most this often (the last one always).
 const PROGRESS_EVERY: Duration = Duration::from_millis(500);
 /// A rate is "measured" once progress has run this long.
@@ -27,7 +31,7 @@ const MEASURE_AFTER: Duration = Duration::from_secs(2);
 #[derive(Debug, Default)]
 pub(in crate::app) struct FilesSide {
     /// Prepared, not yet sent: shared with the prepare tasks.
-    prepared: Arc<Mutex<HashMap<String, Prepared>>>,
+    prepared: PreparedFiles,
     progress: HashMap<[u8; 16], Progress>,
     /// Incoming offers awaiting an answer: their deadline, and whether the
     /// operator has extended it.
@@ -135,6 +139,8 @@ impl App {
             return;
         };
         let (rate, measured) = self.file_rate();
+        // The link it is prepared on, taken now: a new link may open while it runs.
+        let session_id = self.session.as_ref().map(|s| s.session_id.clone());
         let map = self.files.prepared.clone();
         tokio::spawn(async move {
             let src = PathBuf::from(&path);
@@ -153,7 +159,7 @@ impl App {
                         airtime_s: airtime_s(p.wire_size, rate),
                         measured,
                     };
-                    map.lock().unwrap().insert(prep_id, p);
+                    map.lock().unwrap().insert(prep_id, (session_id, p));
                     Ok(CommandOk::Prepared(view))
                 }
                 Ok(Err(PrepareError::TooLarge { size, max })) => Err(refused(
@@ -172,7 +178,7 @@ impl App {
     }
 
     pub(super) fn discard_prepared(&mut self, prep_id: &str) -> Result<CommandOk, AppError> {
-        if let Some(p) = self.files.prepared.lock().unwrap().remove(prep_id) {
+        if let Some((_, p)) = self.files.prepared.lock().unwrap().remove(prep_id) {
             let _ = std::fs::remove_file(&p.path);
         }
         Ok(CommandOk::Done)
@@ -191,12 +197,13 @@ impl App {
         self.files_no_qsy()?;
         let size = {
             let mut map = self.files.prepared.lock().unwrap();
-            let p = map.get(prep_id).ok_or_else(|| conflict("that file is no longer prepared".into()))?;
+            let (link, p) = map.get(prep_id).ok_or_else(|| conflict("that file is no longer prepared".into()))?;
             // Prepared for the station selected before (it finished after the
-            // switch): it is not this station's to send (audit L17).
+            // switch): it is not this station's to send (audit L17). Nor is
+            // one prepared on an earlier link, even to the same station.
             let ours = self.station_dir().is_some_and(|d| p.path.starts_with(d.join("tmp")));
-            if !ours {
-                if let Some(p) = map.remove(prep_id) {
+            if !ours || link.as_ref() != Some(&s.session_id) {
+                if let Some((_, p)) = map.remove(prep_id) {
                     let _ = std::fs::remove_file(&p.path);
                 }
                 return Err(conflict("that file is no longer prepared".into()));
@@ -209,7 +216,7 @@ impl App {
                 format!("{} takes files up to {} bytes; this one is {size}", s.peer, s.peer_max_file),
             ));
         }
-        let prepared = self.files.prepared.lock().unwrap().remove(prep_id).expect("checked above");
+        let (_, prepared) = self.files.prepared.lock().unwrap().remove(prep_id).expect("checked above");
         let id = ObjectId::random();
         let row = TransferRow {
             id: id.0,

@@ -93,12 +93,13 @@ async function submit(e?: Event) {
   sending.value = true;
   const text = chat.draft;
   try {
-    await send(text);
+    if (await send(text)) {
+      messageSent();
+      if (chat.draft === text) chat.draft = "";
+    }
   } finally {
     sending.value = false;
   }
-  if (!chat.error) messageSent();
-  if (chat.draft === text && !chat.error) chat.draft = "";
 }
 </script>
 
