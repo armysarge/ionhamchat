@@ -39,16 +39,42 @@ struct Status {
     last_error: Option<String>,
 }
 
+/// A spot and the station it was heard as, at the moment it was reported.
+type Tagged = (Option<Receiver>, Spot);
+
+/// Hands heard stations to the reporter, each tagged with the station in use
+/// when it was heard: the task drops one whose station is no longer in use,
+/// even if the switch overtook it on the way (audit 2 L10).
+#[derive(Clone)]
+pub struct SpotSender {
+    tx: mpsc::UnboundedSender<Tagged>,
+    who: watch::Receiver<Option<Receiver>>,
+}
+
+impl SpotSender {
+    pub fn send(&self, spot: Spot) {
+        let _ = self.tx.send((self.who.borrow().clone(), spot));
+    }
+
+    /// A sender with no reporter behind it (tests): the spots arrive on the
+    /// receiver, tagged with no station.
+    pub fn unwatched() -> (SpotSender, mpsc::UnboundedReceiver<Tagged>) {
+        let (tx, rx) = mpsc::unbounded_channel();
+        let (_who, who_rx) = watch::channel(None);
+        (SpotSender { tx, who: who_rx }, rx)
+    }
+}
+
 /// The running reporter.
 pub struct PskHandle {
-    spots: mpsc::UnboundedSender<Spot>,
+    spots: SpotSender,
     who: watch::Sender<Option<Receiver>>,
     status: Arc<Mutex<Status>>,
 }
 
 impl PskHandle {
     /// A sender of spots, for the heard-station code.
-    pub fn spot_sender(&self) -> mpsc::UnboundedSender<Spot> {
+    pub fn spot_sender(&self) -> SpotSender {
         self.spots.clone()
     }
 
@@ -79,8 +105,9 @@ pub fn spawn(endpoint: String) -> PskHandle {
 
 /// As [`spawn`], looking at the outbox every `tick` (tests use a short one).
 pub fn spawn_with(endpoint: String, tick: Duration) -> PskHandle {
-    let (spots, mut rx) = mpsc::unbounded_channel::<Spot>();
+    let (tx, mut rx) = mpsc::unbounded_channel::<Tagged>();
     let (who, mut who_rx) = watch::channel::<Option<Receiver>>(None);
+    let spots = SpotSender { tx, who: who.subscribe() };
     let status = Arc::new(Mutex::new(Status::default()));
     let shared = status.clone();
     tokio::spawn(async move {
@@ -95,8 +122,13 @@ pub fn spawn_with(endpoint: String, tick: Duration) -> PskHandle {
         loop {
             tokio::select! {
                 spot = rx.recv() => {
-                    let Some(spot) = spot else { return };
-                    if who_rx.borrow().is_some() {
+                    let Some((tag, spot)) = spot else { return };
+                    // Kept only if heard as the station in use now.
+                    let current = who_rx.borrow().clone();
+                    if current.is_some() && tag == current {
+                        // The switch may not have been seen yet: what waits is another station's.
+                        if heard_by != current { outbox.clear(); }
+                        heard_by = current;
                         outbox.add(spot, Instant::now());
                     }
                 }
@@ -108,6 +140,8 @@ pub fn spawn_with(endpoint: String, tick: Duration) -> PskHandle {
                 }
                 _ = tick.tick() => {
                     let Some(receiver) = who_rx.borrow().clone() else { continue };
+                    // A switch not yet seen: what waits is not this station's to send.
+                    if heard_by.as_ref() != Some(&receiver) { continue; }
                     if !outbox.due(Instant::now(), jitter) { continue; }
                     let (spots, templates, sequence) = outbox.take(Instant::now());
                     if spots.is_empty() { continue; }
@@ -191,7 +225,7 @@ mod tests {
         let psk = spawn_with(addr, Duration::from_millis(50));
         psk.set_receiver(Some(receiver()));
         tokio::time::sleep(Duration::from_millis(100)).await;
-        psk.spot_sender().send(spot("N1DQ")).unwrap();
+        psk.spot_sender().send(spot("N1DQ"));
         let d = datagram(&l, 5).await.expect("a datagram");
         assert_eq!(&d[..2], &[0x00, 0x0A]);
         assert_eq!(u16::from_be_bytes([d[2], d[3]]) as usize, d.len());
@@ -213,7 +247,7 @@ mod tests {
         }
         assert_eq!(view.spots_sent, 1);
         assert!(view.last_sent_utc.is_some() && view.last_error.is_none());
-        psk.spot_sender().send(spot("KB1MBX")).unwrap();
+        psk.spot_sender().send(spot("KB1MBX"));
         assert!(datagram(&l, 1).await.is_none(), "the next one waits for the five minutes");
     }
 
@@ -222,7 +256,7 @@ mod tests {
     async fn nothing_is_sent_while_nobody_is_listening() {
         let (l, addr) = listener().await;
         let psk = spawn_with(addr, Duration::from_millis(50));
-        psk.spot_sender().send(spot("N1DQ")).unwrap();
+        psk.spot_sender().send(spot("N1DQ"));
         assert!(datagram(&l, 1).await.is_none());
         // Switching on later does not send what was heard while it was off.
         psk.set_receiver(Some(receiver()));
@@ -237,12 +271,31 @@ mod tests {
         let psk = spawn_with(addr, Duration::from_millis(500));
         psk.set_receiver(Some(receiver()));
         tokio::time::sleep(Duration::from_millis(50)).await;
-        psk.spot_sender().send(spot("N1DQ")).unwrap();
+        psk.spot_sender().send(spot("N1DQ"));
         tokio::time::sleep(Duration::from_millis(50)).await;
         let other = Receiver { callsign: "ZS1XYZ".into(), locator: "JF96".into(), ..receiver() };
         psk.set_receiver(Some(other));
         tokio::time::sleep(Duration::from_millis(50)).await;
-        psk.spot_sender().send(spot("KB1MBX")).unwrap();
+        psk.spot_sender().send(spot("KB1MBX"));
+        let d = datagram(&l, 5).await.expect("the new station's spot");
+        let text = String::from_utf8_lossy(&d);
+        assert!(text.contains("ZS1XYZ") && text.contains("KB1MBX"), "{text:?}");
+        assert!(!text.contains("N1DQ"), "the old station's spot went under the new one: {text:?}");
+    }
+
+    /// Audit 2 L10: a spot still waiting to be taken by the task when the
+    /// station changes is not sent under the new one. (The test runtime is
+    /// single-threaded: nothing runs the task between the spot and the switch.)
+    #[tokio::test]
+    async fn a_spot_not_yet_taken_at_a_switch_is_not_sent_under_the_new_station() {
+        let (l, addr) = listener().await;
+        let psk = spawn_with(addr, Duration::from_millis(500));
+        psk.set_receiver(Some(receiver()));
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        psk.spot_sender().send(spot("N1DQ"));
+        let other = Receiver { callsign: "ZS1XYZ".into(), locator: "JF96".into(), ..receiver() };
+        psk.set_receiver(Some(other));
+        psk.spot_sender().send(spot("KB1MBX"));
         let d = datagram(&l, 5).await.expect("the new station's spot");
         let text = String::from_utf8_lossy(&d);
         assert!(text.contains("ZS1XYZ") && text.contains("KB1MBX"), "{text:?}");

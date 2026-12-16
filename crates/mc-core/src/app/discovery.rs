@@ -416,7 +416,7 @@ pub struct Discovery {
     /// Ties broadcast frames to the modem's S/N reports of them.
     matcher: Matcher,
     /// Where stations heard are also sent, for PSK Reporter (it drops them when reporting is off).
-    psk: Option<tokio::sync::mpsc::UnboundedSender<crate::psk::Spot>>,
+    psk: Option<crate::app::psk_reporter::SpotSender>,
     /// Broadcasts waiting for their signature (signed messages).
     signed: SignedBroadcasts,
     /// The trusted stations' keys, read at each check.
@@ -460,7 +460,7 @@ impl Discovery {
         self.keys = keys;
     }
 
-    pub fn set_psk(&mut self, tx: tokio::sync::mpsc::UnboundedSender<crate::psk::Spot>) {
+    pub fn set_psk(&mut self, tx: crate::app::psk_reporter::SpotSender) {
         self.psk = Some(tx);
     }
 
@@ -595,7 +595,7 @@ impl Discovery {
     fn report(&self, row: &HeardRow) {
         let (Some(tx), Some(hz)) = (&self.psk, row.freq_hz.and_then(|f| u64::try_from(f).ok())) else { return };
         let heard = chrono::DateTime::parse_from_rfc3339(&row.observed_utc).map_or(0, |t| t.timestamp());
-        let _ = tx.send(crate::psk::Spot {
+        tx.send(crate::psk::Spot {
             callsign: row.callsign.clone(),
             locator: row.grid.clone().filter(|g| crate::psk::valid_locator(g)),
             freq_hz: hz,
@@ -951,14 +951,14 @@ mod tests {
     #[test]
     fn a_heard_station_is_handed_to_psk_reporter_with_the_dial_frequency() {
         let mut store = Store::open_in_memory().unwrap();
-        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let (tx, mut rx) = crate::app::psk_reporter::SpotSender::unwatched();
         let mut d = Discovery::default();
         d.set_psk(tx);
         let mut heard = row("ZS6PEER", "beacon");
         heard.grid = Some("KG33".into());
         heard.snr_db = Some(-4.6);
         d.insert(&mut store, heard.clone(), &dial(14_105_000)).unwrap();
-        let spot = rx.try_recv().expect("a spot");
+        let (_, spot) = rx.try_recv().expect("a spot");
         assert_eq!((spot.callsign.as_str(), spot.freq_hz, spot.snr_db), ("ZS6PEER", 14_105_000, Some(-5)));
         assert_eq!(spot.locator.as_deref(), Some("KG33"));
         // No frequency: nothing to report (PSK Reporter is about where, and on what frequency).
