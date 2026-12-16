@@ -357,6 +357,25 @@ fn kind3_sent_by(net: &FakeNet, side: usize) -> usize {
     net.broadcast_log().iter().filter(|(s, p)| *s == side && matches!(mcb::classify(p), Received::Qsy(_))).count()
 }
 
+/// Audit 2 M1: a QSY suggestion is a transmission, so it is refused while
+/// an update is being installed.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_suggestion_while_held_for_an_update() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
+    let a = app(dir.path(), &net, 0, A, None).await;
+    let id = a.entry("40m chat", NEW_HZ).await;
+    match a.h.call(AppCommand::HoldForUpdate { on: true }).await.unwrap() {
+        CommandOk::UpdateBlocker { reason: None } => {}
+        other => panic!("{other:?}"),
+    }
+    let r = a.h.call(AppCommand::SuggestQsy { to: B.into(), entry_ids: vec![id] }).await;
+    assert!(r.is_err(), "a suggestion was accepted while held: {r:?}");
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(kind3_sent_by(&net, 0), 0, "a suggestion went out while held");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn suggestion_reaches_addressee_only() {
     let dir = tempfile::tempdir().unwrap();

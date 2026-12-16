@@ -8,7 +8,8 @@ const props = defineProps<{ game: Match; locked: boolean }>();
 const emit = defineEmits<{ play: [action: string] }>();
 const net = computed(() => props.game.network!);
 const own = props.game.host ? 0 : 1;
-const selected = ref(own === 0 ? 22 : 26);
+// The station's own starting site (A4 or G4, as games/README.md says; audit 2 L44).
+const selected = ref(own === 0 ? 21 : 27);
 const area = computed(() => coverage(net.value));
 const options = computed(() => (props.game.mine ? actions(net.value, selected.value, area.value) : []));
 const labels = computed(() => ({ L: t("games.relay"), S: t("games.station"), U: t("games.upgrade") }));

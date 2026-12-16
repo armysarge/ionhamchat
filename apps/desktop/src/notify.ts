@@ -33,6 +33,8 @@ export type NotifyContext = {
   lab: boolean;
   /** Local time, for quiet hours. */
   now: Date;
+  /** The session the last session event was about: a later update of it is not news (audit 2 L20). */
+  seenSession?: string | null;
 };
 
 /** The core's defaults (crates/mc-core/src/app/notify.rs), for a window that has no snapshot yet. */
@@ -98,6 +100,7 @@ function candidate(event: AppEvent, ctx: NotifyContext): Notice | null {
     case "session":
       // A ping (chat extras) is a quick report, not a QSO: no notice.
       if (!event.session || event.session.direction !== "incoming" || event.session.ping) return null;
+      if (ctx.seenSession === event.session.sessionId) return null;
       return { kind: "incoming", title: text("notify.incoming.title", { callsign: event.session.peer }), body: null, tag: `message:${event.session.peer}`, urgent: false };
     case "callFailed":
       return { kind: "callFailed", title: text("notify.callFailed.title", { callsign: event.peer }), body: text("notify.reason", { reason: event.reason }), tag: `message:${event.peer}`, urgent: false };

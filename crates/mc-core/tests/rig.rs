@@ -615,6 +615,29 @@ async fn wrong_to_a_level_is_a_refusal_not_unsupported() {
     assert!(entries.iter().any(|e| e.text.contains("Tune refused")), "{entries:?}");
 }
 
+/// Audit 2 H3: a TUNE OFF that Mercury refuses leaves the carrier on. Tune
+/// stays shown on, and the Off is sent again until Mercury stops it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_tune_off_is_sent_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let rig = FakeRigctld::start().await;
+    let (h, _rx) = tune_ready(dir.path(), &net, &rig).await;
+    rig.set_ptt(true);
+    tune(&h, true).await.unwrap();
+    wait_for(&h, 3, "tuning", |s| s.tune.active && net.tuning(0).is_some()).await;
+    net.set_tune_off_wrong(0, 1);
+    tune(&h, false).await.unwrap();
+    wait_for(&h, 3, "the refusal", |_| net.log().iter().filter(|l| *l == "A> TUNE OFF").count() >= 1).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    if net.tuning(0).is_some() {
+        assert!(snapshot(&h).await.tune.active, "Tune shown stopped while Mercury's carrier is still on");
+    }
+    rig.set_ptt(false);
+    wait_for(&h, 5, "the carrier stopped", |s| !s.tune.active && net.tuning(0).is_none()).await;
+    assert!(net.log().iter().filter(|l| *l == "A> TUNE OFF").count() >= 2, "{:?}", net.log());
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn tune_stops_after_its_limit() {
     let dir = tempfile::tempdir().unwrap();
@@ -1397,10 +1420,12 @@ mod m3b1 {
         h.call(AppCommand::CancelCall).await.unwrap();
     }
 
-    // Final review: closing the app while busy must not kill the rigctld
-    // Mercury may be keying through (its unkey would go nowhere): leave it.
+    // Audit 2 H2 (replaces "leave it running while busy"): a rigctld left
+    // running was killed with the app anyway on Windows, unkey or not. Closing
+    // while busy now stops it, sending it `T 0` first (that the radio is
+    // unkeyed is proven in mercury-adapter's rigctld_daemon tests).
     #[tokio::test(flavor = "multi_thread")]
-    async fn shutdown_leaves_rigctld_while_busy() {
+    async fn shutdown_stops_rigctld_while_busy() {
         let dir = tempfile::tempdir().unwrap();
         let net = FakeNet::start().await;
         let listen = free_addr();
@@ -1419,7 +1444,7 @@ mod m3b1 {
         let answers = tokio::time::timeout(Duration::from_millis(500), tokio::net::TcpStream::connect(listen))
             .await
             .is_ok_and(|r| r.is_ok());
-        assert!(answers, "MercuryChat's rigctld was stopped while the station was busy");
+        assert!(!answers, "MercuryChat's rigctld is still running after the app said it was done");
     }
 }
 
@@ -1449,6 +1474,29 @@ async fn cq_on_a_voice_mode_waits_for_data_mode() {
         }
     }
     assert_eq!(rig.mode().0, "PKTUSB", "data mode before the CQ: {:?}", mode_sets(&rig));
+}
+
+/// Audit 2 L8: the data mode chosen in Settings is the one set before a
+/// transmission, not always PKTUSB.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_chosen_data_mode_is_set_before_transmitting() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let rig = FakeRigctld::start().await;
+    let mut cfg = rigctld(&rig);
+    cfg.data_mode = "PKTLSB".into();
+    let (h, mut rx) = ready(dir.path(), existing(&net), cfg).await;
+    rig.set_mode("USB", 2400);
+    wait_for(&h, 5, "the rig's USB", |s| s.rig.mode.as_deref() == Some("USB")).await;
+    h.call(AppCommand::SendCq).await.unwrap();
+    let end = Instant::now() + Duration::from_secs(5);
+    loop {
+        let ev = tokio::time::timeout_at(end, rx.recv()).await.expect("the CQ went out").unwrap();
+        if let AppEvent::Broadcast { outcome: mc_core::app::BroadcastOutcome::Submitted, .. } = ev.event {
+            break;
+        }
+    }
+    assert_eq!(rig.mode().0, "PKTLSB", "the chosen data mode: {:?}", mode_sets(&rig));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1485,6 +1533,35 @@ async fn call_and_tune_wait_for_data_mode() {
     tokio::time::sleep(Duration::from_millis(1500)).await;
     assert_eq!(snapshot(&h).await.modem, ModemState::Calling, "the call went on after the mode");
     h.call(AppCommand::CancelCall).await.unwrap();
+}
+
+/// Audit 2 M3: Stop pressed while Tune waits for the radio's data mode means
+/// no carrier at all, and so does Abort.
+#[tokio::test(flavor = "multi_thread")]
+async fn stop_or_abort_while_tune_waits_for_data_mode_sends_no_carrier() {
+    for abort in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let net = FakeNet::start().await;
+        let rig = FakeRigctld::start().await;
+        let (h, _rx) = tune_ready(dir.path(), &net, &rig).await;
+        rig.set_mode("USB", 2400);
+        wait_for(&h, 5, "the rig's USB", |s| s.rig.mode.as_deref() == Some("USB")).await;
+        rig.delay(Duration::from_millis(350)); // the radio is slow to answer the mode
+        h.call(AppCommand::Tune { on: true }).await.unwrap();
+        if abort {
+            let _ = h.call(AppCommand::Abort).await;
+        } else {
+            h.call(AppCommand::Tune { on: false }).await.unwrap();
+        }
+        tokio::time::sleep(Duration::from_millis(2500)).await;
+        assert!(
+            !net.log().iter().any(|l| l.starts_with("A> TUNE -")),
+            "a carrier started after {}: {:?}",
+            if abort { "Abort" } else { "Stop" },
+            net.log()
+        );
+        assert!(!snapshot(&h).await.tune.active);
+    }
 }
 
 // ---- Tune waits for a clear channel (wait-for-clear design, 7 Dec 2026) ----

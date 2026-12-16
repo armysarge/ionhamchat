@@ -13,6 +13,8 @@ import { finaliseQso, updateQso } from "../store";
 
 const { t } = useI18n();
 const props = defineProps<{ qso: Qso }>();
+// The Logbook holds a switch to another record while edits are unsaved (audit 2 M15).
+const emit = defineEmits<{ dirty: [boolean] }>();
 
 const TEXT = ["rstSent", "rstRcvd", "name", "qth", "myPower", "notes"] as const;
 type Field = (typeof TEXT)[number];
@@ -23,6 +25,16 @@ const status = ref("");
 const error = ref("");
 const busy = ref(false);
 const dirty = ref(false);
+watch(dirty, (d) => emit("dirty", d));
+
+/** Drop the edits and show the record as stored. */
+function discard() {
+  dirty.value = false;
+  status.value = "";
+  error.value = "";
+  fill(props.qso, true);
+}
+defineExpose({ discard });
 
 /** Show the record's values; an edit in progress is kept until it is saved. */
 function fill(q: Qso, force: boolean) {
@@ -56,6 +68,13 @@ async function save() {
     if (v !== (props.qso[k] ?? "")) edit[k] = v;
   }
   const typed = form.freqMhz.trim();
+  if (!typed && props.qso.freq) {
+    // The record keeps a frequency once it has one: say so, rather than
+    // look saved and show the old one again (audit 2 L40).
+    form.freqMhz = mhz(props.qso.freq.value);
+    error.value = t("qso.freqKept");
+    return;
+  }
   if (typed && typed !== mhz(props.qso.freq?.value)) {
     const hz = Math.round(Number(typed.replace(",", ".")) * 1e6);
     if (!Number.isFinite(hz) || hz <= 0) {

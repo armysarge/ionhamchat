@@ -29,6 +29,8 @@ struct State {
     levels: HashMap<&'static str, f32>,
     log: Vec<String>,
     tasks: Vec<JoinHandle<()>>,
+    /// Write the PTT here (`1` or `0`) as each `T` is answered (the fake-rigctld program).
+    ptt_file: Option<std::path::PathBuf>,
 }
 
 /// The capabilities `rigctld -m 1` reports (tests/fixtures/rigctld/dump_caps.txt).
@@ -92,6 +94,7 @@ impl FakeRigctld {
             levels: HashMap::from([("RFPOWER", 0.5), ("SWR", 1.2), ("ALC", 0.1), ("RFPOWER_METER", 0.4)]),
             log: vec![],
             tasks: vec![],
+            ptt_file: None,
         }));
         let listener = TcpListener::bind(addr).await.expect("bind fake rigctld");
         let addr = listener.local_addr().unwrap();
@@ -110,6 +113,11 @@ impl FakeRigctld {
             }
         });
         self.state.lock().unwrap().tasks.push(accept);
+    }
+
+    /// Write the PTT to `path` (`1` or `0`) as each `T` is answered.
+    pub fn ptt_file(&self, path: std::path::PathBuf) {
+        self.state.lock().unwrap().ptt_file = Some(path);
     }
 
     /// The rig keyed (or unkeyed) by someone else: Mercury, in the real setup.
@@ -253,6 +261,9 @@ fn answer(s: &mut State, line: &str) -> String {
             Some(code) => format!("set_ptt: {}\nRPRT {code}\n", args.join(" ")),
             None => {
                 s.ptt = args.first() != Some(&"0");
+                if let Some(f) = &s.ptt_file {
+                    let _ = std::fs::write(f, if s.ptt { "1" } else { "0" });
+                }
                 ok("set_ptt")
             }
         },

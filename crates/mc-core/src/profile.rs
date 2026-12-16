@@ -225,6 +225,11 @@ impl StationProfile {
         if p.id.trim().is_empty() {
             p.id = uuid::Uuid::new_v4().to_string();
         }
+        // The id is the station's folder name: only a generated one is taken
+        // (audit 2 L19), so no `..` or path separator can reach outside it.
+        if p.id.len() != 36 || uuid::Uuid::parse_str(&p.id).is_err() {
+            errors.push(err("id", "Not a station id"));
+        }
 
         // Edges are trimmed (pasted input); anything inside must be a callsign.
         match Callsign::parse(self.callsign.trim()) {

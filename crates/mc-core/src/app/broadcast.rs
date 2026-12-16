@@ -212,6 +212,9 @@ struct InFlight {
     started: bool,
     /// The modem left idle before the evidence was complete.
     left_idle: bool,
+    /// The modem held it: the channel was busy, or it said PENDING. A late
+    /// broadcast then, not one another program took (audit 2 L12).
+    held: bool,
 }
 
 /// Tracks one broadcast at a time from the actor's command to its outcome.
@@ -244,7 +247,16 @@ impl Tracker {
             submitted: false,
             started: false,
             left_idle: false,
+            held: false,
         });
+    }
+
+    /// The channel was already busy as it was handed over (Ignore busy): the
+    /// modem may hold it, so a late one is not the port's fault.
+    pub fn held(&mut self) {
+        if let Some(f) = self.in_flight.as_mut() {
+            f.held = true;
+        }
     }
 
     /// True once after a beacon, QSY suggestion or message ended not
@@ -302,6 +314,9 @@ impl Tracker {
     /// An observation from the modem's control stream.
     pub fn observe(&mut self, o: &Observation) -> Outcomes {
         let Some(f) = self.in_flight.as_mut().filter(|f| !f.left_idle) else { return Vec::new() };
+        if matches!(o, Observation::Busy(true) | Observation::Pending) {
+            f.held = true;
+        }
         let (begin, end) = match f.kind {
             BroadcastKind::Cq => (matches!(o, Observation::Pending), matches!(o, Observation::CancelPending)),
             BroadcastKind::Beacon
@@ -341,7 +356,7 @@ impl Tracker {
             f.kind,
             BroadcastKind::Beacon | BroadcastKind::Message | BroadcastKind::Id | BroadcastKind::Signature
         );
-        let silent = wrapped && f.submitted && !f.started && !f.left_idle;
+        let silent = wrapped && f.submitted && !f.started && !f.left_idle && !f.held;
         let reason = silent.then_some(NotConfirmedReason::BroadcastPortSilent);
         self.finish(BroadcastOutcome::NotConfirmed { reason })
     }
@@ -626,6 +641,27 @@ mod tests {
         t.submitted(BroadcastKind::Id);
         assert_eq!(kinds(&t.expired(t0 + TRANSMIT_WINDOW)), [SILENT]);
         assert!(t.take_unkeyed(), "it may still be waiting on the port");
+    }
+
+    /// Audit 2 L12: a beacon the modem held because the channel was busy (or
+    /// that it was about to send, PENDING) is late, not lost to another program.
+    #[test]
+    fn a_beacon_held_for_a_busy_channel_is_not_named_silent() {
+        for held in [Observation::Busy(true), Observation::Pending] {
+            let mut t = Tracker::default();
+            let t0 = Instant::now();
+            t.start(BroadcastKind::Beacon, t0);
+            t.submitted(BroadcastKind::Beacon);
+            assert!(t.observe(&held).is_empty());
+            assert_eq!(kinds(&t.expired(t0 + TRANSMIT_WINDOW)), [BroadcastOutcome::NOT_CONFIRMED], "{held:?}");
+        }
+        // Busy before it was handed over: no new BUSY ON comes.
+        let mut t = Tracker::default();
+        let t0 = Instant::now();
+        t.start(BroadcastKind::Beacon, t0);
+        t.held();
+        t.submitted(BroadcastKind::Beacon);
+        assert_eq!(kinds(&t.expired(t0 + TRANSMIT_WINDOW)), [BroadcastOutcome::NOT_CONFIRMED]);
     }
 
     #[test]

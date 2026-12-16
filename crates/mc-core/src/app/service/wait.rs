@@ -312,6 +312,8 @@ impl App {
                     Unsent::GaveUp => stayed_busy,
                     // The modem has moved on already.
                     Unsent::Dropped(why) => {
+                        // A ping that was this call ends with it (audit 2 M4).
+                        self.extras_call_stopped();
                         let line = self.discovery.note("busy", format!("call to {} not made: {why}", peer.as_str()));
                         return self.emit(line);
                     }
@@ -319,6 +321,7 @@ impl App {
                 self.set_modem(before, None);
                 let line = self.discovery.note("busy", format!("call to {} not made: {why}", peer.as_str()));
                 self.emit(line);
+                self.extras_call_failed(peer.as_str());
                 self.emit(AppEvent::CallFailed { peer: peer.as_str().to_string(), reason: why });
                 self.qsy_call_failed();
             }

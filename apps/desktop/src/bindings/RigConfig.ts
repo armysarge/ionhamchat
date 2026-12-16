@@ -18,7 +18,8 @@ offsetHz: number,
  */
 readEveryS: number, 
 /**
- * The rig mode for data (QSY and the frequency test).
+ * The rig mode for data: set before MercuryChat transmits, and by the
+ * frequency test. (A QSY uses each frequency's own mode.)
  */
 dataMode: string, 
 /**

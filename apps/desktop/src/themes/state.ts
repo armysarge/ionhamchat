@@ -15,10 +15,11 @@ const prefersDark = () => dark?.matches ?? true;
 
 export const appearance = reactive<Saved & { loaded: boolean; saveError: string }>({ ...DEFAULT_SAVED, custom: [], loaded: false, saveError: "" });
 
-/** The theme in use, resolved (System follows the OS). */
-export const activeTheme = computed(() => themeFor(appearance, prefersDark()));
 const osScheme = reactive({ dark: prefersDark() });
 dark?.addEventListener("change", () => (osScheme.dark = prefersDark()));
+/** The theme in use, resolved (System follows the OS: read reactively, so an
+ *  OS light/dark switch resolves it again, audit 2 L45). */
+export const activeTheme = computed(() => themeFor(appearance, osScheme.dark));
 
 const snapshotOf = (): Saved => ({ theme: appearance.theme, custom: appearance.custom, density: appearance.density, fontScale: appearance.fontScale });
 

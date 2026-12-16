@@ -181,8 +181,11 @@ export function isGameRow(row: Row) {
 export class GameLog {
   private matches = new Map<string, Match>();
   private loadFleet: (peer: string, id: string) => number[];
-  constructor(loadFleet: (peer: string, id: string) => number[]) {
+  private invitable: readonly Kind[];
+  /** `invitable`: the kinds a peer may invite to (OFFERED: a hidden game has no page to answer on). */
+  constructor(loadFleet: (peer: string, id: string) => number[], invitable: readonly Kind[] = OFFERED) {
     this.loadFleet = loadFleet;
+    this.invitable = invitable;
   }
   apply(row: Row) {
     if (!isGameRow(row)) return false;
@@ -194,6 +197,7 @@ export class GameLog {
     if (!g) {
       if (n !== "0" || !/^I[TCBFIW]$/.test(action)) return false;
       const kind = action[1] as Kind;
+      if (!local && !this.invitable.includes(kind)) return false;
       this.matches.set(key, {
         id,
         peer: row.peer,
@@ -234,8 +238,12 @@ export class GameLog {
     return [...this.matches.values()].sort((a, b) => b.last.seq - a.last.seq);
   }
 }
-export function replay(rows: Row[], loadFleet: (peer: string, id: string) => number[]) {
-  const log = new GameLog(loadFleet);
+export function replay(
+  rows: Row[],
+  loadFleet: (peer: string, id: string) => number[],
+  invitable: readonly Kind[] = OFFERED,
+) {
+  const log = new GameLog(loadFleet, invitable);
   for (const row of [...rows].sort((a, b) => a.seq - b.seq)) log.apply(row);
   return log.list();
 }

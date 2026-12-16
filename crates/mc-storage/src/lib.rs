@@ -5,7 +5,8 @@
 //! * An incoming CHAT is committed together with its dedup key, with
 //!   `synchronous=FULL`, *before* the caller may emit CHAT_RECEIPT.
 //! * Dedup keys live in their own table so deleting history does not
-//!   re-enable duplicates inside the retention window.
+//!   re-enable duplicates. They are kept for good (about 100 bytes per
+//!   received chat): a station can re-send an old message at any time.
 //! * Outgoing states: queued → submitting → awaiting_receipt → delivered;
 //!   socket loss after a write gives `uncertain`, never failed/delivered.
 
@@ -535,13 +536,17 @@ impl Store {
         Ok(())
     }
 
-    /// The signature result of `peer`'s link with this generation, if checked.
-    pub fn session_signature(&self, peer: &str, generation: i64) -> Result<Option<String>> {
+    /// The signature result of `peer`'s link with this generation that was
+    /// open at `at` (when a message arrived), if checked. One attachment can
+    /// carry several links with the same station (audit 2 M6).
+    pub fn session_signature(&self, peer: &str, generation: i64, at: &str) -> Result<Option<String>> {
         Ok(self
             .conn
             .query_row(
-                "SELECT signature FROM sessions WHERE peer = ?1 AND generation = ?2 ORDER BY started_utc DESC LIMIT 1",
-                params![peer, generation],
+                "SELECT signature FROM sessions WHERE peer = ?1 AND generation = ?2 AND started_utc <= ?3
+                   AND (ended_utc IS NULL OR ended_utc >= ?3)
+                 ORDER BY started_utc DESC LIMIT 1",
+                params![peer, generation, at],
                 |r| r.get::<_, Option<String>>(0),
             )
             .optional()?
@@ -761,6 +766,30 @@ mod tests {
         assert_eq!(s.store_incoming_chat("LABA", &id, "hi", 3).unwrap(), Stored::Duplicate);
         // Same ID from a different peer is a different message.
         assert_eq!(s.store_incoming_chat("LABC", &id, "hi", 3).unwrap(), Stored::New);
+    }
+
+    /// Audit 2 M6: one modem attachment (one generation) can carry several
+    /// links with the same station. A message gets the signature of the link
+    /// it arrived on, not of the newest link of that generation.
+    #[test]
+    fn a_message_gets_the_signature_of_its_own_link() {
+        let mut s = Store::open_in_memory().unwrap();
+        let row = |id: &str, start: &str, end: Option<&str>| SessionRow {
+            id: id.into(),
+            peer: "ZS6PEER".into(),
+            generation: 5,
+            direction: "in".into(),
+            started_utc: start.into(),
+            ended_utc: end.map(String::from),
+            peer_app: None,
+            outcome: None,
+        };
+        s.begin_session(&row("s1", "2026-12-16T10:00:00.000Z", Some("2026-12-16T10:05:00.000Z"))).unwrap();
+        s.set_session_signature("s1", "verified", Some("fp")).unwrap();
+        s.begin_session(&row("s2", "2026-12-16T10:10:00.000Z", None)).unwrap();
+        // The first link's message: verified. The second link's: not signed.
+        assert_eq!(s.session_signature("ZS6PEER", 5, "2026-12-16T10:02:00.000Z").unwrap().as_deref(), Some("verified"));
+        assert_eq!(s.session_signature("ZS6PEER", 5, "2026-12-16T10:11:00.000Z").unwrap(), None);
     }
 
     #[test]

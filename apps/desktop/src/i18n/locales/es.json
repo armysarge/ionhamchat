@@ -272,6 +272,7 @@
     "history": "Historial",
     "callsign": "Indicativo",
     "callsignExample": "p. ej. ZS1ABC",
+    "notCallsign": "No es un indicativo: solo letras, dígitos, \"/\" y \"-\", hasta 15.",
     "searchAria": "Buscar en los chats",
     "searchPlaceholder": "Buscar indicativos y mensajes",
     "listAria": "Chats",
@@ -798,6 +799,7 @@
     "finalNote": "Finalizado: este registro ya no se puede cambiar.",
     "freqNone": "Frecuencia no disponible",
     "freqInvalid": "Escriba la frecuencia en MHz, por ejemplo 7.105",
+    "freqKept": "La frecuencia se puede cambiar, pero no quitar.",
     "peerReport": "{field}: informe del corresponsal",
     "field": {
       "rstRcvd": "RST recibido",
@@ -814,6 +816,8 @@
     "open": "Abrir el registro con {peer}",
     "editAria": "Registro con {peer}",
     "editTitle": "{peer}, {start} UTC",
+    "unsaved": "Guarda o descarta los cambios de este registro antes de abrir otro.",
+    "discard": "Descartar cambios",
     "col": {
       "start": "Inicio (UTC)",
       "peer": "Estación",
@@ -1101,6 +1105,7 @@
     "dataBits": "Bits de datos",
     "stopBits": "Bits de parada",
     "waitMs": "Espera entre comandos (ms)",
+    "blankNumbers": "Escriba un número en: {fields}",
     "dtr": "DTR",
     "rts": "RTS",
     "lineState": {
@@ -1386,6 +1391,7 @@
       "declined": "rechazado por el operador",
       "timeout": "sin respuesta a tiempo",
       "tooLarge": "demasiado grande",
+      "empty": "el archivo está vacío",
       "noFolder": "falta la carpeta de recepción",
       "noSpace": "no hay espacio en disco",
       "busy": "ya hay otro archivo en curso",
@@ -1407,7 +1413,9 @@
       "photoDefault": "Tamaño de foto inicial",
       "save": "Guardar",
       "saved": "Guardado",
-      "note": "Un cambio se aplica desde la próxima sesión. MercuryChat nunca abre los archivos recibidos."
+      "note": "Un cambio se aplica desde la próxima sesión. MercuryChat nunca abre los archivos recibidos.",
+      "loadFailed": "No se pudo leer la configuración de archivos de esta estación: {reason}",
+      "retry": "Reintentar"
     },
     "refused": {
       "noSession": "no hay sesión",

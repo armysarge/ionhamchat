@@ -210,13 +210,47 @@ fn observation_of(ev: &AdapterEvent) -> Option<Observation> {
     })
 }
 
+/// PTT and BUSY readings that did not fit in the observer's channel: the
+/// newest of each is kept and sent before anything else once there is room.
+/// Dropped, a PTT OFF left the app thinking Mercury was still keyed (audit 2 M9).
+#[derive(Debug, Default)]
+pub struct Owed {
+    ptt: Option<bool>,
+    busy: Option<bool>,
+}
+
 /// Forward `ev` to the observer without ever waiting: a full or closed
-/// channel counts a drop.
-fn forward(observer: &Option<mpsc::Sender<Observation>>, dropped: &mut u64, ev: &AdapterEvent) {
+/// channel counts a drop, except a PTT or BUSY reading, which is owed.
+fn forward(observer: &Option<mpsc::Sender<Observation>>, dropped: &mut u64, owed: &mut Owed, ev: &AdapterEvent) {
     let Some(tx) = observer else { return };
+    if let Some(on) = owed.ptt {
+        if tx.try_send(Observation::Ptt(on)).is_ok() {
+            owed.ptt = None;
+        }
+    }
+    if let Some(on) = owed.busy {
+        if owed.ptt.is_none() && tx.try_send(Observation::Busy(on)).is_ok() {
+            owed.busy = None;
+        }
+    }
     if let Some(o) = observation_of(ev) {
-        if tx.try_send(o).is_err() {
-            *dropped += 1;
+        let critical = match o {
+            Observation::Ptt(on) => Some((true, on)),
+            Observation::Busy(on) => Some((false, on)),
+            _ => None,
+        };
+        // An owed reading goes first: a newer one of the same kind replaces it.
+        let behind = match critical {
+            Some((true, _)) => owed.ptt.is_some(),
+            Some((false, _)) => owed.ptt.is_some() || owed.busy.is_some(),
+            None => false,
+        };
+        if behind || tx.try_send(o).is_err() {
+            match critical {
+                Some((true, on)) => owed.ptt = Some(on),
+                Some((false, on)) => owed.busy = Some(on),
+                None => *dropped += 1,
+            }
         }
     }
 }
@@ -230,6 +264,7 @@ pub struct Station {
     pub ptt_events: u64,
     /// Observations lost because the observer channel was full or closed.
     pub observations_dropped: u64,
+    observations_owed: Owed,
     observer: Option<mpsc::Sender<Observation>>,
     listen_mode: Option<u8>,
     /// The encryption switch last sent with `ENCRYPT` (`None`: never sent).
@@ -269,6 +304,7 @@ impl Station {
             transcript: Vec::new(),
             ptt_events: 0,
             observations_dropped: 0,
+            observations_owed: Owed::default(),
             observer: None,
             listen_mode: None,
             stale_bytes_discarded: 0,
@@ -312,7 +348,7 @@ impl Station {
     }
 
     fn note(&mut self, ev: &AdapterEvent) {
-        forward(&self.observer, &mut self.observations_dropped, ev);
+        forward(&self.observer, &mut self.observations_dropped, &mut self.observations_owed, ev);
         if let AdapterEvent::RawLine(l) = ev {
             let generation = self.generation();
             self.transcript.push(TranscriptLine {
@@ -734,6 +770,7 @@ impl Station {
         let ptt = &mut self.ptt_events;
         let observer = &self.observer;
         let dropped = &mut self.observations_dropped;
+        let owed = &mut self.observations_owed;
         let events_rx = &mut att.events;
         let data = &mut att.data;
         let client = &att.client;
@@ -747,7 +784,7 @@ impl Station {
                 tokio::select! {
                     ev = events_rx.recv() => {
                         let Some(ev) = ev else { let _ = sig_tx.send(ModemSignal::ControlLost).await; break };
-                        forward(observer, dropped, &ev);
+                        forward(observer, dropped, owed, &ev);
                         match &ev {
                             AdapterEvent::RawLine(l) => {
                                 transcript.push(TranscriptLine { t_ms: started.elapsed().as_millis(), generation, line: l.clone() });
@@ -804,5 +841,30 @@ impl Station {
     pub fn session_dropped(&mut self) {
         let _ = self.store.mark_in_flight_uncertain();
         let _ = self.store.transfers_interrupt_unfinished();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ptt(on: bool) -> AdapterEvent {
+        AdapterEvent::Control(ControlEvent::Ptt(on))
+    }
+
+    /// Audit 2 M9: a PTT reading that meets a full observer channel is not
+    /// lost: the newest is sent first once there is room.
+    #[test]
+    fn a_ptt_off_that_meets_a_full_channel_is_sent_later() {
+        let (tx, mut rx) = mpsc::channel(1);
+        let observer = Some(tx);
+        let (mut dropped, mut owed) = (0u64, Owed::default());
+        forward(&observer, &mut dropped, &mut owed, &ptt(true));
+        forward(&observer, &mut dropped, &mut owed, &ptt(false)); // the channel is full
+        assert!(matches!(rx.try_recv(), Ok(Observation::Ptt(true))));
+        // Anything next, even a line that is not an observation, lets it through.
+        forward(&observer, &mut dropped, &mut owed, &AdapterEvent::RawLine("BUFFER 0".into()));
+        assert!(matches!(rx.try_recv(), Ok(Observation::Ptt(false))), "the PTT OFF was lost");
+        assert_eq!(dropped, 0);
     }
 }

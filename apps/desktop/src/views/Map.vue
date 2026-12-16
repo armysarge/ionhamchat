@@ -11,7 +11,7 @@ import { call, describeError } from "../api";
 import type { MapStation } from "../bindings/MapStation";
 import { gridLabels, gridLines, locatorToLatLon } from "../map/maidenhead";
 import { WORLD_HEIGHT, WORLD_PATH, WORLD_WIDTH } from "../map/world";
-import { activeProfile, openPeer } from "../store";
+import { activeProfile, app, openPeer } from "../store";
 
 const { t } = useI18n();
 const U = 10; // units per degree (the outline's)
@@ -175,9 +175,11 @@ const px_ = (n: number) => n / ppu.value;
 const picked = ref<string | null>(null);
 const pickedPin = computed(() => placed.value.find((p) => p.callsign === picked.value) ?? null);
 const when = (utc: string) => utc.slice(0, 10) + " " + utc.slice(11, 16);
-function openChat(call_: string) {
+async function openChat(call_: string) {
   picked.value = null;
-  void openPeer(call_);
+  await openPeer(call_);
+  // Show it, as the Heard list does (audit 2 M14).
+  app.page = "operate";
 }
 </script>
 

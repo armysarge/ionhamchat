@@ -311,8 +311,14 @@ async fn update_install(app: tauri::AppHandle) -> Result<(), String> {
     if !app.state::<updates::Updates>().has_ready() {
         return Err("updates.nothingToInstall".into());
     }
-    if let Some(key) = hold_for_update(&app).await? {
-        return Err(key);
+    // After a failed install stopped the core, nothing can transmit and there
+    // is no core to hold: the installer is tried again, and a failure keeps
+    // saying radio control stopped (audit 2 L29).
+    let stopped = app.state::<updates::Updates>().core_stopped();
+    if !stopped {
+        if let Some(key) = hold_for_update(&app).await? {
+            return Err(key);
+        }
     }
     // Off the runtime's threads: stopping the core first waits for it.
     let app2 = app.clone();

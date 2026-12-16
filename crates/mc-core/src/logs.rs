@@ -111,3 +111,46 @@ pub fn install_crash_report(dir: PathBuf, app_version: &'static str) {
         previous(info);
     }));
 }
+
+/// The last `max` bytes of a file at most, from the first whole line in
+/// them: a log another program writes (Mercury's) can grow without bound,
+/// and only its end is ever shown (audit 2 L48).
+pub fn read_end(path: &Path, max: u64) -> Option<Vec<u8>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = std::fs::File::open(path).ok()?;
+    let len = f.metadata().ok()?.len();
+    if len <= max {
+        let mut all = Vec::new();
+        f.read_to_end(&mut all).ok()?;
+        return Some(all);
+    }
+    // One byte more, to see whether the cut falls just after a line end.
+    f.seek(SeekFrom::Start(len - max - 1)).ok()?;
+    let mut end = Vec::new();
+    f.take(max + 1).read_to_end(&mut end).ok()?;
+    let start = end.iter().position(|&b| b == b'\n').map_or(end.len(), |i| i + 1);
+    Some(end.split_off(start))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Audit 2 L48: only the end of a log another program writes is read,
+    /// from the first whole line in it.
+    #[test]
+    fn only_the_end_of_a_long_file_is_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("mercury.log");
+        let text: String = (0..1000).map(|i| format!("line {i:04}\n")).collect(); // 10 bytes a line
+        std::fs::write(&path, &text).unwrap();
+        let end = read_end(&path, 95).unwrap();
+        let end = String::from_utf8(end).unwrap();
+        assert!(end.len() <= 95, "{end}");
+        assert!(end.starts_with("line 0991\n"), "{end}");
+        assert!(end.ends_with("line 0999\n"));
+        // A short file comes whole.
+        assert_eq!(read_end(&path, 1 << 20).unwrap(), text.as_bytes());
+        assert!(read_end(&dir.path().join("none"), 10).is_none());
+    }
+}

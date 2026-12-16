@@ -247,7 +247,11 @@ async fn starts_and_answers() {
     assert!(answers_soon(ports.control).await);
     let log = std::fs::read_to_string(d.path().join("mercury.log")).unwrap();
     assert!(log.contains("-x null"), "audio null on first start: {log}");
-    assert!(log.contains(&format!("-C {}", d.path().join("mercury.ini").display())), "{log}");
+    // Relative to Mercury's folder, where it is started: Mercury on Windows
+    // cannot open a full path holding letters outside its code page, such as
+    // a profile folder named Zoë (audit 2 M10).
+    assert!(log.contains("-C mercury.ini"), "{log}");
+    assert!(log.contains("-L mercury.log"), "{log}");
     sup.stop().await;
     assert!(closed_within(ports.control, Duration::from_secs(6)).await);
 }

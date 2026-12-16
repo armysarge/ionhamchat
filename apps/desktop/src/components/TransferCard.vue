@@ -8,10 +8,13 @@ import { computed, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { TransferView } from "../bindings/TransferView";
 import { fileAct, session } from "../store";
+import { useBusy } from "../busy";
 import { airtime, formatSize, isFinal, offerAirtimeS, reasonKey } from "../transfers";
 
 const props = defineProps<{ v: TransferView }>();
 const { t, te } = useI18n();
+// Accept and Decline send once on a double click (audit 2 L41).
+const { busy, run } = useBusy();
 
 const incoming = computed(() => props.v.direction === "in");
 const offer = computed(() => incoming.value && props.v.state === "offered");
@@ -64,8 +67,8 @@ async function extend() {
       <div class="small">{{ t("files.card.airtime", { time: offerAir }) }}</div>
       <div v-if="left !== null" class="small countdown">{{ t("files.card.answerWithin", { n: left }) }}</div>
       <div class="actions">
-        <button class="accept" @click="fileAct({ type: 'acceptFile', id: v.id })">{{ t("files.card.accept") }}</button>
-        <button class="quiet decline" @click="fileAct({ type: 'declineFile', id: v.id })">{{ t("files.card.decline") }}</button>
+        <button class="accept" :disabled="busy" @click="run(() => fileAct({ type: 'acceptFile', id: v.id }))">{{ t("files.card.accept") }}</button>
+        <button class="quiet decline" :disabled="busy" @click="run(() => fileAct({ type: 'declineFile', id: v.id }))">{{ t("files.card.decline") }}</button>
         <button v-if="!extended" class="quiet extend" @click="extend">{{ t("files.card.extend") }}</button>
       </div>
     </template>

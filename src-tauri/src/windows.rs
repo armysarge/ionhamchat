@@ -200,11 +200,13 @@ struct Tracker {
 impl Tracker {
     /// Read the window now and save it. A maximised window keeps its last
     /// normal rectangle; a minimised one is not recorded at all.
+    /// A window that cannot be read (closed since the move) saves nothing:
+    /// its close already did, and errors are not "not maximised" (audit 2 L25).
     fn capture(&self, win: &WebviewWindow) {
-        if win.is_minimized().unwrap_or(false) {
+        if win.is_minimized().unwrap_or(true) {
             return;
         }
-        let maximized = win.is_maximized().unwrap_or(false);
+        let Ok(maximized) = win.is_maximized() else { return };
         let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());
         if !maximized {
             if let (Ok(p), Ok(s)) = (win.outer_position(), win.outer_size()) {

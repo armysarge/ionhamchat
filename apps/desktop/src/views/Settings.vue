@@ -8,6 +8,7 @@ import { info } from "../diag";
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { call, describeError } from "../api";
+import { changeSwitch } from "../switchChange";
 import type { StationProfile } from "../bindings/StationProfile";
 import About from "../components/About.vue";
 import DiagnosticsFile from "../components/DiagnosticsFile.vue";
@@ -28,7 +29,7 @@ import RigSettings from "../components/RigSettings.vue";
 import StationInfo from "../components/StationInfo.vue";
 import ThemePicker from "../components/ThemePicker.vue";
 import LanguagePicker from "../components/LanguagePicker.vue";
-import { activeProfile, setBusyDetect, setFinaliseOnDisconnect, snapshot } from "../store";
+import { activeProfile, flushDrafts, inSession, setBusyDetect, setFinaliseOnDisconnect, snapshot } from "../store";
 import Switch from "../components/Switch.vue";
 import { builtin, settingsTabRequest } from "../builtin";
 import type { WizardStep } from "../bindings/WizardStep";
@@ -78,6 +79,13 @@ async function onTabKey(e: KeyboardEvent) {
 }
 
 const error = ref("");
+/** Listen before transmit: a failed change puts the switch back and says why (audit 2 M16). */
+const lbtError = ref("");
+async function changeBusyDetect(e: Event) {
+  lbtError.value = "";
+  const err = await changeSwitch(e, setBusyDetect);
+  if (err) lbtError.value = describeError(err);
+}
 const working = ref(false);
 
 async function act(step: () => Promise<unknown>) {
@@ -91,7 +99,10 @@ async function act(step: () => Promise<unknown>) {
     working.value = false;
   }
 }
-const select = (id: string | null) => act(() => call({ type: "selectProfile", id }));
+const select = (id: string | null) => {
+  flushDrafts(); // typed for this station: saved before it changes (audit 2 L22)
+  return act(() => call({ type: "selectProfile", id }));
+};
 /** The profile whose Delete is waiting for a yes (docs/04 §5: destructive
  *  actions are explicit). */
 const confirming = ref<string | null>(null);
@@ -190,8 +201,9 @@ async function chooseFinalise(on: boolean) {
             <button :disabled="working" @click="confirming = null">{{ t("settings.cancel") }}</button>
           </template>
           <template v-else>
-            <button v-if="p.id === snapshot.activeProfileId" :disabled="working" @click="select(null)">{{ t("settings.stopUsing") }}</button>
-            <button v-else :disabled="working" @click="select(p.id)">{{ t("settings.use") }}</button>
+            <!-- Not mid-link, as the station strip's switch (audit 2 H1). -->
+            <button v-if="p.id === snapshot.activeProfileId" :disabled="working || inSession" @click="select(null)">{{ t("settings.stopUsing") }}</button>
+            <button v-else :disabled="working || inSession" @click="select(p.id)">{{ t("settings.use") }}</button>
             <button class="quiet" :disabled="working" :aria-label="t('settings.deleteAria', { callsign: p.callsign })" @click="confirming = p.id">{{ t("settings.delete") }}</button>
           </template>
         </li>
@@ -232,8 +244,9 @@ async function chooseFinalise(on: boolean) {
         <h2 id="h-lbt">{{ t("modem.lbtTitle") }}</h2>
         <label class="switch-row">
           <span>{{ t("modem.lbt") }}<span class="hint">{{ t("modem.lbtHint") }}</span></span>
-          <Switch input-class="busy-detect" :checked="snapshot?.busyDetect ?? true" :disabled="!activeProfile" @change="setBusyDetect(($event.target as HTMLInputElement).checked)" />
+          <Switch input-class="busy-detect" :checked="snapshot?.busyDetect ?? true" :disabled="!activeProfile" @change="changeBusyDetect" />
         </label>
+        <p v-if="lbtError" class="err small" role="alert">{{ lbtError }}</p>
       </section>
     </div>
     <div v-show="tab === 'rig'" id="panel-rig" class="panel" role="tabpanel" aria-labelledby="tab-rig">

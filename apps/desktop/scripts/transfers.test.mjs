@@ -63,6 +63,8 @@ test("helpers", async () => {
   assert.equal(formatSize(1048576), "1.0 MB");
   assert.ok(isPhotoName("IMG_001.JPG") && isPhotoName("scan.png") && isPhotoName("a.webp") && !isPhotoName("notes.txt"));
   assert.equal(reasonKey("too large"), "files.reason.tooLarge");
+  // Audit 2 L5: an empty file is refused as empty, not as too large.
+  assert.equal(reasonKey("empty"), "files.reason.empty");
   assert.equal(reasonKey("declined"), "files.reason.declined");
   assert.equal(reasonKey("accept failed"), "files.reason.writeFailed", "accepted, then could not be saved");
   assert.equal(reasonKey("hash_mismatch: declared ab got cd"), null, "an engine's own words are shown as they are");
