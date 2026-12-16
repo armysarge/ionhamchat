@@ -1831,13 +1831,13 @@
     "trustedBoth": "Les stations de confiance servent au chiffrement et à la vérification des signatures.",
     "help": "La signature d'une liaison prouve qui l'a ouverte. Une diffusion signée prouve quelle station a envoyé ces mots, pas quand : n'importe qui peut renvoyer une diffusion entendue.",
     "link": {
-      "verified": "Vérifié : {peer}",
+      "verified": "Signé par {peer}",
       "noKey": "Signé, mais vous n'avez pas importé la clé de {peer}",
       "mismatch": "La signature ne correspond pas à la clé de {peer}. Ce n'est peut-être pas {peer}.",
       "importKey": "Stations de confiance"
     },
     "broadcast": {
-      "verified": "Vérifié",
+      "verified": "Signé par {callsign}",
       "noKey": "Signé (clé non importée)",
       "mismatch": "La signature ne correspond pas"
     }

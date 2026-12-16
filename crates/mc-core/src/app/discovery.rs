@@ -826,7 +826,8 @@ impl Discovery {
             }
         }
         let what = match &check {
-            SignatureCheck::Verified { .. } => "verified".to_string(),
+            // Who wrote it, not when it was sent (owner, audit 2 D2).
+            SignatureCheck::Verified { .. } => format!("signed by {}", s.callsign),
             SignatureCheck::NoKey => "signed, not checked: you have not imported its key".to_string(),
             SignatureCheck::Mismatch => format!("the signature does not match {}'s key", s.callsign),
         };

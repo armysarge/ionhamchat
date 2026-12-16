@@ -1830,13 +1830,13 @@
     "trustedBoth": "Stations you trust are used for encryption and for checking signatures.",
     "help": "A link signature proves who opened the link. A signed broadcast proves which station sent those words, not when: anyone can send a heard broadcast again.",
     "link": {
-      "verified": "Verified: {peer}",
+      "verified": "Signed by {peer}",
       "noKey": "Signed, but you have not imported {peer}'s key",
       "mismatch": "The signature does not match {peer}'s key. This may not be {peer}.",
       "importKey": "Trusted stations"
     },
     "broadcast": {
-      "verified": "Verified",
+      "verified": "Signed by {callsign}",
       "noKey": "Signed (key not imported)",
       "mismatch": "Signature does not match"
     }

@@ -255,7 +255,7 @@ impl App {
         let Some(mut s) = self.session.clone() else { return };
         let peer = s.peer.clone();
         let text = match &check {
-            SignatureCheck::Verified { .. } => format!("{peer}: link signature verified"),
+            SignatureCheck::Verified { .. } => format!("{peer}: link signed by {peer}"),
             SignatureCheck::NoKey => format!("{peer}: link signed, not checked: you have not imported its key"),
             SignatureCheck::Mismatch => {
                 format!("{peer}: the link signature does not match {peer}'s key: this may not be {peer}")

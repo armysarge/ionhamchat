@@ -1831,13 +1831,13 @@
     "trustedBoth": "As estações confiáveis são usadas para a criptografia e para verificar assinaturas.",
     "help": "A assinatura de um enlace prova quem o abriu. Uma transmissão assinada prova qual estação enviou essas palavras, não quando: qualquer pessoa pode reenviar uma transmissão que ouviu.",
     "link": {
-      "verified": "Verificado: {peer}",
+      "verified": "Assinado por {peer}",
       "noKey": "Assinado, mas você não importou a chave de {peer}",
       "mismatch": "A assinatura não corresponde à chave de {peer}. Pode não ser {peer}.",
       "importKey": "Estações confiáveis"
     },
     "broadcast": {
-      "verified": "Verificado",
+      "verified": "Assinado por {callsign}",
       "noKey": "Assinado (chave não importada)",
       "mismatch": "A assinatura não corresponde"
     }

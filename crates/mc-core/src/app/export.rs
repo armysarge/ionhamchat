@@ -269,11 +269,12 @@ pub fn conversation_text(peer: &str, rows: &[ChatRow]) -> String {
                     "failed" | "uncertain" | "queued" => format!("  [{state}]"),
                     _ => String::new(),
                 };
+                // "Signed by": a signature says who, not when (owner, audit 2 D2).
                 let signed = match signature.as_deref() {
-                    Some("verified") => "  [signature verified]",
-                    Some("mismatch") => "  [signature does not match]",
-                    Some("noKey") => "  [signed, key not imported]",
-                    _ => "",
+                    Some("verified") => format!("  [link signed by {peer}]"),
+                    Some("mismatch") => "  [signature does not match]".to_string(),
+                    Some("noKey") => "  [signed, key not imported]".to_string(),
+                    _ => String::new(),
                 };
                 (*outgoing, format!("{body}{note}{signed}"))
             }
@@ -491,7 +492,8 @@ mod tests {
             row("2026-12-12T10:03:00.000Z", "four", None),
         ];
         let text = conversation_text("ZS6ABC", &rows);
-        assert!(text.contains("ZS6ABC  one  [signature verified]\n"), "{text}");
+        // Owner, 16 Dec (audit 2 D2): "signed by", which says who, not when.
+        assert!(text.contains("ZS6ABC  one  [link signed by ZS6ABC]\n"), "{text}");
         assert!(text.contains("ZS6ABC  two  [signature does not match]\n"), "{text}");
         assert!(text.contains("ZS6ABC  three  [signed, key not imported]\n"), "{text}");
         assert!(text.contains("ZS6ABC  four\n"), "{text}");

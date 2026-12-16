@@ -31,7 +31,7 @@ const rowLabel = (b: HeardBroadcast) =>
       <TransitionGroup tag="ul" name="bc-row">
         <li v-for="b in discovery.broadcasts" :key="b.id">
           <button type="button" class="row-button" aria-haspopup="dialog" :aria-label="rowLabel(b)" @click="discovery.opened = b">
-            <b class="mono call">{{ b.callsign }} <SignedMark :signature="b.signature" /></b>
+            <b class="mono call">{{ b.callsign }} <SignedMark :signature="b.signature" :callsign="b.callsign" /></b>
             <span class="mono small when">{{ shortUtc(b.atUtc, currentLocale()) }}</span>
             <span class="mono small snr">{{ snrText(b.snr) }}</span>
             <span class="message">{{ b.message }}</span>

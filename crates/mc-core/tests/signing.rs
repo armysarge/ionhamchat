@@ -241,7 +241,7 @@ async fn a_signed_link_shows_verified_on_the_other_station() {
     let want = SignatureCheck::Verified { fingerprint: keys::fingerprint(&peer_public) };
     assert_eq!(shown_signature(&mut app).await, want);
     let line = app.event(Duration::from_secs(5), activity("signing")).await.expect("an activity line");
-    assert!(line.contains(PEER) && line.contains("verified"), "{line}");
+    assert!(line.contains(&format!("link signed by {PEER}")), "{line}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
