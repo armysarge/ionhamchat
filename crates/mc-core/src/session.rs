@@ -765,6 +765,11 @@ impl<'a> Session<'a> {
                         if self.link == LinkState::Unknown || (self.link == LinkState::HeldClear && self.link_timed_out) {
                             self.link_timed_out = false;
                             self.set_link(if encrypted { LinkState::Encrypted } else { LinkState::HeldClear });
+                        } else if self.link == LinkState::ReleasedClear && self.link_timed_out && encrypted {
+                            // The late answer, after the operator chose the clear:
+                            // Mercury encrypts after all, shown as it is (audit 2 L7).
+                            self.link_timed_out = false;
+                            self.set_link(LinkState::Encrypted);
                         }
                     }
                     Some(ModemSignal::ControlLost) | None => return SessionEnd::ControlLost,
@@ -1687,6 +1692,69 @@ mod tests {
         };
         tokio::select! {
             n = reader => n,
+            _ = session.run(&mut ours, &mut cmd_rx, &mut sig_rx) => panic!("the session ended early"),
+        }
+    }
+
+    /// Audit 2 L7: Mercury's LINK line came late, after the operator chose
+    /// to send in the clear. It says encrypted: the link is shown as it is.
+    #[tokio::test]
+    async fn a_late_encrypted_line_after_a_release_is_shown() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open_in_memory().unwrap();
+        let mut c = cfg(dir.path());
+        c.link = LinkState::Unknown;
+        c.link_line_wait = Duration::from_millis(100);
+        let (ev_tx, mut ev_rx) = mpsc::unbounded_channel();
+        let mut session = Session::new(c, &mut store, ev_tx);
+        session.nonce = ObjectId([1; 16]);
+        let (mut ours, mut theirs) = tokio::io::duplex(64 * 1024);
+        {
+            use tokio::io::AsyncWriteExt;
+            let hello = Hello {
+                app: "MercuryChat".into(),
+                app_version: "0".into(),
+                proto_minor: mch_protocol::MINOR,
+                nonce: ObjectId([2; 16]).to_hex(),
+                callsign: "SIM1".into(),
+                capabilities: default_capabilities(),
+                max_frame: mch_protocol::MAX_PAYLOAD as u32,
+                max_file: 1 << 20,
+                max_chunk: 1024,
+            };
+            let ack = HelloAck {
+                nonce: ObjectId([1; 16]).to_hex(),
+                major: 1,
+                minor: mch_protocol::MINOR,
+                capabilities: default_capabilities(),
+            };
+            for f in [hello.to_frame().unwrap(), ack.to_frame().unwrap()] {
+                theirs.write_all(&encode(&f).unwrap()).await.unwrap();
+            }
+        }
+        let (cmd_tx, mut cmd_rx) = mpsc::channel(8);
+        let (sig_tx, mut sig_rx) = mpsc::channel(8);
+        let security = |ev_rx: &mut mpsc::UnboundedReceiver<SessionEvent>| {
+            let mut seen = Vec::new();
+            while let Ok(e) = ev_rx.try_recv() {
+                if let SessionEvent::Security(l) = e {
+                    seen.push(l);
+                }
+            }
+            seen
+        };
+        let driver = async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            assert_eq!(security(&mut ev_rx).last(), Some(&LinkState::HeldClear), "held after the wait");
+            cmd_tx.send(SessionCommand::SendUnencrypted).await.unwrap();
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            assert_eq!(security(&mut ev_rx).last(), Some(&LinkState::ReleasedClear));
+            sig_tx.send(ModemSignal::LinkSecurity(true)).await.unwrap();
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            assert_eq!(security(&mut ev_rx).last(), Some(&LinkState::Encrypted), "the late line was ignored");
+        };
+        tokio::select! {
+            () = driver => {}
             _ = session.run(&mut ours, &mut cmd_rx, &mut sig_rx) => panic!("the session ended early"),
         }
     }
