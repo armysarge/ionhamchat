@@ -141,12 +141,16 @@ const answering = ref<boolean | null>(null);
 async function operateNext() {
   if (answering.value === null) return;
   // Past this step the core no longer holds Receive only; then the choice.
-  await save({ ...state.value, step: next("operate", path.value) });
+  const operate = { ...state.value };
+  await save({ ...operate, step: next("operate", path.value) });
   if (error.value) return;
   try {
     await call({ type: "setReceiveOnly", on: !answering.value });
   } catch (e) {
-    error.value = describeError(e);
+    // Not applied: back to this step, so the refusal shows where it was chosen (audit 2 L37).
+    const why = describeError(e);
+    await save(operate);
+    error.value = why;
   }
 }
 
