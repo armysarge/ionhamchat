@@ -437,7 +437,10 @@ export const setBeaconContent = (includeGrid: boolean) =>
     if (app.view) mirror.patch({ beacon: { ...app.view.snapshot.beacon, includeGrid } });
   });
 export const setFavourite = (callsign: string, on: boolean) => discoveryAct("star", () => call({ type: "setFavourite", callsign, on }));
-export const selectProfile = (id: string) => act(() => call({ type: "selectProfile", id }));
+export const selectProfile = (id: string) => {
+  flushDrafts();
+  return act(() => call({ type: "selectProfile", id }));
+};
 
 let convTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -646,9 +649,19 @@ export const queuedBytes = computed(() =>
     .reduce((n, m) => n + new TextEncoder().encode(m.body).length, 0),
 );
 
+/** Save every draft still waiting on the typing delay, to the station it was
+ *  typed for: before a station switch, which would otherwise drop it (audit 2 L22). */
+export function flushDrafts() {
+  for (const [key, pending] of [...draftTimers]) {
+    clearTimeout(pending.timer);
+    draftTimers.delete(key);
+    storeDraft(pending);
+  }
+}
+
 export function stopTimers() {
   clearTimeout(convTimer);
-  for (const peer of [...draftTimers.values()].map((d) => d.peer)) flushDraft(peer);
+  flushDrafts();
 }
 
 /** The modem's state as a word in the current language (the pill and the Link panel). */

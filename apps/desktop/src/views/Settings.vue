@@ -29,7 +29,7 @@ import RigSettings from "../components/RigSettings.vue";
 import StationInfo from "../components/StationInfo.vue";
 import ThemePicker from "../components/ThemePicker.vue";
 import LanguagePicker from "../components/LanguagePicker.vue";
-import { activeProfile, inSession, setBusyDetect, setFinaliseOnDisconnect, snapshot } from "../store";
+import { activeProfile, flushDrafts, inSession, setBusyDetect, setFinaliseOnDisconnect, snapshot } from "../store";
 import Switch from "../components/Switch.vue";
 import { builtin, settingsTabRequest } from "../builtin";
 import type { WizardStep } from "../bindings/WizardStep";
@@ -99,7 +99,10 @@ async function act(step: () => Promise<unknown>) {
     working.value = false;
   }
 }
-const select = (id: string | null) => act(() => call({ type: "selectProfile", id }));
+const select = (id: string | null) => {
+  flushDrafts(); // typed for this station: saved before it changes (audit 2 L22)
+  return act(() => call({ type: "selectProfile", id }));
+};
 /** The profile whose Delete is waiting for a yes (docs/04 §5: destructive
  *  actions are explicit). */
 const confirming = ref<string | null>(null);

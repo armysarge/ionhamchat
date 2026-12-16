@@ -19,7 +19,7 @@ import type { WizardStation } from "../bindings/WizardStation";
 import { builtin } from "../builtin";
 import { callsignLimit } from "../callsignLimit";
 import { info } from "../diag";
-import { activeProfile, snapshot } from "../store";
+import { activeProfile, flushDrafts, snapshot } from "../store";
 import { wizard } from "../wizardState";
 
 const { t } = useI18n();
@@ -101,6 +101,7 @@ async function use(draft: StationProfile, prefix: string) {
   try {
     const saved = await call({ type: "saveProfile", profile: draft });
     if (saved.type !== "profile") throw new Error(t("profile.unexpectedReply", { type: saved.type }));
+    flushDrafts(); // the old station's drafts are saved before it changes (audit 2 L22)
     await call({ type: "selectProfile", id: saved.id });
     const { type: _, ...profile } = saved;
     emit("done", profile);
