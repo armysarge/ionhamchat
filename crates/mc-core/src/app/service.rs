@@ -579,7 +579,40 @@ fn write_export(path: &str, text: &str) -> Result<(), AppError> {
     if path.trim().is_empty() || !p.is_absolute() {
         return Err(AppError::Validation { errors: chat::field("path", "Choose where to save the file") });
     }
-    std::fs::write(p, text).map_err(|e| conflict(format!("could not write {path}: {e}")))
+    // Written beside it, then moved over it: a write that fails part way
+    // leaves the previous file whole (audit 2 L15).
+    let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let tmp = p.with_file_name(format!(".{name}.{}.part", std::process::id()));
+    let written = (|| {
+        use std::io::Write;
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(text.as_bytes())?;
+        f.sync_all()?;
+        drop(f);
+        std::fs::rename(&tmp, p)
+    })();
+    if written.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    written.map_err(|e| conflict(format!("could not write {path}: {e}")))
+}
+
+#[cfg(test)]
+mod export_tests {
+    use super::write_export;
+
+    /// Audit 2 L15: the export replaces the file in one step and leaves
+    /// nothing beside it.
+    #[test]
+    fn an_export_replaces_the_file_and_leaves_no_temp() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("log.adi");
+        std::fs::write(&p, "old").unwrap();
+        write_export(p.to_str().unwrap(), "new").unwrap();
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "new");
+        let names: Vec<_> = std::fs::read_dir(d.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(names, ["log.adi"], "{names:?}");
+    }
 }
 
 fn conflict(message: String) -> AppError {
