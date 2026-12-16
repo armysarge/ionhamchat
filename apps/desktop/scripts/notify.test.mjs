@@ -114,6 +114,10 @@ test("every kind is behind its own switch", () => {
   assert.equal(shouldNotify({ ...session, session: { ...session.session, direction: "outgoing" } }, ctx()), null, "our own call is not news");
   assert.equal(shouldNotify({ ...session, session: { ...session.session, ping: true } }, ctx()), null, "a ping is not a QSO (chat extras)");
   assert.equal(shouldNotify(session, ctx({ prefs: off })), null);
+  // Audit 2 L20: a later update of the same session (its link signature
+  // checked, say) is not a second incoming call.
+  assert.equal(shouldNotify(session, ctx({ seenSession: "s" })), null, "the same session again");
+  assert.equal(shouldNotify(session, ctx({ seenSession: "earlier" })).kind, "incoming");
   assert.equal(shouldNotify(msg({ direction: "out", state: "uncertain" }), ctx()).kind, "delivery");
   assert.equal(shouldNotify(msg({ direction: "out", state: "failed" }), ctx({ prefs: off })), null);
   const refused = { type: "broadcast", kind: "beacon", outcome: { type: "refused", reason: "not sent: x" } };

@@ -19,6 +19,8 @@ const coalescer = new Coalescer();
 let granted: boolean | null = null;
 let pending: { tag: string; at: number } | null = null;
 let flushTimer: ReturnType<typeof setInterval> | undefined;
+/** The session of the last session event: its later updates raise no notice. */
+let seenSession: string | null = null;
 
 /** The OS's own default notification sound, by platform (Windows toast, macOS, freedesktop). */
 function defaultSound(): string {
@@ -52,7 +54,9 @@ export function onEvent(event: AppEvent) {
     prefs: snapshot.value?.notifyPrefs ?? DEFAULT_PREFS,
     lab: activeProfile.value?.lab ?? false,
     now: new Date(),
+    seenSession,
   });
+  if (event.type === "session") seenSession = event.session?.sessionId ?? null;
   const now = coalescer.push(n, Date.now());
   if (now) void show(now);
 }
