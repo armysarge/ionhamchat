@@ -73,6 +73,22 @@ const scenarios = {
     return [store.logbook.qsos[0].state, store.files.t.byId.t1.bytesDone];
   },
 
+  // A station change in the order the window makes it (the store's own
+  // watcher reloads the logbook, then App forgets the last station): the new
+  // station's log shows, and the last one's late reply does not.
+  async station_change_shows_new_logbook() {
+    const old = store.reloadLogbook();
+    snap.activeProfileId = "2";
+    await tick();
+    store.forgetStation();
+    window.pending.reverse();
+    reply("qsos", { qsos: [{ id: "new", state: "final" }] });
+    reply("qsos", { qsos: [{ id: "old", state: "final" }] });
+    await old;
+    await tick();
+    return store.logbook.qsos.map((q) => q.id);
+  },
+
   // A station change whose snapshot is newer than its event took the events
   // between with it: what lives outside the snapshot is reloaded.
   async newer_snapshot_reloads() {
@@ -120,6 +136,7 @@ const expected = {
   older_page_once: [4, 5],
   old_station_replies_ignored: { ids: [9], conversations: [], error: "", sent: false },
   live_changes_survive_reload: ["final", 90],
+  station_change_shows_new_logbook: ["new"],
   newer_snapshot_reloads: 2,
   send_dialog_follows_file_and_link: { sendOff: true, discarded: ["one", "two"], open: null },
 };

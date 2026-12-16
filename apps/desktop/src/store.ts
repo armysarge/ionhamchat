@@ -570,9 +570,9 @@ export function forgetStation() {
   // Replies still on their way are the last station's.
   historyAsked++;
   conversationsAsked++;
+  // (A logbook or transfers reload checks the station itself: the new
+  // station's may already be on its way, started by its own watcher.)
   clearTimeout(convTimer);
-  transfersSince = null;
-  qsosSince = null;
   chat.conversations = [];
   files.sending = null;
   chat.open = "";
@@ -931,6 +931,9 @@ export async function searchHistory(query: string): Promise<ChatMessage[]> {
 watch(
   () => activeProfile.value?.id,
   () => {
+    // The last station's log goes at once, not when the new one arrives.
+    logbook.qsos = [];
+    logbook.error = "";
     void reloadLogbook();
     void loadMacros();
   },
