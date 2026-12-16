@@ -144,12 +144,16 @@ impl Supervisor {
         ports::check_mercury_free(&cfg.ports).map_err(StartError::PortTaken)?;
         let ini = ini::write_ini(&cfg.dir, &cfg.ports, &cfg.ptt, cfg.crypto.as_ref())
             .map_err(|e| StartError::Spawn(format!("cannot write mercury.ini: {e}")))?;
+        // Both relative to Mercury's folder, where it is started: Mercury on
+        // Windows cannot open a full path holding letters outside its code
+        // page, such as a profile folder named Zoë (audit 2 M10).
+        let ini = ini.file_name().map(PathBuf::from).unwrap_or(ini);
         let log = cfg.dir.join("mercury.log");
         let p = &cfg.ports;
         let mut cmd = child::command(&cfg.mercury);
         cmd.arg("-C").arg(&ini);
         cmd.args(["-p", &p.control.to_string(), "-b", &p.broadcast.to_string(), "-G", "-U", &p.ui.to_string()]);
-        cmd.arg("-L").arg(&log);
+        cmd.arg("-L").arg("mercury.log");
         if cfg.audio_null {
             cmd.args(["-x", "null"]);
         }
