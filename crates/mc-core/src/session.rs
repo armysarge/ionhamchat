@@ -574,6 +574,9 @@ impl<'a> Session<'a> {
     fn queue_link_signature(&mut self) {
         let (Some(key), Some(peer_nonce)) = (self.cfg.signing.key.as_ref(), self.peer_nonce) else { return };
         if !self.caps.iter().any(|c| c == mch_protocol::CAP_SIGN) {
+            // Said, so "Sign my messages" on does not look like a signed link (audit 2 L4).
+            let reason = format!("link not signed: {} does not sign links", self.cfg.peer_call);
+            self.emit(SessionEvent::PeerSendRefused { what: "link signature", reason });
             return;
         }
         let m = link_message(&peer_nonce, &self.nonce, &self.cfg.local_call, &self.cfg.peer_call);
