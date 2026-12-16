@@ -47,7 +47,7 @@ MCG1 80154b09b176adfe 2 e2e4
 | M00 through M24 | Move on the island in row order from A1 to E5 |
 | B | Build the island rescue beacon at C3 |
 | A, D | Accept or decline, invitee only |
-| R | Resign during your turn |
+| R | Give up, by either station at any time, also on the other's turn; before the invitation is answered it withdraws it. Its number is the next one, or the one just used (a give-up that crossed a move), and the move it crossed is then ignored. Older builds take R only on your own turn |
 | 0 through 8 | Tic-tac-toe cells in reading order |
 | e2e4, e7e8q | Chess coordinates with optional promotion q, r, b or n |
 | F00 through F99 | Fire at A1 through J10 in row order |

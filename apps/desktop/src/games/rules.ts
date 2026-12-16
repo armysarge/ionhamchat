@@ -224,6 +224,14 @@ export class GameLog {
     ) {
       if (g.last.state === row.state) return false;
       this.matches.set(key, { ...g, last: row });
+    } else if (row.seq > g.last.seq && action === "R" && !g.result && (+n === g.next || +n === g.next - 1)) {
+      // Give up (owner, audit 2 L43): from either side at any time, also on
+      // the opponent's turn. Its number is the next one or the one just
+      // used, so a give-up that crossed a move on the air ends the match the
+      // same way on both sides; the move it crossed is then refused.
+      const withdrawn = g.next === 1 || (g.next === 2 && +n === 1);
+      const result = withdrawn ? (local ? "withdrawn" : "withdrawnByPeer") : local ? "resigned" : "forfeit";
+      this.matches.set(key, { ...g, result, next: g.next + 1, last: row });
     } else if (row.seq > g.last.seq && g.next === +n && local === g.mine && play(g, action)) {
       if (g.kind === "C" && action === "A") g.chess = new Chess();
       if (g.kind === "B" && action === "A" && local) g.fleet = this.loadFleet(row.peer, id);

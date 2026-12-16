@@ -87,6 +87,8 @@
     "declined": "Rechazada",
     "resigned": "Te rendiste",
     "forfeit": "El rival se rindió",
+    "withdrawn": "Retiraste la invitación",
+    "withdrawnByPeer": "Invitación retirada",
     "mate": "Jaque mate",
     "chatMove": "Jugada de una partida",
     "chatOpen": "Abrir Juegos"
