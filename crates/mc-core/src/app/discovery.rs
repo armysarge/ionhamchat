@@ -6,7 +6,7 @@
 
 use super::broadcast_text;
 use super::events::{AppEvent, ModemState};
-use super::signed_broadcasts::SignedBroadcasts;
+use super::signed_broadcasts::{Pairing, SignedBroadcasts};
 use super::snr_match::Matcher;
 use super::station_id;
 use super::telemetry::Tuning;
@@ -800,9 +800,21 @@ impl Discovery {
 
     /// MCB/1 kind 4: the signature of a broadcast heard just before it.
     fn broadcast_signature(&mut self, store: Option<&mut Store>, s: BroadcastSignature) -> Vec<AppEvent> {
-        let Some((id, check)) = self.signed.signature(&s, tokio::time::Instant::now(), &self.keys) else {
-            return self
-                .unsupported(format!("broadcast signature from {} with no broadcast to match", shown(&s.callsign)));
+        let (id, check) = match self.signed.signature(&s, tokio::time::Instant::now(), &self.keys) {
+            Some(Pairing::Text(id, check)) => (id, check),
+            Some(Pairing::Unmatched) => {
+                // Not pinned on any text: junk naming a station must not
+                // make its genuine message look forged (audit 2 M5).
+                let line = format!(
+                    "broadcast signature naming {} matches none of its recent broadcasts: no message marked",
+                    shown(&s.callsign)
+                );
+                return vec![self.note("broadcast", line)];
+            }
+            None => {
+                return self
+                    .unsupported(format!("broadcast signature from {} with no broadcast to match", shown(&s.callsign)))
+            }
         };
         let fingerprint = match &check {
             SignatureCheck::Verified { fingerprint } => Some(fingerprint.clone()),
