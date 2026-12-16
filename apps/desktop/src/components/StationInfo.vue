@@ -4,13 +4,14 @@
 // station. Macros insert these into drafts; nothing here is ever sent by
 // itself. The core checks every field (at most 128 characters, no control
 // characters) and its errors are shown beside the field they name.
-import { computed, reactive, ref, watch } from "vue";
+import { computed, onUnmounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { call, describeError } from "../api";
 import type { AppError } from "../bindings/AppError";
 import type { ShareField } from "../bindings/ShareField";
 import { SHARE_FIELDS, setShareSettings, shareSettings } from "../extras";
 import { activeProfile } from "../store";
+import { markUnsaved } from "../unsavedForms";
 
 const { t } = useI18n();
 const FIELDS = ["name", "grid", "qth", "rig", "power", "antenna", "email", "about"] as const;
@@ -20,6 +21,11 @@ const errors = ref<Record<string, string>>({});
 const status = ref("");
 const formError = ref("");
 const busy = ref(false);
+/** The values as loaded or last saved: the form differs from them = unsaved (audit 2 L39). */
+const loaded = reactive<Record<Field, string>>({ ...form });
+const unsaved = computed(() => FIELDS.some((f) => form[f].trim() !== loaded[f]));
+watch(unsaved, (on) => markUnsaved("switchAsk.form.stationInfo", on));
+onUnmounted(() => markUnsaved("switchAsk.form.stationInfo", false));
 
 /** Byte limits (M3c B10): what an answer to a peer may carry. The name has
  *  its own 64-character limit for the profile; an answer carries 32 bytes. */
@@ -64,6 +70,7 @@ watch(
   () => {
     const p = activeProfile.value;
     for (const f of FIELDS) form[f] = (p?.[f] as string | null | undefined) ?? "";
+    for (const f of FIELDS) loaded[f] = form[f].trim();
     errors.value = {};
     status.value = "";
     void loadShare();
@@ -81,6 +88,7 @@ async function save() {
   const blank = (v: string) => (v.trim() ? v.trim() : null);
   try {
     await call({ type: "saveProfile", profile: { ...p, ...Object.fromEntries(FIELDS.map((f) => [f, blank(form[f])])) } });
+    for (const f of FIELDS) loaded[f] = form[f].trim();
     status.value = t("stationInfo.saved");
   } catch (e) {
     const err = e as AppError;

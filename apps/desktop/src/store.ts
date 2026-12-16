@@ -30,6 +30,7 @@ import type { FileSettings } from "./bindings/FileSettings";
 import type { TransferView } from "./bindings/TransferView";
 import { applyTransfer, emptyTransfers, loadTransfers } from "./transfers";
 import { applyLanguage, rememberLanguage, t } from "./i18n";
+import { askToSwitch } from "./switchConfirmState";
 
 export const MAX_BYTES = 4096; // CHT-01
 export const PAGE = 50; // messages per history page
@@ -437,9 +438,12 @@ export const setBeaconContent = (includeGrid: boolean) =>
     if (app.view) mirror.patch({ beacon: { ...app.view.snapshot.beacon, includeGrid } });
   });
 export const setFavourite = (callsign: string, on: boolean) => discoveryAct("star", () => call({ type: "setFavourite", callsign, on }));
-export const selectProfile = (id: string) => {
+/** Switch station: false when the operator kept editing unsaved forms (audit 2 L39). */
+export const selectProfile = async (id: string) => {
+  if (!(await askToSwitch(id, activeProfile.value?.id))) return false;
   flushDrafts();
-  return act(() => call({ type: "selectProfile", id }));
+  await act(() => call({ type: "selectProfile", id }));
+  return true;
 };
 
 let convTimer: ReturnType<typeof setTimeout> | undefined;

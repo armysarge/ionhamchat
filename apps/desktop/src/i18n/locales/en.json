@@ -1843,6 +1843,16 @@
       "mismatch": "Signature does not match"
     }
   },
+  "switchAsk": {
+    "title": "Unsaved changes",
+    "body": "{forms}: your changes are not saved. Switching station discards them.",
+    "go": "Switch and discard",
+    "keep": "Keep editing",
+    "form": {
+      "stationInfo": "Station information",
+      "rig": "Rig settings"
+    }
+  },
   "psk": {
     "title": "PSK Reporter",
     "what": "PSK Reporter is a public map of who hears whom. When this is on, MercuryChat sends the callsigns it hears (with their locator, frequency, signal strength and time) and your own callsign and locator to pskreporter.info over the internet, at most once every 5 minutes. Nothing else is sent: never your messages, files or email.",

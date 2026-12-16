@@ -1844,6 +1844,16 @@
       "mismatch": "A assinatura não corresponde"
     }
   },
+  "switchAsk": {
+    "title": "Alterações não salvas",
+    "body": "{forms}: suas alterações não foram salvas. Trocar de estação as descarta.",
+    "go": "Trocar e descartar",
+    "keep": "Continuar editando",
+    "form": {
+      "stationInfo": "Informações da estação",
+      "rig": "Configurações do rádio"
+    }
+  },
   "psk": {
     "title": "PSK Reporter",
     "what": "O PSK Reporter é um mapa público de quem ouve quem. Quando ativado, o MercuryChat envia pela internet ao pskreporter.info os indicativos que ouve (com locator, frequência, intensidade do sinal e hora) e o seu indicativo e locator, no máximo uma vez a cada 5 minutos. Nada mais é enviado: nunca suas mensagens, arquivos ou e-mail.",
