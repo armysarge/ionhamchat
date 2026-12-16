@@ -110,9 +110,9 @@ pub struct Supervisor {
     log: PathBuf,
 }
 
-/// The last 40 lines of Mercury's log.
+/// The last 40 lines of Mercury's log (from its last 64 KiB: the log can be long).
 pub fn log_tail(log: &Path) -> String {
-    let Ok(bytes) = std::fs::read(log) else {
+    let Some(bytes) = crate::logs::read_end(log, 64 * 1024) else {
         return String::new();
     };
     let text = String::from_utf8_lossy(&bytes);
