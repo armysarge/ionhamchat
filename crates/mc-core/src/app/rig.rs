@@ -25,6 +25,10 @@ use ts_rs::TS;
 
 /// How long the rig has to follow a Mercury PTT edge.
 pub const PTT_WINDOW: Duration = Duration::from_millis(500);
+/// Mercury keying the radio through rigctld longer than this is stopped,
+/// once: the built-in CAT engine's limit, as a backstop on the other paths
+/// (audit 2 L9). Mercury's longest transmission is about 33 s.
+pub const TX_LIMIT: Duration = mercury_adapter::cat::server::TX_LIMIT;
 /// PTT unknown for this long while the link is up: "PTT check off".
 pub const PTT_CHECK_OFF_AFTER: Duration = Duration::from_secs(3);
 /// Good readings that agree with Mercury, in a row, to clear a fault.
@@ -152,6 +156,8 @@ pub enum RigBanner {
 pub enum RigAction {
     /// Send rigctld `T 0` once.
     SendPttOff,
+    /// Mercury has kept the radio keyed past [`TX_LIMIT`]: send `T 0`.
+    TxLimit,
     Banner(RigBanner),
 }
 
@@ -322,6 +328,9 @@ pub struct RigPolicy {
     rig_ptt: RigPttView,
     unknown_since: Option<Instant>,
     mercury_ptt: Option<bool>,
+    /// Since when Mercury has said PTT ON, and whether the limit acted on it.
+    mercury_keyed_since: Option<Instant>,
+    limit_sent: bool,
     activity: Activity,
     check: Check,
     fault: Option<RigBanner>,
@@ -354,6 +363,8 @@ impl RigPolicy {
             rig_ptt: RigPttView::Unknown,
             unknown_since: None,
             mercury_ptt: None,
+            mercury_keyed_since: None,
+            limit_sent: false,
             activity: Activity::Idle,
             check: Check::None,
             fault: None,
@@ -444,6 +455,12 @@ impl RigPolicy {
 
     pub fn on_mercury_ptt(&mut self, on: bool, now: Instant) -> Vec<RigAction> {
         self.mercury_ptt = Some(on);
+        if !on {
+            self.mercury_keyed_since = None;
+        } else if self.mercury_keyed_since.is_none() {
+            self.mercury_keyed_since = Some(now);
+            self.limit_sent = false;
+        }
         self.check = Check::Pending { want: on, since: now };
         let r = &mut self.recovery;
         if !on && r.awaiting_mercury_off {
@@ -540,6 +557,16 @@ impl RigPolicy {
         self.rig_ptt = if keyed { RigPttView::On } else { RigPttView::Off };
         self.unknown_since = None;
         let mut actions = vec![];
+
+        // The transmit limit: only keying Mercury asked for.
+        if keyed && self.mercury_ptt == Some(true) && !self.limit_sent {
+            if let Some(since) = self.mercury_keyed_since {
+                if now.saturating_duration_since(since) >= TX_LIMIT {
+                    self.limit_sent = true;
+                    actions.push(RigAction::TxLimit);
+                }
+            }
+        }
 
         // The cross-check.
         let contradicts = match self.check {
@@ -803,6 +830,30 @@ mod tests {
             set_levels: vec![Level::RfPower],
             modes: vec!["PKTUSB".into()],
         }
+    }
+
+    /// Audit 2 L9: Mercury keyed the radio through rigctld and has not let
+    /// go for longer than any transmission of its own: one PTT off, as the
+    /// built-in CAT engine's limit does. Keying Mercury did not ask for (the
+    /// operator's microphone) is never touched.
+    #[test]
+    fn a_keying_mercury_holds_past_the_limit_is_stopped_once() {
+        let t0 = Instant::now();
+        let mut p = up(Some(false), t0);
+        p.on_mercury_ptt(true, t0);
+        let keyed = |p: &mut RigPolicy, at: Instant| p.on_msg(&RigMsg::Ptt(PttReading::On), at);
+        assert!(!keyed(&mut p, t0 + Duration::from_secs(30)).contains(&RigAction::TxLimit));
+        assert!(keyed(&mut p, t0 + TX_LIMIT + MS).contains(&RigAction::TxLimit));
+        assert!(!keyed(&mut p, t0 + TX_LIMIT + 2 * TX_LIMIT).contains(&RigAction::TxLimit), "once per keying");
+        // Mercury unkeys, then keys again: a new keying, a new limit.
+        let t1 = t0 + 4 * TX_LIMIT;
+        p.on_mercury_ptt(false, t1);
+        p.on_mercury_ptt(true, t1);
+        assert!(keyed(&mut p, t1 + TX_LIMIT + MS).contains(&RigAction::TxLimit));
+
+        // The operator keys by hand: Mercury never said PTT ON.
+        let mut p = up(Some(false), t0);
+        assert!(!keyed(&mut p, t0 + 3 * TX_LIMIT).contains(&RigAction::TxLimit));
     }
 
     /// A policy with the link up and the rig reading `ptt`.

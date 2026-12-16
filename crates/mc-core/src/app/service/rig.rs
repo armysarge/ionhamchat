@@ -1002,7 +1002,7 @@ impl App {
             "" => DATA_MODE.to_string(),
             m => m.to_string(),
         };
-        let has_data = v.caps.as_ref().is_some_and(|c| c.can_set_mode && c.modes.iter().any(|m| *m == data));
+        let has_data = v.caps.as_ref().is_some_and(|c| c.can_set_mode && c.modes.contains(&data));
         if !has_data || v.mode.as_deref() == Some(data.as_str()) {
             return false;
         }
@@ -1169,6 +1169,15 @@ impl App {
     fn rig_actions(&mut self, actions: Vec<RigAction>) {
         for a in actions {
             let text = match a {
+                RigAction::TxLimit => {
+                    self.rig.ptt_off = self.rig_request(RigRequest::PttOff);
+                    let secs = super::super::rig::TX_LIMIT.as_secs();
+                    if self.rig.ptt_off.is_some() {
+                        format!("Mercury kept the radio keyed for over {secs} s: sent PTT off")
+                    } else {
+                        format!("Mercury kept the radio keyed for over {secs} s and PTT off could not be sent: unkey the radio by hand")
+                    }
+                }
                 RigAction::SendPttOff => {
                     self.rig.ptt_off = self.rig_request(RigRequest::PttOff);
                     if self.rig.ptt_off.is_some() {
