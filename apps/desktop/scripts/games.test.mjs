@@ -23,6 +23,9 @@ const reverse = (rows) =>
     state: r.direction === "in" ? "delivered" : "received",
   }));
 const game = (rows) => replay(rows, load)[0];
+// The hidden games' rules are kept: their tests replay them from both sides.
+const everyKind = Object.keys(titles);
+const hidden = (rows) => replay(rows, load, everyKind)[0];
 
 test("same and different opponents can have concurrent games", () => {
   const rows = [
@@ -60,7 +63,7 @@ test("consent, declines, duplicates, out-of-turn and illegal actions", () => {
 test("win, draw, restart and resignation", () => {
   const rows = series("IT", "A", "0", "3", "1", "4", "2", "7");
   assert.equal(game(rows).result, "won");
-  assert.equal(game(reverse(rows)).result, "lost");
+  assert.equal(hidden(reverse(rows)).result, "lost");
   assert.equal(game(rows).moves.length, 5);
   assert.equal(game(series("IT", "A", "0", "1", "2", "4", "3", "5", "7", "6", "8")).result, "draw");
   assert.equal(game(series("IT", "A", "R")).result, "resigned");
@@ -101,7 +104,7 @@ test("last hit ends both boards", () => {
     }
   }
   assert.equal(game(rows).result, "won");
-  assert.equal(game(reverse(rows)).result, "lost");
+  assert.equal(hidden(reverse(rows)).result, "lost");
 });
 
 const four = (digits) => game(series("IF", "A", ...digits));
@@ -109,7 +112,7 @@ test("four in a row detects both diagonals, horizontal and vertical from either 
   for (const digits of ["1212121", "1727364", "12234334544", "76654554344"]) {
     const rows = series("IF", "A", ...digits);
     assert.equal(game(rows).result, "won", digits);
-    assert.equal(game(reverse(rows)).result, "lost");
+    assert.equal(hidden(reverse(rows)).result, "lost");
     assert.equal(game(rows).winning.length, 4);
     assert.deepEqual(game(rows).marks, game(reverse(rows)).marks);
     assert.equal(four(digits + "2").moves.length, digits.length);
@@ -127,10 +130,10 @@ test("cooperative rescue and identical island state after resuming", () => {
   const rows = hike(6, 8, 5, 9, 10, 14, 15, 19, 16, 18, 17, 13, 12, 8, "B");
   for (let n = 2; n <= rows.length; n++) {
     const history = rows.slice(0, n);
-    assert.deepEqual(game(history).island, game(reverse(history)).island);
+    assert.deepEqual(hidden(history).island, hidden(reverse(history)).island);
   }
   assert.equal(game(rows).result, "rescued");
-  assert.equal(game(reverse(rows)).result, "rescued");
+  assert.equal(hidden(reverse(rows)).result, "rescued");
   assert.equal(game(rows).island.wood, 5);
   assert.equal(game(rows).island.metal, 3);
 });
@@ -185,12 +188,12 @@ test("Frequency Wars restores both perspectives, scores ten rounds and locks fin
   const rows = series("IW", "A", "S14", ...Array(20).fill("P"));
   for (let i = 2; i <= rows.length; i++) {
     const h = rows.slice(0, i);
-    assert.deepEqual(game(h).network, game(reverse(h)).network);
+    assert.deepEqual(hidden(h).network, hidden(reverse(h)).network);
   }
   const g = game(rows);
   assert.equal(g.network.turn, 20);
   assert.equal(g.result, "won");
-  assert.equal(game(reverse(rows)).result, "lost");
+  assert.equal(hidden(reverse(rows)).result, "lost");
   assert.equal(game(series("IW", "A", ...Array(20).fill("P"))).result, "draw");
 });
 
@@ -266,4 +269,13 @@ test("only chess, tic-tac-toe, Battleships and Four in a Row are offered for now
   // Island Survival and Frequency Wars stay in the rules but are hidden (owner, 12 Dec 2026).
   assert.deepEqual([...OFFERED], ["T", "C", "B", "F"]);
   assert.ok(OFFERED.every((k) => k in titles));
+});
+
+// Audit 2 L42: a hidden game (not in OFFERED) has no page to answer it on, so
+// an invitation for one from a peer opens no match.
+test("an invitation for a hidden game is not taken", () => {
+  for (const kind of ["II", "IW"]) {
+    assert.deepEqual(replay([row(0, kind, false)], load), []);
+  }
+  assert.equal(replay([row(0, "IT", false)], load).length, 1);
 });
