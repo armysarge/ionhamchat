@@ -11,7 +11,7 @@
 use super::keys;
 use curve25519_dalek::edwards::{CompressedEdwardsY, EdwardsPoint};
 use curve25519_dalek::montgomery::MontgomeryPoint;
-use curve25519_dalek::scalar::{clamp_integer, Scalar};
+use curve25519_dalek::scalar::Scalar;
 use rand::TryRngCore;
 use serde::Serialize;
 use sha2::{Digest, Sha512};
@@ -59,7 +59,11 @@ fn wide(h: Sha512) -> Scalar {
 
 /// `message` is the concatenation of its pieces.
 pub fn sign(private: &[u8; 32], message: &[&[u8]]) -> Signature {
-    let key = Zeroizing::new(clamp_integer(*private));
+    // Clamped in place, in memory that is wiped (audit 2 L14: no plain copy).
+    let mut key = Zeroizing::new(*private);
+    key[0] &= 248;
+    key[31] &= 127;
+    key[31] |= 64;
     let a = Zeroizing::new(Scalar::from_bytes_mod_order(*key));
     let cap_a = EdwardsPoint::mul_base(&a).compress();
     let sign_bit = cap_a.as_bytes()[31] & 0x80;
@@ -82,7 +86,8 @@ pub fn sign(private: &[u8; 32], message: &[&[u8]]) -> Signature {
     for piece in message {
         h.update(piece);
     }
-    let s = wide(h) * *a + *r;
+    // By reference: no plain copies of the secret scalars (audit 2 L14).
+    let s = wide(h) * &*a + &*r;
 
     let mut sig = [0u8; SIGNATURE_LEN];
     sig[..32].copy_from_slice(cap_r.as_bytes());
