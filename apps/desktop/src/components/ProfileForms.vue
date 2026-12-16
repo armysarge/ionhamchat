@@ -124,6 +124,16 @@ function useSimulator() {
 }
 
 async function useBuiltIn() {
+  // Busy from the port check on: a second press in that time saves nothing twice (audit 2 L30).
+  if (busy.value) return;
+  busy.value = true;
+  try {
+    await useBuiltInChecked();
+  } finally {
+    busy.value = false;
+  }
+}
+async function useBuiltInChecked() {
   const v = bi.value;
   const ports: BuiltInPorts = { control: Number(v.control), broadcast: Number(v.broadcast), ui: Number(v.ui), rigctld: Number(v.rigctld) };
   const wanted = wantedCall(v.callsign);
