@@ -7,28 +7,24 @@ import { useI18n } from "vue-i18n";
 import { describeError } from "../api";
 import { setPskLookup, setPskReporter, snapshot } from "../store";
 import Switch from "./Switch.vue";
+import { changeSwitch } from "../switchChange";
 
 const { t } = useI18n();
 const view = computed(() => snapshot.value?.psk ?? null);
 const error = ref("");
 const lastSent = computed(() => (view.value?.lastSentUtc ?? "").slice(0, 16).replace("T", " "));
 
+// A failed change puts the switch back (audit 2 M16).
 async function toggleLookup(e: Event) {
   error.value = "";
-  try {
-    await setPskLookup((e.target as HTMLInputElement).checked);
-  } catch (err) {
-    error.value = describeError(err);
-  }
+  const err = await changeSwitch(e, setPskLookup);
+  if (err) error.value = describeError(err);
 }
 
 async function toggle(e: Event) {
   error.value = "";
-  try {
-    await setPskReporter((e.target as HTMLInputElement).checked);
-  } catch (err) {
-    error.value = describeError(err);
-  }
+  const err = await changeSwitch(e, setPskReporter);
+  if (err) error.value = describeError(err);
 }
 </script>
 

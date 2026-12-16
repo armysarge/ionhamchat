@@ -8,6 +8,7 @@ import { info } from "../diag";
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { call, describeError } from "../api";
+import { changeSwitch } from "../switchChange";
 import type { StationProfile } from "../bindings/StationProfile";
 import About from "../components/About.vue";
 import DiagnosticsFile from "../components/DiagnosticsFile.vue";
@@ -78,6 +79,13 @@ async function onTabKey(e: KeyboardEvent) {
 }
 
 const error = ref("");
+/** Listen before transmit: a failed change puts the switch back and says why (audit 2 M16). */
+const lbtError = ref("");
+async function changeBusyDetect(e: Event) {
+  lbtError.value = "";
+  const err = await changeSwitch(e, setBusyDetect);
+  if (err) lbtError.value = describeError(err);
+}
 const working = ref(false);
 
 async function act(step: () => Promise<unknown>) {
@@ -233,8 +241,9 @@ async function chooseFinalise(on: boolean) {
         <h2 id="h-lbt">{{ t("modem.lbtTitle") }}</h2>
         <label class="switch-row">
           <span>{{ t("modem.lbt") }}<span class="hint">{{ t("modem.lbtHint") }}</span></span>
-          <Switch input-class="busy-detect" :checked="snapshot?.busyDetect ?? true" :disabled="!activeProfile" @change="setBusyDetect(($event.target as HTMLInputElement).checked)" />
+          <Switch input-class="busy-detect" :checked="snapshot?.busyDetect ?? true" :disabled="!activeProfile" @change="changeBusyDetect" />
         </label>
+        <p v-if="lbtError" class="err small" role="alert">{{ lbtError }}</p>
       </section>
     </div>
     <div v-show="tab === 'rig'" id="panel-rig" class="panel" role="tabpanel" aria-labelledby="tab-rig">

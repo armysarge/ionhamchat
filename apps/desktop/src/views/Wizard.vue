@@ -26,6 +26,7 @@ import Waterfall from "../components/Waterfall.vue";
 import { builtin, settingsTabRequest } from "../builtin";
 import { callsignLimit } from "../callsignLimit";
 import { app, setPskReporter, snapshot } from "../store";
+import { changeSwitch } from "../switchChange";
 import { back, canSkip, next, skip, stepsFor, type WizardPath } from "../wizard";
 import { saveWizard, wizard } from "../wizardState";
 
@@ -174,12 +175,10 @@ const openAbout = () =>
 const leave = () => save({ ...state.value, step: "done", done: true });
 
 /** PSK Reporter is on by default; the Station step says so and offers the switch. */
-async function choosePsk(on: boolean) {
-  try {
-    await setPskReporter(on);
-  } catch (e) {
-    error.value = describeError(e);
-  }
+async function choosePsk(e: Event) {
+  // A failed change puts the switch back (audit 2 M16).
+  const err = await changeSwitch(e, setPskReporter);
+  if (err) error.value = describeError(err);
 }
 
 const titleOf = (s: WizardStep) => t(`wizard.steps.${s}`);
@@ -242,7 +241,7 @@ const titleOf = (s: WizardStep) => t(`wizard.steps.${s}`);
           <p class="muted small">{{ t("psk.what") }}</p>
           <label class="switch-row">
             <span>{{ t("psk.switch") }}</span>
-            <Switch input-class="psk-enabled" :checked="snapshot?.psk.enabled ?? true" @change="choosePsk(($event.target as HTMLInputElement).checked)" />
+            <Switch input-class="psk-enabled" :checked="snapshot?.psk.enabled ?? true" @change="choosePsk" />
           </label>
         </section>
       </template>
