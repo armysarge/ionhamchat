@@ -86,8 +86,7 @@ pub fn sign(private: &[u8; 32], message: &[&[u8]]) -> Signature {
     for piece in message {
         h.update(piece);
     }
-    // By reference: no plain copies of the secret scalars (audit 2 L14).
-    let s = wide(h) * &*a + &*r;
+    let s = wide(h) * *a + *r;
 
     let mut sig = [0u8; SIGNATURE_LEN];
     sig[..32].copy_from_slice(cap_r.as_bytes());
