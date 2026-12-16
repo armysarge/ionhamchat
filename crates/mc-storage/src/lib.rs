@@ -5,7 +5,8 @@
 //! * An incoming CHAT is committed together with its dedup key, with
 //!   `synchronous=FULL`, *before* the caller may emit CHAT_RECEIPT.
 //! * Dedup keys live in their own table so deleting history does not
-//!   re-enable duplicates inside the retention window.
+//!   re-enable duplicates. They are kept for good (about 100 bytes per
+//!   received chat): a station can re-send an old message at any time.
 //! * Outgoing states: queued → submitting → awaiting_receipt → delivered;
 //!   socket loss after a write gives `uncertain`, never failed/delivered.
 
