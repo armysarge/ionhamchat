@@ -42,8 +42,16 @@ pub fn sanitize_name(offered: &str) -> String {
     if RESERVED.contains(&device_stem(&s).as_str()) {
         s = format!("_{s}");
     }
-    while s.len() > 120 {
-        s.pop();
+    if s.len() > 120 {
+        // Cut the stem, not the extension, so the file still opens (audit 2 L16).
+        let ext = match s.rfind('.') {
+            Some(dot) if dot > 0 && s.len() - dot <= 16 => s.split_off(dot),
+            _ => String::new(),
+        };
+        while s.len() + ext.len() > 120 {
+            s.pop();
+        }
+        s.push_str(&ext);
     }
     s
 }
@@ -154,6 +162,18 @@ fn while_denied(mut op: impl FnMut() -> std::io::Result<()>) -> std::io::Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Audit 2 L16: a long name is cut in its stem, so the file keeps its
+    /// extension and still opens.
+    #[test]
+    fn a_long_name_keeps_its_extension() {
+        let long = format!("{}.jpg", "é".repeat(100));
+        let s = sanitize_name(&long);
+        assert!(s.len() <= 120, "{}", s.len());
+        assert!(s.ends_with(".jpg"), "{s}");
+        let plain = format!("{}.tar.gz", "a".repeat(200));
+        assert!(sanitize_name(&plain).ends_with(".gz"));
+    }
 
     #[test]
     fn sanitises_traversal_and_reserved() {
