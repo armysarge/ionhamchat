@@ -5,7 +5,7 @@
 // Later milestones add their kinds here (file offers in M4, QSY in M3c).
 import type { AppEvent } from "./bindings/AppEvent";
 import type { NotifyPrefs } from "./bindings/NotifyPrefs";
-import { isGameMove } from "./games/frame.ts";
+import { FRAME, isGameMove } from "./games/frame.ts";
 
 export type NoticeKind =
   | "message" | "incoming" | "callFailed" | "delivery" | "heardFavourite" | "heardAny" | "fault" | "beaconRefused";
@@ -35,6 +35,8 @@ export type NotifyContext = {
   now: Date;
   /** The session the last session event was about: a later update of it is not news (audit 2 L20). */
   seenSession?: string | null;
+  /** The page in front: with Games in front a game move is no news. */
+  page?: string;
 };
 
 /** The core's defaults (crates/mc-core/src/app/notify.rs), for a window that has no snapshot yet. */
@@ -69,15 +71,31 @@ export function inQuietHours(prefs: NotifyPrefs, now: Date): boolean {
 
 const text = (key: string, params: Record<string, string | number> = {}): Text => ({ key, params });
 
+/** A game frame from `peer`: what it means for the operator. Under the Messages switch. */
+function gameNotice(peer: string, body: string, ctx: NotifyContext): Notice | null {
+  if (ctx.focused && ctx.page === "games") return null;
+  const action = FRAME.exec(body)?.[3] ?? "";
+  const what = action.startsWith("I")
+    ? "invite"
+    : action === "A"
+      ? "accepted"
+      : action === "D"
+        ? "declined"
+        : action === "R"
+          ? "gaveUp"
+          : "turn";
+  return { kind: "message", title: text(`notify.game.${what}`, { callsign: peer }), body: null, tag: "page:games", urgent: false };
+}
+
 /** What `event` should show, before quiet hours and switches are applied. */
 function candidate(event: AppEvent, ctx: NotifyContext): Notice | null {
   switch (event.type) {
     case "messageChanged": {
       const m = event.message;
       if (m.direction === "in" && m.state === "received") {
+        // A game frame tells of an invitation or the operator's turn, and opens Games (audit 2 D1).
+        if (isGameMove(m.body)) return gameNotice(m.peer, m.body, ctx);
         if (ctx.focused && ctx.activePeer === m.peer) return null;
-        // A game move is for the Games page, not a desktop notification.
-        if (isGameMove(m.body)) return null;
         return {
           kind: "message",
           title: text("notify.message.title", { callsign: m.peer }),
@@ -159,14 +177,16 @@ const MORE: Record<NoticeKind, string> = {
 export class Coalescer {
   private windows = new Map<string, { until: number; held: number; last: Notice }>();
 
-  private static group(kind: NoticeKind): string {
-    return kind === "heardAny" || kind === "heardFavourite" ? "heard" : kind;
+  /** Game notices (under the Messages switch) are summed up on their own (audit 2 D1). */
+  private static group(n: Notice): string {
+    if (n.tag === "page:games") return "games";
+    return n.kind === "heardAny" || n.kind === "heardFavourite" ? "heard" : n.kind;
   }
 
   /** The notice to show now, or null when it is held for the summary. */
   push(n: Notice | null, now: number): Notice | null {
     if (!n) return null;
-    const g = Coalescer.group(n.kind);
+    const g = Coalescer.group(n);
     const w = this.windows.get(g);
     if (w && now < w.until) {
       w.held++;
@@ -184,7 +204,8 @@ export class Coalescer {
       if (now < w.until) continue;
       this.windows.delete(g);
       if (w.held > 0) {
-        out.push({ ...w.last, title: text(MORE[w.last.kind], { n: w.held }), body: null });
+        const more = g === "games" ? "notify.game.more" : MORE[w.last.kind];
+        out.push({ ...w.last, title: text(more, { n: w.held }), body: null });
       }
     }
     return out;

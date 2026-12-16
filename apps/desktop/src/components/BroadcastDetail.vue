@@ -74,7 +74,7 @@ function trap(e: KeyboardEvent) {
     <section ref="dialog" class="broadcast-detail card stack" role="dialog" aria-modal="true" aria-labelledby="h-broadcast-detail" tabindex="-1">
       <h2 id="h-broadcast-detail">{{ t("latest.detailTitle", { callsign: b.callsign }) }}</h2>
       <p class="message">{{ b.message }}</p>
-      <p v-if="b.signature" class="signature"><SignedMark :signature="b.signature" /></p>
+      <p v-if="b.signature" class="signature"><SignedMark :signature="b.signature" :callsign="b.callsign" /></p>
       <dl class="facts">
         <dt>{{ t("latest.dateLabel") }}</dt>
         <dd class="when">{{ longUtc(b.atUtc, currentLocale()) }}</dd>

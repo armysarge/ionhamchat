@@ -75,6 +75,11 @@ function pickMode(m: string) {
 }
 /** The list's last option: not a frequency, the way to add one. */
 const ADD_FREQ = "__add__";
+/** The station list: back to the station in use when the operator keeps editing (audit 2 L39). */
+async function pickStation(e: Event) {
+  const el = e.target as HTMLSelectElement;
+  if ((await selectProfile(el.value)) === false) el.value = activeProfile.value?.id ?? "";
+}
 function onListPick(e: Event) {
   const el = e.target as HTMLSelectElement;
   const id = el.value;
@@ -187,7 +192,7 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
             <option v-for="e in rigUi.entries" :key="e.id" :value="e.id" :disabled="!!freqRefusal">{{ entryLabel(e) }}</option>
             <option :value="ADD_FREQ" class="add-freq">{{ t("strip.freqListAdd") }}</option>
           </select>
-          <select class="profile-switch small" :value="activeProfile?.id ?? ''" :aria-label="t('strip.profile')" :disabled="inSession" @change="selectProfile(($event.target as HTMLSelectElement).value)">
+          <select class="profile-switch small" :value="activeProfile?.id ?? ''" :aria-label="t('strip.profile')" :disabled="inSession" @change="pickStation">
             <option v-for="p in snapshot?.profiles ?? []" :key="p.id" :value="p.id">{{ p.callsign }}</option>
           </select>
         </div>

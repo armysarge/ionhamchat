@@ -87,6 +87,8 @@
     "declined": "Recusado",
     "resigned": "Você desistiu",
     "forfeit": "O oponente desistiu",
+    "withdrawn": "Você retirou o convite",
+    "withdrawnByPeer": "Convite retirado",
     "mate": "Xeque-mate",
     "chatMove": "Jogada de uma partida",
     "chatOpen": "Abrir Jogos"
@@ -94,6 +96,7 @@
   "nav": {
     "games": "Jogos",
     "broadcastsNew": "{n} transmissão nova desde a última vez | {n} transmissões novas desde a última vez",
+    "gamesNew": "{n} jogada nova desde a última vez | {n} jogadas novas desde a última vez",
     "label": "Seções",
     "operate": "Operar",
     "conversations": "Histórico",
@@ -970,6 +973,14 @@
     "denied": "O sistema operacional não permite notificações do MercuryChat; permita-as nas configurações dele."
   },
   "notify": {
+    "game": {
+      "invite": "{callsign} convida você para uma partida",
+      "turn": "Sua vez contra {callsign}",
+      "accepted": "{callsign} aceitou sua partida: sua vez",
+      "declined": "{callsign} recusou sua partida",
+      "gaveUp": "{callsign} desistiu da partida",
+      "more": "Mais {n} jogada | Mais {n} jogadas"
+    },
     "message": {
       "title": "Nova mensagem de {callsign}",
       "body": "{text}",
@@ -1831,15 +1842,25 @@
     "trustedBoth": "As estações confiáveis são usadas para a criptografia e para verificar assinaturas.",
     "help": "A assinatura de um enlace prova quem o abriu. Uma transmissão assinada prova qual estação enviou essas palavras, não quando: qualquer pessoa pode reenviar uma transmissão que ouviu.",
     "link": {
-      "verified": "Verificado: {peer}",
+      "verified": "Assinado por {peer}",
       "noKey": "Assinado, mas você não importou a chave de {peer}",
       "mismatch": "A assinatura não corresponde à chave de {peer}. Pode não ser {peer}.",
       "importKey": "Estações confiáveis"
     },
     "broadcast": {
-      "verified": "Verificado",
+      "verified": "Assinado por {callsign}",
       "noKey": "Assinado (chave não importada)",
       "mismatch": "A assinatura não corresponde"
+    }
+  },
+  "switchAsk": {
+    "title": "Alterações não salvas",
+    "body": "{forms}: suas alterações não foram salvas. Trocar de estação as descarta.",
+    "go": "Trocar e descartar",
+    "keep": "Continuar editando",
+    "form": {
+      "stationInfo": "Informações da estação",
+      "rig": "Configurações do rádio"
     }
   },
   "psk": {

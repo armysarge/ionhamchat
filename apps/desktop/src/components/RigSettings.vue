@@ -6,7 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 // (Mercury's Tune) and a frequency test, and the CAT log. Mercury keys the
 // radio in every case; MercuryChat sets Mercury's PTT to match. Below: the
 // per-band levels, the frequency list and the QSY schedule.
-import { computed, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { call, describeError } from "../api";
 import type { HamlibModelView } from "../bindings/HamlibModelView";
@@ -29,6 +29,7 @@ import {
   blankNumbers,
 } from "../rigForm";
 import { activeProfile, snapshot } from "../store";
+import { markUnsaved } from "../unsavedForms";
 import BandLevelsEditor from "./BandLevels.vue";
 import FrequencyListEditor from "./FrequencyListEditor.vue";
 import ScheduleEditor from "./ScheduleEditor.vue";
@@ -119,8 +120,20 @@ function pickModel() {
   config.value.cat.model = Number.isFinite(id) && id > 0 ? id : null;
 }
 
+/** The settings as loaded or last saved: the form differs from them = unsaved (audit 2 L39). */
+const loadedJson = ref<string | null>(null);
+const unsaved = computed(() => loadedJson.value !== null && JSON.stringify(config.value) !== loadedJson.value);
+watch(unsaved, (on) => markUnsaved("switchAsk.form.rig", on));
+onUnmounted(() => markUnsaved("switchAsk.form.rig", false));
+/** Taken once the form's own watchers have adjusted what was loaded. */
+async function markLoaded() {
+  await nextTick();
+  loadedJson.value = JSON.stringify(config.value);
+}
+
 async function load() {
   steps.value = null;
+  loadedJson.value = null;
   if (!activeProfile.value) return;
   try {
     const r = await call({ type: "rigSettings" });
@@ -133,6 +146,7 @@ async function load() {
     error.value = describeError(e);
   }
   syncModelQuery();
+  await markLoaded();
 }
 watch(() => activeProfile.value?.id, load, { immediate: true });
 
@@ -202,6 +216,7 @@ async function save() {
   try {
     await call({ type: "setRigConfig", config: current() });
     saved.value = true;
+    await markLoaded();
   } catch (e) {
     error.value = describeError(e);
   }

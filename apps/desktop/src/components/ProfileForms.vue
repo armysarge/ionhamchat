@@ -20,6 +20,7 @@ import { builtin } from "../builtin";
 import { callsignLimit } from "../callsignLimit";
 import { info } from "../diag";
 import { activeProfile, flushDrafts, snapshot } from "../store";
+import { askToSwitch } from "../switchConfirmState";
 import { wizard } from "../wizardState";
 
 const { t } = useI18n();
@@ -95,6 +96,8 @@ const reuse = (p: StationProfile, modem: StationProfile["modem"]): StationProfil
 });
 
 async function use(draft: StationProfile, prefix: string) {
+  // Using another station: unsaved edits of the one in use are asked about first (audit 2 L39).
+  if (!(await askToSwitch(draft.id || null, activeProfile.value?.id))) return;
   busy.value = true;
   errors.value = {};
   formError.value = "";

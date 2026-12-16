@@ -30,6 +30,11 @@ const locked = computed(() => sending.value || loading.value || receiveOnly.valu
 // A Battleships report and the following shot share one sender. Wait for
 // the receipt so a failed report cannot be overtaken by the next shot.
 const waitingReceipt = (g: Match) => g.mine && g.last.direction === "out" && g.last.state !== "delivered";
+/** Give up at any time (owner, audit 2 L43), also on the opponent's turn or before an
+ *  invitation is answered; not while our own last move is still on its way (it would
+ *  arrive after), and not as the invitee, who declines instead. */
+const canGiveUp = (g: Match) =>
+  !g.result && !(g.last.direction === "out" && g.last.state !== "delivered") && !(g.next === 1 && g.mine);
 const fleetKey = (p: string, id: string) => JSON.stringify(["MCG1", stationId, p, id]);
 function fleet(p: string, id: string): number[] {
   try {
@@ -102,7 +107,8 @@ function invited(reply: Row) {
   if (!games.value.some((m) => key(m) === selection.value && m.last.seq >= reply.seq)) receive(reply);
 }
 async function transmit(action: string, g: Match) {
-  if (closed || locked.value || !current() || g !== game.value || !g.mine || g.result || waitingReceipt(g)) return;
+  if (closed || locked.value || !current() || g !== game.value || g.result) return;
+  if (action === "R" ? !canGiveUp(g) : !g.mine || waitingReceipt(g)) return;
   const { peer: to, id } = g;
   sending.value = true;
   error.value = "";
@@ -188,14 +194,14 @@ async function retry(g: Match) {
             />
           </template>
           <p>{{ game.moves.slice(-8).join(" · ") }}</p>
-          <template v-if="game.mine && !game.result && !waitingReceipt(game)">
-            <button v-if="!resign" @click="resign = true">{{ t("games.resign") }}</button>
-            <template v-else
-              ><button :disabled="locked" @click="transmit('R', game)">{{ t("games.confirm") }}</button>
-              <button @click="resign = false">{{ t("games.cancel") }}</button></template
-            >
-          </template>
         </template>
+        <p v-if="canGiveUp(game)">
+          <button v-if="!resign" class="give-up" @click="resign = true">{{ t("games.resign") }}</button>
+          <template v-else
+            ><button :disabled="locked" class="give-up-confirm" @click="transmit('R', game)">{{ t("games.confirm") }}</button>
+            <button @click="resign = false">{{ t("games.cancel") }}</button></template
+          >
+        </p>
       </article>
     </div>
   </section>

@@ -87,6 +87,8 @@
     "declined": "Refusée",
     "resigned": "Vous avez abandonné",
     "forfeit": "L’adversaire a abandonné",
+    "withdrawn": "Vous avez retiré l’invitation",
+    "withdrawnByPeer": "Invitation retirée",
     "mate": "Échec et mat",
     "chatMove": "Coup d’une partie",
     "chatOpen": "Ouvrir Jeux"
@@ -94,6 +96,7 @@
   "nav": {
     "games": "Jeux",
     "broadcastsNew": "{n} nouvelle diffusion depuis la dernière fois | {n} nouvelles diffusions depuis la dernière fois",
+    "gamesNew": "{n} nouveau coup depuis la dernière fois | {n} nouveaux coups depuis la dernière fois",
     "label": "Sections",
     "operate": "Opérer",
     "conversations": "Historique",
@@ -970,6 +973,14 @@
     "denied": "Le système d'exploitation n'autorise pas les notifications de MercuryChat ; autorisez-les dans ses réglages."
   },
   "notify": {
+    "game": {
+      "invite": "{callsign} vous invite à une partie",
+      "turn": "À vous de jouer contre {callsign}",
+      "accepted": "{callsign} a accepté votre partie : à vous de jouer",
+      "declined": "{callsign} a refusé votre partie",
+      "gaveUp": "{callsign} a abandonné la partie",
+      "more": "{n} coup de plus | {n} coups de plus"
+    },
     "message": {
       "title": "Nouveau message de {callsign}",
       "body": "{text}",
@@ -1831,15 +1842,25 @@
     "trustedBoth": "Les stations de confiance servent au chiffrement et à la vérification des signatures.",
     "help": "La signature d'une liaison prouve qui l'a ouverte. Une diffusion signée prouve quelle station a envoyé ces mots, pas quand : n'importe qui peut renvoyer une diffusion entendue.",
     "link": {
-      "verified": "Vérifié : {peer}",
+      "verified": "Signé par {peer}",
       "noKey": "Signé, mais vous n'avez pas importé la clé de {peer}",
       "mismatch": "La signature ne correspond pas à la clé de {peer}. Ce n'est peut-être pas {peer}.",
       "importKey": "Stations de confiance"
     },
     "broadcast": {
-      "verified": "Vérifié",
+      "verified": "Signé par {callsign}",
       "noKey": "Signé (clé non importée)",
       "mismatch": "La signature ne correspond pas"
+    }
+  },
+  "switchAsk": {
+    "title": "Modifications non enregistrées",
+    "body": "{forms} : vos modifications ne sont pas enregistrées. Changer de station les abandonne.",
+    "go": "Changer et abandonner",
+    "keep": "Continuer la modification",
+    "form": {
+      "stationInfo": "Informations de la station",
+      "rig": "Réglages du poste"
     }
   },
   "psk": {

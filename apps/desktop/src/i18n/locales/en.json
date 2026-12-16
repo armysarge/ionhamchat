@@ -56,8 +56,8 @@
     "lostFleet": "Local fleet missing. Restore this station’s original app data to continue.",
     "hit": "Send hit",
     "miss": "Send miss",
-    "resign": "Resign…",
-    "confirm": "Confirm resignation",
+    "resign": "Give up…",
+    "confirm": "Confirm: give up",
     "cancel": "Cancel",
     "playing": "Playing {side}",
     "white": "White",
@@ -84,8 +84,10 @@
     "lost": "You lost",
     "draw": "Draw",
     "declined": "Declined",
-    "resigned": "You resigned",
-    "forfeit": "Opponent resigned",
+    "resigned": "You gave up",
+    "forfeit": "Opponent gave up",
+    "withdrawn": "You withdrew the invitation",
+    "withdrawnByPeer": "Invitation withdrawn",
     "mate": "Checkmate",
     "chatMove": "Game move",
     "chatOpen": "Open Games"
@@ -93,6 +95,7 @@
   "nav": {
     "games": "Games",
     "broadcastsNew": "{n} new broadcast since you last looked | {n} new broadcasts since you last looked",
+    "gamesNew": "{n} game move since you last looked | {n} game moves since you last looked",
     "label": "Sections",
     "operate": "Operate",
     "conversations": "History",
@@ -969,6 +972,14 @@
     "denied": "The operating system does not allow notifications from MercuryChat; allow them in its settings."
   },
   "notify": {
+    "game": {
+      "invite": "{callsign} invites you to a game",
+      "turn": "Your turn against {callsign}",
+      "accepted": "{callsign} accepted your game: your turn",
+      "declined": "{callsign} declined your game",
+      "gaveUp": "{callsign} gave up the game",
+      "more": "{n} more game move | {n} more game moves"
+    },
     "message": {
       "title": "New message from {callsign}",
       "body": "{text}",
@@ -1830,15 +1841,25 @@
     "trustedBoth": "Stations you trust are used for encryption and for checking signatures.",
     "help": "A link signature proves who opened the link. A signed broadcast proves which station sent those words, not when: anyone can send a heard broadcast again.",
     "link": {
-      "verified": "Verified: {peer}",
+      "verified": "Signed by {peer}",
       "noKey": "Signed, but you have not imported {peer}'s key",
       "mismatch": "The signature does not match {peer}'s key. This may not be {peer}.",
       "importKey": "Trusted stations"
     },
     "broadcast": {
-      "verified": "Verified",
+      "verified": "Signed by {callsign}",
       "noKey": "Signed (key not imported)",
       "mismatch": "Signature does not match"
+    }
+  },
+  "switchAsk": {
+    "title": "Unsaved changes",
+    "body": "{forms}: your changes are not saved. Switching station discards them.",
+    "go": "Switch and discard",
+    "keep": "Keep editing",
+    "form": {
+      "stationInfo": "Station information",
+      "rig": "Rig settings"
     }
   },
   "psk": {
