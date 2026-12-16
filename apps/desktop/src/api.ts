@@ -169,10 +169,20 @@ export class Mirror {
     this.publish();
   }
 
+  /** A hook that throws is logged, not let stop the copy: the event is still
+   *  applied and its seq taken, or every later event would replay it (audit 2 L21). */
+  private safely(hook: () => void): void {
+    try {
+      hook();
+    } catch (e) {
+      console.error("event hook:", describeError(e));
+    }
+  }
+
   private async apply(env: EventEnvelope): Promise<void> {
     const v = this.view!;
     const ev = env.event;
-    this.hooks.event?.(ev);
+    this.safely(() => this.hooks.event?.(ev));
     switch (ev.type) {
       case "modemState":
         v.snapshot.modem = ev.state;
@@ -199,7 +209,7 @@ export class Mirror {
         v.callFailed = `${ev.peer}: ${ev.reason}`;
         break;
       case "messageChanged":
-        this.hooks.message?.(ev.message);
+        this.safely(() => this.hooks.message?.(ev.message));
         break;
       case "beacon":
         v.snapshot.beacon = ev.status;
@@ -239,29 +249,29 @@ export class Mirror {
         if (!v.snapshot.currentQso || v.snapshot.currentQso.id === ev.qso.id || ev.qso.startUtc >= v.snapshot.currentQso.startUtc) {
           v.snapshot.currentQso = ev.qso;
         }
-        this.hooks.qso?.(ev.qso);
+        this.safely(() => this.hooks.qso?.(ev.qso));
         break;
       case "heard":
       case "heardUpdated":
-        this.hooks.heard?.(ev.station);
+        this.safely(() => this.hooks.heard?.(ev.station));
         break;
       case "broadcastSigned":
-        this.hooks.broadcastSigned?.(ev.id, ev.signature);
+        this.safely(() => this.hooks.broadcastSigned?.(ev.id, ev.signature));
         break;
       case "broadcastHeard":
-        this.hooks.broadcastHeard?.(ev.broadcast);
+        this.safely(() => this.hooks.broadcastHeard?.(ev.broadcast));
         break;
       case "heardPurged":
-        this.hooks.heardPurged?.(ev.beforeUtc);
+        this.safely(() => this.hooks.heardPurged?.(ev.beforeUtc));
         break;
       case "activity":
-        this.hooks.activity?.(ev.entry);
+        this.safely(() => this.hooks.activity?.(ev.entry));
         break;
       case "broadcast":
-        this.hooks.broadcast?.(ev.kind, ev.outcome);
+        this.safely(() => this.hooks.broadcast?.(ev.kind, ev.outcome));
         break;
       case "transfer":
-        this.hooks.transfer?.(ev.transfer);
+        this.safely(() => this.hooks.transfer?.(ev.transfer));
         break;
       case "profilesChanged": {
         const fresh = await snapshot();
