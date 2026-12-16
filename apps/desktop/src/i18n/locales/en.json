@@ -1387,6 +1387,7 @@
       "declined": "declined by the operator",
       "timeout": "not answered in time",
       "tooLarge": "too large",
+      "empty": "the file is empty",
       "noFolder": "the receive folder is missing",
       "noSpace": "not enough disk space",
       "busy": "another file is under way",

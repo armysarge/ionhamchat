@@ -1279,7 +1279,9 @@ impl<'a> Session<'a> {
         let ours_goes = self.out_file.as_ref().is_some_and(|o| o.state != OutFileState::Offered || o.id.0 > f.id.0);
         let refusal = if self.in_file.is_some() || ours_goes {
             Some("busy")
-        } else if o.size == 0 || o.size > self.cfg.max_file.min(MAX_FILE_CEILING) {
+        } else if o.size == 0 {
+            Some("empty") // not "too large" (audit 2 L5)
+        } else if o.size > self.cfg.max_file.min(MAX_FILE_CEILING) {
             Some("too large")
         } else if !self.cfg.files_dir.is_dir() {
             Some("no folder")

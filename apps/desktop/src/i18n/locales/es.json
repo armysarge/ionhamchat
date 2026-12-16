@@ -1388,6 +1388,7 @@
       "declined": "rechazado por el operador",
       "timeout": "sin respuesta a tiempo",
       "tooLarge": "demasiado grande",
+      "empty": "el archivo está vacío",
       "noFolder": "falta la carpeta de recepción",
       "noSpace": "no hay espacio en disco",
       "busy": "ya hay otro archivo en curso",

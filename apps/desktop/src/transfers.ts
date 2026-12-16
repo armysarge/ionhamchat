@@ -120,6 +120,7 @@ const REASONS: Record<string, string> = {
   declined: "declined",
   timeout: "timeout",
   "too large": "tooLarge",
+  empty: "empty",
   "no folder": "noFolder",
   "no space": "noSpace",
   busy: "busy",
