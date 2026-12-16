@@ -1453,6 +1453,9 @@ impl App {
             return Err(self.refuse_broadcast(kind, GateRefusal::Detached.message()));
         }
         self.broadcasts.start(kind, tokio::time::Instant::now());
+        if matches!(self.channel.view(), super::channel::ChannelState::Busy { .. }) {
+            self.broadcasts.held();
+        }
         Ok(())
     }
 
