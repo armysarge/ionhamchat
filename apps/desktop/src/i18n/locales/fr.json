@@ -96,6 +96,7 @@
   "nav": {
     "games": "Jeux",
     "broadcastsNew": "{n} nouvelle diffusion depuis la dernière fois | {n} nouvelles diffusions depuis la dernière fois",
+    "gamesNew": "{n} nouveau coup depuis la dernière fois | {n} nouveaux coups depuis la dernière fois",
     "label": "Sections",
     "operate": "Opérer",
     "conversations": "Historique",
@@ -972,6 +973,14 @@
     "denied": "Le système d'exploitation n'autorise pas les notifications de MercuryChat ; autorisez-les dans ses réglages."
   },
   "notify": {
+    "game": {
+      "invite": "{callsign} vous invite à une partie",
+      "turn": "À vous de jouer contre {callsign}",
+      "accepted": "{callsign} a accepté votre partie : à vous de jouer",
+      "declined": "{callsign} a refusé votre partie",
+      "gaveUp": "{callsign} a abandonné la partie",
+      "more": "{n} coup de plus | {n} coups de plus"
+    },
     "message": {
       "title": "Nouveau message de {callsign}",
       "body": "{text}",

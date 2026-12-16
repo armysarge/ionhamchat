@@ -90,3 +90,17 @@ test("another station clears every counter", () => {
   b.clearAll();
   assert.deepEqual([b.count("heard"), b.count("broadcasts"), b.count("chats")], [0, 0, 0]);
 });
+
+// Audit 2 D1 (owner, 16 Dec): game moves count beside Games, not Chats.
+test("a game move counts beside Games while Games is closed", () => {
+  const b = new Badges();
+  b.gameMoveReceived("ZS1ABC/m1");
+  b.gameMoveReceived("ZS1ABC/m1"); // the same move again (its state): once
+  b.gameMoveReceived("ZS1ABC/m2");
+  assert.equal(b.count("games"), 2);
+  assert.equal(b.count("chats"), 0);
+  b.setOpen("games", true);
+  assert.equal(b.count("games"), 0);
+  b.gameMoveReceived("ZS1ABC/m3");
+  assert.equal(b.count("games"), 0, "nothing is counted while Games is open");
+});

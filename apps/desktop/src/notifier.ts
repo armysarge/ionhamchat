@@ -55,6 +55,7 @@ export function onEvent(event: AppEvent) {
     lab: activeProfile.value?.lab ?? false,
     now: new Date(),
     seenSession,
+    page: app.page,
   });
   if (event.type === "session") seenSession = event.session?.sessionId ?? null;
   const now = coalescer.push(n, Date.now());
@@ -74,6 +75,8 @@ function onFocus() {
     app.sideTab = "heard";
   } else if (p.tag === "page:operate") {
     app.page = "operate";
+  } else if (p.tag === "page:games") {
+    app.page = "games";
   }
 }
 

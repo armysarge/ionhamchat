@@ -31,6 +31,7 @@ import type { TransferView } from "./bindings/TransferView";
 import { applyTransfer, emptyTransfers, loadTransfers } from "./transfers";
 import { applyLanguage, rememberLanguage, t } from "./i18n";
 import { askToSwitch } from "./switchConfirmState";
+import { isGameMove } from "./games/frame.ts";
 
 export const MAX_BYTES = 4096; // CHT-01
 export const PAGE = 50; // messages per history page
@@ -465,12 +466,15 @@ export const gameMessages = new Set<(m: ChatMessage) => void>();
 function onMessage(m: ChatMessage) {
   if (m.body.startsWith("MCG1 ")) gameMessages.forEach(listener => listener(m));
   onAirLog.message(m, session.value?.bandwidth ?? null);
+  // A game move counts beside Games, not as an unread chat message (audit 2 D1).
+  const move = isGameMove(m.body);
   if (m.direction === "in" && m.state === "received") {
     const onScreen = m.peer === chat.open && (app.page === "operate" || app.page === "conversations");
-    badges.messageReceived(`${m.peer}/${m.id}`, onScreen);
+    if (move) badges.gameMoveReceived(`${m.peer}/${m.id}`);
+    else badges.messageReceived(`${m.peer}/${m.id}`, onScreen);
   }
   if (m.peer === chat.open) upsert(m);
-  else if (m.direction === "in" && m.state === "received") chat.unread[m.peer] = (chat.unread[m.peer] ?? 0) + 1;
+  else if (m.direction === "in" && m.state === "received" && !move) chat.unread[m.peer] = (chat.unread[m.peer] ?? 0) + 1;
   clearTimeout(convTimer);
   convTimer = setTimeout(() => void loadConversations().catch(() => {}), 300);
 }

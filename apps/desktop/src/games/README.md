@@ -16,7 +16,10 @@ to resume. Choose 2D for a flat board. WebGL is optional.
 ## Transport and recovery
 
 MCG1 uses visible ASCII text in peer chat. Chat shows each move as a short
-"Game move" note (the raw frame is in its tooltip) and raises no desktop notification. Moves queue locally and use
+"Game move" note (the raw frame is in its tooltip). A frame from the other station
+raises a desktop notice that opens Games (an invitation, your turn, accepted,
+declined or gave up; under the Messages switch), counts beside Games and not as
+an unread chat message (owner, 16 Dec 2026). Moves queue locally and use
 MercuryChat's normal connection and receipts. Connect to each opponent to
 deliver queued turns. Retry failed or uncertain sends in Games or Chats.
 Invitations and shots require explicit replies. No automatic dialling.

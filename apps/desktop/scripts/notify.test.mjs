@@ -125,9 +125,40 @@ test("every kind is behind its own switch", () => {
   assert.equal(shouldNotify(refused, ctx({ prefs: { ...DEFAULT_PREFS, beaconRefused: true } })).kind, "beaconRefused");
 });
 
-test("a_game_move_does_not_notify", () => {
-  // MCG1 frames are game moves (src/games/frame.ts): the Games page shows them, not a desktop notification.
-  assert.equal(shouldNotify(msg({ body: "MCG1 80154b09b176adfe 2 e2e4" }), ctx()), null);
+test("a_game_move_is_a_game_notice_not_a_message", () => {
+  // MCG1 frames are game moves (src/games/frame.ts): a game notice, never the frame as message text (audit 2 D1).
+  assert.equal(shouldNotify(msg({ body: "MCG1 80154b09b176adfe 2 e2e4" }), ctx()).tag, "page:games");
   // Text that only starts like one is a message.
-  assert.ok(shouldNotify(msg({ body: "MCG1 is the games protocol" }), ctx()));
+  assert.equal(shouldNotify(msg({ body: "MCG1 is the games protocol" }), ctx()).title.key, "notify.message.title");
+});
+
+// Audit 2 D1 (owner, 16 Dec): a game frame from the other station raises a
+// notice that opens Games: an invitation, or a move that makes it our turn.
+test("game_frames_notify_and_open_games", () => {
+  const frame = (action, n = 1) => msg({ body: `MCG1 0123456789abcdef ${n} ${action}` });
+  const invite = shouldNotify(frame("IT", 0), ctx());
+  assert.equal(invite.title.key, "notify.game.invite");
+  assert.equal(invite.tag, "page:games");
+  assert.equal(invite.body, null);
+  assert.equal(shouldNotify(frame("e2e4", 3), ctx()).title.key, "notify.game.turn");
+  assert.equal(shouldNotify(frame("A"), ctx()).title.key, "notify.game.accepted");
+  assert.equal(shouldNotify(frame("D"), ctx()).title.key, "notify.game.declined");
+  assert.equal(shouldNotify(frame("R", 4), ctx()).title.key, "notify.game.gaveUp");
+  // The Games page in front: nothing to say. The Messages switch covers them.
+  assert.equal(shouldNotify(frame("4", 3), ctx({ focused: true, page: "games" })), null);
+  assert.equal(shouldNotify(frame("4", 3), ctx({ prefs: { ...DEFAULT_PREFS, message: false } })), null);
+  // Our own move coming back is no news.
+  assert.equal(shouldNotify(msg({ body: "MCG1 0123456789abcdef 3 4", direction: "out", state: "delivered" }), ctx()), null);
+});
+
+// Audit 2 D1: game notices are summed up on their own, never as "more messages".
+test("game_notices_coalesce_apart_from_messages", () => {
+  const c = new Coalescer();
+  const move = (n) => shouldNotify(msg({ id: `g${n}`, body: `MCG1 0123456789abcdef ${n} 4` }), ctx());
+  assert.ok(c.push(shouldNotify(msg(), ctx()), 0), "a message shows");
+  assert.ok(c.push(move(1), 10), "a game notice is not held for the message's window");
+  assert.equal(c.push(move(3), 20), null);
+  const [summary] = c.flush(COALESCE_MS + 20);
+  assert.equal(summary.title.key, "notify.game.more");
+  assert.equal(summary.tag, "page:games");
 });

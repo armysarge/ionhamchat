@@ -272,6 +272,8 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     "map.source.": () => ["heard", "qso"],
     "notify.delivery.": () => ["uncertain", "failed"],
     "notify.fault.": () => ["faulted", "recovering"],
+    // Audit 2 D1: what a game frame means for the operator (notify.ts gameNotice).
+    "notify.game.": () => ["invite", "turn", "accepted", "declined", "gaveUp", "more"],
     // M3b: the rig's banners (from the contract) and the gate's reasons (rig.ts mirrors the core's).
     "banner.rig.": () => unionOf("RigBanner.ts"),
     // The on-air notice (owner, 30 Nov): every kind of broadcast has its words.
