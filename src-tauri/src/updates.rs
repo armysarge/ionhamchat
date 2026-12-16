@@ -154,6 +154,12 @@ impl Updates {
         self.inner.lock().unwrap().ready.is_some()
     }
 
+    /// An install attempt stopped the core and the installer did not start:
+    /// radio control is gone until MercuryChat restarts.
+    pub fn core_stopped(&self) -> bool {
+        self.core_stopped.load(Ordering::SeqCst)
+    }
+
     fn take_ready(&self) -> Option<(Update, Vec<u8>)> {
         self.inner.lock().unwrap().ready.take()
     }

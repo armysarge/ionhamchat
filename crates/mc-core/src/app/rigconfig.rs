@@ -200,7 +200,8 @@ pub struct RigConfig {
     pub offset_hz: i32,
     /// How often the frequency and mode are read, seconds: 1, 2, 5 or 10.
     pub read_every_s: u8,
-    /// The rig mode for data (QSY and the frequency test).
+    /// The rig mode for data: set before MercuryChat transmits, and by the
+    /// frequency test. (A QSY uses each frequency's own mode.)
     pub data_mode: String,
     /// A folder to look in for rigctld when it is not on the PATH.
     pub hamlib_dir: String,

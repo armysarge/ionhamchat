@@ -579,7 +579,22 @@ fn write_export(path: &str, text: &str) -> Result<(), AppError> {
     if path.trim().is_empty() || !p.is_absolute() {
         return Err(AppError::Validation { errors: chat::field("path", "Choose where to save the file") });
     }
-    std::fs::write(p, text).map_err(|e| conflict(format!("could not write {path}: {e}")))
+    // Written beside it, then moved over it: a write that fails part way
+    // leaves the previous file whole (audit 2 L15).
+    let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let tmp = p.with_file_name(format!(".{name}.{}.part", std::process::id()));
+    let written = (|| {
+        use std::io::Write;
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(text.as_bytes())?;
+        f.sync_all()?;
+        drop(f);
+        std::fs::rename(&tmp, p)
+    })();
+    if written.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    written.map_err(|e| conflict(format!("could not write {path}: {e}")))
 }
 
 fn conflict(message: String) -> AppError {
@@ -1284,7 +1299,7 @@ impl App {
                 let signature = (!outgoing)
                     .then_some(m.session_gen)
                     .flatten()
-                    .and_then(|g| store.session_signature(&peer, g).ok().flatten());
+                    .and_then(|g| store.session_signature(&peer, g, &utc).ok().flatten());
                 ChatRow::Message { utc, outgoing, body: m.body.clone(), state: m.state.clone(), signature }
             })
             .collect();
@@ -1370,6 +1385,11 @@ impl App {
     /// if the gate allows it now (DSC-02), once the channel is clear. A
     /// refusal is answered, published and logged, never queued.
     fn send_broadcast(&mut self, kind: BroadcastKind, payload: Vec<u8>) -> Result<(), AppError> {
+        // Every broadcast comes through here, the station ID and a QSY
+        // suggestion too: none starts while an update is installed (audit 2 M1).
+        if self.update_hold {
+            return Err(self.refuse_broadcast(kind, "not sent: an update is being installed".into()));
+        }
         let len = (kind != BroadcastKind::Cq).then_some(payload.len());
         if let Err(why) = self.broadcast_checks(len) {
             return Err(self.refuse_broadcast(kind, why));
@@ -1433,6 +1453,9 @@ impl App {
             return Err(self.refuse_broadcast(kind, GateRefusal::Detached.message()));
         }
         self.broadcasts.start(kind, tokio::time::Instant::now());
+        if matches!(self.channel.view(), super::channel::ChannelState::Busy { .. }) {
+            self.broadcasts.held();
+        }
         Ok(())
     }
 
@@ -1903,6 +1926,7 @@ impl App {
         self.task = None;
         self.call_unseen = false;
         self.drop_wait("the station changed");
+        self.extras_station_changed();
         self.station_id_reset();
         self.end_ignore();
         self.modem_opts.busy_detect = self.busy_detect();
@@ -2294,24 +2318,31 @@ impl App {
             let _ = reply.send(Err(AppError::Validation { errors: chat::field("callsign", "That is not a callsign") }));
             return;
         };
-        if let Some((spots, age_secs)) = self.psk_lookup.cached(&call) {
-            let _ = reply.send(Ok(CommandOk::PskSpots { spots, age_secs }));
-            return;
-        }
+        let answered = |answer: super::psk_lookup::Answer, age_secs: u64| match answer {
+            Ok(spots) => Ok(CommandOk::PskSpots { spots, age_secs }),
+            Err(message) => Err(AppError::Internal { message }),
+        };
         let lookup = self.psk_lookup.clone();
-        tokio::spawn(async move {
-            let (base, asked) = (lookup.base.clone(), call.clone());
-            let fetched = tokio::task::spawn_blocking(move || super::psk_lookup::fetch(&base, &asked)).await;
-            let r = match fetched {
-                Ok(Ok(spots)) => {
-                    lookup.store(&call, &spots);
-                    Ok(CommandOk::PskSpots { spots, age_secs: 0 })
-                }
-                Ok(Err(message)) => Err(AppError::Internal { message }),
-                Err(e) => Err(AppError::Internal { message: e.to_string() }),
-            };
-            let _ = reply.send(r);
-        });
+        match lookup.turn(&call) {
+            super::psk_lookup::Turn::Kept(answer, age) => {
+                let _ = reply.send(answered(answer, age));
+            }
+            super::psk_lookup::Turn::Wait(rx) => {
+                tokio::spawn(async move {
+                    let answer = rx.await.unwrap_or_else(|_| Err("the lookup was dropped".into()));
+                    let _ = reply.send(answered(answer, 0));
+                });
+            }
+            super::psk_lookup::Turn::Ask => {
+                tokio::spawn(async move {
+                    let (base, asked) = (lookup.base.clone(), call.clone());
+                    let fetched = tokio::task::spawn_blocking(move || super::psk_lookup::fetch(&base, &asked)).await;
+                    let answer = fetched.unwrap_or_else(|e| Err(e.to_string()));
+                    lookup.finish(&call, &answer);
+                    let _ = reply.send(answered(answer, 0));
+                });
+            }
+        }
     }
 
     fn psk_view(&self) -> super::psk_reporter::PskView {
@@ -2404,5 +2435,23 @@ impl App {
             schedule_next: self.schedule_next(),
             qsy: self.qsy_view(tokio::time::Instant::now()),
         })
+    }
+}
+
+#[cfg(test)]
+mod export_tests {
+    use super::write_export;
+
+    /// Audit 2 L15: the export replaces the file in one step and leaves
+    /// nothing beside it.
+    #[test]
+    fn an_export_replaces_the_file_and_leaves_no_temp() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("log.adi");
+        std::fs::write(&p, "old").unwrap();
+        write_export(p.to_str().unwrap(), "new").unwrap();
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "new");
+        let names: Vec<_> = std::fs::read_dir(d.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(names, ["log.adi"], "{names:?}");
     }
 }

@@ -271,6 +271,7 @@
     "history": "History",
     "callsign": "Callsign",
     "callsignExample": "e.g. ZS1ABC",
+    "notCallsign": "Not a callsign: letters, digits, \"/\" and \"-\" only, up to 15.",
     "searchAria": "Search conversations",
     "searchPlaceholder": "Search callsigns and messages",
     "listAria": "Conversations",
@@ -797,6 +798,7 @@
     "finalNote": "Finalised: this record can no longer be changed.",
     "freqNone": "Frequency unavailable",
     "freqInvalid": "Enter the frequency in MHz, for example 7.105",
+    "freqKept": "A frequency can be changed but not removed.",
     "peerReport": "{field}: peer report",
     "field": {
       "rstRcvd": "RST received",
@@ -813,6 +815,8 @@
     "open": "Open the record with {peer}",
     "editAria": "Record with {peer}",
     "editTitle": "{peer}, {start} UTC",
+    "unsaved": "Save or discard the changes to this record before opening another.",
+    "discard": "Discard changes",
     "col": {
       "start": "Start (UTC)",
       "peer": "Station",
@@ -1100,6 +1104,7 @@
     "dataBits": "Data bits",
     "stopBits": "Stop bits",
     "waitMs": "Wait between commands (ms)",
+    "blankNumbers": "Fill in a number for: {fields}",
     "dtr": "DTR",
     "rts": "RTS",
     "lineState": {
@@ -1385,6 +1390,7 @@
       "declined": "declined by the operator",
       "timeout": "not answered in time",
       "tooLarge": "too large",
+      "empty": "the file is empty",
       "noFolder": "the receive folder is missing",
       "noSpace": "not enough disk space",
       "busy": "another file is under way",
@@ -1406,7 +1412,9 @@
       "photoDefault": "Photo size to start with",
       "save": "Save",
       "saved": "Saved",
-      "note": "A change applies from the next session. Received files are never opened by MercuryChat."
+      "note": "A change applies from the next session. Received files are never opened by MercuryChat.",
+      "loadFailed": "Could not read this station's file settings: {reason}",
+      "retry": "Retry"
     },
     "refused": {
       "noSession": "there is no session",

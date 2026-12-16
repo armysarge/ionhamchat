@@ -8,8 +8,11 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { answerQsy, describeTuning, extras, qsy, qsyLeft, qsyTuned } from "../extras";
 import { session } from "../store";
+import { useBusy } from "../busy";
 
 const { t } = useI18n();
+// One answer per proposal, even on a double click (audit 2 L41).
+const { busy, run } = useBusy();
 const now = ref(Date.now());
 let clock: ReturnType<typeof setInterval> | undefined;
 onMounted(() => (clock = setInterval(() => (now.value = Date.now()), 1000)));
@@ -66,8 +69,8 @@ const notice = computed(() => {
         </label>
       </fieldset>
       <div class="row">
-        <button class="primary qsy-accept" @click="answerQsy(pick)">{{ t("qsy.accept") }}</button>
-        <button class="qsy-decline" @click="answerQsy(null)">{{ t("qsy.decline") }}</button>
+        <button class="primary qsy-accept" :disabled="busy" @click="run(() => answerQsy(pick))">{{ t("qsy.accept") }}</button>
+        <button class="qsy-decline" :disabled="busy" @click="run(() => answerQsy(null))">{{ t("qsy.decline") }}</button>
       </div>
     </template>
 

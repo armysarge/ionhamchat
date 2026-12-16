@@ -45,9 +45,10 @@ pub const CALL_HOLD: Duration = Duration::from_secs(1);
 /// How long a CQ, beacon, broadcast or Tune waits for the radio to take
 /// data mode before it is given up.
 pub const DATA_MODE_HOLD: Duration = Duration::from_secs(3);
-/// The data mode set before MercuryChat transmits: Mercury's audio goes out
-/// on upper sideband, and on a voice mode the radio sends its microphone
-/// (owner, 30 Nov).
+/// The data mode set before MercuryChat transmits when Settings names none:
+/// Mercury's audio goes out on upper sideband, and on a voice mode the radio
+/// sends its microphone (owner, 30 Nov). Settings → Rig "Data mode" chooses
+/// another (audit 2 L8).
 const DATA_MODE: &str = "PKTUSB";
 /// Rig events at most this often; the snapshot always has the latest.
 pub const RIG_EVENT_GAP: Duration = Duration::from_millis(500);
@@ -156,6 +157,9 @@ struct LastTuning {
 }
 
 /// Mercury's tuning carrier, as the actor tracks it.
+/// How soon a `TUNE OFF` that did not go out, or was refused, is sent again.
+const TUNE_OFF_RETRY: Duration = Duration::from_secs(1);
+
 #[derive(Default)]
 pub(super) struct TuneState {
     supported: Option<bool>,
@@ -164,6 +168,9 @@ pub(super) struct TuneState {
     /// When MercuryChat stops it, and that wall-clock time for the UI.
     until: Option<(Instant, String)>,
     off_sent: bool,
+    /// A `TUNE OFF` that did not go out or was refused: sent again then
+    /// (audit 2 H3). Tune stays shown on meanwhile, as the carrier may be.
+    off_retry: Option<Instant>,
     shown: Option<TuneView>,
 }
 
@@ -181,6 +188,7 @@ impl TuneState {
         self.active = false;
         self.until = None;
         self.off_sent = false;
+        self.off_retry = None;
     }
 }
 
@@ -510,9 +518,15 @@ impl App {
                             let limit_out = out_tx.clone();
                             let stop_owed = r.policy.owes_tx_stop();
                             let (stop, stop_rx) = tokio::sync::oneshot::channel::<tokio::sync::oneshot::Sender<()>>();
+                            // Our rigctld may have the same serial port: it is
+                            // stopped, and gone, before the port is opened (audit 2 A2-8).
+                            let previous_daemon = previous.take();
                             let previous = previous_engine;
                             // The engine runs for as long as this profile does.
                             tokio::spawn(async move {
+                                if let Some(d) = previous_daemon {
+                                    d.shutdown().await;
+                                }
                                 if let Some(prev) = previous {
                                     let _ = tokio::time::timeout(Duration::from_secs(3), prev).await;
                                 }
@@ -622,20 +636,15 @@ impl App {
 
     /// The app is exiting: stop MercuryChat's own rigctld and answer once it
     /// has gone (a dropped handle would only be killed if the runtime lived on).
+    /// Stopping it unkeys the radio first, so a radio Mercury was keying
+    /// through it is not left transmitting (audit 2 H2: a rigctld "left
+    /// running" was killed with the app anyway on Windows).
     pub(super) fn shutdown(&mut self, reply: super::Reply<CommandOk>) {
-        // Busy or keyed: Mercury may be keying through this rigctld, and its
-        // unkey must still reach the radio. Leave it running (final review).
-        let keyed = self.busy_refusal().is_some() || self.rig.policy.rig_ptt() == crate::app::rig::RigPttView::On;
         self.rig.task = None;
         self.rig.tx = None;
         self.rig.daemon_bridge = None;
         let cat = self.rig.cat_engine.take().map(CatEngine::stop);
-        let mut daemon = self.rig.daemon.take();
-        if keyed {
-            if let Some(d) = daemon.take() {
-                d.leave_running();
-            }
-        }
+        let daemon = self.rig.daemon.take();
         tokio::spawn(async move {
             if let Some(d) = daemon {
                 d.shutdown().await;
@@ -989,16 +998,20 @@ impl App {
             return false;
         }
         let v = self.rig.policy.view(Instant::now());
-        let has_data = v.caps.as_ref().is_some_and(|c| c.can_set_mode && c.modes.iter().any(|m| m == DATA_MODE));
-        if !has_data || v.mode.as_deref() == Some(DATA_MODE) {
+        let data = match self.rig.cfg.data_mode.trim() {
+            "" => DATA_MODE.to_string(),
+            m => m.to_string(),
+        };
+        let has_data = v.caps.as_ref().is_some_and(|c| c.can_set_mode && c.modes.contains(&data));
+        if !has_data || v.mode.as_deref() == Some(data.as_str()) {
             return false;
         }
-        let Some(id) = self.rig_request(RigRequest::SetMode { mode: DATA_MODE.into(), passband_hz: 0 }) else {
+        let Some(id) = self.rig_request(RigRequest::SetMode { mode: data.clone(), passband_hz: 0 }) else {
             return false;
         };
-        self.rig.in_flight.push((id, RigChange::Mode { mode: DATA_MODE.into(), passband_hz: 0 }));
+        self.rig.in_flight.push((id, RigChange::Mode { mode: data.clone(), passband_hz: 0 }));
         let was = v.mode.unwrap_or_else(|| "an unknown mode".into());
-        let text = format!("set the radio to {DATA_MODE} (data) to transmit; it was on {was}");
+        let text = format!("set the radio to {data} (data) to transmit; it was on {was}");
         let line = self.discovery.note("rig", text);
         self.emit(line);
         true
@@ -1032,8 +1045,11 @@ impl App {
             (HeldTx::Tune, failed) => {
                 let result = match failed {
                     Some(why) => Err(format!("the radio did not take data mode ({why})")),
-                    // Then the channel: with it busy, Tune waits.
-                    None => self.send_when_clear(Waiting::Tune).map_err(|e| e.to_string()),
+                    // Checked again: things may have changed while the radio
+                    // answered (audit 2 M3). Then the channel: with it busy, Tune waits.
+                    None => {
+                        self.tune_checks().and_then(|()| self.send_when_clear(Waiting::Tune)).map_err(|e| e.to_string())
+                    }
                 };
                 if let Err(why) = result {
                     let line = self.discovery.note("rig", format!("Tune not started: {why}"));
@@ -1153,6 +1169,17 @@ impl App {
     fn rig_actions(&mut self, actions: Vec<RigAction>) {
         for a in actions {
             let text = match a {
+                RigAction::TxLimit { attempt } => {
+                    self.rig.ptt_off = self.rig_request(RigRequest::PttOff);
+                    let secs = super::super::rig::TX_LIMIT.as_secs();
+                    match (attempt, self.rig.ptt_off.is_some()) {
+                        (1, true) => format!("Mercury kept the radio keyed for over {secs} s: sent PTT off"),
+                        (2, _) => "the radio is still keyed: PTT off is sent again until it unkeys; unkey it by hand if it does not".to_string(),
+                        (1, false) => format!("Mercury kept the radio keyed for over {secs} s and PTT off could not be sent: unkey the radio by hand"),
+                        // Later tries are not noted again.
+                        _ => continue,
+                    }
+                }
                 RigAction::SendPttOff => {
                     self.rig.ptt_off = self.rig_request(RigRequest::PttOff);
                     if self.rig.ptt_off.is_some() {
@@ -1309,6 +1336,7 @@ impl App {
         let held_tx = self.rig.held_tx.as_ref().map(|(_, until)| *until);
         let tx = self.rig.tx_wait.as_ref().map(|w| w.2);
         let tune = self.rig.tune.until.as_ref().filter(|_| !self.rig.tune.off_sent).map(|u| u.0);
+        let tune = [tune, self.rig.tune.off_retry].into_iter().flatten().min();
         let ptt = self.ptt_retry_at();
         [event, held, held_tx, tx, tune, ptt, self.freq.wake(), self.audio.wake()].into_iter().flatten().min()
     }
@@ -1388,9 +1416,10 @@ impl App {
         }
     }
 
-    /// Abort also stops Tune. True if it did.
+    /// Abort also stops Tune, or one still waiting for data mode. True if it did.
     pub(super) fn stop_tune_for_abort(&mut self) -> bool {
-        self.rig.tune.active && self.tune(false).is_ok()
+        let held = matches!(self.rig.held_tx, Some((HeldTx::Tune, _)));
+        (self.rig.tune.active || held) && self.tune(false).is_ok()
     }
 
     /// Publish the Tune state if it changed.
@@ -1414,13 +1443,25 @@ impl App {
 
     pub(super) fn tune(&mut self, on: bool) -> Result<CommandOk, AppError> {
         if !on {
-            // A Tune waiting for a clear channel never starts.
+            // A Tune waiting for a clear channel, or for the radio's data
+            // mode, never starts (audit 2 M3).
             self.cancel_waiting_tune();
-            // Always allowed, and sent even if MercuryChat thinks it is off.
-            self.command_modem(ModemCmd::Tune(TuneArg::Off))?;
-            if self.rig.tune.active {
-                self.rig.tune.off_sent = true;
+            if matches!(self.rig.held_tx, Some((HeldTx::Tune, _))) {
+                self.rig.held_tx = None;
+                self.rig.dirty = true;
             }
+            // Always allowed, and sent even if MercuryChat thinks it is off.
+            let sent = self.command_modem(ModemCmd::Tune(TuneArg::Off));
+            if self.rig.tune.active {
+                if sent.is_ok() {
+                    self.rig.tune.off_sent = true;
+                    self.rig.tune.off_retry = None;
+                } else {
+                    // Not even queued: the tick tries again (audit 2 A2-10).
+                    self.rig.tune.off_retry = Some(Instant::now() + TUNE_OFF_RETRY);
+                }
+            }
+            sent?;
             return Ok(CommandOk::Done);
         }
         if self.rig.tune.active {
@@ -1464,6 +1505,7 @@ impl App {
         t.level = Some(level);
         t.until = Some((Instant::now() + limit, ends));
         t.off_sent = false;
+        t.off_retry = None;
         self.emit_tune();
         Ok(CommandOk::Done)
     }
@@ -1493,14 +1535,23 @@ impl App {
             TuneResult::Supported(s) => self.rig.tune.supported = Some(s),
             TuneResult::Started => {}
             TuneResult::Stopped => self.rig.tune.stopped(),
-            TuneResult::Refused(why) => {
+            TuneResult::Refused { off, why } => {
                 let line = self.discovery.note("rig", format!("Tune refused: {why}"));
                 self.emit(line);
-                if self.rig.tune.active && !self.rig.tune.off_sent {
-                    // It may still be on at the old level: never leave it.
-                    let _ = self.command_modem(ModemCmd::Tune(TuneArg::Off));
+                if off {
+                    // The carrier may still be on: keep Tune shown on and
+                    // send the Off again until Mercury takes it (audit 2 H3).
+                    if self.rig.tune.active {
+                        self.rig.tune.off_sent = false;
+                        self.rig.tune.off_retry = Some(Instant::now() + TUNE_OFF_RETRY);
+                    }
+                } else {
+                    if self.rig.tune.active && !self.rig.tune.off_sent {
+                        // It may still be on at the old level: never leave it.
+                        let _ = self.command_modem(ModemCmd::Tune(TuneArg::Off));
+                    }
+                    self.rig.tune.stopped();
                 }
-                self.rig.tune.stopped();
             }
         }
         self.emit_tune();
@@ -1508,6 +1559,15 @@ impl App {
 
     /// Stop Tune once its time is up.
     fn sync_tune(&mut self, now: Instant) {
+        if self.rig.tune.active && self.rig.tune.off_retry.is_some_and(|at| now >= at) {
+            if self.command_modem(ModemCmd::Tune(TuneArg::Off)).is_ok() {
+                self.rig.tune.off_sent = true;
+                self.rig.tune.off_retry = None;
+            } else {
+                self.rig.tune.off_retry = Some(now + TUNE_OFF_RETRY);
+            }
+            return;
+        }
         let t = &self.rig.tune;
         if !t.active || t.off_sent || t.until.as_ref().is_none_or(|u| now < u.0) {
             return;

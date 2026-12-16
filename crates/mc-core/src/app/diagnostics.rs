@@ -115,7 +115,8 @@ pub fn collect(src: &Sources) -> Vec<DiagEntry> {
             out.push(DiagEntry { name: "crash.txt".into(), bytes });
         }
     }
-    if let Some(text) = src.mercury_log.and_then(|p| std::fs::read(p).ok()) {
+    // From its last 4 MiB only: Mercury's log can grow without bound (audit 2 L48).
+    if let Some(text) = src.mercury_log.and_then(|p| crate::logs::read_end(p, 4 * 1024 * 1024)) {
         let text = String::from_utf8_lossy(&text).into_owned();
         out.push(DiagEntry { name: "mercury.log".into(), bytes: tail(text.lines().map(String::from), LOG_TAIL_LINES) });
     }

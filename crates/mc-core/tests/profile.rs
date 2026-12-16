@@ -243,6 +243,20 @@ fn a_new_profile_from_the_ui_gets_an_id() {
     assert_ne!(p.id, StationProfile::new_simulator("ZS6ABC").validate().unwrap().id);
 }
 
+/// Audit 2 L19: a profile id becomes the station's folder name, so only a
+/// generated id is taken; `..\\x` or `a/b` would reach outside the folder.
+#[test]
+fn a_profile_id_must_be_a_generated_one() {
+    for bad in ["..\\..\\somewhere", "a/b", "..", "station", "C:\\x"] {
+        let mut draft = StationProfile::new_simulator("ZS6ABC");
+        draft.id = bad.into();
+        let errors = draft.validate().unwrap_err();
+        assert!(errors.iter().any(|e| e.field == "id"), "{bad}: {errors:?}");
+    }
+    let ok = StationProfile::new_simulator("ZS6ABC");
+    assert!(ok.validate().is_ok(), "a generated id is kept");
+}
+
 #[test]
 fn station_info_round_trips_through_the_row() {
     let mut p = StationProfile::new_simulator("ZS6ABC");

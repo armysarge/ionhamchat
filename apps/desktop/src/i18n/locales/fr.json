@@ -272,6 +272,7 @@
     "history": "Historique",
     "callsign": "Indicatif",
     "callsignExample": "p. ex. ZS1ABC",
+    "notCallsign": "Ce n'est pas un indicatif : lettres, chiffres, « / » et « - » seulement, 15 au plus.",
     "searchAria": "Rechercher dans les discussions",
     "searchPlaceholder": "Chercher indicatifs et messages",
     "listAria": "Discussions",
@@ -798,6 +799,7 @@
     "finalNote": "Finalisée : cette fiche ne peut plus être modifiée.",
     "freqNone": "Fréquence indisponible",
     "freqInvalid": "Saisissez la fréquence en MHz, par exemple 7.105",
+    "freqKept": "La fréquence peut être modifiée, mais pas supprimée.",
     "peerReport": "{field} : rapport du correspondant",
     "field": {
       "rstRcvd": "RST reçu",
@@ -814,6 +816,8 @@
     "open": "Ouvrir la fiche avec {peer}",
     "editAria": "Fiche avec {peer}",
     "editTitle": "{peer}, {start} UTC",
+    "unsaved": "Enregistrez ou abandonnez les modifications de cet enregistrement avant d’en ouvrir un autre.",
+    "discard": "Abandonner les modifications",
     "col": {
       "start": "Début (UTC)",
       "peer": "Station",
@@ -1101,6 +1105,7 @@
     "dataBits": "Bits de données",
     "stopBits": "Bits d'arrêt",
     "waitMs": "Attente entre commandes (ms)",
+    "blankNumbers": "Saisissez un nombre pour : {fields}",
     "dtr": "DTR",
     "rts": "RTS",
     "lineState": {
@@ -1386,6 +1391,7 @@
       "declined": "refusé par l'opérateur",
       "timeout": "pas de réponse à temps",
       "tooLarge": "trop volumineux",
+      "empty": "le fichier est vide",
       "noFolder": "le dossier de réception est absent",
       "noSpace": "pas assez d'espace disque",
       "busy": "un autre fichier est en cours",
@@ -1407,7 +1413,9 @@
       "photoDefault": "Taille de photo de départ",
       "save": "Enregistrer",
       "saved": "Enregistré",
-      "note": "Un changement s'applique à partir de la session suivante. MercuryChat n'ouvre jamais les fichiers reçus."
+      "note": "Un changement s'applique à partir de la session suivante. MercuryChat n'ouvre jamais les fichiers reçus.",
+      "loadFailed": "Impossible de lire les réglages de fichiers de cette station : {reason}",
+      "retry": "Réessayer"
     },
     "refused": {
       "noSession": "il n'y a pas de session",

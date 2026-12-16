@@ -29,12 +29,19 @@ const channel = ref("left");
 const touched = ref(false);
 const error = ref("");
 const sent = ref(false);
+// What Apply sent: the form keeps showing it until Mercury reports it (audit 2 L32).
+let applied: { system: string; input: string; output: string; channel: string } | null = null;
 
 async function refresh() {
   try {
     const r = await call({ type: "audioSettings" });
     if (r.type !== "audio") return;
     view.value = r;
+    const a = applied;
+    if (a && a.system === r.system && a.input === r.input && a.output === r.output && a.channel === (r.channel || "left")) {
+      applied = null;
+      touched.value = false;
+    }
     // The form follows Mercury until the operator changes something.
     if (!touched.value) {
       // A built-in Mercury's first start runs on "null": offer the preferred system.
@@ -56,17 +63,24 @@ onUnmounted(() => {
   if (timer) clearInterval(timer);
 });
 watch(() => activeProfile.value?.id, () => {
+  applied = null;
   touched.value = false;
   void refresh();
 });
 
+/** The operator changed a box: the form stops following Mercury (and any earlier Apply). */
+function edit() {
+  applied = null;
+  touched.value = true;
+}
 async function apply() {
   error.value = "";
   sent.value = false;
   try {
-    await call({ type: "setAudio", system: system.value, input: input.value, output: output.value, channel: channel.value });
+    const choice = { system: system.value, input: input.value, output: output.value, channel: channel.value };
+    await call({ type: "setAudio", ...choice });
     sent.value = true;
-    touched.value = false;
+    applied = choice;
   } catch (e) {
     error.value = describeError(e);
   }
@@ -84,13 +98,13 @@ async function apply() {
       <div class="grid">
         <label>
           {{ t("audioSettings.input") }}
-          <select v-model="input" class="audio-input" @change="touched = true">
+          <select v-model="input" class="audio-input" @change="edit">
             <option v-for="d in view.inputs" :key="d.id" :value="d.id">{{ d.name }}</option>
           </select>
         </label>
         <label>
           {{ t("audioSettings.output") }}
-          <select v-model="output" class="audio-output" @change="touched = true">
+          <select v-model="output" class="audio-output" @change="edit">
             <option v-for="d in view.outputs" :key="d.id" :value="d.id">{{ d.name }}</option>
           </select>
         </label>
@@ -103,13 +117,13 @@ async function apply() {
         <div class="grid">
           <label v-if="systems.length > 1">
             {{ t("audioSettings.system") }}
-            <select v-model="system" class="audio-system" @change="touched = true">
+            <select v-model="system" class="audio-system" @change="edit">
               <option v-for="s in systems" :key="s" :value="s">{{ s }}</option>
             </select>
           </label>
           <label>
             {{ t("audioSettings.channel") }}
-            <select v-model="channel" class="audio-channel" @change="touched = true">
+            <select v-model="channel" class="audio-channel" @change="edit">
               <option v-for="c in CHANNELS" :key="c" :value="c">{{ t(`audioSettings.channelOpt.${c}`) }}</option>
             </select>
           </label>

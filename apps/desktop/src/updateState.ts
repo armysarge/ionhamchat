@@ -36,12 +36,14 @@ export async function startUpdates() {
   }
 }
 
-/** Check now; a failure is the status's own (state "failed"). */
-export async function checkNow() {
+/** Check now. A failed check is the status's own (state "failed"); a
+ *  refused command comes back in words, as nothing else would show it. */
+export async function checkNow(): Promise<string> {
   try {
     update.value = await invoke<UpdateStatus>("update_check");
+    return "";
   } catch (e) {
-    console.warn("update check:", describeError(e));
+    return t("updates.state.failed", { reason: describeError(e) });
   }
 }
 

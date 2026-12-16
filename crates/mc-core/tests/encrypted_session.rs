@@ -533,3 +533,67 @@ async fn failed_call_with_switch_on_mentions_keys() {
     assert!(reason.contains("keys may not match"), "{reason}");
     app.until(ModemState::Listening).await;
 }
+
+/// Our stored reaction to the message from the peer reading `text`, once it is in.
+async fn reaction_to(app: &App, text: &str) -> (String, Option<String>) {
+    let end = tokio::time::Instant::now() + common::secs(15);
+    loop {
+        if let CommandOk::History { messages } =
+            app.h.call(AppCommand::History { peer: PEER.into(), before_seq: None, limit: 20 }).await.unwrap()
+        {
+            if let Some(m) = messages.iter().find(|m| m.body == text && m.direction == "in") {
+                return (m.id.clone(), m.reactions.mine.clone());
+            }
+        }
+        assert!(tokio::time::Instant::now() < end, "no message {text:?} from the peer");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+/// Audit 2 L1: a reaction made on a held link is set aside, not written, so
+/// Mercury's empty buffer does not mean it went out: at the link's end it is
+/// taken back.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_reaction_held_on_a_clear_link_is_taken_back_at_its_end() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = net(Keys::Missing).await;
+    let app = App::start(dir.path(), &net, true).await;
+    let mut peer = app.call(&net, dir.path()).await;
+    app.security(LinkState::HeldClear).await;
+    peer.cmds.send(SessionCommand::SendChat { id: ObjectId::random(), text: "qsl?".into() }).await.unwrap();
+    let (id, _) = reaction_to(&app, "qsl?").await;
+    app.h.call(AppCommand::React { message_id: id, emoji: Some("👍".into()) }).await.unwrap();
+    peer.nothing().await;
+    // Past a BUFFER poll (every 2 s), which reads 0: nothing was written.
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    net.drop_link();
+    let end = tokio::time::Instant::now() + common::secs(15);
+    loop {
+        if app.snapshot().await.session.is_none() && reaction_to(&app, "qsl?").await.1.is_none() {
+            break;
+        }
+        assert!(tokio::time::Instant::now() < end, "the held reaction still shows as sent");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+/// Audit 2 L1: "is typing" set aside on a held link is stale by the time
+/// the operator sends in the clear: it is dropped, the message still goes.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_held_typing_notice_is_not_sent_late() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = net(Keys::Missing).await;
+    let app = App::start(dir.path(), &net, true).await;
+    let mut peer = app.call(&net, dir.path()).await;
+    app.security(LinkState::HeldClear).await;
+    app.h.call(AppCommand::Typing { peer: PEER.into() }).await.unwrap();
+    app.say("typed").await;
+    peer.nothing().await;
+    app.release().await;
+    match peer.gets(common::secs(15)).await {
+        Some(SessionEvent::ChatReceived { text, .. }) => assert_eq!(text, "typed"),
+        other => panic!("expected the message first, not {other:?}"),
+    }
+    let late = peer.gets(QUIET).await;
+    assert!(late.is_none(), "sent after the release: {late:?}");
+}

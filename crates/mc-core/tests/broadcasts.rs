@@ -329,7 +329,7 @@ async fn a_heard_signed_broadcast_is_verified() {
 }
 
 #[tokio::test]
-async fn no_key_and_mismatch() {
+async fn no_key_and_a_signature_by_another_key() {
     let net = FakeNet::start().await;
     net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
     let dir = tempfile::tempdir().unwrap();
@@ -348,10 +348,20 @@ async fn no_key_and_mismatch() {
             break b;
         }
     };
+    // A signature by another key marks no message (audit 2 M5: junk naming
+    // a station must not make its genuine message look forged); it is logged.
     air(&net, &kind4(&private, "ZS6PEER", "two"));
-    assert_eq!(signed_event(&mut rx, 10).await, (two.id, sign::SignatureCheck::Mismatch));
+    tokio::time::sleep(Duration::from_secs(2)).await;
     let rows = listed(&h).await;
+    assert_eq!(rows.iter().find(|b| b.id == two.id).unwrap().signature, None);
     assert_eq!(rows.iter().find(|b| b.id == one.id).unwrap().signature, Some(sign::SignatureCheck::NoKey));
+    let CommandOk::Activity { entries } = h.call(AppCommand::Activity).await.unwrap() else { panic!() };
+    assert!(
+        entries
+            .iter()
+            .any(|e| e.text.contains("broadcast signature naming \"ZS6PEER\" matches none of its recent broadcasts")),
+        "{entries:?}"
+    );
 }
 
 #[tokio::test]

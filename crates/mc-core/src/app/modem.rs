@@ -144,8 +144,12 @@ pub enum TuneResult {
     Supported(bool),
     Started,
     Stopped,
-    /// Not carried out; the reason in plain words.
-    Refused(String),
+    /// Not carried out; the reason in plain words. `off`: it was a
+    /// `TUNE OFF`, so the carrier may still be on.
+    Refused {
+        off: bool,
+        why: String,
+    },
 }
 
 /// What the modem tells the actor, for the generation it was started in.
@@ -1213,8 +1217,12 @@ async fn serve(
                         }
                     }
                     Calling::Answered(Ok(mut info)) => {
-                        info.ping = ping;
-                        link(st, &mut cmds, r, info, SessionDirection::Outgoing, &switches, &mut dirty).await
+                        // Another station's call that Mercury linked while ours
+                        // was pending: theirs, answered (audit 2 L2).
+                        let direction =
+                            if info.initiator { SessionDirection::Outgoing } else { SessionDirection::Incoming };
+                        info.ping = ping && info.initiator;
+                        link(st, &mut cmds, r, info, direction, &switches, &mut dirty).await
                     }
                     Calling::Answered(Err(StationError::ControlLost | StationError::Detached)) => After::Recover,
                     Calling::Answered(Err(StationError::BadPeer(p))) => {
@@ -1268,8 +1276,13 @@ async fn serve(
                     (TuneArg::Query, res) => TuneResult::Supported(res.is_ok()),
                     (TuneArg::Level(_), Ok(())) => TuneResult::Started,
                     (TuneArg::Off, Ok(())) => TuneResult::Stopped,
-                    (_, Err(StationError::Wrong(w))) => TuneResult::Refused(format!("Mercury answered WRONG to {w}")),
-                    (_, Err(e)) => TuneResult::Refused(e.to_string()),
+                    (arg, Err(e)) => TuneResult::Refused {
+                        off: arg == TuneArg::Off,
+                        why: match e {
+                            StationError::Wrong(w) => format!("Mercury answered WRONG to {w}"),
+                            e => e.to_string(),
+                        },
+                    },
                 };
                 r.send(ReportKind::Tune(result)).await;
                 continue;

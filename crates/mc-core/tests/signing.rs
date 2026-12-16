@@ -332,3 +332,28 @@ async fn a_mismatch_is_logged_and_the_link_stays_up() {
         .await;
     assert!(got.is_some(), "the chat after a mismatch arrived");
 }
+
+/// Audit 2 L4: with "Sign my messages" on, a link to a station that does not
+/// sign links (no sign/1) is unsigned, and the activity log says so.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_peer_without_signing_gets_an_unsigned_link_with_a_note() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = app(dir.path()).await;
+    app.make_key();
+    app.call(AppCommand::SetSigningOn { on: true }).await.unwrap();
+    let mut cfg_caps = mc_core::session::default_capabilities();
+    cfg_caps.retain(|c| c != mch_protocol::CAP_SIGN);
+    let mut cfg = StationConfig::defaults(
+        Callsign::parse(PEER).unwrap(),
+        Endpoint::base("127.0.0.1", app.net.b_base),
+        &dir.path().join("peer"),
+    );
+    cfg.capabilities = cfg_caps;
+    let mut st = Station::open(cfg).unwrap();
+    st.attach().await.unwrap();
+    let info = st.call(&Callsign::parse(US).unwrap(), Duration::from_secs(10)).await.unwrap();
+    let mut peer = run_peer(st, info);
+    peer.negotiated().await;
+    let line = app.event(Duration::from_secs(10), activity("signing")).await.expect("a note");
+    assert!(line.contains("not signed") && line.contains(PEER), "{line}");
+}

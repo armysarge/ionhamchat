@@ -47,6 +47,15 @@ zip = { version = "9.8.2", default-features = false, features = ["deflate-flate2
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2"
 
+# The station's private key file is created readable by its owner only (audit 2 L13).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Security_Authorization",
+  "Win32_Storage_FileSystem",
+] }
+
 [dev-dependencies]
 mc-core = { path = ".", features = ["test-hooks"] }
 futures = "0.3"

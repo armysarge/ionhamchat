@@ -4,6 +4,8 @@
 //! - `FAKE_RIGCTLD_FAIL=<text>` (or the text in a `fake-rigctld.fail` file beside it): print `<text>` to stderr and exit 1 at once,
 //!   as rigctld does when it cannot open the rig.
 //! - `FAKE_RIGCTLD_SPAM=<n>`: after the ready line, print `line 1` .. `line n`.
+//! - `FAKE_RIGCTLD_PTT_FILE=<path>`: write the radio's PTT (`1` or `0`) to `<path>` as each `T` is answered,
+//!   so a test can read what the radio was left at after this process is killed.
 //! - `-l`: print a short model table in Hamlib's columns and exit.
 
 use mercury_adapter::fake_rig::FakeRigctld;
@@ -35,7 +37,11 @@ async fn main() {
     let host = flag("-T").unwrap_or_else(|| "127.0.0.1".into());
     let port = flag("-t").unwrap_or_else(|| "4532".into());
     let addr: SocketAddr = format!("{host}:{port}").parse().expect("-T/-t");
-    let _rig = FakeRigctld::start_at(addr).await;
+    let rig = FakeRigctld::start_at(addr).await;
+    if let Some(path) = std::env::var_os("FAKE_RIGCTLD_PTT_FILE") {
+        rig.ptt_file(path.into());
+    }
+    let _rig = rig;
     eprintln!("fake-rigctld: ready");
     if let Some(n) = std::env::var("FAKE_RIGCTLD_SPAM").ok().and_then(|n| n.parse::<u32>().ok()) {
         for i in 1..=n {

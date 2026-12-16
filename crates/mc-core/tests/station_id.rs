@@ -370,6 +370,30 @@ async fn a_pending_id_gives_up_with_a_line() {
     assert!(!ids_on_air(&net).contains(&id_of(1, B)));
 }
 
+/// Audit 2 M1: the ID owed after a link does not go out while an update is
+/// being installed ("nothing new transmits" once the hold is taken).
+#[tokio::test(flavor = "multi_thread")]
+async fn no_id_goes_out_while_held_for_an_update() {
+    let dir = tempfile::tempdir().unwrap();
+    let (net, a, b) = two(dir.path(), usual(), timing(5_000, 20)).await;
+    connect(&a, &b).await;
+    let t0 = Instant::now();
+    a.h.call(AppCommand::Disconnect).await.unwrap();
+    // Held as soon as the link has fully ended, well before B's ID is due.
+    loop {
+        match b.h.call(AppCommand::HoldForUpdate { on: true }).await.unwrap() {
+            CommandOk::UpdateBlocker { reason: None } => break,
+            CommandOk::UpdateBlocker { reason: Some(r) } => {
+                assert!(t0.elapsed() < Duration::from_secs(4), "never held: {r}");
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+    tokio::time::sleep_until(t0 + Duration::from_secs(8)).await;
+    assert!(!ids_on_air(&net).contains(&id_of(1, B)), "B identified while held for an update");
+}
+
 /// A station change forgets the ID owed, and says so.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_station_change_drops_the_pending_id_with_a_line() {

@@ -183,6 +183,14 @@ impl App {
         }
     }
 
+    /// The station changed: a ping belongs to the old one and ends now,
+    /// sending nothing to the new station's modem (audit 2 M4).
+    pub(super) fn extras_station_changed(&mut self) {
+        if self.extras.ping.is_some() {
+            self.end_ping("cancelled", None, false);
+        }
+    }
+
     /// The call failed: a ping in progress got no answer.
     pub(super) fn extras_call_failed(&mut self, peer: &str) {
         if self.extras.ping.as_ref().is_some_and(|p| p.peer.eq_ignore_ascii_case(peer) && p.linked.is_none()) {
@@ -280,8 +288,13 @@ impl App {
         Ok(CommandOk::Done)
     }
 
-    /// Mercury's buffer is empty: what we sent so far has gone out.
+    /// Mercury's buffer is empty: what we sent so far has gone out. Not on a
+    /// held link: what the operator sent waits in the session, unwritten, so
+    /// an empty buffer says nothing of it (audit 2 L1).
     pub(super) fn extras_buffer_empty(&mut self) {
+        if self.session.as_ref().is_some_and(|s| s.security.holds()) {
+            return;
+        }
         self.extras.unsent.clear();
     }
 

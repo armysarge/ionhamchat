@@ -66,3 +66,21 @@ test("the_built_in_cat_engine_shows_its_own_box_and_allows_cat_ptt", () => {
   assert.ok(pttChoices("catFile").includes("cat"));
   assert.equal(defaultRigConfig().cat.radio, "");
 });
+
+// Audit 2 L31: a typed number box left blank (or not a number) is named,
+// not replaced by a default. Only the boxes on show count.
+test("blank_numbers_on_show_are_named", async () => {
+  const { blankNumbers } = await import("../src/rigForm.ts");
+  const c = cfg("managedRigctld");
+  assert.deepEqual(blankNumbers(c), []);
+  c.cat.waitMs = "";
+  c.offsetHz = Number.NaN;
+  c.external.port = ""; // hidden: managed rigctld shows no external box
+  assert.deepEqual(blankNumbers(c), ["rigSettings.waitMs", "rigSettings.offset"]);
+  const e = cfg("externalRigctld");
+  e.external.port = "";
+  assert.deepEqual(blankNumbers(e), ["rigSettings.port"]);
+  const f = cfg("flrig");
+  f.flrig.port = "";
+  assert.deepEqual(blankNumbers(f), ["rigSettings.port"]);
+});

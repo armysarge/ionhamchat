@@ -3,8 +3,8 @@
 #![cfg(feature = "sim")]
 
 use mc_core::app::{
-    spawn_app, AppCommand, AppError, AppEvent, AppHandle, AppOptions, AppSnapshot, CommandOk, EventEnvelope,
-    ModemState, PingWindows,
+    spawn_app, AppCommand, AppError, AppEvent, AppHandle, AppOptions, AppSnapshot, ChannelState, CommandOk,
+    EventEnvelope, ModemState, PingWindows, WaitTiming,
 };
 use mc_core::profile::{ModemTarget, StationProfile};
 use mc_core::session::PeerMsg;
@@ -136,6 +136,11 @@ impl Peer {
 
 /// The app (ZS6ABC, answering calls), with telemetry reporting `snr` dB.
 async fn app(root: &Path, snr: f32, windows: Option<PingWindows>) -> App {
+    app_with(root, snr, windows, None).await
+}
+
+/// As [`app`], with the wait for a clear channel timed by `wait`.
+async fn app_with(root: &Path, snr: f32, windows: Option<PingWindows>, wait: Option<WaitTiming>) -> App {
     let net = FakeNet::start().await;
     let ws = FakeWs::start().await;
     ws.set_status(Some(&status(snr)));
@@ -151,6 +156,7 @@ async fn app(root: &Path, snr: f32, windows: Option<PingWindows>) -> App {
         sim_root: Some(root.to_path_buf()),
         stations_root: Some(root.join("stations")),
         ping_windows: windows,
+        wait_timing: wait,
         ..AppOptions::default()
     };
     let h = spawn_app(Store::open_in_memory().unwrap(), opts);
@@ -293,6 +299,26 @@ async fn ping_cap_stops_an_unanswered_call() {
     let r = app.event(Duration::from_secs(20), ping_result).await.expect("a ping result");
     assert!(matches!(r, AppEvent::PingResult { ref outcome, .. } if outcome == "noAnswer"), "{r:?}");
     app.idle().await;
+}
+
+/// Audit 2 M4: a ping whose call gave up waiting for a clear channel ends
+/// then. Left running, it turned the next call to that station into a ping
+/// and, at its cap, cancelled whatever call was going on.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_ping_that_gave_up_waiting_ends_at_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let windows = PingWindows { answer: Duration::from_secs(30), whole: Duration::from_secs(60) };
+    let wait = WaitTiming { settle: Duration::ZERO, limit: Duration::from_secs(1), ..WaitTiming::default() };
+    let mut app = app_with(dir.path(), 4.5, Some(windows), Some(wait)).await;
+    app.net.send_control(0, "BUSY ON");
+    let end = tokio::time::Instant::now() + Duration::from_secs(5);
+    while !matches!(app.snapshot().await.beacon.channel, ChannelState::Busy { .. }) {
+        assert!(tokio::time::Instant::now() < end, "the BUSY line");
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    app.call(AppCommand::Ping { peer: PEER.into() }).await.unwrap();
+    let r = app.event(Duration::from_secs(6), ping_result).await.expect("the ping ended when its call gave up");
+    assert!(matches!(r, AppEvent::PingResult { ref outcome, .. } if outcome == "noAnswer"), "{r:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

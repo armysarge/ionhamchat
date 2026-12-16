@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { invoke } from "@tauri-apps/api/core";
 // Settings → Rig (M3b.1 design §5), laid out after VarAC's rig screen (owner,
 // 21 Nov 2026): PTT and Frequency control as two dropdowns, MercuryChat's own
 // rigctld's CAT settings, the external rigctld and FLRig boxes, a PTT test
@@ -25,6 +26,7 @@ import {
   PTT_LINES,
   READ_EVERY,
   visibleBoxes,
+  blankNumbers,
 } from "../rigForm";
 import { activeProfile, snapshot } from "../store";
 import BandLevelsEditor from "./BandLevels.vue";
@@ -38,7 +40,14 @@ const { t } = useI18n();
 defineProps<{ basic?: boolean }>();
 const STEPS = ["connect", "caps", "frequency", "mode", "ptt", "owner"] as const;
 const REGIONS = [1, 2, 3];
-const HAMLIB_RELEASES = "https://github.com/Hamlib/Hamlib/releases";
+/** Hamlib's releases page, in the system browser: the window never opens a URL itself. */
+async function getHamlib() {
+  try {
+    await invoke("open_link", { link: "hamlib" });
+  } catch {
+    // Nothing to show: the page simply did not open.
+  }
+}
 
 const config = ref<RigConfig>(defaultRigConfig());
 const region = ref(1);
@@ -159,6 +168,13 @@ watch(pttOptions, (opts) => {
   if (!opts.includes(config.value.ptt.method)) config.value.ptt.method = "leaveMercury";
 });
 
+/** A typed number left blank is named, not replaced (audit 2 L31): true when one is. */
+function blank(): boolean {
+  const fields = blankNumbers(config.value);
+  if (fields.length === 0) return false;
+  error.value = t("rigSettings.blankNumbers", { fields: [...new Set(fields)].map((k) => t(k)).join(", ") });
+  return true;
+}
 /** The form as the core takes it: numbers as numbers. */
 function current(): RigConfig {
   const c = config.value;
@@ -182,6 +198,7 @@ function current(): RigConfig {
 async function save() {
   error.value = "";
   saved.value = false;
+  if (blank()) return;
   try {
     await call({ type: "setRigConfig", config: current() });
     saved.value = true;
@@ -193,6 +210,10 @@ async function test() {
   testing.value = true;
   steps.value = null;
   error.value = "";
+  if (blank()) {
+    testing.value = false;
+    return;
+  }
   try {
     const r = await call({ type: "testRig", config: current() });
     if (r.type === "rigTest") steps.value = r.steps;
@@ -406,7 +427,8 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
           </datalist>
           <p v-if="hamlibFound === false" class="err small" role="status">
             {{ t("rigSettings.hamlibNotFound") }}
-            <a :href="HAMLIB_RELEASES" target="_blank" rel="noopener">{{ t("rigSettings.getHamlib") }}</a>
+            <!-- Through the shell's named links, in the system browser (audit 2 M13). -->
+            <button type="button" class="link" @click="getHamlib">{{ t("rigSettings.getHamlib") }}</button>
           </p>
           <label class="row">
             <span>{{ t("rigSettings.hamlibDir") }}</span>
@@ -610,4 +632,5 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
 .log { max-height: 14em; overflow: auto; white-space: pre-wrap; margin: 4px 0; font-family: var(--font-mono); }
 .cat-log summary { cursor: pointer; font-weight: 600; }
 .rig-test-hz { width: 9em; }
+.link { min-height: 0; padding: 0; border: 0; background: transparent; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
 </style>

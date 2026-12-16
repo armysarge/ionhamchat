@@ -470,6 +470,28 @@ fn proto_err(e: impl std::fmt::Display) -> SessionEnd {
     SessionEnd::Protocol(e.to_string())
 }
 
+/// A session whose future was dropped before `run` could clean up (the
+/// sockets were dropped, or the station stopped mid-session) still removes
+/// the files it holds: nothing waits in tmp/ or `.partial` until the next
+/// station selection (audit 2 L6). After `run` these are already taken.
+impl Drop for Session<'_> {
+    fn drop(&mut self) {
+        if let Some(of) = self.out_file.take() {
+            let _ = std::fs::remove_file(&of.prepared.path);
+        }
+        for (_, p) in self.queued_files.drain(..) {
+            let _ = std::fs::remove_file(&p.path);
+        }
+        if let Some(inf) = self.in_file.take() {
+            drop(inf.file);
+            let _ = std::fs::remove_file(&inf.wire);
+            // A check still running writes `out` on its own thread: that
+            // stray `.part` goes at the next station selection, as before.
+            let _ = std::fs::remove_file(&inf.out);
+        }
+    }
+}
+
 impl<'a> Session<'a> {
     pub fn new(cfg: SessionConfig, store: &'a mut Store, events: mpsc::UnboundedSender<SessionEvent>) -> Self {
         let pacer = Pacer::new(cfg.nominal_bps, cfg.chunk as usize);
@@ -552,6 +574,9 @@ impl<'a> Session<'a> {
     fn queue_link_signature(&mut self) {
         let (Some(key), Some(peer_nonce)) = (self.cfg.signing.key.as_ref(), self.peer_nonce) else { return };
         if !self.caps.iter().any(|c| c == mch_protocol::CAP_SIGN) {
+            // Said, so "Sign my messages" on does not look like a signed link (audit 2 L4).
+            let reason = format!("link not signed: {} does not sign links", self.cfg.peer_call);
+            self.emit(SessionEvent::PeerSendRefused { what: "link signature", reason });
             return;
         }
         let m = link_message(&peer_nonce, &self.nonce, &self.cfg.local_call, &self.cfg.peer_call);
@@ -740,6 +765,11 @@ impl<'a> Session<'a> {
                         if self.link == LinkState::Unknown || (self.link == LinkState::HeldClear && self.link_timed_out) {
                             self.link_timed_out = false;
                             self.set_link(if encrypted { LinkState::Encrypted } else { LinkState::HeldClear });
+                        } else if self.link == LinkState::ReleasedClear && self.link_timed_out && encrypted {
+                            // The late answer, after the operator chose the clear:
+                            // Mercury encrypts after all, shown as it is (audit 2 L7).
+                            self.link_timed_out = false;
+                            self.set_link(LinkState::Encrypted);
                         }
                     }
                     Some(ModemSignal::ControlLost) | None => return SessionEnd::ControlLost,
@@ -808,6 +838,8 @@ impl<'a> Session<'a> {
     fn set_link(&mut self, link: LinkState) {
         self.link = link;
         if !link.holds() {
+            // "Is typing" from the hold is stale now (audit 2 L1).
+            self.held.retain(|f| f.ftype != FrameType::Typing);
             // Ahead of anything queued since, in the order they were made.
             while let Some(f) = self.held.pop_back() {
                 self.q_proto.push_front(f);
@@ -869,6 +901,12 @@ impl<'a> Session<'a> {
             return Ok(());
         }
         while let Some((id, f)) = self.q_chat.pop_front() {
+            // ABORT came during the last write: nothing more is written, so
+            // this one stays queued for a later link (audit 2 L3).
+            if self.halted.load(Ordering::SeqCst) {
+                self.q_chat.push_front((id, f));
+                break;
+            }
             let peer = self.cfg.peer_call.clone();
             let _ = self.store.set_out_state(&peer, &id.0, OutState::Submitting, Some(self.cfg.generation));
             self.write_frame(data, &f).await?;
@@ -1279,7 +1317,9 @@ impl<'a> Session<'a> {
         let ours_goes = self.out_file.as_ref().is_some_and(|o| o.state != OutFileState::Offered || o.id.0 > f.id.0);
         let refusal = if self.in_file.is_some() || ours_goes {
             Some("busy")
-        } else if o.size == 0 || o.size > self.cfg.max_file.min(MAX_FILE_CEILING) {
+        } else if o.size == 0 {
+            Some("empty") // not "too large" (audit 2 L5)
+        } else if o.size > self.cfg.max_file.min(MAX_FILE_CEILING) {
             Some("too large")
         } else if !self.cfg.files_dir.is_dir() {
             Some("no folder")
@@ -1654,6 +1694,171 @@ mod tests {
             n = reader => n,
             _ = session.run(&mut ours, &mut cmd_rx, &mut sig_rx) => panic!("the session ended early"),
         }
+    }
+
+    /// Audit 2 L7: Mercury's LINK line came late, after the operator chose
+    /// to send in the clear. It says encrypted: the link is shown as it is.
+    #[tokio::test]
+    async fn a_late_encrypted_line_after_a_release_is_shown() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open_in_memory().unwrap();
+        let mut c = cfg(dir.path());
+        c.link = LinkState::Unknown;
+        c.link_line_wait = Duration::from_millis(100);
+        let (ev_tx, mut ev_rx) = mpsc::unbounded_channel();
+        let mut session = Session::new(c, &mut store, ev_tx);
+        session.nonce = ObjectId([1; 16]);
+        let (mut ours, mut theirs) = tokio::io::duplex(64 * 1024);
+        {
+            use tokio::io::AsyncWriteExt;
+            let hello = Hello {
+                app: "MercuryChat".into(),
+                app_version: "0".into(),
+                proto_minor: mch_protocol::MINOR,
+                nonce: ObjectId([2; 16]).to_hex(),
+                callsign: "SIM1".into(),
+                capabilities: default_capabilities(),
+                max_frame: mch_protocol::MAX_PAYLOAD as u32,
+                max_file: 1 << 20,
+                max_chunk: 1024,
+            };
+            let ack = HelloAck {
+                nonce: ObjectId([1; 16]).to_hex(),
+                major: 1,
+                minor: mch_protocol::MINOR,
+                capabilities: default_capabilities(),
+            };
+            for f in [hello.to_frame().unwrap(), ack.to_frame().unwrap()] {
+                theirs.write_all(&encode(&f).unwrap()).await.unwrap();
+            }
+        }
+        let (cmd_tx, mut cmd_rx) = mpsc::channel(8);
+        let (sig_tx, mut sig_rx) = mpsc::channel(8);
+        let security = |ev_rx: &mut mpsc::UnboundedReceiver<SessionEvent>| {
+            let mut seen = Vec::new();
+            while let Ok(e) = ev_rx.try_recv() {
+                if let SessionEvent::Security(l) = e {
+                    seen.push(l);
+                }
+            }
+            seen
+        };
+        let driver = async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            assert_eq!(security(&mut ev_rx).last(), Some(&LinkState::HeldClear), "held after the wait");
+            cmd_tx.send(SessionCommand::SendUnencrypted).await.unwrap();
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            assert_eq!(security(&mut ev_rx).last(), Some(&LinkState::ReleasedClear));
+            sig_tx.send(ModemSignal::LinkSecurity(true)).await.unwrap();
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            assert_eq!(security(&mut ev_rx).last(), Some(&LinkState::Encrypted), "the late line was ignored");
+        };
+        tokio::select! {
+            () = driver => {}
+            _ = session.run(&mut ours, &mut cmd_rx, &mut sig_rx) => panic!("the session ended early"),
+        }
+    }
+
+    /// Audit 2 L3: a chat frame after an ABORT is not written, so it stays
+    /// queued (to go on a later link), never "awaiting receipt".
+    #[tokio::test]
+    async fn chat_not_written_after_a_halt_stays_queued() {
+        use tokio::io::AsyncWriteExt;
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open_in_memory().unwrap();
+        let c = cfg(dir.path());
+        let peer = c.peer_call.clone();
+        let (first, second) = (ObjectId([7; 16]), ObjectId([8; 16]));
+        store.insert_outgoing(&peer, &first.0, &"x".repeat(200)).unwrap();
+        store.insert_outgoing(&peer, &second.0, "second").unwrap();
+        let (ev_tx, mut ev_rx) = mpsc::unbounded_channel();
+        let mut session = Session::new(c, &mut store, ev_tx);
+        session.nonce = ObjectId([1; 16]);
+        let halt = session.halt_flag();
+        // A pipe so small that a chat frame's write waits for the reader.
+        let (mut ours, theirs) = tokio::io::duplex(16);
+        let (mut rd, mut wr) = tokio::io::split(theirs);
+        let hello = Hello {
+            app: "MercuryChat".into(),
+            app_version: "0".into(),
+            proto_minor: mch_protocol::MINOR,
+            nonce: ObjectId([2; 16]).to_hex(),
+            callsign: "SIM1".into(),
+            capabilities: default_capabilities(),
+            max_frame: mch_protocol::MAX_PAYLOAD as u32,
+            max_file: 1 << 20,
+            max_chunk: 1024,
+        };
+        let ack = HelloAck {
+            nonce: ObjectId([1; 16]).to_hex(),
+            major: 1,
+            minor: mch_protocol::MINOR,
+            capabilities: default_capabilities(),
+        };
+        let (cmd_tx, mut cmd_rx) = mpsc::channel(8);
+        let (_sig_tx, mut sig_rx) = mpsc::channel(8);
+        cmd_tx.send(SessionCommand::SendChat { id: first, text: "x".repeat(200) }).await.unwrap();
+        cmd_tx.send(SessionCommand::SendChat { id: second, text: "second".into() }).await.unwrap();
+        let peer_side = async {
+            let writer = async {
+                for f in [hello.to_frame().unwrap(), ack.to_frame().unwrap()] {
+                    wr.write_all(&encode(&f).unwrap()).await.unwrap();
+                }
+            };
+            let mut buf = vec![0u8; 4096];
+            // Read the handshake until the session says it is negotiated.
+            let handshake = async {
+                loop {
+                    tokio::select! {
+                        ev = ev_rx.recv() => if matches!(ev, Some(SessionEvent::Negotiated { .. })) { break },
+                        _ = rd.read(&mut buf) => {}
+                    }
+                }
+            };
+            tokio::join!(writer, handshake);
+            // The first chat frame is now stuck in the pipe: ABORT, then let it through.
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            halt.store(true, Ordering::SeqCst);
+            let end = tokio::time::Instant::now() + Duration::from_millis(500);
+            while let Ok(Ok(k)) = tokio::time::timeout_at(end, rd.read(&mut buf)).await {
+                if k == 0 {
+                    break;
+                }
+            }
+        };
+        tokio::select! {
+            () = peer_side => {}
+            _ = session.run(&mut ours, &mut cmd_rx, &mut sig_rx) => panic!("the session ended early"),
+        }
+        assert_eq!(store.out_state(&peer, &second.0).unwrap(), Some(OutState::Queued));
+    }
+
+    /// Audit 2 L6: a session whose future is dropped before its own cleanup
+    /// (the sockets were dropped) still removes the files it was holding.
+    #[test]
+    fn a_dropped_session_removes_its_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open_in_memory().unwrap();
+        let (ev_tx, _ev_rx) = mpsc::unbounded_channel();
+        let prepared = dir.path().join("queued.prep");
+        std::fs::write(&prepared, b"bytes").unwrap();
+        let mut session = Session::new(cfg(dir.path()), &mut store, ev_tx);
+        session.queued_files.push_back((
+            ObjectId([3; 16]),
+            crate::files::Prepared {
+                path: prepared.clone(),
+                name: "a.txt".into(),
+                size: 5,
+                sha256: String::new(),
+                wire_size: 5,
+                encoding: None,
+                shrunk: false,
+                keeps_metadata: false,
+                mime: None,
+            },
+        ));
+        drop(session);
+        assert!(!prepared.exists(), "the prepared file was left in tmp");
     }
 
     /// The peer's last frames are on the data port and DISCONNECTED is

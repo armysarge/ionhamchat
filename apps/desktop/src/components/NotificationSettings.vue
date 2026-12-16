@@ -11,6 +11,7 @@ import type { AppError } from "../bindings/AppError";
 import type { NotifyPrefs } from "../bindings/NotifyPrefs";
 import { askPermission } from "../notifier";
 import { DEFAULT_PREFS } from "../notify";
+import { pendingMerge } from "../pendingMerge";
 import { setNotifyPrefs, snapshot } from "../store";
 import Switch from "./Switch.vue";
 
@@ -21,10 +22,11 @@ const prefs = computed<NotifyPrefs>(() => snapshot.value?.notifyPrefs ?? DEFAULT
 const error = ref("");
 const denied = ref(false);
 const quietOn = computed(() => !!prefs.value.quietStart && !!prefs.value.quietEnd);
+const merge = pendingMerge<NotifyPrefs>();
 
 async function save(change: Partial<NotifyPrefs>) {
   error.value = "";
-  const next = { ...prefs.value, ...change };
+  const next = merge.next(prefs.value, change);
   // Turning something on is the moment to ask the OS (once it has answered, it is not asked again).
   const turnedOn = Object.entries(change).some(([k, v]) => v === true && k !== "hideText" && k !== "sound");
   const saved = setNotifyPrefs(next);
@@ -35,13 +37,17 @@ async function save(change: Partial<NotifyPrefs>) {
   } catch (e) {
     const err = e as AppError;
     error.value = err && typeof err === "object" && err.code === "validation" ? err.errors.map((f) => f.message).join("; ") : describeError(e);
+  } finally {
+    merge.settled(next);
   }
 }
 const toggle = (k: Kind | "enabled" | "sound" | "hideText" | "labEnabled", e: Event) => save({ [k]: (e.target as HTMLInputElement).checked });
 const setQuiet = (on: boolean) => save(on ? { quietStart: "22:00", quietEnd: "07:00" } : { quietStart: null, quietEnd: null });
 const setTime = (k: "quietStart" | "quietEnd", e: Event) => {
-  const v = (e.target as HTMLInputElement).value;
-  if (/^\d\d:\d\d$/.test(v)) void save({ [k]: v });
+  const input = e.target as HTMLInputElement;
+  // A cleared or partial time is not saved: the box goes back to the stored one.
+  if (/^\d\d:\d\d$/.test(input.value)) void save({ [k]: input.value });
+  else input.value = prefs.value[k] ?? "";
 };
 </script>
 

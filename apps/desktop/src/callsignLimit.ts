@@ -14,3 +14,10 @@ export function callsignLimit(typed: string): CallsignLimit | null {
   if (c.includes("/")) return "profile.callsignNoCallOrCq";
   return c.length > 14 ? "profile.callsignNoCall" : null;
 }
+
+/** Whether the core takes `typed` as a station's callsign (Callsign::parse):
+ *  1 to 15 of A-Z, 0-9, "/" and "-", with a letter or digit, no spaces inside. */
+export function isCallsign(typed: string): boolean {
+  const c = typed.trim().toUpperCase();
+  return /^[A-Z0-9/-]{1,15}$/.test(c) && /[A-Z0-9]/.test(c);
+}

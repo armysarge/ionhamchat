@@ -8,8 +8,11 @@ import { useI18n } from "vue-i18n";
 import QsyPropose from "./QsyPropose.vue";
 import { CAP_INFO, CAP_QSY, extras, peerHas, qsy, requestInfo, sendEmail } from "../extras";
 import { activeProfile, session } from "../store";
+import { useBusy } from "../busy";
 
 const { t } = useI18n();
+// A request goes once on a double click (audit 2 L41).
+const { busy, run } = useBusy();
 const proposing = ref(false);
 const confirmingEmail = ref(false);
 const emailSent = ref(false);
@@ -47,8 +50,8 @@ const sourceText = (source: string) => (source === "telemetry" ? t("info.source.
   <div v-if="session" class="stack session-menu">
     <div class="actions">
       <button class="qsy-propose" :disabled="!qsyOk || !!qsy" :title="qsyOk ? (qsy ? t('qsy.pending') : '') : unsupported" @click="proposing = !proposing">{{ t("qsy.propose") }}</button>
-      <button class="info-snr" :disabled="!infoOk" :title="infoOk ? '' : unsupported" @click="requestInfo('snr')">{{ t("info.requestSnr") }}</button>
-      <button class="info-station" :disabled="!infoOk" :title="infoOk ? '' : unsupported" @click="requestInfo('station')">{{ t("info.requestStation") }}</button>
+      <button class="info-snr" :disabled="!infoOk || busy" :title="infoOk ? '' : unsupported" @click="run(() => requestInfo('snr'))">{{ t("info.requestSnr") }}</button>
+      <button class="info-station" :disabled="!infoOk || busy" :title="infoOk ? '' : unsupported" @click="run(() => requestInfo('station'))">{{ t("info.requestStation") }}</button>
       <button class="info-email" :disabled="!infoOk || !email" :title="!infoOk ? unsupported : email ? '' : t('info.noEmail')" @click="confirmingEmail = true">{{ t("info.sendEmail") }}</button>
     </div>
     <p v-if="!qsyOk || !infoOk" class="muted small unsupported-note">{{ t("info.olderPeer", { peer: session.peer }) }}</p>

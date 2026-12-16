@@ -31,6 +31,8 @@ pub const MAX_SPOTS: usize = 60;
 const ENTERPRISE: u32 = 30351;
 const RECEIVER_TEMPLATE: u16 = 0x9992;
 const SENDER_TEMPLATE: u16 = 0x9993;
+/// The sender's format for a station heard with no SNR (audit 2 M8).
+const SENDER_NO_SNR_TEMPLATE: u16 = 0x9994;
 /// `informationSource`: 1 is "automatically extracted", the only kind that counts.
 const AUTOMATIC: u8 = 1;
 
@@ -113,6 +115,22 @@ fn sender_template() -> Vec<u8> {
     b
 }
 
+/// As [`sender_template`], without SNR and IMD: for a station heard with no
+/// SNR, which is not sent as a measured 0 dB (audit 2 M8).
+fn sender_no_snr_template() -> Vec<u8> {
+    let mut b = Vec::new();
+    b.extend_from_slice(&[0x00, 0x02, 0x00, 0x34]);
+    b.extend_from_slice(&SENDER_NO_SNR_TEMPLATE.to_be_bytes());
+    b.extend_from_slice(&[0x00, 0x06]);
+    field(&mut b, 1, VAR);
+    field(&mut b, 5, 4);
+    field(&mut b, 10, VAR);
+    field(&mut b, 11, 1);
+    field(&mut b, 3, VAR);
+    b.extend_from_slice(&[0x00, 0x96, 0x00, 0x04]);
+    b
+}
+
 fn receiver_set(r: &Receiver) -> Vec<u8> {
     let mut b = vec![0u8; 4];
     string(&mut b, &r.callsign);
@@ -131,7 +149,7 @@ fn sender_set(spots: &[Spot]) -> Vec<u8> {
         string(&mut b, &s.callsign);
         // Four bytes reach 4.29 GHz: a frequency above that is not a radio's here.
         b.extend_from_slice(&u32::try_from(s.freq_hz).unwrap_or(0).to_be_bytes());
-        b.push(s.snr_db.unwrap_or(0) as u8);
+        b.push(s.snr_db.unwrap_or(0) as u8); // only spots with an SNR come here
         b.push(0); // IMD: not measured
         string(&mut b, MODE);
         b.push(AUTOMATIC);
@@ -140,6 +158,23 @@ fn sender_set(spots: &[Spot]) -> Vec<u8> {
     }
     pad4(&mut b);
     b[..2].copy_from_slice(&SENDER_TEMPLATE.to_be_bytes());
+    let n = b.len() as u16;
+    b[2..4].copy_from_slice(&n.to_be_bytes());
+    b
+}
+
+fn sender_set_no_snr(spots: &[Spot]) -> Vec<u8> {
+    let mut b = vec![0u8; 4];
+    for s in spots {
+        string(&mut b, &s.callsign);
+        b.extend_from_slice(&u32::try_from(s.freq_hz).unwrap_or(0).to_be_bytes());
+        string(&mut b, MODE);
+        b.push(AUTOMATIC);
+        string(&mut b, s.locator.as_deref().unwrap_or(""));
+        b.extend_from_slice(&s.heard_unix.to_be_bytes());
+    }
+    pad4(&mut b);
+    b[..2].copy_from_slice(&SENDER_NO_SNR_TEMPLATE.to_be_bytes());
     let n = b.len() as u16;
     b[2..4].copy_from_slice(&n.to_be_bytes());
     b
@@ -160,10 +195,15 @@ pub fn datagram(
     if templates {
         body.extend_from_slice(&receiver_template());
         body.extend_from_slice(&sender_template());
+        body.extend_from_slice(&sender_no_snr_template());
     }
     body.extend_from_slice(&receiver_set(receiver));
-    if !spots.is_empty() {
-        body.extend_from_slice(&sender_set(spots));
+    let (measured, unmeasured): (Vec<Spot>, Vec<Spot>) = spots.iter().cloned().partition(|s| s.snr_db.is_some());
+    if !measured.is_empty() {
+        body.extend_from_slice(&sender_set(&measured));
+    }
+    if !unmeasured.is_empty() {
+        body.extend_from_slice(&sender_set_no_snr(&unmeasured));
     }
     let mut out = Vec::with_capacity(16 + body.len());
     out.extend_from_slice(&[0x00, 0x0A]);
@@ -329,6 +369,45 @@ mod tests {
         assert_eq!(set.len() % 4, 0);
     }
 
+    /// Audit 2 M8: a station heard with no SNR (a beacon, or a CQ frame
+    /// before its MONITOR line) goes in a record with no SNR field, rather
+    /// than as a measured 0 dB published under the operator's callsign.
+    #[test]
+    fn a_spot_with_no_snr_is_sent_without_one() {
+        let heard = Spot { snr_db: None, ..spot("KB1MBX") };
+        let measured = Spot { snr_db: Some(-7), ..spot("ZS6XYZ") };
+        let d = datagram(&n1dq(), &[heard, measured], true, 1_200_960_114, 0, 0);
+        let sets: Vec<u16> = {
+            let mut at = 16;
+            let mut ids = vec![];
+            while at + 4 <= d.len() {
+                let id = u16::from_be_bytes([d[at], d[at + 1]]);
+                let len = u16::from_be_bytes([d[at + 2], d[at + 3]]) as usize;
+                ids.push(id);
+                at += len;
+            }
+            ids
+        };
+        // Templates (2 and 3), the receiver, then a set of each sender format.
+        assert!(sets.contains(&SENDER_TEMPLATE) && sets.contains(&SENDER_NO_SNR_TEMPLATE), "{sets:x?}");
+        let set = sender_set_no_snr(&[Spot { snr_db: None, ..spot("KB1MBX") }]);
+        let mut want = hex("99 94 00 00");
+        want.extend_from_slice(&[6]);
+        want.extend_from_slice(b"KB1MBX");
+        want.extend_from_slice(&14_105_000u32.to_be_bytes());
+        want.extend_from_slice(&[11]);
+        want.extend_from_slice(b"MercuryChat");
+        want.push(1);
+        want.push(0); // no locator
+        want.extend_from_slice(&1_000u32.to_be_bytes());
+        pad4(&mut want);
+        let n = want.len() as u16;
+        want[2..4].copy_from_slice(&n.to_be_bytes());
+        assert_eq!(set, want);
+        let t = sender_no_snr_template();
+        assert_eq!(u16::from_be_bytes([t[2], t[3]]) as usize, t.len(), "the template's own length");
+    }
+
     /// The header and the framing, as in the service's example datagram (172 bytes, sequence 1).
     #[test]
     fn the_header_carries_the_length_time_sequence_and_domain() {
@@ -338,8 +417,8 @@ mod tests {
         assert_eq!(&d[4..8], &1_200_960_114u32.to_be_bytes());
         assert_eq!(&d[8..12], &1u32.to_be_bytes());
         assert_eq!(&d[12..16], &0u32.to_be_bytes());
-        // Templates, then the receiver record.
-        assert_eq!(d.len(), 16 + 36 + 68 + 32);
+        // Templates (receiver, sender, sender with no SNR), then the receiver record.
+        assert_eq!(d.len(), 16 + 36 + 68 + 52 + 32);
         let without = datagram(&n1dq(), &[], false, 1_200_960_114, 4, 0);
         assert_eq!(without.len(), 16 + 32, "without templates: the header and the receiver record");
     }

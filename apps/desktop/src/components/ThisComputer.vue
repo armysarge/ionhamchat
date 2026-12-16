@@ -15,6 +15,8 @@ const { t } = useI18n();
 const view = ref<DesktopView | null>(null);
 const error = ref("");
 const busy = ref(false);
+/** Bumped after a failed save, so the controls are drawn again from `view`. */
+const revert = ref(0);
 
 onMounted(async () => {
   try {
@@ -33,6 +35,8 @@ async function save(change: Partial<DesktopView>) {
     view.value = normalise(await invoke<DesktopView>("desktop_prefs_save", { ...next }));
   } catch (e) {
     error.value = t("computer.saveFailed", { reason: describeError(e) });
+    // The switches show what is saved, not what failed to save (audit 2 M16).
+    revert.value++;
   } finally {
     busy.value = false;
   }
@@ -46,22 +50,22 @@ const checked = (e: Event) => (e.target as HTMLInputElement).checked;
     <template v-if="view">
       <label class="switch-row">
         <span>{{ t("computer.signIn") }}</span>
-        <Switch input-class="computer-sign-in" :checked="view.startWithComputer" :disabled="busy" @change="save({ startWithComputer: checked($event) })" />
+        <Switch :key="`sign-in-${revert}`" input-class="computer-sign-in" :checked="view.startWithComputer" :disabled="busy" @change="save({ startWithComputer: checked($event) })" />
       </label>
       <p class="muted small">{{ t("computer.signInHelp") }}</p>
       <label class="switch-row">
         <span>{{ t("computer.background") }}</span>
-        <Switch input-class="computer-background" :checked="view.background" :disabled="busy || !view.startWithComputer" @change="save({ background: checked($event) })" />
+        <Switch :key="`background-${revert}`" input-class="computer-background" :checked="view.background" :disabled="busy || !view.startWithComputer" @change="save({ background: checked($event) })" />
       </label>
       <p class="muted small">{{ t("computer.backgroundHelp") }}</p>
       <fieldset class="close-choice" :disabled="busy">
         <legend class="label">{{ t("computer.close") }}</legend>
         <label class="radio-row">
-          <input class="computer-close-quit" type="radio" name="computer-close" :checked="!view.closeToTray" @change="save({ closeToTray: false })" />
+          <input :key="`quit-${revert}`" class="computer-close-quit" type="radio" name="computer-close" :checked="!view.closeToTray" @change="save({ closeToTray: false })" />
           <span>{{ t("computer.closeQuit") }}</span>
         </label>
         <label class="radio-row">
-          <input class="computer-close-tray" type="radio" name="computer-close" :checked="view.closeToTray" @change="save({ closeToTray: true })" />
+          <input :key="`tray-${revert}`" class="computer-close-tray" type="radio" name="computer-close" :checked="view.closeToTray" @change="save({ closeToTray: true })" />
           <span>{{ t("computer.closeTray") }}</span>
         </label>
       </fieldset>

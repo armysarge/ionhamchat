@@ -19,3 +19,12 @@ test("fifteen_characters_cannot_call", () => {
 test("what_is_not_a_callsign_is_left_to_the_form", () => {
   for (const c of ["", "ZS6 ABC", "ZS6ABC!", "ABCDEFGHIJKLMNOP"]) assert.equal(callsignLimit(c), null, c);
 });
+
+// Audit 2 L36: the new-chat box opens a conversation only for text the core
+// takes as a callsign (Callsign::parse: 1-15 of A-Z, 0-9, "/" and "-", with a
+// letter or digit, no spaces inside).
+test("isCallsign follows the core's callsign rule", async () => {
+  const { isCallsign } = await import("../src/callsignLimit.ts");
+  for (const ok of ["ZS1ABC", "zs1abc", " ZS1ABC ", "ZS1ABC/P", "LAB-1", "A"]) assert.equal(isCallsign(ok), true, ok);
+  for (const bad of ["", "   ", "hello there", "ZS1ABC!", "---", "/", "ABCDEFGHIJKLMNOP"]) assert.equal(isCallsign(bad), false, bad);
+});
