@@ -798,6 +798,7 @@
     "finalNote": "Finalisée : cette fiche ne peut plus être modifiée.",
     "freqNone": "Fréquence indisponible",
     "freqInvalid": "Saisissez la fréquence en MHz, par exemple 7.105",
+    "freqKept": "La fréquence peut être modifiée, mais pas supprimée.",
     "peerReport": "{field} : rapport du correspondant",
     "field": {
       "rstRcvd": "RST reçu",

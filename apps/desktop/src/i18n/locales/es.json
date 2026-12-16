@@ -798,6 +798,7 @@
     "finalNote": "Finalizado: este registro ya no se puede cambiar.",
     "freqNone": "Frecuencia no disponible",
     "freqInvalid": "Escriba la frecuencia en MHz, por ejemplo 7.105",
+    "freqKept": "La frecuencia se puede cambiar, pero no quitar.",
     "peerReport": "{field}: informe del corresponsal",
     "field": {
       "rstRcvd": "RST recibido",

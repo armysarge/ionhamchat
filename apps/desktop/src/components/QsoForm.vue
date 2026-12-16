@@ -68,6 +68,13 @@ async function save() {
     if (v !== (props.qso[k] ?? "")) edit[k] = v;
   }
   const typed = form.freqMhz.trim();
+  if (!typed && props.qso.freq) {
+    // The record keeps a frequency once it has one: say so, rather than
+    // look saved and show the old one again (audit 2 L40).
+    form.freqMhz = mhz(props.qso.freq.value);
+    error.value = t("qso.freqKept");
+    return;
+  }
   if (typed && typed !== mhz(props.qso.freq?.value)) {
     const hz = Math.round(Number(typed.replace(",", ".")) * 1e6);
     if (!Number.isFinite(hz) || hz <= 0) {
