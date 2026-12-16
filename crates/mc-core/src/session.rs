@@ -893,6 +893,12 @@ impl<'a> Session<'a> {
             return Ok(());
         }
         while let Some((id, f)) = self.q_chat.pop_front() {
+            // ABORT came during the last write: nothing more is written, so
+            // this one stays queued for a later link (audit 2 L3).
+            if self.halted.load(Ordering::SeqCst) {
+                self.q_chat.push_front((id, f));
+                break;
+            }
             let peer = self.cfg.peer_call.clone();
             let _ = self.store.set_out_state(&peer, &id.0, OutState::Submitting, Some(self.cfg.generation));
             self.write_frame(data, &f).await?;
@@ -1680,6 +1686,80 @@ mod tests {
             n = reader => n,
             _ = session.run(&mut ours, &mut cmd_rx, &mut sig_rx) => panic!("the session ended early"),
         }
+    }
+
+    /// Audit 2 L3: a chat frame after an ABORT is not written, so it stays
+    /// queued (to go on a later link), never "awaiting receipt".
+    #[tokio::test]
+    async fn chat_not_written_after_a_halt_stays_queued() {
+        use tokio::io::AsyncWriteExt;
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open_in_memory().unwrap();
+        let c = cfg(dir.path());
+        let peer = c.peer_call.clone();
+        let (first, second) = (ObjectId([7; 16]), ObjectId([8; 16]));
+        store.insert_outgoing(&peer, &first.0, &"x".repeat(200)).unwrap();
+        store.insert_outgoing(&peer, &second.0, "second").unwrap();
+        let (ev_tx, mut ev_rx) = mpsc::unbounded_channel();
+        let mut session = Session::new(c, &mut store, ev_tx);
+        session.nonce = ObjectId([1; 16]);
+        let halt = session.halt_flag();
+        // A pipe so small that a chat frame's write waits for the reader.
+        let (mut ours, theirs) = tokio::io::duplex(16);
+        let (mut rd, mut wr) = tokio::io::split(theirs);
+        let hello = Hello {
+            app: "MercuryChat".into(),
+            app_version: "0".into(),
+            proto_minor: mch_protocol::MINOR,
+            nonce: ObjectId([2; 16]).to_hex(),
+            callsign: "SIM1".into(),
+            capabilities: default_capabilities(),
+            max_frame: mch_protocol::MAX_PAYLOAD as u32,
+            max_file: 1 << 20,
+            max_chunk: 1024,
+        };
+        let ack = HelloAck {
+            nonce: ObjectId([1; 16]).to_hex(),
+            major: 1,
+            minor: mch_protocol::MINOR,
+            capabilities: default_capabilities(),
+        };
+        let (cmd_tx, mut cmd_rx) = mpsc::channel(8);
+        let (_sig_tx, mut sig_rx) = mpsc::channel(8);
+        cmd_tx.send(SessionCommand::SendChat { id: first, text: "x".repeat(200) }).await.unwrap();
+        cmd_tx.send(SessionCommand::SendChat { id: second, text: "second".into() }).await.unwrap();
+        let peer_side = async {
+            let writer = async {
+                for f in [hello.to_frame().unwrap(), ack.to_frame().unwrap()] {
+                    wr.write_all(&encode(&f).unwrap()).await.unwrap();
+                }
+            };
+            let mut buf = vec![0u8; 4096];
+            // Read the handshake until the session says it is negotiated.
+            let handshake = async {
+                loop {
+                    tokio::select! {
+                        ev = ev_rx.recv() => if matches!(ev, Some(SessionEvent::Negotiated { .. })) { break },
+                        _ = rd.read(&mut buf) => {}
+                    }
+                }
+            };
+            tokio::join!(writer, handshake);
+            // The first chat frame is now stuck in the pipe: ABORT, then let it through.
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            halt.store(true, Ordering::SeqCst);
+            let end = tokio::time::Instant::now() + Duration::from_millis(500);
+            while let Ok(Ok(k)) = tokio::time::timeout_at(end, rd.read(&mut buf)).await {
+                if k == 0 {
+                    break;
+                }
+            }
+        };
+        tokio::select! {
+            () = peer_side => {}
+            _ = session.run(&mut ours, &mut cmd_rx, &mut sig_rx) => panic!("the session ended early"),
+        }
+        assert_eq!(store.out_state(&peer, &second.0).unwrap(), Some(OutState::Queued));
     }
 
     /// Audit 2 L6: a session whose future is dropped before its own cleanup
