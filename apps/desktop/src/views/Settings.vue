@@ -34,6 +34,7 @@ import Switch from "../components/Switch.vue";
 import { builtin, settingsTabRequest } from "../builtin";
 import type { WizardStep } from "../bindings/WizardStep";
 import { restartWizard, wizard } from "../wizardState";
+import { askToSwitch } from "../switchConfirmState";
 
 const { t } = useI18n();
 
@@ -99,7 +100,9 @@ async function act(step: () => Promise<unknown>) {
     working.value = false;
   }
 }
-const select = (id: string | null) => {
+const select = async (id: string | null) => {
+  // Unsaved Station information or rig edits: asked first (audit 2 L39).
+  if (!(await askToSwitch(id, activeProfile.value?.id))) return;
   flushDrafts(); // typed for this station: saved before it changes (audit 2 L22)
   return act(() => call({ type: "selectProfile", id }));
 };

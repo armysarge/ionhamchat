@@ -279,3 +279,38 @@ test("an invitation for a hidden game is not taken", () => {
   }
   assert.equal(replay([row(0, "IT", false)], load).length, 1);
 });
+
+// Audit 2 L43 (owner, 16 Dec): Give up at any time, even on the opponent's
+// turn or before an invitation is answered. A give-up that crosses the other
+// station's move on the air still ends the match the same way on both sides.
+const rowN = (seq, n, action, local) => ({ ...row(seq, action, local), body: wire(id, n, action) });
+
+test("a station can give up on the opponent's turn", () => {
+  // We invited (0), they accepted (1), we moved (2): their turn at 3.
+  assert.equal(game([...series("IT", "A", "0"), row(3, "R", true)]).result, "resigned");
+  // They give up on our turn.
+  assert.equal(game([...series("IT", "A"), row(2, "R", false)]).result, "forfeit");
+});
+
+test("a give-up that crosses a move ends the match on both sides", () => {
+  const start = series("IT", "A", "0");
+  // Ours: our give-up (n 3) is stored before their move n 3 arrives.
+  const ours = game([...start, rowN(3, 3, "R", true), rowN(4, 3, "4", false)]);
+  assert.equal(ours.result, "resigned");
+  // Theirs: their move n 3 first, then our give-up n 3.
+  const theirs = game([...reverse(start), rowN(3, 3, "4", true), rowN(4, 3, "R", false)]);
+  assert.equal(theirs.result, "forfeit");
+});
+
+test("an unanswered invitation can be withdrawn, even as it is accepted", () => {
+  assert.equal(game([row(0, "IT", true), row(1, "R", true)]).result, "withdrawn");
+  assert.equal(game([row(0, "IT", false), row(1, "R", false)]).result, "withdrawnByPeer");
+  // Crossing an accept: ours (withdrawn, then their accept) and theirs (accepted, then our withdrawal).
+  assert.equal(game([row(0, "IT", true), rowN(1, 1, "R", true), rowN(2, 1, "A", false)]).result, "withdrawn");
+  assert.equal(game([row(0, "IT", false), rowN(1, 1, "A", true), rowN(2, 1, "R", false)]).result, "withdrawnByPeer");
+});
+
+test("a give-up from long before is not taken", () => {
+  // n 1 is long past at move 4: a stray or replayed give-up does nothing.
+  assert.equal(game([...series("IT", "A", "0", "4"), rowN(4, 1, "R", false)]).result, "");
+});

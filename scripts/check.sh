@@ -32,6 +32,7 @@ node --test apps/desktop/scripts/apply.test.mjs
 node --test apps/desktop/scripts/switchChange.test.mjs
 node --test apps/desktop/scripts/pendingMerge.test.mjs
 node --test apps/desktop/scripts/busy.test.mjs
+node --test apps/desktop/scripts/unsavedForms.test.mjs
 # Desktop notifications: the pure decision (notify.ts).
 node --test apps/desktop/scripts/notify.test.mjs
 node --test apps/desktop/scripts/chatExtras.test.mjs

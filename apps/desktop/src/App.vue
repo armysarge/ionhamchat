@@ -35,6 +35,7 @@ import StationMenu from "./components/StationMenu.vue";
 import { countdown } from "./components/countdown";
 import SendFileDialog from "./components/SendFileDialog.vue";
 import CallConfirm from "./components/CallConfirm.vue";
+import SwitchConfirm from "./components/SwitchConfirm.vue";
 import { linkStarted } from "./callConfirm";
 import { answerCall, callAsk } from "./callConfirmState";
 import UpdateNotice from "./components/UpdateNotice.vue";
@@ -242,12 +243,13 @@ onUnmounted(() => narrowQuery.removeEventListener("change", onNarrow));
 watch(
   () => {
     const listShown = !!snapshot.value && !setup.value && (!narrow.value || app.drawer === "peers");
-    return [listShown && app.sideTab === "heard", listShown && app.sideTab === "chats", app.page === "broadcasts"] as const;
+    return [listShown && app.sideTab === "heard", listShown && app.sideTab === "chats", app.page === "broadcasts", app.page === "games"] as const;
   },
-  ([heard, chats, broadcasts]) => {
+  ([heard, chats, broadcasts, games]) => {
     badges.setOpen("heard", heard);
     badges.setOpen("chats", chats);
     badges.setOpen("broadcasts", broadcasts);
+    badges.setOpen("games", games);
   },
   { immediate: true },
 );
@@ -255,6 +257,7 @@ watch(
 const RAIL_BADGE: Partial<Record<string, { item: BadgeItem; words: string }>> = {
   chats: { item: "chats", words: "sidebar.chatsNew" },
   broadcasts: { item: "broadcasts", words: "nav.broadcastsNew" },
+  games: { item: "games", words: "nav.gamesNew" },
 };
 const railCount = (id: string) => (RAIL_BADGE[id] ? badges.count(RAIL_BADGE[id].item) : 0);
 const where = computed(() => {
@@ -593,6 +596,7 @@ onUnmounted(() => {
   <StationMenu />
   <SendFileDialog />
   <CallConfirm />
+  <SwitchConfirm />
   <BroadcastDetail />
   <Tour v-if="snapshot && !setup && !startupError" :go="tourGo" @begin="tourBegin" @end="tourEnd" />
   <TourOffer v-if="snapshot && !setup && !startupError" :setup="setup" />

@@ -5,7 +5,7 @@
 // message once (not one in the conversation on screen). No Vue here: the store
 // wraps it, so these rules are tested on their own.
 
-export type BadgeItem = "heard" | "broadcasts" | "chats";
+export type BadgeItem = "heard" | "broadcasts" | "chats" | "games";
 
 /** What a counter keeps at most: shown as "99+" past 99. */
 const MAX = 100;
@@ -14,8 +14,8 @@ const ONCE_MAX = 1000;
 
 export class Badges {
   /** Callsigns, broadcast ids and message ids not yet seen, per item. */
-  private unseen: Record<BadgeItem, string[]> = { heard: [], broadcasts: [], chats: [] };
-  private open: Record<BadgeItem, boolean> = { heard: false, broadcasts: false, chats: false };
+  private unseen: Record<BadgeItem, string[]> = { heard: [], broadcasts: [], chats: [], games: [] };
+  private open: Record<BadgeItem, boolean> = { heard: false, broadcasts: false, chats: false, games: false };
   /** Broadcasts and messages met before, counted or seen: a later update of
    *  one (its S/N, its state) is not news. Stations are news each time. */
   private met = new Set<string>();
@@ -43,9 +43,14 @@ export class Badges {
     if (this.firstTime(`m:${id}`) && !onScreen) this.note("chats", id);
   }
 
+  /** A game move (or invitation) received: counted beside Games, not Chats (audit 2 D1). */
+  gameMoveReceived(id: string) {
+    if (this.firstTime(`g:${id}`)) this.note("games", id);
+  }
+
   /** Another station: nothing it had counted is news to this one. */
   clearAll() {
-    this.unseen = { heard: [], broadcasts: [], chats: [] };
+    this.unseen = { heard: [], broadcasts: [], chats: [], games: [] };
   }
 
   private firstTime(key: string): boolean {
