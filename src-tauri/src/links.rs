@@ -1,5 +1,6 @@
-//! The few web pages About may open (M3a Task 11): the project page, the
-//! changelog, the issue tracker and the releases page. The window names one;
+//! The few web pages the window may open (M3a Task 11): the project page, the
+//! changelog, the issue tracker, the releases page, and Hamlib's releases for
+//! the radio settings (audit 2 M13). The window names one;
 //! it never passes a URL, so it cannot open anything else. The page opens in
 //! the system browser; the app itself fetches nothing (OPS-02: no automatic
 //! internet lookup).
@@ -8,8 +9,14 @@ use std::process::Command;
 
 const PROJECT: &str = "https://github.com/armysarge/mercurychat";
 
+/// Where Hamlib is downloaded, for a station with no rigctld found.
+const HAMLIB_RELEASES: &str = "https://github.com/Hamlib/Hamlib/releases";
+
 /// The URL for a link name, or `None` for anything not on the list.
 pub fn url_for(name: &str) -> Option<String> {
+    if name == "hamlib" {
+        return Some(HAMLIB_RELEASES.to_string());
+    }
     let path = match name {
         "project" => "",
         "changelog" => "/blob/main/CHANGELOG.md",
@@ -51,7 +58,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_the_four_named_links_resolve() {
+    fn only_the_named_links_resolve() {
         assert_eq!(url_for("project").as_deref(), Some("https://github.com/armysarge/mercurychat"));
         assert_eq!(
             url_for("changelog").as_deref(),
@@ -59,6 +66,8 @@ mod tests {
         );
         assert_eq!(url_for("issues").as_deref(), Some("https://github.com/armysarge/mercurychat/issues"));
         assert_eq!(url_for("releases").as_deref(), Some("https://github.com/armysarge/mercurychat/releases"));
+        // Audit 2 M13: the radio settings' "Get Hamlib" goes through here too.
+        assert_eq!(url_for("hamlib").as_deref(), Some("https://github.com/Hamlib/Hamlib/releases"));
         for other in ["", "Project", "https://example.com", "file:///C:/Windows", "../issues", "issues "] {
             assert_eq!(url_for(other), None, "{other:?} must not resolve");
         }
