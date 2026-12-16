@@ -26,6 +26,7 @@ import {
   PTT_LINES,
   READ_EVERY,
   visibleBoxes,
+  blankNumbers,
 } from "../rigForm";
 import { activeProfile, snapshot } from "../store";
 import BandLevelsEditor from "./BandLevels.vue";
@@ -167,6 +168,13 @@ watch(pttOptions, (opts) => {
   if (!opts.includes(config.value.ptt.method)) config.value.ptt.method = "leaveMercury";
 });
 
+/** A typed number left blank is named, not replaced (audit 2 L31): true when one is. */
+function blank(): boolean {
+  const fields = blankNumbers(config.value);
+  if (fields.length === 0) return false;
+  error.value = t("rigSettings.blankNumbers", { fields: [...new Set(fields)].map((k) => t(k)).join(", ") });
+  return true;
+}
 /** The form as the core takes it: numbers as numbers. */
 function current(): RigConfig {
   const c = config.value;
@@ -190,6 +198,7 @@ function current(): RigConfig {
 async function save() {
   error.value = "";
   saved.value = false;
+  if (blank()) return;
   try {
     await call({ type: "setRigConfig", config: current() });
     saved.value = true;
@@ -201,6 +210,10 @@ async function test() {
   testing.value = true;
   steps.value = null;
   error.value = "";
+  if (blank()) {
+    testing.value = false;
+    return;
+  }
   try {
     const r = await call({ type: "testRig", config: current() });
     if (r.type === "rigTest") steps.value = r.steps;

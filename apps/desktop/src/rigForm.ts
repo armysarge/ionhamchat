@@ -73,3 +73,16 @@ export function withBuiltInDefault(c: RigConfig): RigConfig {
   if (c.freqControl !== "none" || c.cat.model != null) return c;
   return { ...c, freqControl: "managedRigctld" };
 }
+
+/** The typed number boxes on show that are blank or not a number, by their
+ *  label key (audit 2 L31): named to the operator, never replaced by a default. */
+export function blankNumbers(c: RigConfig): string[] {
+  const boxes = visibleBoxes(c);
+  const bad = (v: unknown) => v === "" || v === null || !Number.isFinite(Number(v));
+  const out: string[] = [];
+  if (boxes.has("cat") && bad(c.cat.waitMs)) out.push("rigSettings.waitMs");
+  if (bad(c.offsetHz)) out.push("rigSettings.offset");
+  if (boxes.has("external") && bad(c.external.port)) out.push("rigSettings.port");
+  if (boxes.has("flrig") && bad(c.flrig.port)) out.push("rigSettings.port");
+  return out;
+}

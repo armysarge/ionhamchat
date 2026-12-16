@@ -1104,6 +1104,7 @@
     "dataBits": "Data bits",
     "stopBits": "Stop bits",
     "waitMs": "Wait between commands (ms)",
+    "blankNumbers": "Fill in a number for: {fields}",
     "dtr": "DTR",
     "rts": "RTS",
     "lineState": {
