@@ -597,24 +597,6 @@ fn write_export(path: &str, text: &str) -> Result<(), AppError> {
     written.map_err(|e| conflict(format!("could not write {path}: {e}")))
 }
 
-#[cfg(test)]
-mod export_tests {
-    use super::write_export;
-
-    /// Audit 2 L15: the export replaces the file in one step and leaves
-    /// nothing beside it.
-    #[test]
-    fn an_export_replaces_the_file_and_leaves_no_temp() {
-        let d = tempfile::tempdir().unwrap();
-        let p = d.path().join("log.adi");
-        std::fs::write(&p, "old").unwrap();
-        write_export(p.to_str().unwrap(), "new").unwrap();
-        assert_eq!(std::fs::read_to_string(&p).unwrap(), "new");
-        let names: Vec<_> = std::fs::read_dir(d.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
-        assert_eq!(names, ["log.adi"], "{names:?}");
-    }
-}
-
 fn conflict(message: String) -> AppError {
     AppError::Conflict { message }
 }
@@ -2443,5 +2425,23 @@ impl App {
             schedule_next: self.schedule_next(),
             qsy: self.qsy_view(tokio::time::Instant::now()),
         })
+    }
+}
+
+#[cfg(test)]
+mod export_tests {
+    use super::write_export;
+
+    /// Audit 2 L15: the export replaces the file in one step and leaves
+    /// nothing beside it.
+    #[test]
+    fn an_export_replaces_the_file_and_leaves_no_temp() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("log.adi");
+        std::fs::write(&p, "old").unwrap();
+        write_export(p.to_str().unwrap(), "new").unwrap();
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "new");
+        let names: Vec<_> = std::fs::read_dir(d.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(names, ["log.adi"], "{names:?}");
     }
 }
