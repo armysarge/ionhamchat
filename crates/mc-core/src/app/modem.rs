@@ -1217,8 +1217,12 @@ async fn serve(
                         }
                     }
                     Calling::Answered(Ok(mut info)) => {
-                        info.ping = ping;
-                        link(st, &mut cmds, r, info, SessionDirection::Outgoing, &switches, &mut dirty).await
+                        // Another station's call that Mercury linked while ours
+                        // was pending: theirs, answered (audit 2 L2).
+                        let direction =
+                            if info.initiator { SessionDirection::Outgoing } else { SessionDirection::Incoming };
+                        info.ping = ping && info.initiator;
+                        link(st, &mut cmds, r, info, direction, &switches, &mut dirty).await
                     }
                     Calling::Answered(Err(StationError::ControlLost | StationError::Detached)) => After::Recover,
                     Calling::Answered(Err(StationError::BadPeer(p))) => {

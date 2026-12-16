@@ -455,3 +455,31 @@ fn wait_scale_takes_only_a_sane_whole_number() {
     assert_eq!(common::scale(Some("99")), 1);
     assert_eq!(common::scale(Some("fast")), 1);
 }
+
+/// Audit 2 L2: while our call to one station is pending, another station
+/// calls us and Mercury links that one. It is that station's call, answered:
+/// an incoming link, not the answer to ours.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_link_from_another_station_during_our_call_is_incoming() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    net.set_unanswered_calls(true);
+    let (h, mut rx, _) = ready(dir.path(), existing(net.a_base)).await;
+    call(&h, "ZZ9ZZ").await.unwrap();
+    until(&mut rx, ModemState::Calling, 15).await;
+    let mut st = peer_station(&net, &dir.path().join("peer")).await;
+    tokio::spawn(async move {
+        let Ok(info) = st.call(&Callsign::parse("ZS6ABC").unwrap(), Duration::from_secs(20)).await else { return };
+        let (_cmd_tx, mut cmd_rx) = mpsc::channel(4);
+        let (_req_tx, mut req_rx) = mpsc::channel(4);
+        let (ev_tx, _ev_rx) = mpsc::unbounded_channel();
+        st.run_session(&info, &mut cmd_rx, &mut req_rx, ev_tx).await;
+    });
+    let session = loop {
+        if let AppEvent::Session { session: Some(s) } = next(&mut rx, 20).await {
+            break s;
+        }
+    };
+    assert_eq!(session.peer, "SIM1");
+    assert_eq!(session.direction, SessionDirection::Incoming, "{session:?}");
+}
