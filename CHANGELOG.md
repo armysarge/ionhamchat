@@ -1,8 +1,39 @@
 # Planning changes
 
-## Unreleased
+## Unreleased: radio safety
 
-### propagation
+- **The radio is unkeyed before MercuryChat lets go of it.** Switching station or quitting while the radio was keyed through MercuryChat's own `rigctld` could leave it transmitting; it now gets a PTT off first. Use and Stop using a station in Settings wait until the link is over, as the station strip already did.
+- **Tune off and stop commands are sent again until they arrive.** If Mercury refused a Tune off, or a stop never reached the radio, it was not tried again; now it is, every second, and Tune stays shown as on until it is really off.
+- **A 60-second limit when Mercury keys the radio through `rigctld`**, the same limit the built-in radio control already had. Mercury's longest normal transmission is about 33 seconds, so this only acts if something goes wrong. Keying you do yourself, such as with the microphone, is never touched.
+- **The data mode chosen in Settings → Rig is the one set before transmitting.** It was always USB-D (PKTUSB).
+- **No broadcast starts while an update installs**, the station ID owed after a link included.
+
+## Unreleased: fixes
+
+- **Messages and files:**
+  - A message that arrives while a conversation opens no longer disappears, and scrolling up quickly no longer shows older messages twice.
+  - A file prepared during one link can no longer be sent on the next one. The send dialog closes when the link changes.
+  - A chat message not yet sent when a link was aborted stays queued for the next link.
+  - A dropped link removes the part of a file it was receiving.
+- **Switching station:**
+  - Switching station while Station information or rig settings have unsaved edits now asks first: switch anyway, or keep editing.
+  - The last station's conversation list, history and errors no longer show after a switch, and its drafts are saved first.
+  - Picking another logbook record with unsaved edits asks first.
+- **Signatures:**
+  - A link or broadcast signature now reads "Signed by ZS6ABC" instead of "Verified": it says who signed, which is what it proves.
+  - A broadcast signature that matches none of a station's messages no longer marks any of them.
+  - A conversation export shows each message's own link signature.
+  - With "Sign my messages" on, a link to a station that cannot check signatures says so in the activity log.
+- **PSK Reporter:** spots with no known signal strength are sent without one instead of as 0 dB. A spot is sent only under the station that heard it, even across a station switch.
+- **Windows:** the built-in Mercury starts even when the Windows account name has characters outside the system code page. The station's private key file is readable only by its owner.
+- **Smaller fixes:** double clicks on Accept, Decline and Send unencrypted act once; Map → Open shows the conversation on Operate; the System theme follows a light/dark switch while running; a heard station's name can no longer carry characters that disguise it; and others from the second bug audit.
+
+## Unreleased: games
+
+- **Give up at any time**, also on the opponent's turn. Before anyone has replied, giving up withdraws your invitation (or declines theirs). Another station on 0.5.0-beta.4 takes a give-up only on your turn.
+- **Game invitations and moves get their own desktop notice** ("ZS6ABC invites you to a game", "Your turn against ZS6ABC"), which opens Games, and a counter beside Games on the left. They no longer count as unread chat messages.
+
+## Unreleased: propagation
 
 - **A Propagation page, below Map on the left.** It works with no internet. It shows your station's sunrise and sunset (UTC), an estimate of which bands are likely open at each hour of the day, and the distance and bearing to a heard station or a grid square you type. It needs your grid square in your station profile.
 - **What you really heard is marked on the estimate:** a cell is outlined wherever a station was heard on that band at that hour in the last 24 hours, from every observation, not just each station's latest.
