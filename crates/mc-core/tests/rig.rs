@@ -1476,6 +1476,29 @@ async fn cq_on_a_voice_mode_waits_for_data_mode() {
     assert_eq!(rig.mode().0, "PKTUSB", "data mode before the CQ: {:?}", mode_sets(&rig));
 }
 
+/// Audit 2 L8: the data mode chosen in Settings is the one set before a
+/// transmission, not always PKTUSB.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_chosen_data_mode_is_set_before_transmitting() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let rig = FakeRigctld::start().await;
+    let mut cfg = rigctld(&rig);
+    cfg.data_mode = "PKTLSB".into();
+    let (h, mut rx) = ready(dir.path(), existing(&net), cfg).await;
+    rig.set_mode("USB", 2400);
+    wait_for(&h, 5, "the rig's USB", |s| s.rig.mode.as_deref() == Some("USB")).await;
+    h.call(AppCommand::SendCq).await.unwrap();
+    let end = Instant::now() + Duration::from_secs(5);
+    loop {
+        let ev = tokio::time::timeout_at(end, rx.recv()).await.expect("the CQ went out").unwrap();
+        if let AppEvent::Broadcast { outcome: mc_core::app::BroadcastOutcome::Submitted, .. } = ev.event {
+            break;
+        }
+    }
+    assert_eq!(rig.mode().0, "PKTLSB", "the chosen data mode: {:?}", mode_sets(&rig));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn already_on_data_mode_sends_no_mode() {
     let dir = tempfile::tempdir().unwrap();

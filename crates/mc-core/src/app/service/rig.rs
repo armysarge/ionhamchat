@@ -45,9 +45,10 @@ pub const CALL_HOLD: Duration = Duration::from_secs(1);
 /// How long a CQ, beacon, broadcast or Tune waits for the radio to take
 /// data mode before it is given up.
 pub const DATA_MODE_HOLD: Duration = Duration::from_secs(3);
-/// The data mode set before MercuryChat transmits: Mercury's audio goes out
-/// on upper sideband, and on a voice mode the radio sends its microphone
-/// (owner, 30 Nov).
+/// The data mode set before MercuryChat transmits when Settings names none:
+/// Mercury's audio goes out on upper sideband, and on a voice mode the radio
+/// sends its microphone (owner, 30 Nov). Settings → Rig "Data mode" chooses
+/// another (audit 2 L8).
 const DATA_MODE: &str = "PKTUSB";
 /// Rig events at most this often; the snapshot always has the latest.
 pub const RIG_EVENT_GAP: Duration = Duration::from_millis(500);
@@ -997,16 +998,20 @@ impl App {
             return false;
         }
         let v = self.rig.policy.view(Instant::now());
-        let has_data = v.caps.as_ref().is_some_and(|c| c.can_set_mode && c.modes.iter().any(|m| m == DATA_MODE));
-        if !has_data || v.mode.as_deref() == Some(DATA_MODE) {
+        let data = match self.rig.cfg.data_mode.trim() {
+            "" => DATA_MODE.to_string(),
+            m => m.to_string(),
+        };
+        let has_data = v.caps.as_ref().is_some_and(|c| c.can_set_mode && c.modes.iter().any(|m| *m == data));
+        if !has_data || v.mode.as_deref() == Some(data.as_str()) {
             return false;
         }
-        let Some(id) = self.rig_request(RigRequest::SetMode { mode: DATA_MODE.into(), passband_hz: 0 }) else {
+        let Some(id) = self.rig_request(RigRequest::SetMode { mode: data.clone(), passband_hz: 0 }) else {
             return false;
         };
-        self.rig.in_flight.push((id, RigChange::Mode { mode: DATA_MODE.into(), passband_hz: 0 }));
+        self.rig.in_flight.push((id, RigChange::Mode { mode: data.clone(), passband_hz: 0 }));
         let was = v.mode.unwrap_or_else(|| "an unknown mode".into());
-        let text = format!("set the radio to {DATA_MODE} (data) to transmit; it was on {was}");
+        let text = format!("set the radio to {data} (data) to transmit; it was on {was}");
         let line = self.discovery.note("rig", text);
         self.emit(line);
         true
