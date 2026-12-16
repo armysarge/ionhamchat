@@ -1034,8 +1034,12 @@ impl App {
             (HeldTx::Tune, failed) => {
                 let result = match failed {
                     Some(why) => Err(format!("the radio did not take data mode ({why})")),
-                    // Then the channel: with it busy, Tune waits.
-                    None => self.send_when_clear(Waiting::Tune).map_err(|e| e.to_string()),
+                    // Checked again: things may have changed while the radio
+                    // answered (audit 2 M3). Then the channel: with it busy, Tune waits.
+                    None => self
+                        .tune_checks()
+                        .and_then(|()| self.send_when_clear(Waiting::Tune))
+                        .map_err(|e| e.to_string()),
                 };
                 if let Err(why) = result {
                     let line = self.discovery.note("rig", format!("Tune not started: {why}"));
@@ -1391,9 +1395,10 @@ impl App {
         }
     }
 
-    /// Abort also stops Tune. True if it did.
+    /// Abort also stops Tune, or one still waiting for data mode. True if it did.
     pub(super) fn stop_tune_for_abort(&mut self) -> bool {
-        self.rig.tune.active && self.tune(false).is_ok()
+        let held = matches!(self.rig.held_tx, Some((HeldTx::Tune, _)));
+        (self.rig.tune.active || held) && self.tune(false).is_ok()
     }
 
     /// Publish the Tune state if it changed.
@@ -1417,8 +1422,13 @@ impl App {
 
     pub(super) fn tune(&mut self, on: bool) -> Result<CommandOk, AppError> {
         if !on {
-            // A Tune waiting for a clear channel never starts.
+            // A Tune waiting for a clear channel, or for the radio's data
+            // mode, never starts (audit 2 M3).
             self.cancel_waiting_tune();
+            if matches!(self.rig.held_tx, Some((HeldTx::Tune, _))) {
+                self.rig.held_tx = None;
+                self.rig.dirty = true;
+            }
             // Always allowed, and sent even if MercuryChat thinks it is off.
             let sent = self.command_modem(ModemCmd::Tune(TuneArg::Off));
             if self.rig.tune.active {

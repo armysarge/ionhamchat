@@ -1512,6 +1512,35 @@ async fn call_and_tune_wait_for_data_mode() {
     h.call(AppCommand::CancelCall).await.unwrap();
 }
 
+/// Audit 2 M3: Stop pressed while Tune waits for the radio's data mode means
+/// no carrier at all, and so does Abort.
+#[tokio::test(flavor = "multi_thread")]
+async fn stop_or_abort_while_tune_waits_for_data_mode_sends_no_carrier() {
+    for abort in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let net = FakeNet::start().await;
+        let rig = FakeRigctld::start().await;
+        let (h, _rx) = tune_ready(dir.path(), &net, &rig).await;
+        rig.set_mode("USB", 2400);
+        wait_for(&h, 5, "the rig's USB", |s| s.rig.mode.as_deref() == Some("USB")).await;
+        rig.delay(Duration::from_millis(350)); // the radio is slow to answer the mode
+        h.call(AppCommand::Tune { on: true }).await.unwrap();
+        if abort {
+            let _ = h.call(AppCommand::Abort).await;
+        } else {
+            h.call(AppCommand::Tune { on: false }).await.unwrap();
+        }
+        tokio::time::sleep(Duration::from_millis(2500)).await;
+        assert!(
+            !net.log().iter().any(|l| l.starts_with("A> TUNE -")),
+            "a carrier started after {}: {:?}",
+            if abort { "Abort" } else { "Stop" },
+            net.log()
+        );
+        assert!(!snapshot(&h).await.tune.active);
+    }
+}
+
 // ---- Tune waits for a clear channel (wait-for-clear design, 7 Dec 2026) ----
 
 /// Short waits; nothing here gives up.
