@@ -105,6 +105,9 @@ pub struct Engine {
     stop_failed: bool,
     /// A reported failure has since been ended by a stop command.
     recovered: bool,
+    /// An ordinary stop command did not reach the radio: it is sent again
+    /// each [`TX_STOP_RETRY`] until it does (audit 2 M2).
+    unkey_owed: bool,
     limit_tx: Option<UnboundedSender<TxLimitEvent>>,
 }
 
@@ -137,6 +140,7 @@ impl Engine {
             retry_at: None,
             stop_failed: false,
             recovered: false,
+            unkey_owed: false,
             limit_tx: None,
         };
         let start = e.radio.start.clone();
@@ -180,6 +184,25 @@ impl Engine {
         }
         if std::mem::take(&mut self.recovered) {
             return Some(TxLimitEvent::Stopped);
+        }
+        if self.unkey_owed && self.retry_at.is_none_or(|at| now >= at) {
+            let off = self.radio.ptt_off.clone();
+            if self.send_all(&off).is_ok() {
+                self.ptt = false;
+                self.keyers.clear();
+                self.keyed_since = None;
+                self.retry_at = None;
+                self.hold = false;
+                self.unkey_owed = false;
+                // A failure already reported at the limit has now ended.
+                return std::mem::take(&mut self.stop_failed).then_some(TxLimitEvent::Stopped);
+            }
+            self.retry_at = Some(now + TX_STOP_RETRY);
+            // Still failing at the limit: the limit's own report follows.
+            if self.keyed_since.is_some_and(|since| now < since + self.limit) {
+                return None;
+            }
+            self.retry_at = None;
         }
         let since = self.keyed_since?;
         if (!self.stop_failed && now < since + self.limit) || self.retry_at.is_some_and(|at| now < at) {
@@ -253,10 +276,18 @@ impl Engine {
             self.keyed_by = self.asking;
             self.keyers.insert(self.asking);
             self.keyer_left = false;
+            self.unkey_owed = false;
         }
-        self.send_all(&cmds)?;
+        if let Err(e) = self.send_all(&cmds) {
+            if !on && self.ptt {
+                self.unkey_owed = true;
+                self.retry_at = Some(Instant::now() + TX_STOP_RETRY);
+            }
+            return Err(e);
+        }
         self.ptt = on;
         if !on {
+            self.unkey_owed = false;
             self.keyers.clear();
             self.keyed_since = None;
             self.retry_at = None;
@@ -1240,15 +1271,33 @@ mod tests {
         assert!(!log.lock().unwrap().keyed);
     }
 
+    /// Audit 2 M2: a stop command that failed to reach the radio is sent
+    /// again a second later, not only at the 60 s limit (whose banner would
+    /// then give the wrong reason).
     #[test]
-    fn a_failed_ordinary_stop_does_not_escape_the_limit() {
-        let (mut e, stuck, _) = stuck_icom();
+    fn a_failed_ordinary_stop_is_sent_again_within_a_second() {
+        let (mut e, stuck, stops) = stuck_icom();
         let t0 = Instant::now();
         e.answer("T 1");
         assert_eq!(e.answer("T 0").unwrap(), "RPRT -6\n");
+        assert_eq!(stops.load(Ordering::SeqCst), 1);
         stuck.store(false, Ordering::SeqCst);
-        assert_eq!(e.enforce_limit(secs(t0, 59)), None);
-        assert_eq!(e.enforce_limit(secs(t0, 61)), Some(TxLimitEvent::Stopped));
+        assert_eq!(e.enforce_limit(secs(t0, 2)), None, "not the transmit limit's stop");
+        assert_eq!(stops.load(Ordering::SeqCst), 2, "the stop was sent again");
+        assert_eq!(e.answer("t").unwrap(), "0\n", "unkeyed");
+        assert_eq!(e.enforce_limit(secs(t0, 61)), None, "nothing left for the limit to stop");
+    }
+
+    #[test]
+    fn a_failed_ordinary_stop_keeps_being_sent_while_it_fails() {
+        let (mut e, _stuck, stops) = stuck_icom();
+        let t0 = Instant::now();
+        e.answer("T 1");
+        assert_eq!(e.answer("T 0").unwrap(), "RPRT -6\n");
+        assert_eq!(e.enforce_limit(secs(t0, 2)), None);
+        assert_eq!(e.enforce_limit(secs(t0, 4)), None);
+        assert!(stops.load(Ordering::SeqCst) >= 3, "{}", stops.load(Ordering::SeqCst));
+        assert_eq!(e.answer("t").unwrap(), "1\n", "still keyed while the stop fails");
     }
 
     #[test]
