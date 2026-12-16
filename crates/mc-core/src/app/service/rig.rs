@@ -156,6 +156,9 @@ struct LastTuning {
 }
 
 /// Mercury's tuning carrier, as the actor tracks it.
+/// How soon a `TUNE OFF` that did not go out, or was refused, is sent again.
+const TUNE_OFF_RETRY: Duration = Duration::from_secs(1);
+
 #[derive(Default)]
 pub(super) struct TuneState {
     supported: Option<bool>,
@@ -164,6 +167,9 @@ pub(super) struct TuneState {
     /// When MercuryChat stops it, and that wall-clock time for the UI.
     until: Option<(Instant, String)>,
     off_sent: bool,
+    /// A `TUNE OFF` that did not go out or was refused: sent again then
+    /// (audit 2 H3). Tune stays shown on meanwhile, as the carrier may be.
+    off_retry: Option<Instant>,
     shown: Option<TuneView>,
 }
 
@@ -181,6 +187,7 @@ impl TuneState {
         self.active = false;
         self.until = None;
         self.off_sent = false;
+        self.off_retry = None;
     }
 }
 
@@ -1309,6 +1316,7 @@ impl App {
         let held_tx = self.rig.held_tx.as_ref().map(|(_, until)| *until);
         let tx = self.rig.tx_wait.as_ref().map(|w| w.2);
         let tune = self.rig.tune.until.as_ref().filter(|_| !self.rig.tune.off_sent).map(|u| u.0);
+        let tune = [tune, self.rig.tune.off_retry].into_iter().flatten().min();
         let ptt = self.ptt_retry_at();
         [event, held, held_tx, tx, tune, ptt, self.freq.wake(), self.audio.wake()].into_iter().flatten().min()
     }
@@ -1417,10 +1425,17 @@ impl App {
             // A Tune waiting for a clear channel never starts.
             self.cancel_waiting_tune();
             // Always allowed, and sent even if MercuryChat thinks it is off.
-            self.command_modem(ModemCmd::Tune(TuneArg::Off))?;
+            let sent = self.command_modem(ModemCmd::Tune(TuneArg::Off));
             if self.rig.tune.active {
-                self.rig.tune.off_sent = true;
+                if sent.is_ok() {
+                    self.rig.tune.off_sent = true;
+                    self.rig.tune.off_retry = None;
+                } else {
+                    // Not even queued: the tick tries again (audit 2 A2-10).
+                    self.rig.tune.off_retry = Some(Instant::now() + TUNE_OFF_RETRY);
+                }
             }
+            sent?;
             return Ok(CommandOk::Done);
         }
         if self.rig.tune.active {
@@ -1464,6 +1479,7 @@ impl App {
         t.level = Some(level);
         t.until = Some((Instant::now() + limit, ends));
         t.off_sent = false;
+        t.off_retry = None;
         self.emit_tune();
         Ok(CommandOk::Done)
     }
@@ -1493,14 +1509,23 @@ impl App {
             TuneResult::Supported(s) => self.rig.tune.supported = Some(s),
             TuneResult::Started => {}
             TuneResult::Stopped => self.rig.tune.stopped(),
-            TuneResult::Refused(why) => {
+            TuneResult::Refused { off, why } => {
                 let line = self.discovery.note("rig", format!("Tune refused: {why}"));
                 self.emit(line);
-                if self.rig.tune.active && !self.rig.tune.off_sent {
-                    // It may still be on at the old level: never leave it.
-                    let _ = self.command_modem(ModemCmd::Tune(TuneArg::Off));
+                if off {
+                    // The carrier may still be on: keep Tune shown on and
+                    // send the Off again until Mercury takes it (audit 2 H3).
+                    if self.rig.tune.active {
+                        self.rig.tune.off_sent = false;
+                        self.rig.tune.off_retry = Some(Instant::now() + TUNE_OFF_RETRY);
+                    }
+                } else {
+                    if self.rig.tune.active && !self.rig.tune.off_sent {
+                        // It may still be on at the old level: never leave it.
+                        let _ = self.command_modem(ModemCmd::Tune(TuneArg::Off));
+                    }
+                    self.rig.tune.stopped();
                 }
-                self.rig.tune.stopped();
             }
         }
         self.emit_tune();
@@ -1508,6 +1533,15 @@ impl App {
 
     /// Stop Tune once its time is up.
     fn sync_tune(&mut self, now: Instant) {
+        if self.rig.tune.active && self.rig.tune.off_retry.is_some_and(|at| now >= at) {
+            if self.command_modem(ModemCmd::Tune(TuneArg::Off)).is_ok() {
+                self.rig.tune.off_sent = true;
+                self.rig.tune.off_retry = None;
+            } else {
+                self.rig.tune.off_retry = Some(now + TUNE_OFF_RETRY);
+            }
+            return;
+        }
         let t = &self.rig.tune;
         if !t.active || t.off_sent || t.until.as_ref().is_none_or(|u| now < u.0) {
             return;

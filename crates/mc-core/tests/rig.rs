@@ -615,6 +615,29 @@ async fn wrong_to_a_level_is_a_refusal_not_unsupported() {
     assert!(entries.iter().any(|e| e.text.contains("Tune refused")), "{entries:?}");
 }
 
+/// Audit 2 H3: a TUNE OFF that Mercury refuses leaves the carrier on. Tune
+/// stays shown on, and the Off is sent again until Mercury stops it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_tune_off_is_sent_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let rig = FakeRigctld::start().await;
+    let (h, _rx) = tune_ready(dir.path(), &net, &rig).await;
+    rig.set_ptt(true);
+    tune(&h, true).await.unwrap();
+    wait_for(&h, 3, "tuning", |s| s.tune.active && net.tuning(0).is_some()).await;
+    net.set_tune_off_wrong(0, 1);
+    tune(&h, false).await.unwrap();
+    wait_for(&h, 3, "the refusal", |_| net.log().iter().filter(|l| *l == "A> TUNE OFF").count() >= 1).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    if net.tuning(0).is_some() {
+        assert!(snapshot(&h).await.tune.active, "Tune shown stopped while Mercury's carrier is still on");
+    }
+    rig.set_ptt(false);
+    wait_for(&h, 5, "the carrier stopped", |s| !s.tune.active && net.tuning(0).is_none()).await;
+    assert!(net.log().iter().filter(|l| *l == "A> TUNE OFF").count() >= 2, "{:?}", net.log());
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn tune_stops_after_its_limit() {
     let dir = tempfile::tempdir().unwrap();

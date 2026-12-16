@@ -42,6 +42,8 @@ struct Station {
     no_tune: bool,
     /// Answer every TUNE level with WRONG (fault injection).
     tune_wrong: bool,
+    /// Answer this many `TUNE OFF`s with WRONG, the carrier left on (fault injection).
+    tune_off_wrong: u32,
     /// The tuning carrier's level while it is on.
     tune: Option<String>,
     busy_detect: bool,
@@ -332,6 +334,11 @@ impl FakeNet {
     /// Make station `i` answer every TUNE level with WRONG.
     pub fn set_tune_wrong(&self, i: usize, on: bool) {
         self.shared.lock().unwrap().st[i].tune_wrong = on;
+    }
+
+    /// Make station `i` answer its next `n` `TUNE OFF`s with WRONG, the carrier left on.
+    pub fn set_tune_off_wrong(&self, i: usize, n: u32) {
+        self.shared.lock().unwrap().st[i].tune_off_wrong = n;
     }
 
     /// Station `i`'s tuning carrier level while it is on.
@@ -689,6 +696,10 @@ async fn handle_command(net: &Arc<FakeNet>, i: usize, line: &str) {
         ["TUNE", "?"] => {
             let level = s.st[i].tune.clone().unwrap_or_else(|| "-20".into());
             send_line(&s, i, &format!("TUNE {level}"));
+        }
+        ["TUNE", "OFF"] if s.st[i].tune_off_wrong > 0 => {
+            s.st[i].tune_off_wrong -= 1;
+            send_line(&s, i, "WRONG");
         }
         ["TUNE", "OFF"] => {
             send_line(&s, i, "OK");

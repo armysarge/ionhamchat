@@ -144,8 +144,9 @@ pub enum TuneResult {
     Supported(bool),
     Started,
     Stopped,
-    /// Not carried out; the reason in plain words.
-    Refused(String),
+    /// Not carried out; the reason in plain words. `off`: it was a
+    /// `TUNE OFF`, so the carrier may still be on.
+    Refused { off: bool, why: String },
 }
 
 /// What the modem tells the actor, for the generation it was started in.
@@ -1268,8 +1269,13 @@ async fn serve(
                     (TuneArg::Query, res) => TuneResult::Supported(res.is_ok()),
                     (TuneArg::Level(_), Ok(())) => TuneResult::Started,
                     (TuneArg::Off, Ok(())) => TuneResult::Stopped,
-                    (_, Err(StationError::Wrong(w))) => TuneResult::Refused(format!("Mercury answered WRONG to {w}")),
-                    (_, Err(e)) => TuneResult::Refused(e.to_string()),
+                    (arg, Err(e)) => TuneResult::Refused {
+                        off: arg == TuneArg::Off,
+                        why: match e {
+                            StationError::Wrong(w) => format!("Mercury answered WRONG to {w}"),
+                            e => e.to_string(),
+                        },
+                    },
                 };
                 r.send(ReportKind::Tune(result)).await;
                 continue;
