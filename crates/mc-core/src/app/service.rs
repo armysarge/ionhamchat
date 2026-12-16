@@ -1284,7 +1284,7 @@ impl App {
                 let signature = (!outgoing)
                     .then_some(m.session_gen)
                     .flatten()
-                    .and_then(|g| store.session_signature(&peer, g).ok().flatten());
+                    .and_then(|g| store.session_signature(&peer, g, &utc).ok().flatten());
                 ChatRow::Message { utc, outgoing, body: m.body.clone(), state: m.state.clone(), signature }
             })
             .collect();
