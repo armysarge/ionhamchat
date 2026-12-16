@@ -27,7 +27,7 @@ async function toggle(e: Event) {
 }
 async function check() {
   error.value = "";
-  await checkNow();
+  error.value = await checkNow();
 }
 async function install() {
   error.value = "";
