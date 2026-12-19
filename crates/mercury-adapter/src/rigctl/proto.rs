@@ -66,23 +66,34 @@ pub enum RigRequest {
 impl RigRequest {
     /// The request as sent, extended form, newline-terminated.
     pub fn wire(&self) -> String {
+        self.wire_for_vfo_mode(false)
+    }
+
+    pub(super) fn wire_for_vfo_mode(&self, vfo_mode: bool) -> String {
+        let vfo = if vfo_mode { " currVFO" } else { "" };
         let body = match self {
-            RigRequest::GetFreq => "f".to_string(),
-            RigRequest::SetFreq(hz) => format!("F {hz}"),
-            RigRequest::GetMode => "m".to_string(),
-            RigRequest::SetMode { mode, passband_hz } => format!("M {mode} {passband_hz}"),
+            RigRequest::GetFreq => format!("f{vfo}"),
+            RigRequest::SetFreq(hz) => format!("F{vfo} {hz}"),
+            RigRequest::GetMode => format!("m{vfo}"),
+            RigRequest::SetMode { mode, passband_hz } => format!("M{vfo} {mode} {passband_hz}"),
             RigRequest::GetVfo => "v".to_string(),
             RigRequest::SetVfo(v) => format!("V {v}"),
-            RigRequest::GetSplit => "s".to_string(),
-            RigRequest::SetSplit { on, tx_vfo } => format!("S {} {tx_vfo}", u8::from(*on)),
-            RigRequest::GetPtt => "t".to_string(),
-            RigRequest::PttOff => "T 0".to_string(),
-            RigRequest::GetLevel(l) => format!("l {}", l.token()),
-            RigRequest::SetLevel(l, v) => format!("L {} {v}", l.token()),
+            RigRequest::GetSplit => format!("s{vfo}"),
+            RigRequest::SetSplit { on, tx_vfo } => format!("S{vfo} {} {tx_vfo}", u8::from(*on)),
+            RigRequest::GetPtt => format!("t{vfo}"),
+            RigRequest::PttOff => format!("T{vfo} 0"),
+            RigRequest::GetLevel(l) => format!("l{vfo} {}", l.token()),
+            RigRequest::SetLevel(l, v) => format!("L{vfo} {} {v}", l.token()),
             RigRequest::DumpCaps => "\\dump_caps".to_string(),
         };
         format!("+{body}\n")
     }
+}
+
+/// In VFO mode, Hamlib adds `currVFO` to the extended dump_caps header.
+/// The dump request itself never needs a VFO argument.
+pub(super) fn caps_vfo_mode(block: &str) -> bool {
+    block.lines().next().and_then(|line| line.strip_prefix("dump_caps:")).map(str::trim) == Some("currVFO")
 }
 
 /// What the rig said it can do, from `\dump_caps`.
