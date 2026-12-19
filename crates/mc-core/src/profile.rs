@@ -58,7 +58,7 @@ pub enum ModemTarget {
     },
     /// The in-process simulator: no audio, no RF (M1).
     Simulator,
-    /// The Mercury and rigctld shipped inside MercuryChat, started and stopped
+    /// The Mercury and rigctld shipped inside IonHamChat, started and stopped
     /// by it, on this computer only (M5 §5.1).
     BuiltIn { ports: BuiltInPorts },
 }

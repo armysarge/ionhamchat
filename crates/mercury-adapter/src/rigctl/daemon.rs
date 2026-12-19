@@ -1,4 +1,4 @@
-//! MercuryChat's own rigctld (M3b.1 design §5.3): its command line, Hamlib's
+//! IonHamChat's own rigctld (M3b.1 design §5.3): its command line, Hamlib's
 //! list of rig models, and (Task 3) the process that runs it.
 
 use std::collections::VecDeque;
@@ -12,7 +12,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 
-/// What MercuryChat starts rigctld with.
+/// What IonHamChat starts rigctld with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RigctldSpec {
     /// Hamlib rig model (`-m`).
@@ -118,7 +118,7 @@ pub fn find_rigctld_in(path_var: &OsStr, dir: Option<&Path>) -> Option<PathBuf> 
     std::env::split_paths(path_var).chain(dir.map(Path::to_path_buf)).map(|d| d.join(EXE)).find(|p| p.is_file())
 }
 
-/// What MercuryChat's rigctld is doing.
+/// What IonHamChat's rigctld is doing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DaemonState {
     /// A rigctld was already answering at the address: used, never stopped.
@@ -153,7 +153,7 @@ pub async fn answers_as_rigctld(addr: SocketAddr) -> bool {
     matches!(tokio::time::timeout(PROBE_TIMEOUT, attempt).await, Ok(Some(_)))
 }
 
-/// MercuryChat's own rigctld. [`RigctldDaemon::shutdown`] stops it and waits
+/// IonHamChat's own rigctld. [`RigctldDaemon::shutdown`] stops it and waits
 /// until it has gone; dropping the handle stops it without waiting. Either
 /// way only a rigctld this handle started is stopped; a reused one is never
 /// touched.
@@ -162,7 +162,7 @@ pub async fn answers_as_rigctld(addr: SocketAddr) -> bool {
 pub struct Before {
     /// The rigctld this one replaces: stopped first.
     pub daemon: Option<RigctldDaemon>,
-    /// Answered once another owner of the radio's port (MercuryChat's own
+    /// Answered once another owner of the radio's port (IonHamChat's own
     /// CAT engine) has closed it; waited for up to 3 s.
     pub port_free: Option<tokio::sync::oneshot::Receiver<()>>,
 }
@@ -297,7 +297,7 @@ async fn supervise(
         let taken = answers_as_rigctld(spec.listen).await || std::net::TcpListener::bind(spec.listen).is_err();
         if taken {
             let reason = format!(
-                "port {} is already in use: a built-in station uses only the rigctld MercuryChat starts",
+                "port {} is already in use: a built-in station uses only the rigctld IonHamChat starts",
                 spec.listen.port()
             );
             let _ = events.send(DaemonState::Failed { reason }).await;

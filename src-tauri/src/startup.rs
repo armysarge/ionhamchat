@@ -37,7 +37,7 @@ pub fn prepare(root: &Path) -> Result<Prepared, StartupError> {
     let log = match init_logging(&logs) {
         Ok(g) => Some(g),
         Err(e) => {
-            eprintln!("MercuryChat: cannot log to {} ({e}); logging to stderr only", logs.display());
+            eprintln!("IonHamChat: cannot log to {} ({e}); logging to stderr only", logs.display());
             None
         }
     };

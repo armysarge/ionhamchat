@@ -1,5 +1,10 @@
 # Planning changes
 
+## Unreleased: IonHamChat
+
+- MercuryChat is now **IonHamChat**. Look for the two speech bubbles under a cyan arc. Station profiles, keys, chat history and logbook entries stay in their existing folders.
+- On Windows, MercuryChat 0.5.0-beta.3 and later can update in place. On Linux, install the new package with your usual package manager. The [website](https://armysarge.github.io/ionhamchat/) and [issue tracker](https://github.com/armysarge/ionhamchat/issues) have moved.
+
 ## Unreleased: radio safety
 
 - **The radio is unkeyed before MercuryChat lets go of it.** Switching station or quitting while the radio was keyed through MercuryChat's own `rigctld` could leave it transmitting; it now gets a PTT off first. Use and Stop using a station in Settings wait until the link is over, as the station strip already did.

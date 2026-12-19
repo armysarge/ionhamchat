@@ -88,7 +88,7 @@ pub struct AppSnapshot {
     /// The MODE an ADIF export writes (default DYNAMIC).
     pub adif_mode: String,
     /// Mercury's busy detector, "Listen before transmit" (owner, 24 Nov: on by
-    /// default): Mercury reports the channel Clear or Busy; MercuryChat waits
+    /// default): Mercury reports the channel Clear or Busy; IonHamChat waits
     /// for clear before it transmits.
     pub busy_detect: bool,
     /// The transmission waiting for a clear channel, if any: it goes once the
@@ -113,7 +113,7 @@ pub struct AppSnapshot {
     pub encryption: Box<super::encryption::EncryptionState>,
     /// Reporting heard stations to PSK Reporter (an app-wide switch, on by default).
     pub psk: Box<super::psk_reporter::PskView>,
-    /// The rig as MercuryChat reads it through rigctld (M3b).
+    /// The rig as IonHamChat reads it through rigctld (M3b).
     pub rig: Box<RigView>,
     /// Mercury's tuning carrier (M3b).
     pub tune: TuneView,
@@ -297,7 +297,7 @@ pub enum AppCommand {
         on: bool,
     },
     /// Ignore busy for 2 hours (VarAC's "Ignore DCD"), or stop: nothing waits
-    /// for a clear channel meanwhile. MercuryChat's side only (Mercury's
+    /// for a clear channel meanwhile. IonHamChat's side only (Mercury's
     /// detector stays on); it ends by itself, at a profile switch and when
     /// the app stops, and is never stored. Needs Listen before transmit on
     /// and an attached modem.
@@ -396,7 +396,7 @@ pub enum AppCommand {
         levels: BandLevels,
     },
     /// Mercury's tuning carrier on or off (RIG-05). On: at the band's tune
-    /// level, stopped by MercuryChat after 30 s. Off is always allowed.
+    /// level, stopped by IonHamChat after 30 s. Off is always allowed.
     Tune {
         on: bool,
     },
@@ -466,16 +466,16 @@ pub enum AppCommand {
     HamlibModels {
         hamlib_dir: String,
     },
-    /// The radios MercuryChat can control itself (built-in and imported).
+    /// The radios IonHamChat can control itself (built-in and imported).
     CatRadios,
     /// Take the radios in a CAT commands file's text into the app.
     ImportCatFile {
         text: String,
     },
-    /// The CAT log: MercuryChat's rigctld's stderr, then MercuryChat's own rig
+    /// The CAT log: IonHamChat's rigctld's stderr, then IonHamChat's own rig
     /// link errors, each the last 200 lines.
     CatLog,
-    /// The app is exiting: stop what MercuryChat started (its own rigctld)
+    /// The app is exiting: stop what IonHamChat started (its own rigctld)
     /// and answer once it has gone (M3b.1 §5.3).
     Shutdown,
     /// Mercury's sound devices, from its UI link (M3b.1 §6).

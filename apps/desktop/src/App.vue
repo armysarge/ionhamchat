@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The MercuryChat window (docs/04 §2, M2 parts): header with the explicit
+// The IonHamChat window (docs/04 §2, M2 parts): header with the explicit
 // mode, navigation rail, persistent recovery banners and the views. Every
 // action is a typed command (api.ts); state comes back as events (store.ts).
 import { invoke } from "@tauri-apps/api/core";
@@ -457,7 +457,7 @@ onUnmounted(() => {
     <header data-tauri-drag-region>
       <div class="brand" data-tauri-drag-region>
         <AppLogo class="mark" :size="28" data-tauri-drag-region />
-        <b>MercuryChat</b><span class="alpha small">{{ t("app.alpha") }}</span>
+        <b>IonHamChat</b><span class="alpha small">{{ t("app.alpha") }}</span>
       </div>
       <button v-if="!setup" class="toggle-sidebar quiet" :aria-expanded="app.drawer === 'peers'" @click="app.drawer = app.drawer === 'peers' ? null : 'peers'">
         {{ t("sidebar.toggle") }}

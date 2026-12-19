@@ -1,8 +1,8 @@
-/* MercuryChat site: animations and live data from the GitHub repository. */
+/* IonHamChat site: animations and live data from the GitHub repository. */
 (() => {
   "use strict";
 
-  const REPO = "armysarge/mercurychat";
+  const REPO = "armysarge/ionhamchat";
   const API = "https://api.github.com/repos/" + REPO;
   const RAW = "https://raw.githubusercontent.com/" + REPO + "/main/";
   const CACHE_MS = 10 * 60 * 1000; // GitHub allows 60 unauthenticated requests an hour.
@@ -289,7 +289,7 @@
       let t = 300;
       steps.forEach((s, i) => at(t + i * 500, () => { s.classList.add("on"); if (i) steps[i - 1].classList.add("done"); if (i === steps.length - 1) s.classList.add("done"); }));
       t += steps.length * 500 + 200;
-      t = typeInto("Good afternoon from N0CALL, testing MercuryChat…", t, 28);
+      t = typeInto("Good afternoon from N0CALL, testing IonHamChat…", t, 28);
       t = send(0, 0, t + 250);
       at(t + 1100, () => bubbles[1].classList.add("show"));
       t = typeInto("Signal looks clean here. 73!", t + 1900, 45);
@@ -353,7 +353,7 @@
   gh("").then((r) => {
     setStat("stars", r.stargazers_count);
     setStat("pushed", rel(r.pushed_at), true);
-    $(".star-pill").setAttribute("aria-label", `Star MercuryChat on GitHub (${r.stargazers_count.toLocaleString()} stars)`);
+    $(".star-pill").setAttribute("aria-label", `Star IonHamChat on GitHub (${r.stargazers_count.toLocaleString()} stars)`);
   }).catch(() => {
     $$('[data-stat="stars"],[data-stat="pushed"]').forEach((el) => { el.textContent = "—"; });
   });
@@ -407,7 +407,7 @@
   const PLATFORMS = "Windows and Linux · Mac and Android after 1.0";
 
   gh("/releases?per_page=10").then((list) => {
-    const relse = (list || []).find((r) => !r.draft);
+    const relse = (list || []).find((r) => !r.draft && r.tag_name !== "updates");
     const summary = $("#release-summary");
     const hero = $("#hero-download");
     if (!relse) {
@@ -562,7 +562,7 @@
   })();
 
   try {
-    console.log("%c73 de MercuryChat", "font: 700 16px system-ui; color: #75d8e8");
+    console.log("%c73 de IonHamChat", "font: 700 16px system-ui; color: #75d8e8");
     console.log("Source: https://github.com/" + REPO);
   } catch (e) {}
 })();

@@ -95,7 +95,7 @@ pub async fn probe(addr: &str, timeout: Duration) -> Vec<ProbeStep> {
             Err(e) if name == "ptt" && e == format!("RPRT {RPRT_PTT_UNREADABLE}") => step(
                 name,
                 Some(false),
-                "rigctld cannot read PTT: start it with -P RIG (or your rig's PTT type), or MercuryChat cannot check transmissions",
+                "rigctld cannot read PTT: start it with -P RIG (or your rig's PTT type), or IonHamChat cannot check transmissions",
             ),
             Err(e) => {
                 usable = e.starts_with("RPRT");

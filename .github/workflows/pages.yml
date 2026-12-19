@@ -1,4 +1,4 @@
-# The website, https://armysarge.github.io/mercurychat/, from site/. It runs
+# The website, https://armysarge.github.io/ionhamchat/, from site/. It runs
 # when site/ changes on main, or by hand. The page fetches stars, releases,
 # release notes and screenshots from GitHub in the visitor's browser, so it
 # stays current without a new deploy. Actions are pinned by commit.

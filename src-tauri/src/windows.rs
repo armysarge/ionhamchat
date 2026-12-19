@@ -85,7 +85,7 @@ pub fn open_splash(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
         hidden: AtomicBool::new(hidden),
     });
     WebviewWindowBuilder::new(app, SPLASH, WebviewUrl::App("splash.html".into()))
-        .title("MercuryChat")
+        .title("IonHamChat")
         .inner_size(360.0, 180.0)
         .background_color(canvas_colour(app))
         .resizable(false)
@@ -106,7 +106,7 @@ fn show_splash(app: &AppHandle) {
     }
 }
 
-/// Bring MercuryChat to the front: the tray's Show, a click on the tray icon,
+/// Bring IonHamChat to the front: the tray's Show, a click on the tray icon,
 /// or a second launch. During start-up the splash stands in until the reveal.
 pub fn show_main(app: &AppHandle) {
     let revealed = match app.try_state::<Splash>() {
@@ -137,7 +137,7 @@ fn reveal_shows_main(hidden: bool, attention: bool) -> bool {
 /// (title bar, closable) saying so, instead of the splash (devserver.rs).
 pub fn open_dev_server_missing(app: &AppHandle, page: tauri::Url) -> tauri::Result<()> {
     WebviewWindowBuilder::new(app, MAIN, WebviewUrl::External(page))
-        .title("MercuryChat: dev server not running")
+        .title("IonHamChat: dev server not running")
         .inner_size(620.0, 380.0)
         .center()
         .focused(true)
@@ -250,7 +250,7 @@ pub fn create_main(app: &AppHandle, data_dir: &Path) -> tauri::Result<()> {
     let placement = window_state::restore_rect(window_state::load(data_dir), &areas, default);
     let r = placement.rect;
     let win = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::default())
-        .title("MercuryChat")
+        .title("IonHamChat")
         .min_inner_size(window_state::MIN_SIZE.width as f64, window_state::MIN_SIZE.height as f64)
         .decorations(false)
         .shadow(false)
@@ -289,7 +289,7 @@ pub fn create_main(app: &AppHandle, data_dir: &Path) -> tauri::Result<()> {
     Ok(())
 }
 
-/// The first time the window goes to the tray, one notice says MercuryChat is
+/// The first time the window goes to the tray, one notice says IonHamChat is
 /// still running (in the window's language, from `tray_text`).
 fn tell_hidden_once(app: &AppHandle, dir: &Path) {
     use tauri_plugin_notification::NotificationExt;
@@ -300,7 +300,7 @@ fn tell_hidden_once(app: &AppHandle, dir: &Path) {
     let text = app.try_state::<desktop::TrayTextState>().and_then(|s| s.get());
     let (title, body) = match text {
         Some(t) => (t.hidden_title, t.hidden_body),
-        None => ("MercuryChat is still running".into(), "It is in the tray, and still listening.".into()),
+        None => ("IonHamChat is still running".into(), "It is in the tray, and still listening.".into()),
     };
     if app.notification().builder().title(title).body(body).show().is_ok() {
         prefs.told_hidden = true;

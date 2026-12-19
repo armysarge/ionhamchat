@@ -4,7 +4,7 @@
     "alpha": "beta",
     "loading": "Carregando…",
     "utcAria": "Hora UTC",
-    "startFailed": "O MercuryChat não consegue iniciar",
+    "startFailed": "O IonHamChat não consegue iniciar",
     "closeToExit": "Feche esta janela para sair."
   },
   "games": {
@@ -125,10 +125,10 @@
     "hamlib": "Hamlib {version}, integrado",
     "integrityOk": "Todos os arquivos estão como foram compilados.",
     "none": "Esta versão não tem modem integrado: use Mercury externo.",
-    "note": "Antes de iniciá-los, o MercuryChat confere o Mercury e o rigctld com a lista feita ao compilar esta versão.",
+    "note": "Antes de iniciá-los, o IonHamChat confere o Mercury e o rigctld com a lista feita ao compilar esta versão.",
     "lbtTitle": "Canal",
     "lbt": "Ouvir antes de transmitir",
-    "lbtHint": "O Mercury escuta e avisa o MercuryChat quando o canal está ocupado. O MercuryChat então segura uma chamada, um CQ, uma transmissão ou a sintonia até ele ficar livre, e um beacon até ele estar livre há um minuto. Se o simples ruído aparecer como ocupado, ajuste o filtro de recepção do rádio para 2,4 kHz ou mais."
+    "lbtHint": "O Mercury escuta e avisa o IonHamChat quando o canal está ocupado. O IonHamChat então segura uma chamada, um CQ, uma transmissão ou a sintonia até ele ficar livre, e um beacon até ele estar livre há um minuto. Se o simples ruído aparecer como ocupado, ajuste o filtro de recepção do rádio para 2,4 kHz ou mais."
   },
   "mode": {
     "noStation": "Nenhuma estação",
@@ -174,8 +174,8 @@
     "rig": {
       "pttNotFollowing": "O rádio não está seguindo o PTT do Mercury. Verifique o rádio e suas configurações de CAT e PTT.",
       "lostWhileKeyed": "O link com o rádio caiu durante a transmissão. Se o rádio ainda estiver transmitindo, desligue a transmissão manualmente.",
-      "txLimitStopped": "O MercuryChat enviou ao rádio o comando de parar após 60 segundos. Verifique se o rádio parou de transmitir e o que o estava acionando.",
-      "txLimitStopFailed": "O rádio está transmitindo há mais de 60 segundos e o MercuryChat não consegue interromper. Desligue o rádio ou desligue a transmissão manualmente.",
+      "txLimitStopped": "O IonHamChat enviou ao rádio o comando de parar após 60 segundos. Verifique se o rádio parou de transmitir e o que o estava acionando.",
+      "txLimitStopFailed": "O rádio está transmitindo há mais de 60 segundos e o IonHamChat não consegue interromper. Desligue o rádio ou desligue a transmissão manualmente.",
       "restartModem": "O Mercury diz que está transmitindo, mas o rádio não está em transmissão depois que o rigctld voltou: reinicie o modem."
     },
     "onAir": {
@@ -186,7 +186,7 @@
       "id": "Enviando sua identificação… As outras transmissões aguardam até ela sair.",
       "signature": "Enviando a assinatura da sua transmissão… As outras transmissões aguardam até que ela seja enviada."
     },
-    "voiceMode": "O rádio está em {mode}, um modo de voz: assim ele transmitiria o microfone, não o áudio do Mercury. Coloque-o em USB-D (dados). O MercuryChat faz isso sozinho antes dos próprios CQs, beacons, transmissões, Sintonia e chamadas quando o rádio está ligado pelo Hamlib, mas não para uma chamada que ele atende.",
+    "voiceMode": "O rádio está em {mode}, um modo de voz: assim ele transmitiria o microfone, não o áudio do Mercury. Coloque-o em USB-D (dados). O IonHamChat faz isso sozinho antes dos próprios CQs, beacons, transmissões, Sintonia e chamadas quando o rádio está ligado pelo Hamlib, mas não para uma chamada que ele atende.",
     "retry": "Tentar de novo"
   },
   "latest": {
@@ -369,7 +369,7 @@
   },
   "welcome": {
     "title": "Configure sua estação",
-    "intro": "Escolha como o MercuryChat se conecta a um modem. Você pode adicionar mais estações depois, em Configurações.",
+    "intro": "Escolha como o IonHamChat se conecta a um modem. Você pode adicionar mais estações depois, em Configurações.",
     "answersAuto": "Com o modem conectado, esta estação atende as chamadas recebidas automaticamente, e atender significa transmitir.",
     "startReceiveOnly": "Começar em Somente recepção",
     "startReceiveOnlyNote": "Somente recepção escuta sem nunca atender. Você pode mudar isso quando quiser pelo cabeçalho."
@@ -383,7 +383,7 @@
     "useSimulator": "Usar o simulador",
     "simulatorUnavailable": "Simulador: indisponível nesta versão",
     "existingTitle": "Mercury externo",
-    "existingBody": "Um modem Mercury que já está em execução, neste computador ou em outro que você indicar. O MercuryChat se conecta às portas de controle e de dados dele; atende as chamadas recebidas, a menos que você ative Somente recepção.",
+    "existingBody": "Um modem Mercury que já está em execução, neste computador ou em outro que você indicar. O IonHamChat se conecta às portas de controle e de dados dele; atende as chamadas recebidas, a menos que você ative Somente recepção.",
     "host": "Host",
     "controlPort": "Porta de controle",
     "dataPort": "Porta de dados",
@@ -395,13 +395,13 @@
     "builtInTitle": "Mercury integrado {version}",
     "builtInTitleNoVersion": "Mercury integrado",
     "recommended": "Recomendado",
-    "builtInBody": "O modem Mercury e o Hamlib que vêm com o MercuryChat. O MercuryChat os inicia e para, somente neste computador. Escolha a placa de som depois, em Configurações → Áudio.",
-    "builtInMissing": "Não está nesta cópia do MercuryChat. O Mercury e o Hamlib integrados vêm com as versões do instalador (o instalador do Windows, o .deb e o pacote do Arch). Instale uma delas ou use abaixo um Mercury que você mesmo executa.",
+    "builtInBody": "O modem Mercury e o Hamlib que vêm com o IonHamChat. O IonHamChat os inicia e para, somente neste computador. Escolha a placa de som depois, em Configurações → Áudio.",
+    "builtInMissing": "Não está nesta cópia do IonHamChat. O Mercury e o Hamlib integrados vêm com as versões do instalador (o instalador do Windows, o .deb e o pacote do Arch). Instale uma delas ou use abaixo um Mercury que você mesmo executa.",
     "advanced": "Avançado: portas",
     "uiPort": "Porta da interface do Mercury",
     "rigctldPort": "Porta do rigctld",
     "portsHint": "Altere-as apenas se outro programa as usar. A porta de dados é a porta de controle + 1.",
-    "portTaken": "A porta {port} já está em uso neste computador, talvez por outro Mercury. O MercuryChat nunca usa um modem que não iniciou.",
+    "portTaken": "A porta {port} já está em uso neste computador, talvez por outro Mercury. O IonHamChat nunca usa um modem que não iniciou.",
     "useFreeSet": "Usar as portas livres ({control}, {broadcast}, {ui}, {rigctld})",
     "useBuiltIn": "Usar Mercury integrado",
     "asStation": "Estação {callsign}, do passo anterior.",
@@ -549,7 +549,7 @@
       "imported": "“{name}” importado.",
       "tooLarge": "Esse arquivo é grande demais para ser um tema.",
       "notJson": "Esse arquivo de tema não pode ser lido.",
-      "notTheme": "Esse arquivo não é um tema do MercuryChat.",
+      "notTheme": "Esse arquivo não é um tema do IonHamChat.",
       "version": "Esse arquivo de tema é de uma versão que o app não entende.",
       "badColour": "A cor de “{token}” não é válida."
     }
@@ -590,7 +590,7 @@
     "opening": "Abrindo os dados da estação…",
     "modem": "Iniciando o modem…",
     "close": "Fechar",
-    "progressAria": "Iniciando o MercuryChat",
+    "progressAria": "Iniciando o IonHamChat",
     "timedOut": "A inicialização está demorando demais. Feche esta janela e tente novamente."
   },
   "menu": {
@@ -908,7 +908,7 @@
       "issues": "Relatar um problema",
       "releases": "Página de versões"
     },
-    "updatesNote": "O MercuryChat pergunta ao GitHub uma vez por dia se há uma versão nova (desative em Configurações → Atualizações); a consulta não leva nada sobre você. A única outra coisa que ele envia sozinho é o relatório ao PSK Reporter das estações que ouve, que você pode desativar em Configurações → Estação.",
+    "updatesNote": "O IonHamChat pergunta ao GitHub uma vez por dia se há uma versão nova (desative em Configurações → Atualizações); a consulta não leva nada sobre você. A única outra coisa que ele envia sozinho é o relatório ao PSK Reporter das estações que ouve, que você pode desativar em Configurações → Estação.",
     "credits": "Construído sobre",
     "credit": {
       "mercury": "Mercury, o modem de HF, da Rhizomatica (GPL-3.0-or-later)",
@@ -970,7 +970,7 @@
     "quietTo": "Às",
     "lab": "Também para estações do Laboratório de áudio virtual",
     "note": "O sistema operacional pergunta uma vez, quando você liga uma notificação. Os sons nunca vão para os dispositivos de áudio do rádio.",
-    "denied": "O sistema operacional não permite notificações do MercuryChat; permita-as nas configurações dele."
+    "denied": "O sistema operacional não permite notificações do IonHamChat; permita-as nas configurações dele."
   },
   "notify": {
     "game": {
@@ -1090,7 +1090,7 @@
     "pttTest": "Testar PTT",
     "pttStop": "Parar",
     "pttTestHint": "O Mercury aciona o rádio para uma sintonia curta: verifique antes a antena e a potência.",
-    "pttHint": "O Mercury aciona o rádio. O MercuryChat só diz ao Mercury qual PTT usar e verifica se o rádio acompanha.",
+    "pttHint": "O Mercury aciona o rádio. O IonHamChat só diz ao Mercury qual PTT usar e verifica se o rádio acompanha.",
     "cat": "CAT",
     "model": "Modelo do rádio",
     "modelSearch": "Digite para buscar na lista do Hamlib",
@@ -1138,7 +1138,7 @@
     "copied": "Copiado",
     "freqControl": "Controle de frequência",
     "freqControlOpt": {
-      "managedRigctld": "Hamlib (o MercuryChat roda o rigctld)",
+      "managedRigctld": "Hamlib (o IonHamChat roda o rigctld)",
       "catFile": "Controle de rádio integrado (comandos CAT)",
       "externalRigctld": "Hamlib (um rigctld que já rodo)",
       "flrig": "FLRig (frequência e modo)",
@@ -1159,7 +1159,7 @@
     "flrigHint": "O FLRig só ajusta frequência e modo; escolha um método de PTT separado.",
     "hamlibBuiltIn": "rigctld: Hamlib {version}, integrado",
     "testOwn": "Salvar e testar (somente leitura)",
-    "testOwnHint": "Salva e depois lê o rádio pelo rigctld do próprio MercuryChat. Nada é alterado no rádio.",
+    "testOwnHint": "Salva e depois lê o rádio pelo rigctld do próprio IonHamChat. Nada é alterado no rádio.",
     "laterInSettings": "Depois, em Configurações → Rádio: níveis de TX e de sintonia, a lista de frequências, um deslocamento de frequência, a frequência de leitura do rádio, o modo de dados e o registro CAT.",
     "catFile": "Controle de rádio integrado",
     "radio": "Rádio",
@@ -1167,7 +1167,7 @@
     "importFile": "Importar um arquivo de comandos CAT",
     "imported": "{n} rádio(s) adicionado(s).",
     "importSkipped": "{n} não puderam ser lidos.",
-    "catFileHint": "O MercuryChat fala com a porta serial do rádio usando os comandos do próprio rádio, sem precisar do Hamlib. Seu rádio não está na lista? Importe um arquivo de comandos CAT."
+    "catFileHint": "O IonHamChat fala com a porta serial do rádio usando os comandos do próprio rádio, sem precisar do Hamlib. Seu rádio não está na lista? Importe um arquivo de comandos CAT."
   },
   "freqList": {
     "title": "Lista de frequências",
@@ -1253,7 +1253,7 @@
     "requestStation": "Pedir dados da estação",
     "sendEmail": "Enviar meu e-mail",
     "noEmail": "Nenhum e-mail definido para esta estação",
-    "olderPeer": "{peer} usa um MercuryChat mais antigo: alguns controles da sessão não são suportados.",
+    "olderPeer": "{peer} usa um IonHamChat mais antigo: alguns controles da sessão não são suportados.",
     "confirmEmail": "Enviar {email} para {peer}? Vai uma vez, só agora.",
     "sendEmailConfirm": "Enviar e-mail",
     "emailSent": "E-mail enviado para {peer}.",
@@ -1424,7 +1424,7 @@
       "photoDefault": "Tamanho de foto inicial",
       "save": "Salvar",
       "saved": "Salvo",
-      "note": "Uma alteração vale a partir da próxima sessão. O MercuryChat nunca abre arquivos recebidos.",
+      "note": "Uma alteração vale a partir da próxima sessão. O IonHamChat nunca abre arquivos recebidos.",
       "loadFailed": "Não foi possível ler as configurações de arquivos desta estação: {reason}",
       "retry": "Tentar de novo"
     },
@@ -1473,15 +1473,15 @@
     "back": "Voltar",
     "next": "Avançar",
     "skip": "Pular este passo",
-    "finish": "Começar a usar o MercuryChat",
+    "finish": "Começar a usar o IonHamChat",
     "leave": "Configurar sem o guia",
     "welcome": {
-      "title": "Bem-vindo ao MercuryChat",
-      "what": "O MercuryChat é chat por teclado e transferência de arquivos por rádio HF, pelo modem Mercury. As estações chamam umas às outras, conversam e registram o contato.",
+      "title": "Bem-vindo ao IonHamChat",
+      "what": "O IonHamChat é chat por teclado e transferência de arquivos por rádio HF, pelo modem Mercury. As estações chamam umas às outras, conversam e registram o contato.",
       "need": "Você precisa de:",
       "needRadio": "Um rádio HF com modo SSB ou de dados",
       "needAudio": "Uma interface de áudio entre o rádio e este computador, ou um rádio com áudio USB",
-      "needMercury": "O modem Mercury: incluído no MercuryChat, ou o seu",
+      "needMercury": "O modem Mercury: incluído no IonHamChat, ou o seu",
       "needMercuryBuiltIn": "O modem Mercury: o Mercury {version} vem incluído, ou use o seu",
       "legal": "Transmita somente como sua licença permite. As mensagens vão em claro, a menos que você ligue a criptografia com uma estação cuja chave você tenha; CQ, balizas e difusões sempre vão em claro. Criptografar em frequências de radioamador é ilegal na maioria dos países, e só você é responsável pelo que transmite."
     },
@@ -1511,17 +1511,17 @@
     },
     "rig": {
       "title": "Rádio e PTT",
-      "body": "Como o MercuryChat lê a frequência do rádio e como o Mercury o coloca em transmissão: seu rádio na lista do Hamlib, sua porta serial e o método de PTT, ou Nenhum se sua interface aciona o rádio sozinha (VOX, SignaLink). O teste apenas lê do rádio."
+      "body": "Como o IonHamChat lê a frequência do rádio e como o Mercury o coloca em transmissão: seu rádio na lista do Hamlib, sua porta serial e o método de PTT, ou Nenhum se sua interface aciona o rádio sozinha (VOX, SignaLink). O teste apenas lê do rádio."
     },
     "operate": {
       "title": "Modo de operar",
-      "answeringBody": "Outras estações podem chamar você, e o MercuryChat atende sozinho: atender significa transmitir. A escolha comum para uma estação assistida.",
-      "receiveOnlyBody": "O MercuryChat escuta e nunca atende sozinho. Você ainda pode chamar outras estações e mudar quando quiser pelo cabeçalho.",
+      "answeringBody": "Outras estações podem chamar você, e o IonHamChat atende sozinho: atender significa transmitir. A escolha comum para uma estação assistida.",
+      "receiveOnlyBody": "O IonHamChat escuta e nunca atende sozinho. Você ainda pode chamar outras estações e mudar quando quiser pelo cabeçalho.",
       "beacons": "Os beacons (anúncios periódicos) continuam desligados; ligue-os pela faixa quando quiser."
     },
     "computer": {
       "title": "Este computador",
-      "body": "Como o MercuryChat inicia e fecha neste computador, a verificação diária de atualizações e seus sons. Tudo pode ser alterado depois em Configurações."
+      "body": "Como o IonHamChat inicia e fecha neste computador, a verificação diária de atualizações e seus sons. Tudo pode ser alterado depois em Configurações."
     },
     "tour": {
       "title": "Primeiro contato",
@@ -1540,7 +1540,7 @@
       "skipped": "Você pulou: {steps}. Eles estão em Configurações quando quiser.",
       "manual": "Ler o manual e as notas do projeto",
       "updates": "Procurar atualizações",
-      "about": "Sobre o MercuryChat",
+      "about": "Sobre o IonHamChat",
       "tourAsk": "Quer uma olhada rápida no aplicativo?",
       "tourShow": "Mostrar o aplicativo",
       "tourHide": "Ocultar o tour"
@@ -1549,7 +1549,7 @@
   "diagnostics": {
     "file": {
       "title": "Arquivo de diagnóstico",
-      "body": "Um arquivo para enviar à equipe do MercuryChat quando algo dá errado: os logs do aplicativo, o último relatório de falha, as linhas recentes dos logs do Mercury e do rigctld, as versões e as configurações desta estação.",
+      "body": "Um arquivo para enviar à equipe do IonHamChat quando algo dá errado: os logs do aplicativo, o último relatório de falha, as linhas recentes dos logs do Mercury e do rigctld, as versões e as configurações desta estação.",
       "prepare": "Preparar um arquivo de diagnóstico…",
       "holds": "Ele conterá:",
       "never": "Nunca suas mensagens, seus arquivos, seu e-mail nem o banco de dados.",
@@ -1579,7 +1579,7 @@
   },
   "licences": {
     "title": "Licenças",
-    "body": "O MercuryChat é software livre sob a GPL, versão 3 ou posterior. Ele inclui estes componentes, cada um com sua própria licença; o THIRD-PARTY.md ao lado de cada versão lista o mesmo.",
+    "body": "O IonHamChat é software livre sob a GPL, versão 3 ou posterior. Ele inclui estes componentes, cada um com sua própria licença; o THIRD-PARTY.md ao lado de cada versão lista o mesmo.",
     "show": "Mostrar os componentes e suas licenças",
     "search": "Buscar por nome ou licença",
     "count": "{n} componentes",
@@ -1721,7 +1721,7 @@
     "unavailable": "{name} (não conectado)",
     "radioOption": "{name} (o rádio: nunca usado)",
     "radioKnown": "Nunca tocam nos dispositivos do rádio: {devices}.",
-    "radioUnknownNote": "O MercuryChat ainda não sabe qual placa de som o rádio usa, então o padrão do sistema fica em silêncio. Escolha um alto-falante que você sabe que não é o rádio, ou conecte-se antes ao Mercury.",
+    "radioUnknownNote": "O IonHamChat ainda não sabe qual placa de som o rádio usa, então o padrão do sistema fica em silêncio. Escolha um alto-falante que você sabe que não é o rádio, ou conecte-se antes ao Mercury.",
     "volume": "Volume: {n} %",
     "kindsLegend": "Tocar um som quando",
     "kind": {
@@ -1815,7 +1815,7 @@
       "encrypted": "Criptografado",
       "showFingerprint": "Mostrar a impressão digital da chave da outra estação",
       "fingerprintOf": "Chave de {peer}:",
-      "noFingerprint": "O MercuryChat não tem nenhuma chave de {peer}.",
+      "noFingerprint": "O IonHamChat não tem nenhuma chave de {peer}.",
       "inClear": "enviado em claro",
       "allInClear": "CQ, balizas e difusões são enviados em claro.",
       "state": {
@@ -1865,7 +1865,7 @@
   },
   "psk": {
     "title": "PSK Reporter",
-    "what": "O PSK Reporter é um mapa público de quem ouve quem. Quando ativado, o MercuryChat envia pela internet ao pskreporter.info os indicativos que ouve (com locator, frequência, intensidade do sinal e hora) e o seu indicativo e locator, no máximo uma vez a cada 5 minutos. Nada mais é enviado: nunca suas mensagens, arquivos ou e-mail.",
+    "what": "O PSK Reporter é um mapa público de quem ouve quem. Quando ativado, o IonHamChat envia pela internet ao pskreporter.info os indicativos que ouve (com locator, frequência, intensidade do sinal e hora) e o seu indicativo e locator, no máximo uma vez a cada 5 minutos. Nada mais é enviado: nunca suas mensagens, arquivos ou e-mail.",
     "switch": "Informar ao PSK Reporter as estações que ouço",
     "reporting": "Os relatórios estão ativados para esta estação.",
     "sent": "{n} informadas até agora, a última às {when} UTC.",
@@ -1922,7 +1922,7 @@
   },
   "tour": {
     "offer": {
-      "text": "Novo no MercuryChat? Um tour rápido mostra onde fica cada coisa.",
+      "text": "Novo no IonHamChat? Um tour rápido mostra onde fica cada coisa.",
       "aria": "Oferta de tour",
       "start": "Fazer o tour",
       "later": "Agora não"
@@ -1934,7 +1934,7 @@
     "skip": "Pular tour",
     "about": "Fazer o tour",
     "aboutBusy": "Não durante uma chamada ou um enlace: o tour cobriria Desconectar.",
-    "aboutHint": "Uma olhada rápida em onde fica cada coisa no MercuryChat.",
+    "aboutHint": "Uma olhada rápida em onde fica cada coisa no IonHamChat.",
     "step": {
       "welcome": {
         "title": "Um tour rápido",
@@ -1954,7 +1954,7 @@
       },
       "answering": {
         "title": "Atende chamadas",
-        "body": "Enquanto isto está desligado, o MercuryChat atende as estações que chamam você. Ligue Somente recepção para ouvir sem transmitir."
+        "body": "Enquanto isto está desligado, o IonHamChat atende as estações que chamam você. Ligue Somente recepção para ouvir sem transmitir."
       },
       "status": {
         "title": "O que o modem está fazendo",
@@ -2022,20 +2022,20 @@
   },
   "computer": {
     "heading": "Este computador",
-    "signIn": "Iniciar o MercuryChat ao entrar na sessão",
-    "signInHelp": "O MercuryChat inicia com o seu computador. Ele nunca coloca o rádio em transmissão ao iniciar e nunca ativa sozinho o atendimento de chamadas.",
+    "signIn": "Iniciar o IonHamChat ao entrar na sessão",
+    "signInHelp": "O IonHamChat inicia com o seu computador. Ele nunca coloca o rádio em transmissão ao iniciar e nunca ativa sozinho o atendimento de chamadas.",
     "background": "Iniciar em segundo plano",
-    "backgroundHelp": "Depois de iniciar com o seu computador, o MercuryChat fica na bandeja do sistema, sem janela. A janela abre mesmo assim se algo precisar de você, como a configuração ou um erro.",
+    "backgroundHelp": "Depois de iniciar com o seu computador, o IonHamChat fica na bandeja do sistema, sem janela. A janela abre mesmo assim se algo precisar de você, como a configuração ou um erro.",
     "close": "Quando eu fechar a janela",
-    "closeQuit": "Sair do MercuryChat",
+    "closeQuit": "Sair do IonHamChat",
     "closeTray": "Continuar rodando na bandeja",
-    "closeHelp": "Na bandeja, sua estação continua escutando e envia seus beacons programados, e as notificações continuam chegando. Use Sair no menu do ícone da bandeja para encerrá-lo. Se a sua área de trabalho não mostrar o ícone da bandeja, inicie o MercuryChat de novo para trazer a janela de volta.",
+    "closeHelp": "Na bandeja, sua estação continua escutando e envia seus beacons programados, e as notificações continuam chegando. Use Sair no menu do ícone da bandeja para encerrá-lo. Se a sua área de trabalho não mostrar o ícone da bandeja, inicie o IonHamChat de novo para trazer a janela de volta.",
     "saveFailed": "Não foi possível alterar esta configuração: {reason}"
   },
   "tray": {
-    "show": "Mostrar o MercuryChat",
-    "quit": "Sair do MercuryChat",
-    "hiddenTitle": "O MercuryChat continua rodando",
+    "show": "Mostrar o IonHamChat",
+    "quit": "Sair do IonHamChat",
+    "hiddenTitle": "O IonHamChat continua rodando",
     "hiddenBody": "Ele está na bandeja e continua escutando. Saia pelo menu do ícone da bandeja."
   },
   "extras": {
@@ -2103,7 +2103,7 @@
   "updates": {
     "title": "Atualizações",
     "auto": "Procurar uma versão nova uma vez por dia",
-    "autoHint": "O MercuryChat pergunta ao GitHub se há uma versão mais nova. A consulta não leva nada sobre você ou sua estação.",
+    "autoHint": "O IonHamChat pergunta ao GitHub se há uma versão mais nova. A consulta não leva nada sobre você ou sua estação.",
     "current": "Esta é a versão {version}.",
     "lastCheck": "Última verificação: {time}.",
     "never": "Ainda não verificado.",
@@ -2111,19 +2111,19 @@
     "installNow": "Instalar agora",
     "releasePage": "Abrir a página da versão",
     "later": "Mais tarde",
-    "installHint": "Se você não clicar em Instalar agora, ela é instalada quando você sair do MercuryChat, desde que a estação esteja ociosa. Depois de Instalar agora, o MercuryChat reinicia sozinho.",
+    "installHint": "Se você não clicar em Instalar agora, ela é instalada quando você sair do IonHamChat, desde que a estação esteja ociosa. Depois de Instalar agora, o IonHamChat reinicia sozinho.",
     "linuxHint": "Instale pela página da versão ou pelo seu gerenciador de pacotes.",
     "state": {
       "checking": "Verificando…",
-      "upToDate": "O MercuryChat está atualizado.",
+      "upToDate": "O IonHamChat está atualizado.",
       "available": "A versão {version} já saiu.",
       "downloading": "Baixando a versão {version}…",
       "ready": "A versão {version} está pronta para instalar.",
       "failed": "Não foi possível procurar atualizações: {reason}"
     },
     "notice": {
-      "ready": "O MercuryChat {version} está pronto para instalar.",
-      "available": "O MercuryChat {version} já saiu."
+      "ready": "O IonHamChat {version} está pronto para instalar.",
+      "available": "O IonHamChat {version} já saiu."
     },
     "blocked": {
       "link": "Não durante uma chamada ou um enlace: ele seria encerrado.",
@@ -2135,7 +2135,7 @@
     "nothingToInstall": "Ainda não há nada para instalar.",
     "installing": "Agora não: uma atualização está sendo instalada.",
     "installFailed": "Não foi possível instalar a atualização: {reason}",
-    "coreStopped": "O instalador não iniciou, e o controle do rádio já tinha sido parado para ele. Reinicie o MercuryChat para recuperá-lo. ({reason})"
+    "coreStopped": "O instalador não iniciou, e o controle do rádio já tinha sido parado para ele. Reinicie o IonHamChat para recuperá-lo. ({reason})"
   },
   "propagation": {
     "title": "Propagação",

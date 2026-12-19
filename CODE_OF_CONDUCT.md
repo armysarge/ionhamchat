@@ -1,6 +1,6 @@
 # Code of conduct
 
-MercuryChat is built by and for amateur radio operators and the people who write software for them. We want everyone to be able to take part without being talked down to, harassed or made to feel unwelcome, whatever their experience, licence class, country, language, age, gender, ability, background or beliefs.
+IonHamChat is built by and for amateur radio operators and the people who write software for them. We want everyone to be able to take part without being talked down to, harassed or made to feel unwelcome, whatever their experience, licence class, country, language, age, gender, ability, background or beliefs.
 
 ## What we ask of everyone
 

@@ -39,7 +39,7 @@ const BUSY_AFTER: Duration = Duration::from_millis(1500);
 /// (`SimPeer::from_env`); tests set it directly.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SimPeer {
-    /// `MC_SIM_PEER_MINOR0=1`: an older MercuryChat (MCH/1 minor 0, no `file/2`).
+    /// `MC_SIM_PEER_MINOR0=1`: an older IonHamChat (MCH/1 minor 0, no `file/2`).
     pub minor0: bool,
     /// `MC_SIM_PEER_OFFERS=1`: SIM1 offers `notes.txt` 5 s after a session
     /// starts and, once that ends, a 640-px photo.
@@ -134,7 +134,7 @@ impl SimModem {
         }
         let peer_call = Callsign::parse(PEER_CALLSIGN).expect("valid simulator callsign");
         let mut cfg = StationConfig::defaults(peer_call, Endpoint::base("127.0.0.1", net.b_base), peer_dir);
-        // An older MercuryChat: MCH/1 minor 0, chat and the never-wired `file`.
+        // An older IonHamChat: MCH/1 minor 0, chat and the never-wired `file`.
         if sim_peer.minor0 {
             cfg.proto_minor = 0;
             cfg.capabilities = vec!["chat".into(), "file".into()];
@@ -313,7 +313,7 @@ fn sim_offer(
 /// A chat a peer station stored: (sender, id, text).
 pub type Received = (String, ObjectId, String);
 
-/// A headless MercuryChat peer (the simulator's SIM1, and `m0-client peer`
+/// A headless IonHamChat peer (the simulator's SIM1, and `m0-client peer`
 /// in the real-Mercury labs): answer every call and run the session. Each
 /// new chat is reported on `received` once it has been stored (its receipt
 /// is already on the way); with `echo`, the same text is sent back.

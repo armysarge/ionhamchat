@@ -11,7 +11,7 @@ export function launch(exe, dataDir, port) {
   const env = {
     ...process.env,
     MC_DATA_DIR: dataDir,
-    // A lab WebView2 profile per DevTools port: otherwise a MercuryChat the
+    // A lab WebView2 profile per DevTools port: otherwise an IonHamChat the
     // operator has open owns the shared browser process and this instance gets
     // no DevTools port. Kept between runs, because a brand-new profile delays
     // the first page's script by seconds.

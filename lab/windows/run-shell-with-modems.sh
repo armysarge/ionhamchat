@@ -2,7 +2,7 @@
 # Desktop shell alongside both Windows modems (M0 item 5's desktop analogue).
 # Starts the Windows cable lab (run-win-lab.sh), and while the M0 scenario is
 # exchanging traffic:
-#   * keeps one MercuryChat window open for the whole scenario (own data dir);
+#   * keeps one IonHamChat window open for the whole scenario (own data dir);
 #   * launches the shell 4 more times with MC_SELF_MEASURE, one per minute,
 #     recording first-render time and IPC round trips under modem load;
 #   * samples the app process tree and both modems every 5 s.

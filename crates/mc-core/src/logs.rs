@@ -100,7 +100,7 @@ pub fn install_crash_report(dir: PathBuf, app_version: &'static str) {
         let location = info.location().map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column())).unwrap_or_default();
         let now = chrono::Utc::now();
         let report = format!(
-            "MercuryChat {app_version} crashed at {}\nos: {} {}\npanic: {message}\nat: {location}\n\nbacktrace:\n{}\n",
+            "IonHamChat {app_version} crashed at {}\nos: {} {}\npanic: {message}\nat: {location}\n\nbacktrace:\n{}\n",
             now.to_rfc3339(),
             std::env::consts::OS,
             std::env::consts::ARCH,

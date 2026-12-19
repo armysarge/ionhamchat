@@ -504,7 +504,7 @@ try {
   await s.eval("document.querySelector('section.about button[data-link=releases]').click()");
   await sleep(600);
   const opened = existsSync(linkLog) ? readFileSync(linkLog, "utf8").trim().split(/\r?\n/) : [];
-  if (opened.join(" ") !== "https://github.com/armysarge/mercurychat/issues https://github.com/armysarge/mercurychat/releases") throw new Error(`links handed to the browser: ${JSON.stringify(opened)}`);
+  if (opened.join(" ") !== "https://github.com/armysarge/ionhamchat/issues https://github.com/armysarge/ionhamchat/releases") throw new Error(`links handed to the browser: ${JSON.stringify(opened)}`);
   const fetched = await s.eval(`performance.getEntriesByType('resource').slice(${before}).map(e => e.name).filter(n => /^https?:/.test(n) && !/\\/\\/(tauri|ipc)\\.localhost/.test(n))`);
   if (fetched.length) throw new Error(`About made requests: ${fetched.join(", ")}`);
   results.push(`PASS about: version ${about.version}, "Founded by ZS6SHZ", GPL-3.0-or-later, Mercury and Hamlib credited; Report an issue and Check for updates went to the system browser (${opened.length} URLs), no request from the window`);

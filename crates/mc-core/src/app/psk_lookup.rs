@@ -97,7 +97,7 @@ pub fn fetch(base: &str, callsign: &str) -> Result<Vec<PskSpot>, String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .tls_config(tls)
         .timeout_global(Some(TIMEOUT))
-        .user_agent(concat!("MercuryChat/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("IonHamChat/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
     let mut resp = agent.get(&url).call().map_err(|e| format!("PSK Reporter could not be reached: {e}"))?;

@@ -2,7 +2,7 @@
 # M2 Task 10 step 2: the same-OS control for the cross-OS round trip. Two
 # native mercury.exe over the crossed VB-Audio cables (as run-win-lab.sh),
 # the headless peer (`m0-client.exe peer --echo`) on Mercury B, and the
-# release MercuryChat on Mercury A, driven by m2-ui-check.mjs --existing.
+# release IonHamChat on Mercury A, driven by m2-ui-check.mjs --existing.
 #
 #   bash lab/windows/m2-win-lab.sh <run name>          (from the repo root, Git Bash)
 #   bash lab/windows/m2-win-lab.sh --a stop|start DIR  (used by the check itself)

@@ -1,4 +1,4 @@
-//! The radios MercuryChat can control itself (M5 Task 11e): the ones that
+//! The radios IonHamChat can control itself (M5 Task 11e): the ones that
 //! ship with it, and the ones the operator imported from a CAT commands file.
 //! Imported radios are kept in the app's settings in the app's own format.
 

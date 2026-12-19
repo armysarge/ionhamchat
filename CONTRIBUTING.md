@@ -1,6 +1,6 @@
-# Contributing to MercuryChat
+# Contributing to IonHamChat
 
-Thank you for wanting to help. MercuryChat is a beta chat app for amateur radio, built on the Mercury HF modem. It is written by one person so far, and every kind of help matters: code, translations, radio definitions, testing on a real rig, documentation and bug reports.
+Thank you for wanting to help. IonHamChat is a beta chat app for amateur radio, built on the Mercury HF modem. It is written by one person so far, and every kind of help matters: code, translations, radio definitions, testing on a real rig, documentation and bug reports.
 
 By taking part you agree to the [code of conduct](CODE_OF_CONDUCT.md). Your contributions are licensed under the project's [GPL-3.0-or-later](LICENSE) licence.
 
@@ -12,14 +12,14 @@ By taking part you agree to the [code of conduct](CODE_OF_CONDUCT.md). Your cont
 | **Add your radio** | If your radio is not in the built-in list, write its command definition. See [Radios](#radios). |
 | **Test on the air** | Try a build with a real radio and tell us what happened, good or bad. Use the "Radio or on-air report" issue form. |
 | **Report a bug** | Use the bug form. The diagnostics file (Settings → About → Prepare a diagnostics file) helps a lot, and it never contains messages, files or your password. |
-| **Fix a bug or build a feature** | Look for issues labelled [`good first issue`](https://github.com/armysarge/mercurychat/labels/good%20first%20issue) or [`help wanted`](https://github.com/armysarge/mercurychat/labels/help%20wanted). For anything bigger, open an issue first so we agree on the approach before you spend time on it. |
+| **Fix a bug or build a feature** | Look for issues labelled [`good first issue`](https://github.com/armysarge/ionhamchat/labels/good%20first%20issue) or [`help wanted`](https://github.com/armysarge/ionhamchat/labels/help%20wanted). For anything bigger, open an issue first so we agree on the approach before you spend time on it. |
 | **Improve the docs** | Anything unclear in the README or here is a bug. |
 
 Security problems: do not open a public issue. Read [SECURITY.md](SECURITY.md).
 
 ## Radio rules
 
-MercuryChat transmits. Please keep these in mind:
+IonHamChat transmits. Please keep these in mind:
 
 - Only transmit where your licence allows it, on frequencies and modes it allows.
 - Never run a test that keys a real radio into an antenna unless you are licensed and on a frequency you may use. Use a dummy load, or Hamlib's dummy rig, whenever you can.
@@ -30,8 +30,8 @@ MercuryChat transmits. Please keep these in mind:
 You need Rust (1.89 or later, through [rustup](https://rustup.rs); on Windows the MSVC build tools), Node.js 20 or later, and on Linux the packages named in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (`libwebkit2gtk-4.1-dev librsvg2-dev libssl-dev libxdo-dev libasound2-dev`).
 
 ```bash
-git clone https://github.com/armysarge/mercurychat
-cd mercurychat
+git clone https://github.com/armysarge/ionhamchat
+cd ionhamchat
 npm --prefix apps/desktop ci
 npx tauri dev
 ```
@@ -52,11 +52,11 @@ It runs `cargo fmt --check` (120 columns), `cargo clippy` with warnings as error
 
 | Path | What it holds |
 | --- | --- |
-| `crates/mch-protocol` | The on-air message format between two MercuryChat stations (frames, beacons) |
+| `crates/mch-protocol` | The on-air message format between two IonHamChat stations (frames, beacons) |
 | `crates/mercury-adapter` | Talking to the Mercury modem, and the built-in radio (CAT) control and server |
 | `crates/mc-storage` | The SQLite database and its migrations |
 | `crates/mc-core` | The application logic: sessions, chat, files, discovery, rig control, logging |
-| `crates/mercury-contract` | Tests that check what MercuryChat relies on from Mercury itself |
+| `crates/mercury-contract` | Tests that check what IonHamChat relies on from Mercury itself |
 | `src-tauri` | The desktop shell (Tauri 2) |
 | `apps/desktop` | The user interface (Vue 3 and TypeScript) |
 | `lab` | Docker and Windows labs for modem, radio and simulated-channel tests |
@@ -82,7 +82,7 @@ All screen text lives in `apps/desktop/src/i18n/locales/`: `en.json` (the source
 
 ## Radios
 
-MercuryChat can control a radio itself, without Hamlib, from a small text definition. The built-in radios are in [`crates/mercury-adapter/src/cat/builtin.mccat`](crates/mercury-adapter/src/cat/builtin.mccat); each one is a `[Radio name]` section with the PTT, mode and frequency commands. Users can also import their own file in Settings.
+IonHamChat can control a radio itself, without Hamlib, from a small text definition. The built-in radios are in [`crates/mercury-adapter/src/cat/builtin.mccat`](crates/mercury-adapter/src/cat/builtin.mccat); each one is a `[Radio name]` section with the PTT, mode and frequency commands. Users can also import their own file in Settings.
 
 To add a radio:
 

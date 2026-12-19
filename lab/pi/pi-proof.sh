@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MercuryChat M0 Raspberry Pi proof (docs/07 §7-8). Run ON the Pi, from a
+# IonHamChat M0 Raspberry Pi proof (docs/07 §7-8). Run ON the Pi, from a
 # graphical desktop session (Wayland or X11), as the normal desktop user.
 #
 #   ./pi-proof.sh [--minutes N] [--skip-lab]
@@ -7,7 +7,7 @@
 # Kit layout (copy this whole folder to the Pi):
 #   mercury            linux-arm64 Mercury build (lab/bin/linux-arm64/mercury)
 #   m0-client          linux-arm64 test client
-#   MercuryChat_*_arm64.deb  linux-arm64 MercuryChat package
+#   IonHamChat_*_arm64.deb  linux-arm64 IonHamChat package
 #   pi-proof.sh        this script
 #
 # What it does — nothing transmits RF and no physical PTT is configured:

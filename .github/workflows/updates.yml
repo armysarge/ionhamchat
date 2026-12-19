@@ -1,8 +1,8 @@
 # The updater's channel (U1, docs/superpowers/plans/2026-12-09-updater.md).
 # When the owner presses Publish on a release, this writes latest.json for it
 # and puts it in a fixed pre-release tagged "updates", which every copy of
-# MercuryChat reads once a day:
-#   https://github.com/armysarge/mercurychat/releases/download/updates/latest.json
+# IonHamChat reads once a day:
+#   https://github.com/armysarge/ionhamchat/releases/download/updates/latest.json
 # A draft never reaches it: the event is "published". It can also be run by
 # hand for a published release's tag. The installer's signature is the one the
 # release workflow made with the owner's key; this job never sees that key.
@@ -39,14 +39,17 @@ jobs:
         run: |
           set -euo pipefail
           [ "$TAG" != updates ] || { echo "FAIL the update channel is not a version" >&2; exit 1; }
-          info=$(gh release view "$TAG" --json isDraft,publishedAt)
+          info=$(gh release view "$TAG" --json isDraft,publishedAt,assets)
           [ "$(jq -r .isDraft <<<"$info")" = false ] || { echo "FAIL $TAG is still a draft" >&2; exit 1; }
           published=$(jq -r .publishedAt <<<"$info")
           work=$(mktemp -d)
           gh release download "$TAG" --pattern '*_x64-setup.exe.sig' --dir "$work"
-          sig=$(ls "$work"/*_x64-setup.exe.sig)
+          signatures=("$work"/*_x64-setup.exe.sig)
+          [ "${#signatures[@]}" = 1 ] && [ -f "${signatures[0]}" ] || exit 1
+          sig=${signatures[0]}
+          jq -e --arg exe "$(basename "$sig" .sig)" 'any(.assets[]; .name == $exe)' <<<"$info" >/dev/null
           if ! gh release view updates >/dev/null 2>&1; then
-            gh release create updates --prerelease --latest=false --title "Update channel (not a download)" --notes "MercuryChat reads latest.json here to learn of a new version. Nothing here is a download: get MercuryChat from its own release."
+            gh release create updates --prerelease --latest=false --title "Update channel (not a download)" --notes "IonHamChat reads latest.json here to learn of a new version. Nothing here is a download: get IonHamChat from its own release."
           fi
           gh release download updates --pattern latest.json --dir "$work/current" 2>/dev/null || true
           status=0

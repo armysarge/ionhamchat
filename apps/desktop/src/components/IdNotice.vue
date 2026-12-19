@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The station ID notice (station-id design, 8 Dec 2026). Mercury sends no
-// callsign during a link, and MercuryChat identifies once the link ends: the
+// callsign during a link, and IonHamChat identifies once the link ends: the
 // station that hangs up at once. From 9 minutes into a link this says so,
 // with End and identify. Mounted only while a link is up.
 import { computed, onUnmounted, ref, watch } from "vue";

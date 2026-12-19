@@ -37,3 +37,15 @@ jobs:
           # something to happen are stretched 4x there (crates/mc-core/tests/common).
           MC_TEST_TIME_SCALE: ${{ runner.os == 'Windows' && '4' || '1' }}
         run: bash scripts/check.sh
+      - name: Check the MercuryChat to IonHamChat installer migration
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          npm ci
+          cargo build -p mercurychat --features tauri/custom-protocol
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run tauri -- bundle --debug --bundles nsis
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./lab/windows/check-upgrade.ps1

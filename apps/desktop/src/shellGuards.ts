@@ -1,4 +1,4 @@
-// MercuryChat is an application, not a web page: no reload, no inspector, no
+// IonHamChat is an application, not a web page: no reload, no inspector, no
 // browser context menu. In a dev server run (`vite` / `tauri dev`) everything
 // is left alone. The shell also builds without the webview's devtools feature
 // (src-tauri/Cargo.toml); these guards cover the keys and the menu.

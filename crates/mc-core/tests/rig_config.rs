@@ -342,7 +342,7 @@ fn cat_ptt_needs_a_rigctld() {
 }
 
 /// The built-in CAT engine (M5 Task 11e): it needs a radio and a port, and
-/// Mercury keys through it exactly as through MercuryChat's own rigctld.
+/// Mercury keys through it exactly as through IonHamChat's own rigctld.
 #[test]
 fn the_cat_engine_needs_a_radio_and_a_port_and_keys_like_the_managed_rigctld() {
     use mc_core::app::mercury_ptt_for;

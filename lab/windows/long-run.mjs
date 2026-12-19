@@ -1,5 +1,5 @@
 // Start time and memory over a long run (the beta checklist). Measures an
-// installed MercuryChat without touching the operator's own station:
+// installed IonHamChat without touching the operator's own station:
 //
 //   1. Cold start, 5 times: a new data folder each time, so the app opens on
 //      the setup guide. MC_UI_READY_MS is the time to the first snapshot.
@@ -14,7 +14,7 @@
 //   4. Warm start, 5 times, on the station just set up (Mercury starts too).
 //
 // Each instance has its own data folder (MC_DATA_DIR) and WebView2 profile,
-// so a MercuryChat the operator has open is never the one measured.
+// so an IonHamChat the operator has open is never the one measured.
 //
 //   node lab/windows/long-run.mjs <mercurychat.exe> <out dir> [hours=8] [devtools port=9371]
 import { execFileSync, spawn } from "node:child_process";
@@ -98,7 +98,7 @@ say(`cold start (new data folder, opens on the setup guide): ${stats(cold)}`);
 const dataDir = join(outDir, "station");
 rmSync(dataDir, { recursive: true, force: true });
 const app = launch(exe, dataDir, port);
-let s = await page(port, (t) => t.includes("Welcome to MercuryChat"), "the setup guide", 60000);
+let s = await page(port, (t) => t.includes("Welcome to IonHamChat"), "the setup guide", 60000);
 await s.eval(`(() => {
   window.__uiErrors = [];
   const keep = (x) => window.__uiErrors.push(String(x?.stack ?? x?.message ?? x).slice(0, 300));

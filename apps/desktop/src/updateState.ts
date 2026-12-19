@@ -56,7 +56,7 @@ export async function setUpdateChecks(enabled: boolean): Promise<string> {
   }
 }
 
-/** Install now: on success MercuryChat closes into the installer. The
+/** Install now: on success IonHamChat closes into the installer. The
  *  refusal in words otherwise ("Not during a call or a link."). */
 export async function installNow(): Promise<string> {
   try {

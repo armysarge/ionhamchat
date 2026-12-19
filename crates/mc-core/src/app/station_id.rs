@@ -1,7 +1,7 @@
 //! The station's identification after a link (station-id design, 8 Dec
 //! 2026). Mercury identifies only a caller, once, in its CALL: nothing later
 //! in a link carries a callsign, and the station answering never sends its
-//! own. So once a link is down MercuryChat broadcasts `DE <CALL>` in the
+//! own. So once a link is down IonHamChat broadcasts `DE <CALL>` in the
 //! clear: the station that ended the link at once, the other a little later,
 //! so that their IDs do not collide. [`StationId`] is pure and told the time;
 //! the actor hands the ID to the broadcast path when it is due.

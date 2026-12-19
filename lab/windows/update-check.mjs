@@ -46,7 +46,7 @@ if (mode === "prepare") {
   const key = join(labDir, "lab-updater.key");
   if (!existsSync(key)) tauri("signer", "generate", "--ci", "-p", "", "-w", key);
   const payload = join(labDir, "payload.exe");
-  writeFileSync(payload, "MercuryChat update lab: not an installer\n");
+  writeFileSync(payload, "IonHamChat update lab: not an installer\n");
   rmSync(`${payload}.sig`, { force: true });
   tauri("signer", "sign", "-f", key, "-p", "", payload);
   const config = {
@@ -166,7 +166,7 @@ try {
   if (st.state !== "ready" || st.version !== offered || !st.canInstall) throw new Error(`U1: the status is ${JSON.stringify(st)}`);
   await until(s, "!!document.querySelector('.update-notice')", "the update notice", 5000);
   const notice = await s.eval(text(".update-notice span"));
-  if (notice !== `MercuryChat ${offered} is ready to install.`) throw new Error(`U1: the notice reads ${JSON.stringify(notice)}`);
+  if (notice !== `IonHamChat ${offered} is ready to install.`) throw new Error(`U1: the notice reads ${JSON.stringify(notice)}`);
   results.push(`PASS U1 ${offered} downloaded in ${SLOW_DOWNLOAD_MS / 1000} s and its signature checked: "${u1}"; the notice reads "${notice}"`);
 
   // ---- U2: Install now during a link is refused.

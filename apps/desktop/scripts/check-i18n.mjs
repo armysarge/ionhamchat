@@ -91,7 +91,7 @@ function templateOf(text) {
 }
 
 /** Text a person reads in an allowed place: no letters, or a known literal. */
-const ALLOWED_TOKENS = ["MercuryChat", "MCH/1", "UTC"];
+const ALLOWED_TOKENS = ["IonHamChat", "MCH/1", "UTC"];
 const hasLetters = (s) => /\p{L}/u.test(s);
 const USER_VISIBLE = new Set(["placeholder", "title", "aria-label", "alt"]);
 
@@ -168,7 +168,7 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
   scanTemplate(join(src, "Selftest.vue"), `<p title="Hello">Hi {{ x ? "No" : t('a') }}</p><b>Bare</b><input :placeholder="'Search'" />`);
   const found = problems.splice(before);
   if (found.length !== 5) bad(`scanner self-test: expected 5 findings, got ${found.length}: ${found.join(" | ")}`);
-  scanTemplate(join(src, "Selftest.vue"), `<p :title="t('a')" aria-label="12">{{ n }} · <b class="mono">MercuryChat</b> <!-- Comment --> &gt; 1 · MCH/1</p>`);
+  scanTemplate(join(src, "Selftest.vue"), `<p :title="t('a')" aria-label="12">{{ n }} · <b class="mono">IonHamChat</b> <!-- Comment --> &gt; 1 · MCH/1</p>`);
   const clean = problems.splice(before);
   if (clean.length !== 0) bad(`scanner self-test: false positives: ${clean.join(" | ")}`);
 }

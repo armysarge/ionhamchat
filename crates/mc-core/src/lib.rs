@@ -1,5 +1,5 @@
 #![allow(clippy::absurd_extreme_comparisons, clippy::too_many_arguments)]
-//! MercuryChat headless core: station driver and MCH/1 session engine.
+//! IonHamChat headless core: station driver and MCH/1 session engine.
 //! No UI dependency; the Tauri shell and the M0 test client both use it.
 
 pub mod app;

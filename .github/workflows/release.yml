@@ -1,10 +1,10 @@
-# A whole MercuryChat release, built on GitHub (design: docs/superpowers/specs/
+# A whole IonHamChat release, built on GitHub (design: docs/superpowers/specs/
 # 2026-11-29-release-workflow-design.md). Started by hand from main:
 #   Actions -> release -> Run workflow.
 # Run it once with "approve" empty: it looks up the newest Mercury and Hamlib
 # releases, prints them and the line to approve them with, and stops. Check them,
 # then run again with that line in "approve". The files come out as the
-# "mercurychat-<version>-release" artifact; nothing is published or tagged.
+# "ionhamchat-<version>-release" artifact; nothing is published or tagged.
 # With "draft" ticked it also creates a DRAFT pre-release on GitHub from them
 # (lab/release/publish-draft.sh): nothing is public until the owner presses
 # Publish there.
@@ -110,7 +110,7 @@ jobs:
       - name: Install the Tauri command line
         run: cargo install tauri-cli --version 2.12.4 --locked
       # The updater's key (U1) signs the installer here, and only here: the
-      # .sig beside it is what every copy of MercuryChat checks before installing.
+      # .sig beside it is what every copy of IonHamChat checks before installing.
       - name: Build the Windows installer (no simulator), signed for the updater
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -150,6 +150,14 @@ jobs:
         with:
           name: windows
           path: ${{ runner.temp }}/install-in
+      - name: Fetch the last public MercuryChat installer for the upgrade test
+        shell: pwsh
+        run: |
+          $file = Join-Path $env:RUNNER_TEMP "install-in/older-setup.exe"
+          Invoke-WebRequest "https://github.com/armysarge/mercurychat/releases/download/v0.5.0-beta.4/MercuryChat_0.5.0-beta.4_x64-setup.exe" -OutFile $file
+          if ((Get-FileHash $file).Hash -ne "d66ad99b6e4891b0fadb853cf00bad6990a9995189e5a6f9156b99c610488347") {
+            throw "Unexpected MercuryChat installer"
+          }
       - name: Install and check
         shell: pwsh
         run: |
@@ -251,7 +259,7 @@ jobs:
           mkdir -p "$out/source"
           cp "$p"/windows/*.exe "$p"/windows/*.exe.sig "$p/windows/THIRD-PARTY.md" "$out/"
           cp -r "$p/linux/linux-amd64" "$p/linux/arch" "$out/"
-          git archive --format=zip --prefix="mercurychat-$version/" -o "$out/source/mercurychat-$version-source.zip" HEAD
+          git archive --format=zip --prefix="ionhamchat-$version/" -o "$out/source/ionhamchat-$version-source.zip" HEAD
           cp "$p"/modem/source/* "$out/source/"
           cp LICENSE "$p/resolved/approved-modem.txt" "$out/"
           cp "$p/modem/linux-amd64/BUILD.txt" "$out/BUILD-linux-amd64.txt"
@@ -261,7 +269,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mercurychat-${{ steps.pack.outputs.version }}-release
+          name: ionhamchat-${{ steps.pack.outputs.version }}-release
           path: ${{ runner.temp }}/release/
           retention-days: 14
 
@@ -277,7 +285,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: mercurychat-${{ needs.package.outputs.version }}-release
+          name: ionhamchat-${{ needs.package.outputs.version }}-release
           path: ${{ runner.temp }}/release
       - name: Create the draft release
         env:

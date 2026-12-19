@@ -1,4 +1,4 @@
-//! Updates (U1, docs/superpowers/plans/2026-12-09-updater.md): MercuryChat
+//! Updates (U1, docs/superpowers/plans/2026-12-09-updater.md): IonHamChat
 //! asks GitHub once a day whether a newer signed release is out, unless the
 //! operator turned it off (Settings → Updates). The request carries nothing
 //! about the station. On Windows a newer version is downloaded and checked
@@ -155,7 +155,7 @@ impl Updates {
     }
 
     /// An install attempt stopped the core and the installer did not start:
-    /// radio control is gone until MercuryChat restarts.
+    /// radio control is gone until IonHamChat restarts.
     pub fn core_stopped(&self) -> bool {
         self.core_stopped.load(Ordering::SeqCst)
     }
@@ -283,7 +283,7 @@ async fn download(app: &AppHandle, mut up: Update) {
 }
 
 /// Install the downloaded update. On Windows the process ends here and the
-/// installer takes over, restarting MercuryChat unless this is the quit; the
+/// installer takes over, restarting IonHamChat unless this is the quit; the
 /// core is stopped just before (the hook set in [`find`]). Call it off the
 /// async runtime's threads: the hook waits for the core.
 pub fn install(app: &AppHandle, restart: bool) -> Result<(), String> {
@@ -293,7 +293,7 @@ pub fn install(app: &AppHandle, restart: bool) -> Result<(), String> {
         let e = e.to_string();
         if u.core_stopped.load(Ordering::SeqCst) {
             // The hook stopped the core (rigctld, CAT) but the installer did
-            // not start: radio control is gone until MercuryChat restarts,
+            // not start: radio control is gone until IonHamChat restarts,
             // and the window says so. Not restarted from here: the
             // single-instance guard could hand the new copy to this one.
             tracing::warn!("the installer did not start after the core stopped: {e}");

@@ -12,7 +12,7 @@
 //   W3 the app killed on the Sound card step: the next start resumes there,
 //      still Ready
 //   W4 the Rig step lists Hamlib's models from the bundled rigctld -l, and its
-//      read-only test connects to MercuryChat's own rigctld
+//      read-only test connects to IonHamChat's own rigctld
 //   W5 the Modem and Rig steps name the built-in Mercury and Hamlib versions
 //   W6 every step fits 768 and 1024 px wide (responsive.mjs), screenshots kept
 //   W7 no console errors from the first screen to the end
@@ -106,7 +106,7 @@ try {
   start();
 
   // ---- W1: a new install opens the wizard.
-  s = await page(port, (t) => t.includes("Welcome to MercuryChat"), "the wizard", 40000);
+  s = await page(port, (t) => t.includes("Welcome to IonHamChat"), "the wizard", 40000);
   await s.eval(watchErrors);
   await at("welcome");
   if (await s.eval("!!document.querySelector('section.strip, header .station-mode, .sidebar')")) {

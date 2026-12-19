@@ -4,7 +4,7 @@
 //! rigctld client and Mercury report and carries out the actions it returns.
 //!
 //! Safety rules (owner decisions, 18 November 2026):
-//! - MercuryChat never keys the rig. The only PTT write is one `T 0` after a
+//! - IonHamChat never keys the rig. The only PTT write is one `T 0` after a
 //!   rig link lost while keyed comes back, and never while Mercury says it is
 //!   transmitting (§7.9).
 //! - The cross-check faults only on a good reading that contradicts Mercury
@@ -267,7 +267,7 @@ pub struct RigView {
     pub caps: Option<RigCapsView>,
     pub owner_check: OwnerCheck,
     pub tx_level_applied: Option<TxLevelResult>,
-    /// MercuryChat's own rigctld: `starting`, `running`, `reused`,
+    /// IonHamChat's own rigctld: `starting`, `running`, `reused`,
     /// `restarting`, `failed: <reason>` or `notFound`; `None` without one.
     pub daemon: Option<String>,
 }
@@ -351,7 +351,7 @@ pub struct RigPolicy {
 }
 
 impl RigPolicy {
-    /// MercuryChat's own rigctld, as the view shows it.
+    /// IonHamChat's own rigctld, as the view shows it.
     pub fn set_daemon(&mut self, daemon: Option<String>) {
         self.daemon = daemon;
     }
@@ -771,7 +771,7 @@ pub struct TuneView {
     /// Does this Mercury have TUNE: `null` until it answers after attach.
     pub supported: Option<bool>,
     pub active: bool,
-    /// When MercuryChat stops it, while it is on.
+    /// When IonHamChat stops it, while it is on.
     pub ends_utc: Option<String>,
     /// The level it runs at, dBFS at the sound card.
     pub level_dbfs: f32,
@@ -1078,7 +1078,7 @@ mod tests {
     #[test]
     fn mercury_unkeying_the_rig_before_it_reports_off_is_no_fault() {
         // Lab m3b-rig-2: Mercury sends `T 0` to rigctld, and its `PTT OFF`
-        // reaches MercuryChat about 100 ms after the rig already reads off.
+        // reaches IonHamChat about 100 ms after the rig already reads off.
         let t0 = Instant::now();
         let mut p = up(Some(false), t0);
         p.on_mercury_ptt(true, t0);

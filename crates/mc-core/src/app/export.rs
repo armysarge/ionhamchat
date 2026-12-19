@@ -166,9 +166,9 @@ pub fn without_band(qsos: &[Qso]) -> usize {
 
 /// ADIF 3.1.4: a header, then one record per QSO, with `mode` as MODE.
 pub fn adif(qsos: &[Qso], program_version: &str, mode: &str) -> String {
-    let mut out = String::from("MercuryChat logbook export\n");
+    let mut out = String::from("IonHamChat logbook export\n");
     field(&mut out, "ADIF_VER", Some("3.1.4"));
-    field(&mut out, "PROGRAMID", Some("MercuryChat"));
+    field(&mut out, "PROGRAMID", Some("IonHamChat"));
     field(&mut out, "PROGRAMVERSION", Some(program_version));
     out.push_str("<EOH>\n");
     for q in qsos {
@@ -260,7 +260,7 @@ pub fn conversation_text(peer: &str, rows: &[ChatRow]) -> String {
     let who_width = peer.chars().count().max(YOU.len());
     let mut rows: Vec<&ChatRow> = rows.iter().collect();
     rows.sort_by(|a, b| a.utc().cmp(b.utc()));
-    let mut out = format!("MercuryChat conversation with {peer}\nTimes are UTC.\n\n");
+    let mut out = format!("IonHamChat conversation with {peer}\nTimes are UTC.\n\n");
     for r in rows {
         let when = utc(r.utc()).map(|u| u.text).unwrap_or_else(|| r.utc().to_string());
         let (outgoing, text) = match r {
@@ -330,7 +330,7 @@ mod tests {
             name: Some("Alex".into()),
             qth: Some("Pretoria".into()),
             my_power: Some("50 W".into()),
-            notes: Some("First MercuryChat QSO\non 20m".into()),
+            notes: Some("First IonHamChat QSO\non 20m".into()),
             state: "final".into(),
             rst_rcvd_source: None,
             name_source: None,
@@ -371,7 +371,7 @@ mod tests {
         let text = adif(&[], "0.5.0", DEFAULT_ADIF_MODE);
         assert!(!text.starts_with('<'), "a header starts with text, not a field");
         assert!(text.contains("<ADIF_VER:5>3.1.4"), "{text}");
-        assert!(text.contains("<PROGRAMID:11>MercuryChat"), "{text}");
+        assert!(text.contains("<PROGRAMID:10>IonHamChat"), "{text}");
         assert!(text.contains("<PROGRAMVERSION:5>0.5.0"), "{text}");
         assert!(text.contains("<EOH>"), "{text}");
         assert!(!text.contains("<EOR>"));
@@ -395,7 +395,7 @@ mod tests {
         assert_eq!(get(&f, "QTH"), Some("Pretoria"));
         assert_eq!(get(&f, "GRIDSQUARE"), Some("KG33xi"));
         assert_eq!(get(&f, "TX_PWR"), Some("50"));
-        assert_eq!(get(&f, "COMMENT"), Some("First MercuryChat QSO on 20m"), "one line");
+        assert_eq!(get(&f, "COMMENT"), Some("First IonHamChat QSO on 20m"), "one line");
         assert_eq!(f.last().map(|(n, _)| n.as_str()), Some("EOR"));
     }
 
@@ -470,7 +470,7 @@ mod tests {
         assert!(row.starts_with("ZS6ABC,2026-11-23,10:15:30,"), "{row}");
         assert!(row.contains(",\"Smith, \"\"Doc\"\"\","), "{row}");
         assert!(row.contains(",São Paulo,"), "UTF-8 kept in CSV: {row}");
-        assert!(row.contains(",\"First MercuryChat QSO\non 20m\","), "a line break is quoted: {row}");
+        assert!(row.contains(",\"First IonHamChat QSO\non 20m\","), "a line break is quoted: {row}");
         assert!(text.starts_with('\u{feff}'), "a BOM, so spreadsheets read UTF-8");
     }
 
@@ -538,7 +538,7 @@ mod tests {
             },
         ];
         let text = conversation_text("ZS6ABC", &rows);
-        assert!(text.starts_with("MercuryChat conversation with ZS6ABC"), "{text}");
+        assert!(text.starts_with("IonHamChat conversation with ZS6ABC"), "{text}");
         assert!(text.contains("Times are UTC"), "{text}");
         let hello = text.find("2026-11-23 10:15:30  ZS6ABC  hello").expect(&text);
         let hi = text.find("2026-11-23 10:16:02  You     hi there  [uncertain]").expect(&text);

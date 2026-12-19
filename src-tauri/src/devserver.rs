@@ -25,7 +25,7 @@ pub fn reachable(url: &Url, timeout: Duration) -> bool {
 pub fn page(url: &Url) -> String {
     let at = escape(url.as_str());
     format!(
-        r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><title>MercuryChat: dev server not running</title>
+        r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><title>IonHamChat: dev server not running</title>
 <style>
 :root {{ color-scheme: light dark; }}
 body {{ font: 14px/1.5 system-ui, sans-serif; margin: 24px; background: Canvas; color: CanvasText; }}
