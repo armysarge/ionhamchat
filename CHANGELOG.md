@@ -7,13 +7,16 @@
 
 ## Unreleased: radio safety
 
-- **The radio is unkeyed before MercuryChat lets go of it.** Switching station or quitting while the radio was keyed through MercuryChat's own `rigctld` could leave it transmitting; it now gets a PTT off first. Use and Stop using a station in Settings wait until the link is over, as the station strip already did.
+- **The radio is unkeyed before IonHamChat lets go of it.** Switching station or quitting while the radio was keyed through IonHamChat's own `rigctld` could leave it transmitting; it now gets a PTT off first. Use and Stop using a station in Settings wait until the link is over, as the station strip already did.
 - **Tune off and stop commands are sent again until they arrive.** If Mercury refused a Tune off, or a stop never reached the radio, it was not tried again; now it is, every second, and Tune stays shown as on until it is really off.
 - **A 60-second limit when Mercury keys the radio through `rigctld`**, the same limit the built-in radio control already had. Mercury's longest normal transmission is about 33 seconds, so this only acts if something goes wrong. Keying you do yourself, such as with the microphone, is never touched.
 - **The data mode chosen in Settings → Rig is the one set before transmitting.** It was always USB-D (PKTUSB).
 - **No broadcast starts while an update installs**, the station ID owed after a link included.
 
 ## Unreleased: fixes
+
+- **External Hamlib rigctld** now works with the built-in modem when the server uses a hostname or LAN address. This fixes a startup PTT issue reported on the FTdx10 ([#71](https://github.com/armysarge/ionhamchat/issues/71)).
+- **Rigctld in VFO mode** now gets the VFO argument it expects. This fixes timeouts when reading frequency, mode and PTT in Settings and during use ([#73](https://github.com/armysarge/ionhamchat/issues/73)).
 
 - **Messages and files:**
   - A message that arrives while a conversation opens no longer disappears, and scrolling up quickly no longer shows older messages twice.
