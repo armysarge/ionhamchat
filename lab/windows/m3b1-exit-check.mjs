@@ -1,11 +1,11 @@
-// M3b.1 Task 9: MercuryChat stops its own rigctld when the window quits.
+// M3b.1 Task 9: IonHamChat stops its own rigctld when the window quits.
 // The lab found it left running after the app exited (RigctldDaemon's
 // kill-on-drop never ran: the process ended first); the app now asks the core
 // to shut down on exit. Windows, the real app, no radio and no Hamlib: the
 // station's Hamlib folder holds fake-rigctld renamed rigctld.exe, and its
 // modem points at nothing (127.0.0.1:9, so no Mercury is touched).
 //
-//   1. Frequency control "MercuryChat runs rigctld": the daemon reads "running"
+//   1. Frequency control "IonHamChat runs rigctld": the daemon reads "running"
 //      and something answers on 127.0.0.1:4532
 //   2. the main window closed (WM_CLOSE, as the operator does): within 5 s the app has exited and
 //      nothing answers on 4532 any more

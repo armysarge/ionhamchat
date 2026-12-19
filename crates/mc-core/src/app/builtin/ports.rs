@@ -21,7 +21,7 @@ pub fn check_free(p: &BuiltInPorts) -> Result<(), PortTaken> {
 }
 
 /// As [`check_free`], for Mercury's own ports: the rigctld port is the
-/// rigctld's to check (it may be MercuryChat's own rigctld already there).
+/// rigctld's to check (it may be IonHamChat's own rigctld already there).
 pub fn check_mercury_free(p: &BuiltInPorts) -> Result<(), PortTaken> {
     check(p, false)
 }

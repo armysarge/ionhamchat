@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Clean install of a MercuryChat release package on a bare distro image
+# Clean install of an IonHamChat release package on a bare distro image
 # (M5 Task 12). Exits non-zero unless every one of these holds:
 #   I1 the package installs with only the distro's own repositories
 #   I2 /usr/lib/mercurychat/mercury -h and rigctld --version run (no missing library)
@@ -118,7 +118,7 @@ if [ -z "$missing" ]; then pass "I2 every library resolves"; else fail "I2 unres
 # ---- I3 and I4: the app headless, and the manifest.
 unset DISPLAY WAYLAND_DISPLAY
 out=$(timeout 30 mercurychat --version 2>&1); rc=$?
-if [ $rc -eq 0 ] && grep -q "^MercuryChat " <<<"$out"; then
+if [ $rc -eq 0 ] && grep -q "^IonHamChat " <<<"$out"; then
   pass "I3 mercurychat --version headless: $(xargs <<<"$out")"
 else
   fail "I3 mercurychat --version (exit $rc): $(head -5 <<<"$out" | xargs)"

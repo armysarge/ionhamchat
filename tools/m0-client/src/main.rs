@@ -1,10 +1,10 @@
-//! MercuryChat M0 test client.
+//! IonHamChat M0 test client.
 //!
 //!   m0-client selftest --work DIR                 L0: in-process fake Mercury pair
 //!   m0-client lab --a HOST:PORT --b HOST:PORT ... L1: two real Mercury instances
 //!   m0-client probe --endpoint HOST:PORT          attach and print control lines
 //!   m0-client broadcast --a .. --b ..             CQ / MCB1 beacon / BUSY / MONITOR proof
-//!   m0-client peer --host H --port P --call SIM2  headless MercuryChat peer (M2 labs)
+//!   m0-client peer --host H --port P --call SIM2  headless IonHamChat peer (M2 labs)
 //!
 //! Every run writes report.json, report.md and control transcripts to --work.
 
@@ -23,7 +23,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 #[derive(Parser)]
-#[command(version, about = "MercuryChat M0 modem-integration test client")]
+#[command(version, about = "IonHamChat M0 modem-integration test client")]
 struct Cli {
     #[command(subcommand)]
     cmd: Cmd,
@@ -31,7 +31,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// A headless MercuryChat station on one Mercury: LISTEN ON, answer every
+    /// A headless IonHamChat station on one Mercury: LISTEN ON, answer every
     /// call, run the session, and print one JSON line per stored message
     /// ({"event":"received", utc, peer, id, bytes, sha256}). With --echo, reply
     /// with the same text to each.

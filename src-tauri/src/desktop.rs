@@ -1,7 +1,7 @@
 //! This computer (A1, docs/superpowers/specs/2026-12-09-start-with-computer-and-tray-design.md):
 //! the window's behaviour that belongs to the desktop, not the station:
 //! starting in the background after an autostart, and closing to the tray.
-//! Whether MercuryChat starts at sign-in is the OS's own record (the autostart
+//! Whether IonHamChat starts at sign-in is the OS's own record (the autostart
 //! plugin), not kept here.
 
 use serde::{Deserialize, Serialize};
@@ -188,10 +188,10 @@ mod tests {
     #[test]
     fn tray_text_is_checked() {
         let ok = TrayText {
-            tooltip: "MercuryChat · ZS6ABC · Answering calls".into(),
-            show: "Show MercuryChat".into(),
-            quit: "Quit MercuryChat".into(),
-            hidden_title: "MercuryChat is still running".into(),
+            tooltip: "IonHamChat · ZS6ABC · Answering calls".into(),
+            show: "Show IonHamChat".into(),
+            quit: "Quit IonHamChat".into(),
+            hidden_title: "IonHamChat is still running".into(),
             hidden_body: "It is in the tray.".into(),
         };
         assert!(ok.check().is_ok());

@@ -1,5 +1,5 @@
 // The station ID notice (station-id design, 8 Dec 2026): Mercury sends no
-// callsign during a link, and MercuryChat identifies only once the link
+// callsign during a link, and IonHamChat identifies only once the link
 // ends, so a link that runs on is flagged before 10 minutes pass. Pure, so
 // node tests it (scripts/stationId.test.mjs).
 import { clock } from "./channelWait.ts";

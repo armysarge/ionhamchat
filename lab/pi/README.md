@@ -9,7 +9,7 @@ Raspberry Pi 4 or 5, 64-bit Raspberry Pi OS (trixie) **desktop**, logged in to t
 ## Assemble the kit (on the build PC)
 
 ```bash
-mkdir -p pi-kit && cp lab/pi/pi-proof.sh lab/bin/linux-arm64/mercury lab/bin/app-linux/arm64/m0-client lab/bin/app-linux/arm64/MercuryChat_*_arm64.deb pi-kit/
+mkdir -p pi-kit && cp lab/pi/pi-proof.sh lab/bin/linux-arm64/mercury lab/bin/app-linux/arm64/m0-client lab/bin/app-linux/arm64/IonHamChat_*_arm64.deb pi-kit/
 ```
 
 ## Run (on the Pi, in a desktop terminal)

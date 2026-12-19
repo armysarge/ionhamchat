@@ -1,5 +1,5 @@
 //! The built-in modem's shipped programs (M5 design G4): before it starts one,
-//! MercuryChat checks every shipped file's SHA-256 against the manifest
+//! IonHamChat checks every shipped file's SHA-256 against the manifest
 //! compiled into the app, and refuses a changed, missing or unlisted one. The versions
 //! shown next to "Mercury" and "Hamlib" in the window come from the same
 //! build (owner, 23 Nov 2026).
@@ -44,13 +44,13 @@ impl std::fmt::Display for BundleError {
         };
         match self {
             BundleError::Changed(n) => match program(n) {
-                Some(p) => write!(f, "This copy of {p} has been changed. Reinstall MercuryChat."),
-                None => write!(f, "{n} in MercuryChat's modem folder has been changed. Reinstall MercuryChat."),
+                Some(p) => write!(f, "This copy of {p} has been changed. Reinstall IonHamChat."),
+                None => write!(f, "{n} in IonHamChat's modem folder has been changed. Reinstall IonHamChat."),
             },
             BundleError::Missing(n) => {
-                write!(f, "{n} is missing from MercuryChat's modem folder. Reinstall MercuryChat.")
+                write!(f, "{n} is missing from IonHamChat's modem folder. Reinstall IonHamChat.")
             }
-            BundleError::NotInManifest(n) => write!(f, "{n} is not part of this MercuryChat build."),
+            BundleError::NotInManifest(n) => write!(f, "{n} is not part of this IonHamChat build."),
         }
     }
 }
@@ -189,7 +189,7 @@ mod tests {
         let b = Bundle::for_tests(d.path().into(), m, BUILD);
         let e = b.verify("mercury").unwrap_err();
         assert_eq!(e, BundleError::Changed("mercury".into()));
-        assert_eq!(e.to_string(), "This copy of Mercury has been changed. Reinstall MercuryChat.");
+        assert_eq!(e.to_string(), "This copy of Mercury has been changed. Reinstall IonHamChat.");
     }
 
     #[test]
@@ -254,7 +254,7 @@ mod tests {
         assert_eq!(e, BundleError::Changed("libhamlib-4.dll".into()));
         assert_eq!(
             e.to_string(),
-            "libhamlib-4.dll in MercuryChat's modem folder has been changed. Reinstall MercuryChat."
+            "libhamlib-4.dll in IonHamChat's modem folder has been changed. Reinstall IonHamChat."
         );
         std::fs::remove_file(d.path().join("libhamlib-4.dll")).unwrap();
         assert_eq!(b.verify_program("rigctld"), Err(BundleError::Missing("libhamlib-4.dll".into())));

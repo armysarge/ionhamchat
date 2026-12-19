@@ -203,7 +203,7 @@ async fn call_sim1_reaches_connected() {
     let s = session.unwrap();
     assert_eq!(s.peer, "SIM1");
     assert_eq!(s.direction, SessionDirection::Outgoing);
-    assert_eq!(s.peer_app.as_deref(), Some("MercuryChat"));
+    assert_eq!(s.peer_app.as_deref(), Some("IonHamChat"));
     let snap = snapshot(&h).await;
     assert_eq!(snap.modem, ModemState::Connected);
     assert_eq!(snap.session.as_ref().map(|s| s.peer.as_str()), Some("SIM1"));
@@ -323,7 +323,7 @@ async fn control_loss_recovers_and_resumes_listening() {
 /// at BW500), so a real Mercury's session must not give up after a few.
 /// A task stopped mid-recovery still holds the endpoint lock and sockets; the
 /// station selected again must wait for it to let go, not fault with
-/// "another MercuryChat instance" naming our own pid (final review I1).
+/// "another IonHamChat instance" naming our own pid (final review I1).
 #[tokio::test(flavor = "multi_thread")]
 async fn reselect_while_recovering_hands_over() {
     let dir = tempfile::tempdir().unwrap();
@@ -438,7 +438,7 @@ async fn non_mercurychat_peer_is_explained() {
         }
     };
     assert_eq!(peer, "SIM1");
-    assert_eq!(reason, "the station answered but is not running MercuryChat (no HELLO)");
+    assert_eq!(reason, "the station answered but is not running IonHamChat (no HELLO)");
     until(&mut rx, ModemState::Listening, 15).await;
     assert_eq!(snapshot(&h).await.session, None);
     assert!(Store::open(&station_db(dir.path(), &id)).unwrap().conversations().unwrap().is_empty());

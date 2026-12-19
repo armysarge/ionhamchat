@@ -21,7 +21,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: MercuryChat version
+      label: IonHamChat version
       description: Settings → About
     validations:
       required: true

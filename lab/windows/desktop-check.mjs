@@ -2,7 +2,7 @@
 // real window on the simulator. A debug build: no Mercury, no audio, no rig, no RF.
 //   D1 Settings → This computer: sign-in start off, background off and
 //      disabled, close = Quit
-//   D5 turning sign-in start on writes the lab's own Run value ("MercuryChat
+//   D5 turning sign-in start on writes the lab's own Run value ("IonHamChat
 //      lab", never the installed app's) with --autostart; off removes it
 //   D3 close = tray: the close button hides the window, the app keeps running,
 //      and the one "still running" notice is recorded
@@ -17,7 +17,7 @@
 //   D9 no console errors
 // Single instance is off under MC_DATA_DIR (the lab runs several stations),
 // so a second launch is checked by hand on an installed build.
-// The check writes HKCU\...\Run "MercuryChat lab" (owner approved, 9 Dec 2026)
+// The check writes HKCU\...\Run "IonHamChat lab" (owner approved, 9 Dec 2026)
 // and always removes it at the end. It refuses to touch a value already there.
 // Build first:
 //   npm --prefix apps/desktop run build && cargo build -p mercurychat --features tauri/custom-protocol
@@ -38,7 +38,7 @@ if (!exe || !dataDir || !outDir) {
 const here = dirname(fileURLToPath(import.meta.url));
 const CALL = "ZS6DSK";
 const RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-const RUN_NAME = "MercuryChat lab";
+const RUN_NAME = "IonHamChat lab";
 const has = (sel) => `!!document.querySelector(${JSON.stringify(sel)})`;
 const watchErrors = `(() => {
   if (window.__uiErrors) return;

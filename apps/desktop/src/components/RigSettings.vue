@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { invoke } from "@tauri-apps/api/core";
 // Settings → Rig (M3b.1 design §5), laid out after VarAC's rig screen (owner,
-// 21 Nov 2026): PTT and Frequency control as two dropdowns, MercuryChat's own
+// 21 Nov 2026): PTT and Frequency control as two dropdowns, IonHamChat's own
 // rigctld's CAT settings, the external rigctld and FLRig boxes, a PTT test
 // (Mercury's Tune) and a frequency test, and the CAT log. Mercury keys the
-// radio in every case; MercuryChat sets Mercury's PTT to match. Below: the
+// radio in every case; IonHamChat sets Mercury's PTT to match. Below: the
 // per-band levels, the frequency list and the QSY schedule.
 import { computed, nextTick, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -238,7 +238,7 @@ async function test() {
     testing.value = false;
   }
 }
-/** MercuryChat's own rigctld (M5 W4): save, wait for it to run on the
+/** IonHamChat's own rigctld (M5 W4): save, wait for it to run on the
  *  settings, then the same read-only test, where it listens. */
 async function saveAndTest() {
   await save();
@@ -322,7 +322,7 @@ async function copyLog() {
   }
 }
 
-/** MercuryChat's own rigctld, as the rig view reports it. */
+/** IonHamChat's own rigctld, as the rig view reports it. */
 const daemonText = computed(() => {
   const d = rig.value?.daemon;
   if (!d || config.value.freqControl !== "managedRigctld") return "";
@@ -356,7 +356,7 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
     </datalist>
     <p v-if="!activeProfile" class="muted">{{ t("rigSettings.noStation") }}</p>
     <div v-else class="cols">
-      <!-- Left: PTT, then the CAT link of MercuryChat's own rigctld, then the log. -->
+      <!-- Left: PTT, then the CAT link of IonHamChat's own rigctld, then the log. -->
       <div class="stack">
         <fieldset class="box">
           <legend>{{ t("rigSettings.ptt") }}</legend>

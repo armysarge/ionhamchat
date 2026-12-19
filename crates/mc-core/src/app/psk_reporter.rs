@@ -191,7 +191,7 @@ mod tests {
     use super::*;
 
     fn receiver() -> Receiver {
-        Receiver { callsign: "ZS6ABC".into(), locator: "KG33xx".into(), software: "MercuryChat test".into() }
+        Receiver { callsign: "ZS6ABC".into(), locator: "KG33xx".into(), software: "IonHamChat test".into() }
     }
 
     fn spot(call: &str) -> Spot {
@@ -234,7 +234,7 @@ mod tests {
             text.contains("ZS6ABC")
                 && text.contains("KG33xx")
                 && text.contains("N1DQ")
-                && text.contains("MercuryChat test"),
+                && text.contains("IonHamChat test"),
             "{text:?}"
         );
         let mut view = PskView::default();

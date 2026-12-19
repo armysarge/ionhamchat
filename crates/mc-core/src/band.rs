@@ -2,7 +2,7 @@
 //! reuse it). Edges are inclusive. A frequency outside every band has none:
 //! no band is guessed.
 
-/// The amateur bands MercuryChat names, lowest first: (low Hz, high Hz, name).
+/// The amateur bands IonHamChat names, lowest first: (low Hz, high Hz, name).
 /// Names are ADIF's band names.
 pub const BANDS: [(u64, u64, &str); 11] = [
     (1_800_000, 2_000_000, "160m"),

@@ -131,7 +131,7 @@ async fn pair_with(
 /// Bytes zstd can't shrink (a SHA-256 chain).
 fn noise(n: usize) -> Vec<u8> {
     let mut out = Vec::with_capacity(n + 32);
-    let mut h = Sha256::digest(b"MercuryChat");
+    let mut h = Sha256::digest(b"IonHamChat");
     while out.len() < n {
         out.extend_from_slice(&h);
         h = Sha256::digest(h);

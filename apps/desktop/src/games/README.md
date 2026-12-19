@@ -20,7 +20,7 @@ MCG1 uses visible ASCII text in peer chat. Chat shows each move as a short
 raises a desktop notice that opens Games (an invitation, your turn, accepted,
 declined or gave up; under the Messages switch), counts beside Games and not as
 an unread chat message (owner, 16 Dec 2026). Moves queue locally and use
-MercuryChat's normal connection and receipts. Connect to each opponent to
+IonHamChat's normal connection and receipts. Connect to each opponent to
 deliver queued turns. Retry failed or uncertain sends in Games or Chats.
 Invitations and shots require explicit replies. No automatic dialling.
 

@@ -1,4 +1,4 @@
-//! The built-in modem (M5 §5): MercuryChat's own Mercury and rigctld.
+//! The built-in modem (M5 §5): IonHamChat's own Mercury and rigctld.
 //!
 //! [`Supervisor`] starts one private Mercury: ports checked free (never
 //! adopting a listener already there), the ini written, the process tied to
@@ -50,7 +50,7 @@ pub struct BuiltInRun {
     pub audio_chosen: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// The profile's managed rigctld, which must answer before Mercury starts.
     pub rigctld: Option<std::net::SocketAddr>,
-    /// Why MercuryChat's rigctld failed (its last stderr line or exit code),
+    /// Why IonHamChat's rigctld failed (its last stderr line or exit code),
     /// set by the actor so "did not answer" can say what rigctld said (owner, 2 Dec).
     pub rigctld_why: std::sync::Arc<std::sync::Mutex<Option<String>>>,
 }
@@ -177,7 +177,7 @@ impl Supervisor {
         }
     }
 
-    /// The process id MercuryChat started (the only one it ever stops).
+    /// The process id IonHamChat started (the only one it ever stops).
     pub fn pid(&self) -> Option<u32> {
         self.child.id()
     }

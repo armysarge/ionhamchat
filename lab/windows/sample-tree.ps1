@@ -1,4 +1,4 @@
-# Samples every 5 s: the MercuryChat desktop app's process tree (mercurychat.exe
+# Samples every 5 s: the IonHamChat desktop app's process tree (mercurychat.exe
 # plus its WebView2 descendants) and each mercury.exe. One line per sample:
 #   HH:mm:ss app procs=N private_mb=.. ws_mb=.. cpu_s=.. | mercury <pid> ws_mb=.. cpu_s=.. ...
 # Stops when -StopFile exists.

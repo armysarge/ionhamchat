@@ -1,6 +1,6 @@
 [package]
 name = "mc-storage"
-description = "MercuryChat SQLite persistence"
+description = "IonHamChat SQLite persistence"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

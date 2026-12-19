@@ -30,24 +30,31 @@ function Run-Capture($exe, $argList) {
   [pscustomobject]@{ Code = $p.ExitCode; Text = ((Get-Content $o -Raw) + (Get-Content $e -Raw)) }
 }
 
-$setup = Get-ChildItem $In -Filter "MercuryChat_*-setup.exe" | Select-Object -First 1
-if (-not $setup) { "FAIL no MercuryChat_*-setup.exe in $In`nRESULT FAIL" | Set-Content $out; Finish 1 }
+$setup = Get-ChildItem $In -Filter "IonHamChat_*-setup.exe" | Select-Object -First 1
+if (-not $setup) { "FAIL no IonHamChat_*-setup.exe in $In`nRESULT FAIL" | Set-Content $out; Finish 1 }
 $older = Get-Item (Join-Path $In "older-setup.exe") -ErrorAction SilentlyContinue
 if (-not $older) { $older = $setup; $lines.Add("note: no older-setup.exe; N is the same installer (reinstall over itself)") }
 $lines.Add("== $($setup.Name) on $((Get-CimInstance Win32_OperatingSystem).Caption)")
 
-$app = Join-Path $env:LOCALAPPDATA "MercuryChat"
+$uninstall = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
+$app = Join-Path $env:LOCALAPPDATA "IonHamChat"
 $data = Join-Path $env:APPDATA "org.mercurychat.desktop"
 
 # I5 part 1: N, then a marker.
 $n = Start-Process $older.FullName -ArgumentList "/S" -Wait -PassThru
+$legacy = Test-Path "$uninstall\MercuryChat"
+if ($legacy) { $app = Join-Path $env:LOCALAPPDATA "MercuryChat" }
 if ($n.ExitCode -eq 0 -and (Test-Path "$app\mercurychat.exe")) {
   New-Item -ItemType Directory -Force $data | Out-Null
   "kept $(Get-Date -Format o)" | Set-Content "$data\upgrade-marker.txt"
 } else { Fail "I5 the older installer N did not install (exit $($n.ExitCode))" }
 
 # I1: N+1 over it.
-$p = Start-Process $setup.FullName -ArgumentList "/S" -Wait -PassThru
+$p = Start-Process $setup.FullName -ArgumentList "/S", "/UPDATE" -Wait -PassThru
+$location = Get-ItemPropertyValue "$uninstall\IonHamChat" -Name InstallLocation
+if ($location -ne ('"' + $app + '"') -or (Test-Path "$uninstall\MercuryChat")) {
+  Fail "Expected a single IonHamChat registration at $app, got $location"
+}
 if ($p.ExitCode -eq 0 -and (Test-Path "$app\mercurychat.exe")) { Pass "I1 installed per user in $app" } else { Fail "I1 install (exit $($p.ExitCode)); $app\mercurychat.exe missing" }
 
 # I2: the modem's programs.
@@ -58,7 +65,7 @@ if ($r.Code -eq 0) { Pass "I2 rigctld --version: $(($r.Text -split "`n")[0])" } 
 
 # I3, I4: the app and the manifest.
 $v = Run-Capture "$app\mercurychat.exe" "--version"
-if ($v.Code -eq 0 -and $v.Text -match "^MercuryChat ") { Pass "I3 mercurychat --version: $($v.Text -replace "`r?`n", ' | ')" } else { Fail "I3 mercurychat --version (exit $($v.Code)): $($v.Text)" }
+if ($v.Code -eq 0 -and $v.Text -match "^IonHamChat ") { Pass "I3 mercurychat --version: $($v.Text -replace "`r?`n", ' | ')" } else { Fail "I3 mercurychat --version (exit $($v.Code)): $($v.Text)" }
 if ($v.Text -match "(?m)^bundle: verified") { Pass "I4 the app verifies its bundle" } else { Fail "I4 no 'bundle: verified'" }
 $bad = 0
 foreach ($l in Get-Content "$app\modem\MANIFEST.sha256") {

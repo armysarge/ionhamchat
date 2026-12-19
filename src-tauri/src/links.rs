@@ -7,7 +7,7 @@
 
 use std::process::Command;
 
-const PROJECT: &str = "https://github.com/armysarge/mercurychat";
+const PROJECT: &str = "https://github.com/armysarge/ionhamchat";
 
 /// Where Hamlib is downloaded, for a station with no rigctld found.
 const HAMLIB_RELEASES: &str = "https://github.com/Hamlib/Hamlib/releases";
@@ -59,13 +59,13 @@ mod tests {
 
     #[test]
     fn only_the_named_links_resolve() {
-        assert_eq!(url_for("project").as_deref(), Some("https://github.com/armysarge/mercurychat"));
+        assert_eq!(url_for("project").as_deref(), Some("https://github.com/armysarge/ionhamchat"));
         assert_eq!(
             url_for("changelog").as_deref(),
-            Some("https://github.com/armysarge/mercurychat/blob/main/CHANGELOG.md")
+            Some("https://github.com/armysarge/ionhamchat/blob/main/CHANGELOG.md")
         );
-        assert_eq!(url_for("issues").as_deref(), Some("https://github.com/armysarge/mercurychat/issues"));
-        assert_eq!(url_for("releases").as_deref(), Some("https://github.com/armysarge/mercurychat/releases"));
+        assert_eq!(url_for("issues").as_deref(), Some("https://github.com/armysarge/ionhamchat/issues"));
+        assert_eq!(url_for("releases").as_deref(), Some("https://github.com/armysarge/ionhamchat/releases"));
         // Audit 2 M13: the radio settings' "Get Hamlib" goes through here too.
         assert_eq!(url_for("hamlib").as_deref(), Some("https://github.com/Hamlib/Hamlib/releases"));
         for other in ["", "Project", "https://example.com", "file:///C:/Windows", "../issues", "issues "] {

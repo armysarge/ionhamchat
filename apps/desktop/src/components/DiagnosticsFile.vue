@@ -35,7 +35,7 @@ async function preview() {
 async function saveIt() {
   error.value = "";
   const path = await save({
-    defaultPath: `mercurychat-diagnostics-${new Date().toISOString().slice(0, 10)}.zip`,
+    defaultPath: `ionhamchat-diagnostics-${new Date().toISOString().slice(0, 10)}.zip`,
     filters: [{ name: "Zip", extensions: ["zip"] }],
   });
   if (!path) return;

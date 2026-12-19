@@ -1,7 +1,7 @@
 // M3a Task 13: discovery, the beacon gate and telemetry loss over two real
 // Mercury modems (no RF). Two mercury.exe over the crossed VB-Audio cables
 // (WASAPI, PTT none, loopback only, telemetry WebSocket on), and two
-// MercuryChat instances in lab mode (MC_DATA_DIR each), driven over the
+// IonHamChat instances in lab mode (MC_DATA_DIR each), driven over the
 // WebView2 DevTools protocol. Everything is read from the app's own state
 // (snapshot, heard list, activity ring, events, QSO drafts) by invoking its
 // typed commands in the page; the Operate screens are not used.

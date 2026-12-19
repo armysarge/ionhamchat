@@ -40,7 +40,7 @@ test("the build file's key=value lines are read, comments and blanks ignored", (
 
 test("the notes carry the version, the honest caveats, the news, the modem versions and the checksum how-to", () => {
   const text = notes({ changelog: CHANGELOG, build: buildInfo(BUILD), version: "0.5.0-beta.1" });
-  assert.match(text, /^# MercuryChat 0\.5\.0-beta\.1 \(beta\)/);
+  assert.match(text, /^# IonHamChat 0\.5\.0-beta\.1 \(beta\)/);
   assert.match(text, /not yet (been )?tested on the air beyond one radio/i);
   assert.match(text, /IC-7300/);
   assert.match(text, /not code-signed|unknown publisher/i, "the unsigned Windows installer is declared");
@@ -49,7 +49,7 @@ test("the notes carry the version, the honest caveats, the news, the modem versi
   assert.match(text, /Hamlib has been told/i);
   assert.match(text, /built-in radio control/i, "the protected alternative is named");
   // The updater (U1): Windows installs, Linux is told; the version before it is updated by hand once.
-  assert.match(text, /On Windows, MercuryChat updates itself from this version/, "the updater is declared");
+  assert.match(text, /On Windows, IonHamChat updates itself from this version/, "the updater is declared");
   assert.match(text, /On Linux it tells you/);
   assert.match(text, /0\.5\.0-beta\.2 or older/);
   assert.doesNotMatch(text, /does not update itself/);

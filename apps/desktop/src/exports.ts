@@ -16,7 +16,7 @@ const EXT: Record<ExportFormat, { ext: string; name: string }> = {
 /** The logbook as ADIF or CSV; `null` when the dialog was cancelled, else the record count. */
 export async function exportLogbook(format: ExportFormat, finalisedOnly: boolean, callsign: string): Promise<number | null> {
   const { ext, name } = EXT[format];
-  const path = await save({ defaultPath: `mercurychat-${safe(callsign)}-${today()}.${ext}`, filters: [{ name, extensions: [ext] }] });
+  const path = await save({ defaultPath: `ionhamchat-${safe(callsign)}-${today()}.${ext}`, filters: [{ name, extensions: [ext] }] });
   if (!path) return null;
   const r = await call({ type: "exportLogbook", format, finalisedOnly, path });
   return r.type === "exported" ? r.count : 0;
@@ -24,7 +24,7 @@ export async function exportLogbook(format: ExportFormat, finalisedOnly: boolean
 
 /** One conversation as text; `null` when cancelled, else the message count. */
 export async function exportConversation(peer: string): Promise<number | null> {
-  const path = await save({ defaultPath: `mercurychat-${safe(peer)}-${today()}.txt`, filters: [{ name: "Text", extensions: ["txt"] }] });
+  const path = await save({ defaultPath: `ionhamchat-${safe(peer)}-${today()}.txt`, filters: [{ name: "Text", extensions: ["txt"] }] });
   if (!path) return null;
   const r = await call({ type: "exportConversation", peer, path });
   return r.type === "exported" ? r.count : 0;

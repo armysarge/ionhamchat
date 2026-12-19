@@ -1,8 +1,10 @@
-# <img align="absmiddle" src="apps/desktop/public/mercurychat.svg" width="60" height="60" alt="MercuryChat logo" /> MercuryChat
+# <img align="absmiddle" src="apps/desktop/public/ionhamchat.svg" width="60" height="60" alt="IonHamChat logo" /> IonHamChat
+
+**IonHamChat was formerly MercuryChat.** [Visit the website](https://armysarge.github.io/ionhamchat/).
 
 Open-source radio messaging for Windows and Linux, powered by the Mercury HF modem.
 
-Founded by ZS6SHZ. Updates: [releases](https://github.com/armysarge/mercurychat/releases).
+Founded by ZS6SHZ. Updates: [releases](https://github.com/armysarge/ionhamchat/releases).
 
 [![Status: Beta](https://img.shields.io/badge/status-beta-B45309)](ROADMAP.md)
 [![Platform: Windows and Linux](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-24657D)](src-tauri/tauri.conf.json)
@@ -14,19 +16,19 @@ Founded by ZS6SHZ. Updates: [releases](https://github.com/armysarge/mercurychat/
 [![TypeScript](https://img.shields.io/badge/TypeScript-frontend-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![SQLite](https://img.shields.io/badge/SQLite-storage-285771?logo=sqlite)](https://sqlite.org/)
 
-[Roadmap](#roadmap) · [Changelog](CHANGELOG.md) · [Modem lab](lab/README.md) · [CI workflow](.github/workflows/ci.yml) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/armysarge/mercurychat/issues)
+[Roadmap](#roadmap) · [Changelog](CHANGELOG.md) · [Modem lab](lab/README.md) · [CI workflow](.github/workflows/ci.yml) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/armysarge/ionhamchat/issues)
 
-> **Beta: under active development.** MercuryChat has not been tested on air and is not ready for on-air use. Interfaces and stored data may change without notice.
+> **Beta: under active development.** IonHamChat has not been tested on air and is not ready for on-air use. Interfaces and stored data may change without notice.
 
 **Status:** the beta features are built and tested against a built-in simulator, real Mercury modems over virtual audio and Hamlib dummy rigs. No radio transmissions have been made, and rig control has not been tried on a real radio. Raspberry Pi testing is still to be done.
 
 ## Features
 
 - **Chat** with calls and auto-answer, a saved outbox and delivery receipts from the other station. After a failure, unconfirmed messages are marked uncertain and are not resent by themselves.
-- **Encryption (optional, off by default):** chats and files can be encrypted by the Mercury modem itself, between two stations that hold each other’s public key. Amateur radio rules forbid encrypted traffic in most countries; MercuryChat says so and makes you acknowledge it first, and lawful use is up to you. It has not been tried on the air.
+- **Encryption (optional, off by default):** chats and files can be encrypted by the Mercury modem itself, between two stations that hold each other’s public key. Amateur radio rules forbid encrypted traffic in most countries; IonHamChat says so and makes you acknowledge it first, and lawful use is up to you. It has not been tried on the air.
 - **Discovery:** CQ, opt-in beacons, a heard list, short messages to everyone, and a list of the latest ones heard with their S/N. No broadcast is ever shown as confirmed received.
 - **Files:** the receiver accepts or declines first. Files are compressed, photos are shrunk with their metadata removed, and a file that fails its checksum is not saved.
-- **Rig control:** the bundled or your own Hamlib `rigctld`, FLRig, or built-in CAT control with importable command files (Icom IC-7300, Yaesu FT-991A and Kenwood TS-590S/SG included). Built-in CAT control sends the radio its stop command after 60 seconds of transmitting; it does not check that the radio obeyed. That cannot help if the computer freezes or sleeps, or MercuryChat crashes, so also turn on your radio's own transmit time-out if it has one.
+- **Rig control:** the bundled or your own Hamlib `rigctld`, FLRig, or built-in CAT control with importable command files (Icom IC-7300, Yaesu FT-991A and Kenwood TS-590S/SG included). Built-in CAT control sends the radio its stop command after 60 seconds of transmitting; it does not check that the radio obeyed. That cannot help if the computer freezes or sleeps, or IonHamChat crashes, so also turn on your radio's own transmit time-out if it has one.
 - **Station tools:** QSO logging with ADIF and CSV export, QSY proposals, SNR and station information requests, macros, history search and notifications.
 - **Setup:** a built-in Mercury modem or your own, a first-run wizard and a diagnostics file.
 - **Languages:** English, Spanish, French and Brazilian Portuguese.
@@ -51,7 +53,7 @@ Founded by ZS6SHZ. Updates: [releases](https://github.com/armysarge/mercurychat/
 
 ## Design aim
 
-MercuryChat should feel like the chat apps people already use every day: a conversation list, message bubbles, a composer that is always ready, and clear delivery status. It should not feel like a wall of modem controls. Radio detail is there when you want it and out of the way when you don't. Screens stay calm and uncluttered, readable at a glance, and friendly to newcomers, while experienced operators keep the controls they rely on.
+IonHamChat should feel like the chat apps people already use every day: a conversation list, message bubbles, a composer that is always ready, and clear delivery status. It should not feel like a wall of modem controls. Radio detail is there when you want it and out of the way when you don't. Screens stay calm and uncluttered, readable at a glance, and friendly to newcomers, while experienced operators keep the controls they rely on.
 
 ## Roadmap
 
@@ -60,6 +62,7 @@ MercuryChat should feel like the chat apps people already use every day: a conve
 | **Public beta**, mid-December 2026 | Windows and Linux: chat, discovery, files, rig control and logging. The security and optimization audit is done; a clean install test on Windows comes first. |
 | **1.0**, February 2027 | Signed messages, on-air field testing (including encryption), a benchmark against VARA HF and Raspberry Pi support. |
 | **After 1.0** | An animated tour, remote station control and a mobile app, mail and relay, a GPS link for the map, other integrations, frequency slots and a user manual. |
+| **Planned, no date yet** | [Data2G, VARA HF and XARA modem support](ROADMAP.md#more-modems) for connected chat. |
 | **Later** | Games over the air, such as tic-tac-toe, battleships and chess. Ideas with no date yet: VHF and UHF on FM, and Winlink. |
 
 These dates are targets, not promises. See the [full roadmap](ROADMAP.md).

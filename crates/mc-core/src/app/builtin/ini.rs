@@ -1,4 +1,4 @@
-//! The built-in Mercury's private ini (M5 §5.3). MercuryChat owns the keys
+//! The built-in Mercury's private ini (M5 §5.3). IonHamChat owns the keys
 //! that keep the modem private (loopback only, no web origins, no store), the
 //! ports, the PTT and the session encryption; everything else is Mercury's own (it saves the sound
 //! card into this file) and is kept as Mercury wrote it.
@@ -119,7 +119,7 @@ pub fn write_ini(
     };
     // Mercury on Windows may save a sound card name in the ANSI code page.
     // Such a file is read one byte per character and written back the same
-    // way, so the bytes MercuryChat does not change stay exactly as they were.
+    // way, so the bytes IonHamChat does not change stay exactly as they were.
     let text = old.as_deref().map(|b| match std::str::from_utf8(b) {
         Ok(t) => (t.to_string(), false),
         Err(_) => (b.iter().map(|&c| char::from(c)).collect(), true),
@@ -178,7 +178,7 @@ pub fn write_ini(
 }
 
 /// Back to the bytes a byte-per-character file was read from; a character
-/// MercuryChat wrote that does not fit one byte is written as UTF-8.
+/// IonHamChat wrote that does not fit one byte is written as UTF-8.
 fn to_bytes(text: &str) -> Vec<u8> {
     let mut out = Vec::with_capacity(text.len());
     for c in text.chars() {

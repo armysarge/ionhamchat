@@ -78,7 +78,7 @@ finaliseOnDisconnect: boolean,
 adifMode: string, 
 /**
  * Mercury's busy detector, "Listen before transmit" (owner, 24 Nov: on by
- * default): Mercury reports the channel Clear or Busy; MercuryChat waits
+ * default): Mercury reports the channel Clear or Busy; IonHamChat waits
  * for clear before it transmits.
  */
 busyDetect: boolean, 
@@ -121,7 +121,7 @@ encryption: EncryptionState,
  */
 psk: PskView, 
 /**
- * The rig as MercuryChat reads it through rigctld (M3b).
+ * The rig as IonHamChat reads it through rigctld (M3b).
  */
 rig: RigView, 
 /**

@@ -32,7 +32,7 @@ const stuck = computed(() => status.value.stage === "failed" || status.value.sta
 <template>
   <main class="splash">
     <AppLogo v-if="!stuck" class="mark" :size="56" />
-    <b v-if="!stuck" class="name">MercuryChat</b>
+    <b v-if="!stuck" class="name">IonHamChat</b>
     <template v-if="stuck">
       <section class="failure" role="alert">
         <p class="err title">{{ t("app.startFailed") }}</p>

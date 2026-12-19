@@ -231,14 +231,14 @@ fn ini_in_the_windows_code_page_is_kept_byte_for_byte() {
     assert_eq!(std::fs::read(d.path().join("mercury.ini.bak")).unwrap(), old);
 }
 
-/// M5 §5.3: Mercury saves the sound card into this ini; MercuryChat keeps it.
+/// M5 §5.3: Mercury saves the sound card into this ini; IonHamChat keeps it.
 #[test]
 fn ini_keeps_mercury_saved_audio() {
     let d = tempfile::tempdir().unwrap();
     let ports = BuiltInPorts::default();
     write_ini(d.path(), &ports, &MercuryPtt::None, None).unwrap();
     // What Mercury's cfg_write produces once the operator picks a card,
-    // including a widened ui_allowed_origins MercuryChat must put back.
+    // including a widened ui_allowed_origins IonHamChat must put back.
     std::fs::write(
         d.path().join("mercury.ini"),
         "[main]\nui_enabled = true\nui_port = 10000\ninput_device = \"hw:1,0\"\noutput_device = \"hw:1,0\"\n\
@@ -277,7 +277,7 @@ async fn starts_and_answers() {
     assert!(closed_within(ports.control, Duration::from_secs(6)).await);
 }
 
-/// M5 §5.4: MercuryChat stops only the process it started.
+/// M5 §5.4: IonHamChat stops only the process it started.
 #[tokio::test]
 async fn stop_ends_only_our_process() {
     let other_dir = tempfile::tempdir().unwrap();
@@ -712,14 +712,14 @@ async fn changed_bundle_refuses_to_start() {
     let st = station(root.path(), bundle, "").await;
     st.select().await;
     let s = snap_until(&st.h, 10, "refused", |s| s.modem == ModemState::Faulted).await;
-    let msg = "This copy of Mercury has been changed. Reinstall MercuryChat.";
+    let msg = "This copy of Mercury has been changed. Reinstall IonHamChat.";
     assert_eq!(s.modem_detail.as_deref(), Some(msg));
     assert_eq!(s.builtin_detail, Some(ModemDetail::MercuryStopped { reason: msg.into() }));
     assert!(st.starts().is_empty());
 }
 
 /// M5 W4: the read-only CAT test of a built-in station probes the rigctld
-/// MercuryChat runs for it (127.0.0.1 on the profile's rigctld port), not the
+/// IonHamChat runs for it (127.0.0.1 on the profile's rigctld port), not the
 /// external rigctld box's address.
 #[tokio::test(flavor = "multi_thread")]
 async fn rig_test_probes_our_own_rigctld() {

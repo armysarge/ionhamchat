@@ -4,7 +4,7 @@ import type { LineState } from "./LineState";
 import type { Parity } from "./Parity";
 
 /**
- * The CAT link of MercuryChat's own rigctld (M3b.1 §5.3).
+ * The CAT link of IonHamChat's own rigctld (M3b.1 §5.3).
  */
 export type CatSettings = { 
 /**

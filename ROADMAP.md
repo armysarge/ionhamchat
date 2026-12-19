@@ -1,6 +1,8 @@
-# MercuryChat roadmap
+# IonHamChat roadmap
 
-MercuryChat is in beta. It has not been tested on air. The dates below are targets, not promises.
+IonHamChat was formerly MercuryChat.
+
+IonHamChat is in beta. It has not been tested on air. The dates below are targets, not promises.
 
 | Release | Target |
 | --- | --- |
@@ -12,7 +14,7 @@ MercuryChat is in beta. It has not been tested on air. The dates below are targe
 - **Chat:** calls and auto-answer, a saved outbox, delivery receipts from the other station, and recovery that marks unconfirmed messages as uncertain instead of resending them.
 - **Discovery:** CQ, beacons, short broadcast messages and the heard list.
 - **Station tools:** QSO logging with ADIF and CSV export, macros, history search and desktop notifications.
-- **Rig control:** the bundled or your own Hamlib `rigctld`, FLRig, or MercuryChat's own CAT control with importable command files. PTT is cross-checked against the modem.
+- **Rig control:** the bundled or your own Hamlib `rigctld`, FLRig, or IonHamChat's own CAT control with importable command files. PTT is cross-checked against the modem.
 - **Operator extras:** QSY proposals, SNR and station information requests, and extended beacons.
 - **Files:** consent before receiving, compression, photo shrinking and a checksum on every received file.
 - **Live readings:** SNR, transmit or receive, queued bytes, throughput, audio health and the radio's frequency.
@@ -39,7 +41,7 @@ MercuryChat is in beta. It has not been tested on air. The dates below are targe
 
 ## Before 1.0
 
-- **Encryption** is the Mercury modem's own, and is *in the beta*: messages and files between two stations that hold each other's public key, never on by default. Setting up keys for your own Mercury comes later (see below). Encrypting amateur radio traffic is illegal in most countries: MercuryChat says so and requires you to acknowledge it, and lawful use is your responsibility.
+- **Encryption** is the Mercury modem's own, and is *in the beta*: messages and files between two stations that hold each other's public key, never on by default. Setting up keys for your own Mercury comes later (see below). Encrypting amateur radio traffic is illegal in most countries: IonHamChat says so and requires you to acknowledge it, and lawful use is your responsibility.
 - **Done:** **signed messages** (in 0.5.0-beta.4), so that field testing covers them: "Sign my messages" (off by default) signs each link once at its start and each broadcast with a second frame, with the station key encryption uses; signatures received are always checked against the trusted stations.
 - **Field testing on air** between two stations with real radios, including longer sessions on links of varying quality.
 - **Modem benchmark:** Mercury against VARA HF over the same simulated channels.
@@ -51,7 +53,7 @@ In planned order. Each item needs its own protocol proposal and tests before it 
 
 1. **Animated tour** of the app for new users. *Done early: in the beta, offered once and under Settings → About.*
 2. **Network station service:** your station (the desktop app, or a Raspberry Pi with no screen) can be controlled from another device over an encrypted connection. Devices are paired with a QR code and can be revoked. The modem's own ports are never exposed.
-3. **MercuryChat Mobile:** an Android app first, then iOS, working as a remote screen for your station. The radio, modem and audio stay with the station.
+3. **IonHamChat Mobile:** an Android app first, then iOS, working as a remote screen for your station. The radio, modem and audio stay with the station.
 4. **MercuryMail:** addressed mail that is delivered later, with mailbox limits, expiry and delivery states, kept separate from chat.
 5. **Relay:** opt-in passing of messages through other stations, with a hop limit, expiry and receipts.
 6. **GPS, world map and spotting:**
@@ -63,6 +65,57 @@ In planned order. Each item needs its own protocol proposal and tests before it 
 8. **Frequency slots:** first dial-offset slots set through rig control, later audio slots inside the passband, which need a change to Mercury.
 9. **User manual:** a PDF with screenshots generated from the app.
 10. **Raspberry Pi (ARM64)** testing and packages. Moved from before 1.0 (owner's decision, 15 December 2026).
+
+## More modems
+
+**Planned, no release date yet.** Choose Mercury, Data2G, VARA HF or XARA per station profile.
+Mercury stays the built-in default. The first milestone is a two-way text chat
+between two copies of IonHamChat using compatible modems on the same mode.
+Operators start Data2G, VARA HF or XARA separately and enter the host and ports in Settings.
+
+Start with [Data2G](https://github.com/arodland/Data2G), followed by
+[VARA HF](https://varamodem.com/). Evaluate VARA FM as part of the VHF/UHF work.
+The original
+[XARA project](https://github.com/x0rro/xara) is discontinued, so identify a
+reproducible build for testing before enabling its profile. All three use a VARA-style
+host interface ([XARA interface notes](https://github.com/Guru-RF/OpenX6X00/blob/main/tools/xara/UPSTREAM.md)).
+That lets us share some TCP code. On-air compatibility and the chat protocol
+still need separate tests for each pairing.
+
+### Implementation plan
+
+1. **Record how each modem behaves.** Use two local instances with loopback audio.
+   Record the build, port defaults, command replies, incoming and outgoing calls,
+   PTT events, buffer drain and disconnects. Verify binary data passes intact.
+   Turn these exchanges into fixtures for a fake TCP server so CI needs no radio.
+2. **Isolate Mercury in the core.** In `crates/mc-core/src/station.rs` wrap the
+   concrete `Attachment` behind a small interface for attach, listen, call,
+   a connected byte stream, link events, abort and disconnect. Implement it for
+   Mercury and the simulator first. Keep HELLO, message acknowledgements, the
+   outbox and history in the existing session and store code. Run the Mercury
+   regression suite before adding a second driver.
+3. **Add Data2G.** Implement the command and data sockets in a new Rust adapter
+   crate. Map unsolicited events separately from command replies. In
+   `mc-core/src/app/modem.rs` reuse the endpoint lock and task shutdown sequence.
+   Give one component responsibility for PTT per profile. Test lost sockets,
+   a busy channel, cancelled calls and switching profiles with a pending send.
+   A drained modem buffer alone must never mark a message delivered.
+4. **Expose the choice in Settings.** Add explicit external targets to
+   `mc-core/src/profile.rs`. Keep old `existing` profiles mapped to Mercury and
+   test loading saved profiles. Regenerate TypeScript bindings. Route
+   `src-tauri/src/probe.rs` through the selected driver and update
+   `ProfileForms.vue`, the wizard and diagnostics. Show modem and mode before
+   calling. Check capabilities in the core and UI for CQ, beacons, telemetry,
+   tuning, files and encryption. Block a send that requires unavailable encryption.
+5. **Add VARA HF, then XARA.** Reuse the tested TCP framing where it
+   matches. Keep command differences and timeouts in each driver. Verify VARA HF
+   initialization, callsign setup, bandwidth selection and PTT release against
+   an operator-installed copy.
+6. **Verify each driver.** For each
+   supported build, test calls in both directions, exchange text, drop the link
+   during delivery, reconnect and verify one copy arrives with the correct
+   delivery status. Confirm PTT releases and stale data stays out of the next
+   session. Publish the tested versions, modes and feature matrix before release.
 
 ## After everything above
 
@@ -78,6 +131,6 @@ Each would need a place in the order above before work starts.
 - **Spell check** as you type.
 - **UI modes:** Simple, Advanced and EmComm layouts.
 - **More languages:** at least 10 in total.
-- **VHF and UHF, including FM:** use MercuryChat on the VHF and UHF bands with FM radios, handhelds and repeaters, and not only on HF. Mercury's modes are made for HF single sideband, so this needs a modem that works over an FM channel, plus the frequency lists, band limits, rig control and PTT handling that go with it. Not scheduled until that modem is chosen.
-- **Winlink:** send and receive Winlink email from MercuryChat through the Winlink network. Winlink works through its own gateways and protocols, so this needs a way to talk to them that Mercury does not provide today; how is not decided. Not scheduled.
-- **Encryption keys for your own Mercury, set up from MercuryChat:** waits until Mercury can do all of it by command, whether it runs on this computer or another one. So far its development branch can show the station's public key and list, add and remove trusted stations, with adding and removing only from the same computer. Creating the station key and choosing the encryption mode are still done in Mercury ([Rhizomatica/mercury#732](https://github.com/Rhizomatica/mercury/issues/732)).
+- **VHF and UHF, including FM:** use IonHamChat on the VHF and UHF bands with FM radios, handhelds and repeaters, and not only on HF. Mercury's modes are made for HF single sideband, so this needs a modem that works over an FM channel, plus the frequency lists, band limits, rig control and PTT handling that go with it. Not scheduled until that modem is chosen.
+- **Winlink:** send and receive Winlink email from IonHamChat through the Winlink network. Winlink works through its own gateways and protocols, so this needs a way to talk to them that Mercury does not provide today; how is not decided. Not scheduled.
+- **Encryption keys for your own Mercury, set up from IonHamChat:** waits until Mercury can do all of it by command, whether it runs on this computer or another one. So far its development branch can show the station's public key and list, add and remove trusted stations, with adding and removing only from the same computer. Creating the station key and choosing the encryption mode are still done in Mercury ([Rhizomatica/mercury#732](https://github.com/Rhizomatica/mercury/issues/732)).

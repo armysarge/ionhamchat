@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Make a station profile and use it (M5 §5.1): the built-in Mercury
-// (recommended: MercuryChat starts its own Mercury and rigctld), my own
+// (recommended: IonHamChat starts its own Mercury and rigctld), my own
 // Mercury at host:port, or the simulator in development builds. The core
 // validates every field (profile.rs); its errors are shown next to the
 // fields they name. A built-in profile's ports are checked first: a taken

@@ -1,4 +1,4 @@
-//! Exclusive ownership (MOD-02): one MercuryChat process per station data root
+//! Exclusive ownership (MOD-02): one IonHamChat process per station data root
 //! and per modem endpoint, so two instances never drive the same modem or
 //! write the same database. Lab mode is two instances with distinct data roots
 //! and endpoints, which lock independently.
@@ -15,9 +15,9 @@ use std::path::{Path, PathBuf};
 
 #[derive(Debug, thiserror::Error)]
 pub enum LockError {
-    #[error("another MercuryChat instance is using this station's data ({}){}", path.display(), pid_suffix(*holder))]
+    #[error("another IonHamChat instance is using this station's data ({}){}", path.display(), pid_suffix(*holder))]
     DataRootBusy { path: PathBuf, holder: Option<u32> },
-    #[error("another MercuryChat instance is using the modem at {endpoint}{}", pid_suffix(*holder))]
+    #[error("another IonHamChat instance is using the modem at {endpoint}{}", pid_suffix(*holder))]
     EndpointBusy { endpoint: String, holder: Option<u32> },
     #[error("lock file: {0}")]
     Io(#[from] std::io::Error),
@@ -91,7 +91,7 @@ pub fn lock_data_root(root: &Path) -> Result<LockFile, LockError> {
 }
 
 /// Lock the modem endpoint `host:control_port` in a directory shared by every
-/// MercuryChat instance of this user (not a per-instance data root).
+/// IonHamChat instance of this user (not a per-instance data root).
 pub fn lock_endpoint(locks_dir: &Path, host: &str, control_port: u16) -> Result<LockFile, LockError> {
     let safe: String =
         host.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' }).collect();
