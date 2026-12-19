@@ -17,13 +17,22 @@ if ($install.ExitCode -or !(Test-Path "$registry\MercuryChat") -or !(Test-Path $
 $data = Join-Path $env:APPDATA "org.mercurychat.desktop"
 New-Item -ItemType Directory -Force $data | Out-Null
 Set-Content "$data\upgrade-marker.txt" "station"
+$expected = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+$previousHash = (Get-FileHash $binary).Hash
 foreach ($attempt in 1..2) {
     $upgrade = Start-Process $new.FullName -ArgumentList "/S", "/UPDATE" -Wait -PassThru
     if ($upgrade.ExitCode -or (Test-Path "$registry\MercuryChat") -or !(Test-Path "$registry\IonHamChat")) {
         throw "Upgrade $attempt did not migrate the product registration"
     }
-    if ((Get-FileHash $binary).Hash -ne (Get-FileHash "target/debug/mercurychat.exe").Hash) {
-        throw "Upgrade $attempt did not replace the installed executable in place"
+    # Tauri patches the NSIS payload and then restores the original build
+    # output. Compare installed copies and inspect the embedded product info.
+    $info = (Get-Item $binary).VersionInfo
+    if ($info.ProductName -ne "IonHamChat" -or $info.ProductVersion -ne $expected) {
+        throw "Upgrade $attempt left $($info.ProductName) $($info.ProductVersion) at $binary"
     }
+    $installedHash = (Get-FileHash $binary).Hash
+    if ($attempt -eq 1 -and $installedHash -eq $previousHash) { throw "Old executable remained in place" }
+    if ($attempt -eq 2 -and $installedHash -ne $previousHash) { throw "Reinstall changed the executable" }
+    $previousHash = $installedHash
     if ((Get-Content "$data\upgrade-marker.txt") -ne "station") { throw "Station data lost" }
 }
