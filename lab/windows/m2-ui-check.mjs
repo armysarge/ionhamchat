@@ -2,7 +2,7 @@
 // over the WebView2 DevTools protocol (simulator only, no RF):
 //   1. first use: callsign + "Use simulator"; header says Receive-only
 //   2. listen on/off: the header mode follows, and says so in words
-//   3. call SIM1 -> "Connected to SIM1"; MercuryChat shown for the peer
+//   3. call SIM1 -> "Connected to SIM1"; IonHamChat shown for the peer
 //   4. Unicode message with line breaks, Ctrl+Enter -> "Delivered to remote
 //      app" in text, and SIM1's echo arrives verbatim
 //   5. 30 more messages -> the transcript pages; "Load older messages" works
@@ -93,8 +93,8 @@ try {
   await s.eval(click("Call"));
   await until(s, `${pill} === 'connected' && ${mode} === 'Connected to SIM1'`, "Connected to SIM1", 20000);
   const peerHeader = await s.eval("document.querySelector('.peer-header').innerText");
-  if (!peerHeader.includes("SIM1") || !peerHeader.includes("MercuryChat")) throw new Error(`peer header: ${peerHeader}`);
-  results.push("PASS call: header \"Connected to SIM1\", peer header names MercuryChat");
+  if (!peerHeader.includes("SIM1") || !peerHeader.includes("IonHamChat")) throw new Error(`peer header: ${peerHeader}`);
+  results.push("PASS call: header \"Connected to SIM1\", peer header names IonHamChat");
 
   const sent = await s.eval(compose(TEXT));
   const delivered = await until(

@@ -42,17 +42,19 @@ export function notes({ changelog, build, version }) {
   const news = unreleasedSections(changelog)
     .map((s) => `### ${s.title}\n\n${s.body}`)
     .join("\n\n");
-  return `# MercuryChat ${version} (beta)
+  return `# IonHamChat ${version} (beta)
 
-**This is a beta. MercuryChat has not yet been tested on the air beyond one radio (an Icom IC-7300).** Please try it, and tell us what happens, good or bad.
+IonHamChat is the new name for MercuryChat. Existing station data and settings carry over.
+
+**This is a beta. IonHamChat has not yet been tested on the air beyond one radio (an Icom IC-7300).** Please try it, and tell us what happens, good or bad.
 
 ## Download
 
-- **Windows:** \`MercuryChat_${version}_x64-setup.exe\`. This installer is not code-signed yet, so Windows may warn about an "unknown publisher": choose "More info", then "Run anyway", after you have checked the download (see below).
+- **Windows:** \`IonHamChat_${version}_x64-setup.exe\`. This installer is not code-signed yet, so Windows may warn about an "unknown publisher": choose "More info", then "Run anyway", after you have checked the download (see below).
 - **Debian and Ubuntu:** the \`.deb\` file.
 - **Arch Linux:** the \`.pkg.tar.zst\` file.
 
-**Updates:** On Windows, MercuryChat updates itself from this version. Once a day it asks GitHub whether a newer version is out (the request carries nothing about you), downloads it, and installs it when you press Install now or when you quit, and only while your station is idle. On Linux it tells you a new version is out. You can turn the daily check off under Settings → Updates. If you have 0.5.0-beta.2 or older, install this version by hand, once.
+**Updates:** On Windows, IonHamChat updates itself from this version. Once a day it asks GitHub whether a newer version is out (the request carries nothing about you), downloads it, and installs it when you press Install now or when you quit, and only while your station is idle. On Linux it tells you a new version is out. You can turn the daily check off under Settings → Updates. If you have 0.5.0-beta.2 or older, install this version by hand, once.
 
 ## What is new
 
@@ -61,10 +63,10 @@ ${news}
 ## Known limits
 
 - Only the Icom IC-7300 has been tried on a real radio. Other radios are written from their makers' manuals.
-- Hamlib's \`rigctld\` (the program that controls most radios: the one inside MercuryChat, and the one you may run yourself) does not yet turn away commands sent by web pages. Hamlib has been told. MercuryChat's built-in radio control does turn them away. Until Hamlib changes this, close web pages you do not trust while you transmit through \`rigctld\`, or use the built-in radio control if your radio is on its list.
+- Hamlib's \`rigctld\` (the program that controls most radios: the one inside IonHamChat, and the one you may run yourself) does not yet turn away commands sent by web pages. Hamlib has been told. IonHamChat's built-in radio control does turn them away. Until Hamlib changes this, close web pages you do not trust while you transmit through \`rigctld\`, or use the built-in radio control if your radio is on its list.
 - If you use your own Mercury (an "existing modem"), our protection of the bundled Mercury does not apply to it. Keep it off a network.
 - Messages and files go out in the clear unless you turn encryption on and have exchanged keys with the other station. CQ, beacons and broadcasts always go out in the clear. Encrypting amateur radio may be illegal where you are: it is in most countries.
-- Keys are set up in MercuryChat for the built-in modem only. Your own Mercury must be 1.9.27 or newer (an older one is not asked to answer or place calls), and its keys are set up in its own settings.
+- Keys are set up in IonHamChat for the built-in modem only. Your own Mercury must be 1.9.27 or newer (an older one is not asked to answer or place calls), and its keys are set up in its own settings.
 - Encryption has not yet been tried on the air.
 - The Windows installer is not code-signed yet.
 

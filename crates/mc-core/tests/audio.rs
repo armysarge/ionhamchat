@@ -1,4 +1,4 @@
-//! M3b.1 Task 6: Mercury's sound devices chosen in MercuryChat, through
+//! M3b.1 Task 6: Mercury's sound devices chosen in IonHamChat, through
 //! Mercury's UI link (a fake Mercury WebSocket here). Refused while the
 //! station is busy; the result is Mercury's own `audio_ok`.
 #![cfg(feature = "sim")]

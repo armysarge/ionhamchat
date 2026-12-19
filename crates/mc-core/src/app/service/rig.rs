@@ -45,7 +45,7 @@ pub const CALL_HOLD: Duration = Duration::from_secs(1);
 /// How long a CQ, beacon, broadcast or Tune waits for the radio to take
 /// data mode before it is given up.
 pub const DATA_MODE_HOLD: Duration = Duration::from_secs(3);
-/// The data mode set before MercuryChat transmits when Settings names none:
+/// The data mode set before IonHamChat transmits when Settings names none:
 /// Mercury's audio goes out on upper sideband, and on a voice mode the radio
 /// sends its microphone (owner, 30 Nov). Settings → Rig "Data mode" chooses
 /// another (audit 2 L8).
@@ -61,7 +61,7 @@ pub const TX_LEVEL_TOLERANCE: f32 = 0.01;
 /// How long each step of the Settings link test may take.
 pub const RIG_TEST_TIMEOUT: Duration = Duration::from_secs(3);
 
-/// MercuryChat stops Tune after this (RIG-05); Mercury's own stop is 60 s.
+/// IonHamChat stops Tune after this (RIG-05); Mercury's own stop is 60 s.
 pub const TUNE_LIMIT: Duration = Duration::from_secs(30);
 
 /// Highest frequency a rig change may ask for (6 m tops out at 54 MHz).
@@ -77,7 +77,7 @@ const PTT_TRIES: u8 = 2;
 const PTT_GAVE_UP: &str = "Mercury did not take the PTT setting after 2 tries: not sent again until the rig \
                            settings are saved. Mercury's log (mercury.log) says why.";
 
-/// Where MercuryChat's own rigctld listens (M3b.1 §5.3).
+/// Where IonHamChat's own rigctld listens (M3b.1 §5.3).
 pub const MANAGED_LISTEN: &str = "127.0.0.1:4532";
 /// How long `rigctld -l` may take.
 pub const MODEL_LIST_TIMEOUT: Duration = Duration::from_secs(10);
@@ -165,7 +165,7 @@ pub(super) struct TuneState {
     supported: Option<bool>,
     pub(super) active: bool,
     level: Option<f32>,
-    /// When MercuryChat stops it, and that wall-clock time for the UI.
+    /// When IonHamChat stops it, and that wall-clock time for the UI.
     until: Option<(Instant, String)>,
     off_sent: bool,
     /// A `TUNE OFF` that did not go out or was refused: sent again then
@@ -229,10 +229,10 @@ pub(super) struct RigSide {
     tune_limit: Duration,
     /// The simulator's fake rigctld, while the simulator runs.
     sim: Option<std::net::SocketAddr>,
-    /// MercuryChat's own rigctld, and the task forwarding what it does.
+    /// IonHamChat's own rigctld, and the task forwarding what it does.
     daemon: Option<RigctldDaemon>,
     daemon_bridge: Option<AbortOnDrop>,
-    /// MercuryChat's own CAT engine, while a profile uses one (it owns the radio's port).
+    /// IonHamChat's own CAT engine, while a profile uses one (it owns the radio's port).
     cat_engine: Option<CatEngine>,
     /// The rigctld program (tests); `None`: look for it.
     rigctld_program: Option<Option<PathBuf>>,
@@ -240,7 +240,7 @@ pub(super) struct RigSide {
     /// The active profile is built-in (M5 §5.4): its own rigctld is the
     /// bundled one, on the profile's port, and never one already running.
     pub(super) builtin: Option<BuiltInRig>,
-    /// MercuryChat's own rig link errors, for the CAT log.
+    /// IonHamChat's own rig link errors, for the CAT log.
     cat_log: VecDeque<String>,
     /// Mercury's PTT setting, last sent (and when): not sent again until
     /// Mercury's radio_list has had time to answer it.
@@ -259,7 +259,7 @@ pub(super) struct BuiltInRig {
 }
 
 impl RigSide {
-    /// Where MercuryChat's own rigctld listens for the active profile.
+    /// Where IonHamChat's own rigctld listens for the active profile.
     pub(super) fn listen(&self) -> SocketAddr {
         self.builtin.as_ref().map_or(self.managed_listen, |b| b.listen)
     }
@@ -339,7 +339,7 @@ impl Default for RigSide {
     }
 }
 
-/// Does Mercury key through the rigctld MercuryChat reads (RIG-01; design §2.11)?
+/// Does Mercury key through the rigctld IonHamChat reads (RIG-01; design §2.11)?
 fn owner_check(cfg: &RigConfig, rl: Option<&RadioList>, managed: SocketAddr) -> OwnerCheck {
     let Some(rl) = rl else { return OwnerCheck::Unknown };
     let ours = match cfg.freq_control {
@@ -355,7 +355,7 @@ fn owner_check(cfg: &RigConfig, rl: Option<&RadioList>, managed: SocketAddr) -> 
         Some(2) if norm(&rl.device_path) == norm(&ours) => OwnerCheck::Ok,
         Some(2) => OwnerCheck::Warn {
             reason: format!(
-                "Mercury keys through the rigctld at {}, MercuryChat reads the one at {ours}: the PTT check only works if both reach the same rigctld",
+                "Mercury keys through the rigctld at {}, IonHamChat reads the one at {ours}: the PTT check only works if both reach the same rigctld",
                 rl.device_path
             ),
         },
@@ -456,7 +456,7 @@ impl App {
         r.tx = None;
         r.rate = None;
         r.in_flight.clear();
-        // MercuryChat's own rigctld, if it started one: a new one starts once
+        // IonHamChat's own rigctld, if it started one: a new one starts once
         // it has gone (below), or it is stopped at the end.
         r.daemon_bridge = None;
         // The old engine lets go of the radio's port before a new one opens it:
@@ -634,7 +634,7 @@ impl App {
         }
     }
 
-    /// The app is exiting: stop MercuryChat's own rigctld and answer once it
+    /// The app is exiting: stop IonHamChat's own rigctld and answer once it
     /// has gone (a dropped handle would only be killed if the runtime lived on).
     /// Stopping it unkeys the radio first, so a radio Mercury was keying
     /// through it is not left transmitting (audit 2 H2: a rigctld "left
@@ -702,19 +702,19 @@ impl App {
         });
     }
 
-    /// The CAT log: rigctld's stderr, then MercuryChat's own rig link errors.
+    /// The CAT log: rigctld's stderr, then IonHamChat's own rig link errors.
     pub(super) fn cat_log(&self) -> Result<CommandOk, AppError> {
         Ok(CommandOk::CatLog { lines: self.rig_log_lines() })
     }
 
-    /// MercuryChat's rigctld's output, then the rig link's own errors.
+    /// IonHamChat's rigctld's output, then the rig link's own errors.
     pub(super) fn rig_log_lines(&self) -> Vec<String> {
         let mut lines = self.rig.daemon.as_ref().map(|d| d.log()).unwrap_or_default();
         lines.extend(self.rig.cat_log.iter().cloned());
         lines
     }
 
-    /// What MercuryChat's own rigctld is doing.
+    /// What IonHamChat's own rigctld is doing.
     fn on_daemon(&mut self, state: DaemonState) {
         let shown = match &state {
             DaemonState::Reused => "reused".to_string(),
@@ -730,7 +730,7 @@ impl App {
             }
             DaemonState::Restarting | DaemonState::Failed { .. } => {
                 self.rig.cat_note(format!("rigctld {shown}"));
-                let line = self.discovery.note("rig", format!("MercuryChat's rigctld: {shown}"));
+                let line = self.discovery.note("rig", format!("IonHamChat's rigctld: {shown}"));
                 self.emit(line);
             }
             _ => {}
@@ -752,7 +752,7 @@ impl App {
     /// its own task so the actor never waits on the network; plus whether
     /// Mercury keys through the same rigctld (from its last radio_list).
     pub(super) fn test_rig(&mut self, mut config: RigConfig, reply: super::Reply<CommandOk>) {
-        // MercuryChat's own rigctld is tested where it runs (M5 W4): a
+        // IonHamChat's own rigctld is tested where it runs (M5 W4): a
         // built-in station's on its own port, else 127.0.0.1:4532.
         if matches!(config.freq_control, FreqControl::ManagedRigctld | FreqControl::CatFile) {
             let l = self.rig.listen();
@@ -793,7 +793,7 @@ impl App {
         let Some(id) = self.active_profile().map(|p| p.id) else {
             return Err(conflict("no station is selected".into()));
         };
-        // Saving restarts the rig link and MercuryChat's rigctld, which Mercury
+        // Saving restarts the rig link and IonHamChat's rigctld, which Mercury
         // may be keying through: never while busy (final review).
         if let Some(r) = self.busy_refusal() {
             return Err(AppError::Refused { reason: r.key(), message: r.message().to_string() });
@@ -984,7 +984,7 @@ impl App {
         }
     }
 
-    /// Before MercuryChat transmits: with a Hamlib rig link, a radio on any
+    /// Before IonHamChat transmits: with a Hamlib rig link, a radio on any
     /// mode but data is set to it. True when that change is on its way (the
     /// transmission then waits for it); false when there is nothing to do or
     /// no way to do it (no rig link, a mode the radio lacks, flrig, whose
@@ -1200,13 +1200,13 @@ impl App {
                 }
                 RigAction::Banner(RigBanner::TxLimitStopped) => {
                     self.stop_tune_unchecked("the transmit time limit was reached");
-                    "MercuryChat sent the radio its stop command after 60 seconds: check that it has stopped \
+                    "IonHamChat sent the radio its stop command after 60 seconds: check that it has stopped \
                      transmitting, and what was keying it"
                         .into()
                 }
                 RigAction::Banner(RigBanner::TxLimitStopFailed) => {
                     self.stop_tune_unchecked("the transmit time limit was reached");
-                    "the radio has been transmitting for more than 60 seconds and MercuryChat cannot stop it: \
+                    "the radio has been transmitting for more than 60 seconds and IonHamChat cannot stop it: \
                      switch the radio off or unkey it by hand"
                         .into()
                 }
@@ -1450,7 +1450,7 @@ impl App {
                 self.rig.held_tx = None;
                 self.rig.dirty = true;
             }
-            // Always allowed, and sent even if MercuryChat thinks it is off.
+            // Always allowed, and sent even if IonHamChat thinks it is off.
             let sent = self.command_modem(ModemCmd::Tune(TuneArg::Off));
             if self.rig.tune.active {
                 if sent.is_ok() {
@@ -1488,7 +1488,7 @@ impl App {
         rig_gate(self.activity(), &self.rig.policy, &RigChange::Tune, self.attached()).map_err(refused)?;
         match self.rig.tune.supported {
             Some(true) => Ok(()),
-            Some(false) => Err(conflict("this Mercury has no TUNE: update Mercury to tune from MercuryChat".into())),
+            Some(false) => Err(conflict("this Mercury has no TUNE: update Mercury to tune from IonHamChat".into())),
             None => Err(conflict("not yet: the modem has not said whether it can tune".into())),
         }
     }

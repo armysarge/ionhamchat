@@ -1,4 +1,4 @@
-# Maintainer: the MercuryChat project <https://github.com/armysarge/mercurychat>
+# Maintainer: the IonHamChat project <https://github.com/armysarge/ionhamchat>
 # The Arch package (M5 Task 12): the release .deb's files, repackaged. The
 # .deb is built on Ubuntu 22.04, so its programs run on Arch's newer glibc.
 # lab/release/build-release.sh puts the .deb beside this file and sets
@@ -9,7 +9,7 @@ pkgver=0.5.0beta.5
 pkgrel=1
 pkgdesc="Radio messaging over the Mercury HF modem, with a built-in Mercury and Hamlib"
 arch=('x86_64')
-url="https://github.com/armysarge/mercurychat"
+url="https://github.com/armysarge/ionhamchat"
 license=('GPL-3.0-or-later')
 # openssl-3: the bundled Mercury is built on Ubuntu 22.04 against libssl.so.3; Arch's
 # own openssl is version 4 (libssl.so.4) since late 2026, and openssl-3 keeps the .3 files.

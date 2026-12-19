@@ -1,4 +1,4 @@
-//! MercuryChat desktop shell: typed commands only; the UI has no raw
+//! IonHamChat desktop shell: typed commands only; the UI has no raw
 //! sockets, shell or filesystem access (docs/02 §2, §7). Every UI action goes
 //! through `app_call` to the core's service actor; its events arrive on
 //! `mc://event`.
@@ -385,16 +385,16 @@ struct TrayItems {
     quit: tauri::menu::MenuItem<tauri::Wry>,
 }
 
-/// The tray icon (A1): shown while MercuryChat runs. A click or Show brings the
+/// The tray icon (A1): shown while IonHamChat runs. A click or Show brings the
 /// window back; Quit ends the app as the close button does.
 fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-    let show = MenuItem::with_id(app, "show", "Show MercuryChat", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit MercuryChat", true, None::<&str>)?;
+    let show = MenuItem::with_id(app, "show", "Show IonHamChat", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit IonHamChat", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &quit])?;
     let mut tray = TrayIconBuilder::with_id(TRAY)
-        .tooltip("MercuryChat")
+        .tooltip("IonHamChat")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -423,8 +423,9 @@ fn want_single_instance(mc_data_dir: Option<&std::ffi::OsStr>) -> bool {
 /// The sign-in entry's name: the lab's never takes the installed app's.
 fn autostart_name(mc_data_dir: Option<&std::ffi::OsStr>) -> &'static str {
     if mc_data_dir.is_some() {
-        "MercuryChat lab"
+        "IonHamChat lab"
     } else {
+        // Preserve the existing OS sign-in registration across upgrades.
         "MercuryChat"
     }
 }
@@ -681,7 +682,7 @@ fn start(app: &tauri::AppHandle) -> Result<Shell, Box<dyn std::error::Error>> {
     let p = match startup::prepare(&root) {
         Ok(p) => p,
         Err(e) => {
-            eprintln!("MercuryChat cannot start: {e}");
+            eprintln!("IonHamChat cannot start: {e}");
             return Ok(Shell::Failed(e.to_string()));
         }
     };
@@ -784,7 +785,7 @@ fn boot_steps(app: tauri::AppHandle) {
 /// clean-install check can call it. `false`: the bundle failed its check.
 fn version_text(bundle: Option<&mc_core::bundle::Bundle>) -> (String, bool) {
     let mut out = format!(
-        "MercuryChat {}
+        "IonHamChat {}
 ",
         env!("CARGO_PKG_VERSION")
     );
@@ -860,7 +861,7 @@ pub fn run() {
             if tauri::is_dev() {
                 if let Some(url) = app.config().build.dev_url.clone() {
                     if !devserver::reachable(&url, devserver::TIMEOUT) {
-                        eprintln!("MercuryChat: no dev server at {url}; run `npm run tauri dev` or build with `npx tauri build --debug`");
+                        eprintln!("IonHamChat: no dev server at {url}; run `npm run tauri dev` or build with `npx tauri build --debug`");
                         if let Some(page) = devserver::page_file(&url) {
                             windows::open_dev_server_missing(app.handle(), page)?;
                             return Ok(());
@@ -907,7 +908,7 @@ pub fn run() {
             windows::quit_app
         ])
         .build(tauri::generate_context!())
-        .expect("error while running MercuryChat")
+        .expect("error while running IonHamChat")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 // The installer, when it takes over, stops the core first.
@@ -918,7 +919,7 @@ pub fn run() {
         });
 }
 
-/// The app is exiting: let the core stop what it started (MercuryChat's own
+/// The app is exiting: let the core stop what it started (IonHamChat's own
 /// rigctld, M3b.1 §5.3) before the process ends, as the runtime goes with it.
 fn shut_down(app: &tauri::AppHandle) {
     let Some(shell) = app.try_state::<Shell>() else { return };
@@ -927,7 +928,7 @@ fn shut_down(app: &tauri::AppHandle) {
         tokio::time::timeout(SHUTDOWN_WITHIN, core.call(AppCommand::Shutdown)).await
     });
     if done.is_err() {
-        eprintln!("MercuryChat: shutdown took longer than {} s", SHUTDOWN_WITHIN.as_secs());
+        eprintln!("IonHamChat: shutdown took longer than {} s", SHUTDOWN_WITHIN.as_secs());
     }
 }
 
@@ -980,7 +981,7 @@ mod version_tests {
     fn version_without_a_bundle_says_none() {
         let (text, ok) = super::version_text(None);
         assert!(ok);
-        assert!(text.starts_with(&format!("MercuryChat {}\n", env!("CARGO_PKG_VERSION"))), "{text}");
+        assert!(text.starts_with(&format!("IonHamChat {}\n", env!("CARGO_PKG_VERSION"))), "{text}");
         assert!(text.contains("bundle: none"), "{text}");
     }
 
@@ -1020,6 +1021,6 @@ mod instance_tests {
     #[test]
     fn autostart_name_differs_in_the_lab() {
         assert_eq!(super::autostart_name(None), "MercuryChat");
-        assert_eq!(super::autostart_name(Some(OsStr::new("E:/lab/a"))), "MercuryChat lab");
+        assert_eq!(super::autostart_name(Some(OsStr::new("E:/lab/a"))), "IonHamChat lab");
     }
 }

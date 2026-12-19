@@ -74,7 +74,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let held = mc_core::lock::lock_endpoint(dir.path(), "127.0.0.1", 8300).unwrap();
         let e = probe_guard(dir.path(), "127.0.0.1", 8300, &[]).unwrap_err();
-        assert!(e.contains("another MercuryChat instance"), "{e}");
+        assert!(e.contains("another IonHamChat instance"), "{e}");
         drop(held);
         let guard = probe_guard(dir.path(), "127.0.0.1", 8300, &[]).unwrap();
         assert!(mc_core::lock::lock_endpoint(dir.path(), "127.0.0.1", 8300).is_err(), "held while probing");

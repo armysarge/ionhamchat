@@ -95,12 +95,12 @@ pub struct AppOptions {
     /// The simulator runs a fake rig behind it (M3b; the desktop app turns
     /// this on; default off).
     pub sim_rig: bool,
-    /// How long Tune runs before MercuryChat stops it; `None` is 30 s.
+    /// How long Tune runs before IonHamChat stops it; `None` is 30 s.
     pub tune_limit: Option<std::time::Duration>,
-    /// The rigctld program MercuryChat starts (tests): `None` looks on the
+    /// The rigctld program IonHamChat starts (tests): `None` looks on the
     /// PATH and in the profile's Hamlib folder; `Some(None)`: none is found.
     pub rigctld_program: Option<Option<PathBuf>>,
-    /// Where MercuryChat's own rigctld listens; `None` is 127.0.0.1:4532.
+    /// Where IonHamChat's own rigctld listens; `None` is 127.0.0.1:4532.
     pub managed_listen: Option<std::net::SocketAddr>,
     /// The schedule's UTC clock and how often it is looked at (tests);
     /// `None` is the real clock and 15 s.
@@ -494,7 +494,7 @@ struct App {
     builtin_detail: Option<ModemDetail>,
     /// The running built-in Mercury's "sound card chosen" flag, shared with its task.
     builtin_audio: Option<Arc<std::sync::atomic::AtomicBool>>,
-    /// Shared with the built-in run: why MercuryChat's rigctld failed, if it did.
+    /// Shared with the built-in run: why IonHamChat's rigctld failed, if it did.
     rigctld_why: Option<Arc<std::sync::Mutex<Option<String>>>>,
     bundle: Option<crate::bundle::Bundle>,
     logs_dir: Option<PathBuf>,
@@ -2290,7 +2290,7 @@ impl App {
         Ok(crate::psk::Receiver {
             callsign: p.callsign.to_uppercase(),
             locator: locator.to_string(),
-            software: format!("MercuryChat {}", env!("CARGO_PKG_VERSION")),
+            software: format!("IonHamChat {}", env!("CARGO_PKG_VERSION")),
         })
     }
 

@@ -1,6 +1,6 @@
 //! Rig settings per station profile (M3b design §7.4, M3b.1 design §5): how
-//! MercuryChat reads the rig (Frequency control), how Mercury keys it (PTT),
-//! the CAT link for MercuryChat's own rigctld, and the per-band TX and tune
+//! IonHamChat reads the rig (Frequency control), how Mercury keys it (PTT),
+//! the CAT link for IonHamChat's own rigctld, and the per-band TX and tune
 //! levels. Kept as JSON in the app's settings, under the profile's keys.
 //! M3b's `arrangement` form is read and converted (M3b.1 design §8).
 
@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use ts_rs::TS;
 
-/// Who MercuryChat reads and sets the rig through (M3b.1 §5.1).
+/// Who IonHamChat reads and sets the rig through (M3b.1 §5.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -21,18 +21,18 @@ pub enum FreqControl {
     /// No rig link: the frequency comes from Mercury's telemetry.
     #[default]
     None,
-    /// A rigctld MercuryChat starts (or reuses, if one answers) on 127.0.0.1:4532.
+    /// A rigctld IonHamChat starts (or reuses, if one answers) on 127.0.0.1:4532.
     ManagedRigctld,
     /// A rigctld someone else runs: connect only.
     ExternalRigctld,
     /// FLRig, over XML-RPC: frequency and mode only.
     Flrig,
-    /// MercuryChat's own CAT engine: the radio's commands from a CAT commands
+    /// IonHamChat's own CAT engine: the radio's commands from a CAT commands
     /// file, served to Mercury and read by the app as a rigctld (M5 Task 11e).
     CatFile,
 }
 
-/// How Mercury keys the radio, as MercuryChat sets it (M3b.1 §5.2).
+/// How Mercury keys the radio, as IonHamChat sets it (M3b.1 §5.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -44,7 +44,7 @@ pub enum PttMethod {
     Cm108,
     /// No PTT: the radio's VOX.
     NoPtt,
-    /// MercuryChat leaves Mercury's PTT setting as it is.
+    /// IonHamChat leaves Mercury's PTT setting as it is.
     #[default]
     LeaveMercury,
 }
@@ -103,7 +103,7 @@ impl Default for Endpoint {
     }
 }
 
-/// The CAT link of MercuryChat's own rigctld (M3b.1 §5.3).
+/// The CAT link of IonHamChat's own rigctld (M3b.1 §5.3).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
@@ -200,7 +200,7 @@ pub struct RigConfig {
     pub offset_hz: i32,
     /// How often the frequency and mode are read, seconds: 1, 2, 5 or 10.
     pub read_every_s: u8,
-    /// The rig mode for data: set before MercuryChat transmits, and by the
+    /// The rig mode for data: set before IonHamChat transmits, and by the
     /// frequency test. (A QSY uses each frequency's own mode.)
     pub data_mode: String,
     /// A folder to look in for rigctld when it is not on the PATH.
@@ -248,7 +248,7 @@ fn field(field: &str, message: &str) -> FieldError {
     FieldError { field: field.into(), message: message.into() }
 }
 
-/// MercuryChat's own rigctld for these settings, listening at `listen`
+/// IonHamChat's own rigctld for these settings, listening at `listen`
 /// (M3b.1 §5.2, §5.3). `None` without a rig model.
 pub fn rigctld_spec_for(cfg: &RigConfig, listen: SocketAddr) -> Option<RigctldSpec> {
     let cat = &cfg.cat;
@@ -451,7 +451,7 @@ impl RigConfig {
             errs.push(field("cm108Gpio", "The CM108 GPIO pin must be 1 to 4"));
         }
         if self.ptt.method == PttMethod::Cat && matches!(self.freq_control, FreqControl::None | FreqControl::Flrig) {
-            errs.push(field("pttMethod", "CAT PTT needs a rigctld: choose MercuryChat's or an external rigctld"));
+            errs.push(field("pttMethod", "CAT PTT needs a rigctld: choose IonHamChat's or an external rigctld"));
         }
         if self.freq_control == FreqControl::CatFile {
             if self.cat.radio.trim().is_empty() {

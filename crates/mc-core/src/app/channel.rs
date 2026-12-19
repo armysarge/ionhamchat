@@ -5,7 +5,7 @@
 //! `BUSY OFF`, this station's own PTT going off and the operator's switches,
 //! it says when a send the operator started may go, and when a beacon may.
 //! Mercury reports only changes, starts clear, and pauses the detector for the
-//! whole of a link, so waiting is MercuryChat's job alone.
+//! whole of a link, so waiting is IonHamChat's job alone.
 
 use super::broadcast::BroadcastKind;
 use mc_storage::now_utc;

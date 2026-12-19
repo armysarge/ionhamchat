@@ -1,7 +1,7 @@
-//! Mercury's sound devices, chosen in MercuryChat (M3b.1 design §6). Mercury
+//! Mercury's sound devices, chosen in IonHamChat (M3b.1 design §6). Mercury
 //! owns the choice: it lists its devices on its UI link, applies
 //! `set_audio_config`, and saves it to `mercury.ini` only if its audio comes
-//! back healthy. MercuryChat keeps no copy of its own.
+//! back healthy. IonHamChat keeps no copy of its own.
 
 use mercury_adapter::telemetry::{AudioDevice, AudioEvent};
 use serde::{Deserialize, Serialize};

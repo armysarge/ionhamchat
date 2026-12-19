@@ -615,7 +615,7 @@ async fn run(
             let patience = if handed_over { HANDOVER_ATTACH } else { Duration::ZERO };
             attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, patience, switches).await
         }
-        // M5 §5.4: MercuryChat's own Mercury (after its rigctld), then attached
+        // M5 §5.4: IonHamChat's own Mercury (after its rigctld), then attached
         // as any Mercury on 127.0.0.1. The keeper stops it before the slot goes.
         ModemTarget::BuiltIn { ports } => {
             let Some(b) = opts.builtin.clone() else {
@@ -1092,7 +1092,7 @@ async fn refuse_link(st: &mut Station, r: &Reporter, peer: &str) -> After {
 }
 
 /// What the operator is told when the peer never sends HELLO (docs/04 section 3).
-const NO_HELLO: &str = "the station answered but is not running MercuryChat (no HELLO)";
+const NO_HELLO: &str = "the station answered but is not running IonHamChat (no HELLO)";
 
 /// What an idle modem saw first.
 enum Idle {

@@ -18,11 +18,18 @@ test("Tauri's format, pointing at the release's own files", () => {
   assert.equal(j.pub_date, "2026-12-12T09:00:00Z");
   assert.match(j.notes, /releases\/tag\/v0\.5\.0-beta\.3/);
   assert.deepEqual(j.platforms["windows-x86_64"], {
-    url: "https://github.com/armysarge/mercurychat/releases/download/v0.5.0-beta.3/MercuryChat_0.5.0-beta.3_x64-setup.exe",
+    url: "https://github.com/armysarge/ionhamchat/releases/download/v0.5.0-beta.3/IonHamChat_0.5.0-beta.3_x64-setup.exe",
     signature: "dW50cnVzdGVk...c2ln",
   });
   // Linux is only told: its entry leads to the release page, never installed from.
-  assert.deepEqual(j.platforms["linux-x86_64"], { url: "https://github.com/armysarge/mercurychat/releases/tag/v0.5.0-beta.3", signature: "" });
+  assert.deepEqual(j.platforms["linux-x86_64"], { url: "https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.3", signature: "" });
+});
+
+test("a MercuryChat draft retains its signed installer filename after the repository rename", () => {
+  const installer = "MercuryChat_0.5.0-beta.3_x64-setup.exe";
+  const legacy = { ...input, windows: { ...input.windows, installer } };
+  assert.ok(latestJson(legacy).platforms["windows-x86_64"].url.endsWith("/" + installer));
+  assert.throws(() => latestJson({ ...legacy, version: "0.5.0-beta.4" }), /installer/);
 });
 
 test("a tag's v and the signature file's line end are taken off", () => {

@@ -1,6 +1,6 @@
 [package]
 name = "m0-client"
-description = "MercuryChat M0 modem-integration test client"
+description = "IonHamChat M0 modem-integration test client"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

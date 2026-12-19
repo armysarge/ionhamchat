@@ -42,7 +42,7 @@ const CREDITS = ["mercury", "hamlib", "dseg"] as const;
   <section class="card stack about" aria-labelledby="h-about">
     <h2 id="h-about">{{ t("about.title") }}</h2>
     <p class="name">
-      <b>MercuryChat</b>
+      <b>IonHamChat</b>
       <span class="mono about-version">{{ version }}</span>
       <span class="muted small mono">{{ build }}</span>
     </p>

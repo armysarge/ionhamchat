@@ -1021,7 +1021,7 @@ async fn rig_settings_read_back_config_region_and_schedule() {
     assert_eq!(got, schedule);
 }
 
-// ---- M3b.1 Task 5: MercuryChat's own rigctld, FLRig, the offset ------------
+// ---- M3b.1 Task 5: IonHamChat's own rigctld, FLRig, the offset ------------
 
 mod m3b1 {
     use super::*;
@@ -1109,7 +1109,7 @@ mod m3b1 {
         }
     }
 
-    // M3b.1 Task 9: the lab found MercuryChat's rigctld left running after the
+    // M3b.1 Task 9: the lab found IonHamChat's rigctld left running after the
     // app exited. Shutdown answers only once it has gone.
     #[tokio::test(flavor = "multi_thread")]
     async fn shutdown_stops_managed_rigctld() {
@@ -1127,7 +1127,7 @@ mod m3b1 {
         let answers = tokio::time::timeout(Duration::from_millis(500), tokio::net::TcpStream::connect(listen))
             .await
             .is_ok_and(|r| r.is_ok());
-        assert!(!answers, "MercuryChat's rigctld still answers after Shutdown");
+        assert!(!answers, "IonHamChat's rigctld still answers after Shutdown");
     }
 
     // A settings change restarts the managed rigctld: the new one must be ours,
@@ -1290,7 +1290,7 @@ mod m3b1 {
         assert_eq!(sent[0]["value"], "hamlib");
         assert_eq!(sent[0]["value2"], format!("127.0.0.1:{}", rig.addr.port()));
         assert_eq!(sent[0]["value3"], "2");
-        // Mercury now keys through MercuryChat's rigctld: the owner check agrees.
+        // Mercury now keys through IonHamChat's rigctld: the owner check agrees.
         wait_for(&h, 5, "the owner check", |s| s.rig.owner_check == mc_core::app::OwnerCheck::Ok).await;
         // A reconnect brings Mercury's (now matching) radio_list: nothing more is sent.
         ws.kill();
@@ -1397,7 +1397,7 @@ mod m3b1 {
     }
 
     // Final review: saving the rig settings restarts the rig link (and
-    // MercuryChat's rigctld, which Mercury may be keying through), so it is
+    // IonHamChat's rigctld, which Mercury may be keying through), so it is
     // refused while busy, and nothing is saved or sent.
     #[tokio::test(flavor = "multi_thread")]
     async fn rig_config_refused_while_busy() {
@@ -1444,11 +1444,11 @@ mod m3b1 {
         let answers = tokio::time::timeout(Duration::from_millis(500), tokio::net::TcpStream::connect(listen))
             .await
             .is_ok_and(|r| r.is_ok());
-        assert!(!answers, "MercuryChat's rigctld is still running after the app said it was done");
+        assert!(!answers, "IonHamChat's rigctld is still running after the app said it was done");
     }
 }
 
-// ---- Data mode before MercuryChat transmits (owner, 30 Nov: the radio was
+// ---- Data mode before IonHamChat transmits (owner, 30 Nov: the radio was
 // on LSB and sent its microphone). With a Hamlib rig link, a CQ, a beacon, a
 // broadcast, Tune or a call waits until the radio has taken PKTUSB.
 

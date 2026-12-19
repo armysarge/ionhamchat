@@ -1,5 +1,5 @@
 name: Radio or on-air report
-description: Add a radio, or tell us how MercuryChat worked on a real radio
+description: Add a radio, or tell us how IonHamChat worked on a real radio
 labels: [help wanted]
 body:
   - type: markdown

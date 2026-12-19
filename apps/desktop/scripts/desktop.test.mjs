@@ -20,8 +20,8 @@ test("a background start needs the sign-in start", () => {
 });
 
 test("the tooltip names the app, the station and its mode", () => {
-  assert.equal(trayTooltip(null, "No station"), "MercuryChat");
-  assert.equal(trayTooltip("ZS6ABC", "Answering calls"), "MercuryChat · ZS6ABC · Answering calls");
+  assert.equal(trayTooltip(null, "No station"), "IonHamChat");
+  assert.equal(trayTooltip("ZS6ABC", "Answering calls"), "IonHamChat · ZS6ABC · Answering calls");
 });
 
 test("the tooltip is cut to 200 characters", () => {

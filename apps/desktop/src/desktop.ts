@@ -16,8 +16,8 @@ export function normalise(v: DesktopView): DesktopView {
 /** The longest tooltip the shell accepts, in characters. */
 const MAX = 200;
 
-/** "MercuryChat · <call> · <mode>", or just the app's name with no station. */
+/** "IonHamChat · <call> · <mode>", or just the app's name with no station. */
 export function trayTooltip(call: string | null, mode: string): string {
-  const text = call ? `MercuryChat · ${call} · ${mode}` : "MercuryChat";
+  const text = call ? `IonHamChat · ${call} · ${mode}` : "IonHamChat";
   return [...text].slice(0, MAX).join("");
 }

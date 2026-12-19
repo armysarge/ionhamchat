@@ -23,7 +23,7 @@ fault: RigBanner | null,
  */
 banners: Array<RigBanner>, meters: RigMeters, caps: RigCapsView | null, ownerCheck: OwnerCheck, txLevelApplied: TxLevelResult | null, 
 /**
- * MercuryChat's own rigctld: `starting`, `running`, `reused`,
+ * IonHamChat's own rigctld: `starting`, `running`, `reused`,
  * `restarting`, `failed: <reason>` or `notFound`; `None` without one.
  */
 daemon: string | null, };

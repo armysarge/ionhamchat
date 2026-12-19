@@ -150,7 +150,7 @@ const STEPS = {
     await until(s, "!!document.querySelector('.session-pane .qso-card')", "the QSO record panel", 20000);
   },
   async chat(s) {
-    for (const text of ["Good afternoon from N0CALL, testing MercuryChat on the simulator.", "Signal looks clean here. 73!"]) {
+    for (const text of ["Good afternoon from N0CALL, testing IonHamChat on the simulator.", "Signal looks clean here. 73!"]) {
       await s.eval(compose(text));
       await until(s, `[...document.querySelectorAll('.transcript [data-id]')].some(e => e.dataset.state === 'delivered' && e.querySelector('.body').textContent === ${JSON.stringify(text)})`, "a delivered message", 20000);
     }
@@ -161,7 +161,7 @@ const STEPS = {
     for (const [name, value] of [["rstSent", "59"], ["rstRcvd", "57"], ["name", "Sam"], ["qth", "Simulator"]]) {
       await s.eval(setInput(`section.qso-card input[name=${name}]`, value));
     }
-    await s.eval(setInput("section.qso-card textarea[name=notes]", "First contact on MercuryChat."));
+    await s.eval(setInput("section.qso-card textarea[name=notes]", "First contact on IonHamChat."));
     await s.eval("document.querySelector('section.qso-card button.qso-save').click()");
     await until(s, "/\\S/.test(document.querySelector('section.qso-card .saved')?.textContent ?? '')", "the record saved");
   },

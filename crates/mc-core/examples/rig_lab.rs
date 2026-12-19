@@ -15,7 +15,7 @@
 //!
 //! M3b.1 (lab/docker/rig/run-rig-lab-checks.sh, lab/docker/rig/M3b1-checks.md):
 //! `rig_lab <out> m3b1` runs against a Mercury A started with `-P none` and no
-//! rigctld on 4532: MercuryChat starts its own (managed), sets Mercury's PTT,
+//! rigctld on 4532: IonHamChat starts its own (managed), sets Mercury's PTT,
 //! shows the offset, and sets Mercury's audio. `rig_lab <out> reuse` finds a
 //! rigctld already on 4532 and uses it. `WS_SNOOP` is a command that prints
 //! Mercury's own view (ws-snoop.py); `MERCURY_A_INI` is Mercury A's ini.
@@ -425,7 +425,7 @@ impl Lab {
 async fn m3b1(mut lab: Lab) -> Lab {
     let h = lab.h.clone();
 
-    // ---- 1 managed: MercuryChat starts rigctld itself and reads the rig through it.
+    // ---- 1 managed: IonHamChat starts rigctld itself and reads the rig through it.
     let before = rigctld_4532();
     h.call(AppCommand::SetRigConfig { config: managed(0) }).await.unwrap();
     let (running, s) = lab.daemon(15.0, "running").await;

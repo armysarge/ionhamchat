@@ -1,5 +1,5 @@
 # Watches for a new Mercury release and runs the real-Mercury contract suite
-# (lab/docker/contract) on it, so a Mercury that breaks MercuryChat is found the
+# (lab/docker/contract) on it, so a Mercury that breaks IonHamChat is found the
 # week it appears, not on release day. Mondays, or by hand: Actions -> mercury-watch.
 # It builds the modem exactly as the release does (latest Mercury, our patches),
 # then runs every contract against it. A failure is a red run: read

@@ -9,7 +9,7 @@ export type TuneView = {
  */
 supported: boolean | null, active: boolean, 
 /**
- * When MercuryChat stops it, while it is on.
+ * When IonHamChat stops it, while it is on.
  */
 endsUtc: string | null, 
 /**

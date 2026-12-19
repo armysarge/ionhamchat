@@ -356,7 +356,7 @@ async fn exports_write_the_logbook_and_the_conversation() {
     let r = h.call(AppCommand::ExportConversation { peer: PEER.into(), path: path.clone() }).await.unwrap();
     assert_eq!(r, CommandOk::Exported { count: 1, path: path.clone() });
     let text = std::fs::read_to_string(&path).unwrap();
-    assert!(text.starts_with("MercuryChat conversation with SIM1") && text.contains("hello, José"), "{text}");
+    assert!(text.starts_with("IonHamChat conversation with SIM1") && text.contains("hello, José"), "{text}");
 }
 
 /// The ADIF mode is the operator's (owner, 24 Nov: Log4OM does not know

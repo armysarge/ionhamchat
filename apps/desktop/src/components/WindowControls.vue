@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// MercuryChat draws its own title bar (the window has no system frame):
+// IonHamChat draws its own title bar (the window has no system frame):
 // minimise, maximise/restore and close, at the right end of the header.
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { onMounted, onUnmounted, ref } from "vue";

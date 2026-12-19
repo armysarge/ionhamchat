@@ -143,7 +143,7 @@ async fn occupied_endpoint_faults_once() {
     second.call(AppCommand::SelectProfile { id: Some(id2) }).await.unwrap();
     match next_state(&mut rx2, Duration::from_secs(5)).await {
         Some((ModemState::Faulted, Some(d))) => {
-            assert!(d.contains("another MercuryChat instance is using the modem"), "{d}")
+            assert!(d.contains("another IonHamChat instance is using the modem"), "{d}")
         }
         other => panic!("expected Faulted with the lock text first, got {other:?}"),
     }

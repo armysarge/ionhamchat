@@ -1,7 +1,7 @@
-// latest.json, the file MercuryChat's updater reads (U1, 9 Dec 2026), for a
+// latest.json, the file IonHamChat's updater reads (U1, 9 Dec 2026), for a
 // published release. .github/workflows/updates.yml runs it when the owner
 // presses Publish, and uploads the result to the fixed "updates" release:
-//   https://github.com/armysarge/mercurychat/releases/download/updates/latest.json
+//   https://github.com/armysarge/ionhamchat/releases/download/updates/latest.json
 // Windows gets the release's installer and its signature (made with the
 // owner's key by the release workflow); Linux only learns of the version, so
 // its entry leads to the release page.
@@ -10,9 +10,10 @@
 // it exits 3: publishing an older release never takes users back.
 // Tests: node --test apps/desktop/scripts/latestJson.test.mjs
 import { existsSync, readFileSync } from "node:fs";
+import { basename } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const REPO = "https://github.com/armysarge/mercurychat";
+const REPO = "https://github.com/armysarge/ionhamchat";
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
 
 function parse(v) {
@@ -48,13 +49,18 @@ export function latestJson({ version, pubDate, windows }) {
   if (Number.isNaN(Date.parse(pubDate)) || !/^\d{4}-\d\d-\d\dT/.test(pubDate)) throw new Error(`${JSON.stringify(pubDate)} is not a date`);
   const signature = (windows?.signature ?? "").trim();
   if (!signature) throw new Error("no Windows installer signature: the updater would refuse the installer");
+  // Existing drafts may still carry the old product name.
+  const installer = windows.installer ?? `IonHamChat_${v}_x64-setup.exe`;
+  if (!["IonHamChat", "MercuryChat"].some((name) => installer === `${name}_${v}_x64-setup.exe`)) {
+    throw new Error("Windows installer does not match the release version");
+  }
   const page = `${REPO}/releases/tag/v${v}`;
   return {
     version: v,
     notes: `What is new: ${page}`,
     pub_date: pubDate,
     platforms: {
-      "windows-x86_64": { url: `${REPO}/releases/download/v${v}/MercuryChat_${v}_x64-setup.exe`, signature },
+      "windows-x86_64": { url: `${REPO}/releases/download/v${v}/${installer}`, signature },
       "linux-x86_64": { url: page, signature: "" },
     },
   };
@@ -73,6 +79,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
       process.exit(3);
     }
   }
-  const json = latestJson({ version, pubDate, windows: { signature: readFileSync(sigFile, "utf8") } });
+  const json = latestJson({ version, pubDate, windows: { installer: basename(sigFile, ".sig"), signature: readFileSync(sigFile, "utf8") } });
   process.stdout.write(`${JSON.stringify(json, null, 2)}\n`);
 }

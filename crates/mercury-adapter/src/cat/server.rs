@@ -444,7 +444,7 @@ impl Engine {
     fn dump_caps(&self) -> String {
         let modes: Vec<&str> = self.radio.modes.keys().map(String::as_str).collect();
         format!(
-            "Caps dump for model: 1\nModel name:\t{}\nMfg name:\tMercuryChat\nMode list: {}\nCan set Frequency:\tY\nCan get Frequency:\tY\nCan set Mode:\t{}\nCan get Mode:\tN\nCan set VFO:\tN\nCan get VFO:\tY\nCan set PTT:\tY\nCan get PTT:\tY\nCan set Split VFO:\tN\nCan get Split VFO:\tY\nRPRT 0\n",
+            "Caps dump for model: 1\nModel name:\t{}\nMfg name:\tIonHamChat\nMode list: {}\nCan set Frequency:\tY\nCan get Frequency:\tY\nCan set Mode:\t{}\nCan get Mode:\tN\nCan set VFO:\tN\nCan get VFO:\tY\nCan set PTT:\tY\nCan get PTT:\tY\nCan set Split VFO:\tN\nCan get Split VFO:\tY\nRPRT 0\n",
             self.radio.name,
             modes.join(" "),
             if modes.is_empty() { "N" } else { "Y" },

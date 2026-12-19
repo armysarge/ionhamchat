@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# A MercuryChat release (M5 Task 12), on the Windows host with Docker:
+# An IonHamChat release (M5 Task 12), on the Windows host with Docker:
 #   1. the built-in modem: build-bundle.sh --latest (always the newest Mercury
 #      and Hamlib releases; owner, 23 Nov), Linux and Windows, plus their source.
 #      resolve-release.sh chooses them once and asks you first (M1);
 #   2. the Windows NSIS installer (per-user, the modem in modem\);
 #   3. the .deb (Ubuntu 22.04 build, the modem in /usr/lib/mercurychat);
 #   4. the Arch package (the .deb's files, repackaged);
-#   5. THIRD-PARTY.md at the bundle's versions, MercuryChat's source zip, and
+#   5. THIRD-PARTY.md at the bundle's versions, IonHamChat's source zip, and
 #      SHA256SUMS, all in E:/mc-lab-out/m5/release/<version>/.
 #
 #   bash lab/release/build-release.sh               a release: --latest modem
@@ -46,7 +46,7 @@ if [ $mode = latest ]; then
 fi
 
 rm -rf "$out" && mkdir -p "$out"
-echo "== MercuryChat $version release into $out (modem: $mode)"
+echo "== IonHamChat $version release into $out (modem: $mode)"
 
 # ---- 1. the built-in modem
 if [ $mode != reuse ]; then
@@ -86,7 +86,7 @@ MSYS_NO_PATHCONV=1 docker run --rm -v "$(win "$out/linux-amd64"):/pkg:ro" -v "$(
 
 # ---- 5b. sources and checksums
 mkdir -p "$out/source"
-git archive --format=zip --prefix="mercurychat-$version/" -o "$out/source/mercurychat-$version-source.zip" HEAD
+git archive --format=zip --prefix="ionhamchat-$version/" -o "$out/source/ionhamchat-$version-source.zip" HEAD
 if [ -d "$bundle/source" ]; then
   cp "$bundle/source/"* "$out/source/"
 else

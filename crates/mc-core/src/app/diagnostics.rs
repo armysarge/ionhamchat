@@ -21,7 +21,7 @@ pub struct Sources<'a> {
     pub logs_dir: Option<&'a Path>,
     /// The built-in Mercury's log, for a built-in station.
     pub mercury_log: Option<&'a Path>,
-    /// MercuryChat's rigctld's output and the rig link's errors, as kept.
+    /// IonHamChat's rigctld's output and the rig link's errors, as kept.
     pub rig_log: &'a [String],
     pub profile: Option<&'a StationProfile>,
     pub versions: &'a Versions,
@@ -76,7 +76,7 @@ pub fn collect(src: &Sources) -> Vec<DiagEntry> {
     let mut out = Vec::new();
     let v = src.versions;
     let versions = format!(
-        "MercuryChat {}\nMercury {}\nHamlib {}\nOS {}\n",
+        "IonHamChat {}\nMercury {}\nHamlib {}\nOS {}\n",
         v.app,
         if v.mercury.is_empty() { "(not built in)" } else { &v.mercury },
         if v.hamlib.is_empty() { "(not built in)" } else { &v.hamlib },
@@ -251,7 +251,7 @@ mod tests {
         let crash = &all.iter().find(|(n, _)| n == "crash.txt").unwrap().1;
         assert_eq!(crash, "panicked at x\n", "the last crash report only");
         let versions = &all[0].1;
-        for want in ["MercuryChat 0.5.0", "Mercury 1.9.25", "Hamlib 4.7.2", "windows x86_64"] {
+        for want in ["IonHamChat 0.5.0", "Mercury 1.9.25", "Hamlib 4.7.2", "windows x86_64"] {
             assert!(versions.contains(want), "{versions}");
         }
     }

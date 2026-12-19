@@ -49,15 +49,14 @@ mkdir -p /out/linux-amd64
 # (0.5.0~beta.1 < 0.5.0). Repack with that version, and name the file to match.
 for d in "$dir"/bundle/deb/*.deb; do
   v=$(dpkg-deb -f "$d" Version)
+  # Keep the original package identity for in-place upgrades.
+  dv=${v/-/\~}
+  rm -rf /build/repack && dpkg-deb -R "$d" /build/repack
+  sed -i -e 's/^Package: .*/Package: mercury-chat/' -e "s/^Version: .*/Version: $dv/" /build/repack/DEBIAN/control
+  dpkg-deb --root-owner-group -b /build/repack "/out/linux-amd64/$(basename "${d/$v/$dv}")" >/dev/null
   if [[ $v == *-* ]]; then
-    dv=${v/-/\~}
-    rm -rf /build/repack && dpkg-deb -R "$d" /build/repack
-    sed -i "s/^Version: .*/Version: $dv/" /build/repack/DEBIAN/control
-    dpkg-deb --root-owner-group -b /build/repack "/out/linux-amd64/$(basename "${d/$v/$dv}")" >/dev/null
     dpkg --compare-versions "$dv" lt "${dv%%~*}" || { echo "FAIL $dv does not sort before ${dv%%~*}" >&2; exit 1; }
     echo "deb version $v -> $dv (sorts before ${dv%%~*})"
-  else
-    cp "$d" /out/linux-amd64/
   fi
 done
 for d in /out/linux-amd64/*.deb; do

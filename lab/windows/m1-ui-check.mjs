@@ -121,7 +121,7 @@ try {
   second = launch();
   s = await page((t) => t.includes("cannot start"), "the second window's busy message");
   const busy = await s.eval("document.querySelector('[role=alert]').innerText");
-  if (!busy.includes("another MercuryChat instance")) throw new Error(`unexpected busy text: ${busy}`);
+  if (!busy.includes("another IonHamChat instance")) throw new Error(`unexpected busy text: ${busy}`);
   results.push(`PASS busy: second instance shows "${busy.split("\n").find((l) => l.includes("another"))}"`);
   s.close();
   kill(second);

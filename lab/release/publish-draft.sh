@@ -25,10 +25,10 @@ cargo=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/Cargo.toml" | head -1)
 [ "$cargo" = "$version" ] || fail "Cargo.toml says version $cargo, not $version"
 
 # What a release needs to contain.
-exe="MercuryChat_${version}_x64-setup.exe"
+exe="IonHamChat_${version}_x64-setup.exe"
 [ -f "$dir/$exe" ] || fail "the Windows installer $exe is not in $dir"
 # Its signature, made with the owner's updater key (U1): without it no copy of
-# MercuryChat would take this version as an update.
+# IonHamChat would take this version as an update.
 [ -f "$dir/$exe.sig" ] || fail "the installer's signature $exe.sig is not in $dir"
 for f in THIRD-PARTY.md LICENSE BUILD-windows-x64.txt BUILD-linux-amd64.txt; do
   [ -f "$dir/$f" ] || fail "$f is not in $dir"
@@ -70,7 +70,7 @@ case "$version" in 0.*|*-*) pre=(--prerelease) ;; esac
 gh release create "$tag" "$stage"/* \
   --draft "${pre[@]}" \
   --target "${GITHUB_SHA:-$(git -C "$root" rev-parse HEAD)}" \
-  --title "MercuryChat $version (beta)" \
+  --title "IonHamChat $version (beta)" \
   --notes-file "$notes"
 rm -f "$notes"
 echo "A DRAFT release for $tag was created. Read it on GitHub, then press Publish yourself."

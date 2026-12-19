@@ -2,7 +2,7 @@
 # M2 Task 10: cross-OS chat round trip over real Mercury (no RF, PTT none).
 # The Linux docker lab runs Mercury A and B over crossed PulseAudio null sinks,
 # with the headless peer (`m0-client peer --echo`, Linux build) on B. The
-# Windows release build of MercuryChat attaches to Mercury A on
+# Windows release build of IonHamChat attaches to Mercury A on
 # 127.0.0.1:8300 and is driven by m2-ui-check.mjs --existing.
 #
 #   bash lab/windows/m2-cross-os.sh <run name>

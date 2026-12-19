@@ -1,6 +1,6 @@
 [package]
 name = "mercurychat"
-description = "MercuryChat desktop shell"
+description = "IonHamChat desktop shell"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,4 +1,4 @@
-//! MOD-02: one MercuryChat process per station data root and per modem endpoint.
+//! MOD-02: one IonHamChat process per station data root and per modem endpoint.
 
 use mc_core::lock::{lock_data_root, lock_endpoint, LockError};
 use mc_core::{Station, StationConfig, StationError};
@@ -42,7 +42,7 @@ fn busy_message_names_the_path_and_holder() {
     let dir = tempfile::tempdir().unwrap();
     let _first = lock_data_root(dir.path()).unwrap();
     let msg = lock_data_root(dir.path()).unwrap_err().to_string();
-    assert!(msg.starts_with("another MercuryChat instance is using this station's data ("), "{msg}");
+    assert!(msg.starts_with("another IonHamChat instance is using this station's data ("), "{msg}");
     assert!(msg.ends_with(&format!(" (pid {})", std::process::id())), "{msg}");
 }
 
@@ -57,7 +57,7 @@ fn endpoint_lock_conflicts_on_same_host_and_port() {
     let _b = lock_endpoint(dir.path(), "127.0.0.1", 8400).unwrap();
     assert_eq!(
         lock_endpoint(dir.path(), "127.0.0.1", 8300).unwrap_err().to_string(),
-        format!("another MercuryChat instance is using the modem at 127.0.0.1:8300 (pid {})", std::process::id())
+        format!("another IonHamChat instance is using the modem at 127.0.0.1:8300 (pid {})", std::process::id())
     );
 }
 

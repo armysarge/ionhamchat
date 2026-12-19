@@ -66,7 +66,7 @@ fn operator_content(t: FrameType) -> bool {
     )
 }
 
-pub const APP_NAME: &str = "MercuryChat";
+pub const APP_NAME: &str = "IonHamChat";
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Clone, Debug)]
@@ -408,7 +408,7 @@ struct InFile {
 const REPORT_SETTLE: Duration = Duration::from_millis(250);
 /// Safety margin on top of the file and its wire bytes (M4 C3).
 const DISK_MARGIN: u64 = 1 << 20;
-/// The largest file MercuryChat handles (owner, 24 Nov: no 1 MiB product cap;
+/// The largest file IonHamChat handles (owner, 24 Nov: no 1 MiB product cap;
 /// each receiver sets its own limit). A memory guard, not an airtime rule:
 /// files are prepared and compressed in memory. 256 MiB is about a month on
 /// air at 100 B/s.
@@ -1712,7 +1712,7 @@ mod tests {
         {
             use tokio::io::AsyncWriteExt;
             let hello = Hello {
-                app: "MercuryChat".into(),
+                app: "IonHamChat".into(),
                 app_version: "0".into(),
                 proto_minor: mch_protocol::MINOR,
                 nonce: ObjectId([2; 16]).to_hex(),
@@ -1779,7 +1779,7 @@ mod tests {
         let (mut ours, theirs) = tokio::io::duplex(16);
         let (mut rd, mut wr) = tokio::io::split(theirs);
         let hello = Hello {
-            app: "MercuryChat".into(),
+            app: "IonHamChat".into(),
             app_version: "0".into(),
             proto_minor: mch_protocol::MINOR,
             nonce: ObjectId([2; 16]).to_hex(),
@@ -1874,7 +1874,7 @@ mod tests {
         session.nonce = ObjectId([1; 16]);
         let (mut ours, mut theirs) = tokio::io::duplex(64 * 1024);
         let hello = Hello {
-            app: "MercuryChat".into(),
+            app: "IonHamChat".into(),
             app_version: "0".into(),
             proto_minor: mch_protocol::MINOR,
             nonce: ObjectId([2; 16]).to_hex(),
