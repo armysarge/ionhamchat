@@ -2,7 +2,7 @@
 
 use mercury_adapter::fake_rig::FakeRigctld;
 use mercury_adapter::rigctl::{
-    Level, PollRate, PttReading, RigCaps, RigClient, RigClientCmd, RigLink, RigMsg, RigReply, RigRequest,
+    probe, Level, PollRate, PttReading, RigCaps, RigClient, RigClientCmd, RigLink, RigMsg, RigReply, RigRequest,
 };
 use std::time::Duration;
 use tokio::sync::mpsc;
@@ -73,6 +73,54 @@ async fn connect_reads_caps_then_reports_up() {
         .collect();
     assert_eq!(kinds, ["connecting", "caps", "up"]);
     assert_eq!(rig.fake.log().first().map(String::as_str), Some("+\\dump_caps"));
+}
+
+#[tokio::test]
+async fn external_hamlib_in_vfo_mode_accepts_reads_and_writes() {
+    let Some(program) = std::env::var_os("MC_RIGCTLD").filter(|v| !v.is_empty()) else {
+        eprintln!("SKIP: set MC_RIGCTLD to run the VFO mode test");
+        return;
+    };
+    let addr = mercury_adapter::fake_rig::listen_addr();
+    let _daemon = tokio::process::Command::new(program)
+        .args(["-m", "1", "-P", "RIG", "-o", "-T", "127.0.0.1", "-t", &addr.port().to_string()])
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
+    let addr = addr.to_string();
+    let (cmds, cmd_rx) = mpsc::channel(16);
+    let (out_tx, mut out) = mpsc::channel(16);
+    let client = RigClient::spawn_with(addr.clone(), cmd_rx, out_tx, |d| d / 4);
+    timeout(Duration::from_secs(8), async {
+        let mut readings = (false, false, false);
+        while readings != (true, true, true) {
+            match out.recv().await.expect("rig client stopped") {
+                RigMsg::Freq(hz) if hz > 0 => readings.0 = true,
+                RigMsg::Mode { .. } => readings.1 = true,
+                RigMsg::Ptt(PttReading::Off) => readings.2 = true,
+                _ => {}
+            }
+        }
+    })
+    .await
+    .expect("VFO mode should report frequency, mode and PTT");
+
+    let steps = probe(&addr, Duration::from_secs(2)).await;
+    assert!(steps.iter().all(|step| step.ok == Some(true)), "{steps:?}");
+
+    cmds.send(RigClientCmd::Request { id: 1, req: RigRequest::SetFreq(7_105_000) }).await.unwrap();
+    timeout(Duration::from_secs(4), async {
+        while let Some(msg) = out.recv().await {
+            if let RigMsg::Done { id: 1, result } = msg {
+                assert_eq!(result, Ok(RigReply::Ok));
+                return;
+            }
+        }
+        panic!("rig client stopped");
+    })
+    .await
+    .expect("the set-frequency command should complete");
+    client.abort();
 }
 
 #[tokio::test]

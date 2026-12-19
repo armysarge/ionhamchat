@@ -2,7 +2,7 @@
 //! separate from the running client, that only reads (`\dump_caps`, `f`,
 //! `m`, `t`) and says, step by step, what worked.
 
-use super::proto::{block_complete, parse_reply, RigProtoError, RigReply, RigRequest};
+use super::proto::{block_complete, caps_vfo_mode, parse_reply, RigProtoError, RigReply, RigRequest};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -22,9 +22,16 @@ fn step(name: &'static str, ok: Option<bool>, detail: impl Into<String>) -> Prob
     ProbeStep { name, ok, detail: detail.into() }
 }
 
-async fn ask(sock: &mut TcpStream, req: &RigRequest, timeout: Duration) -> Result<RigReply, String> {
+async fn ask(
+    sock: &mut TcpStream,
+    req: &RigRequest,
+    timeout: Duration,
+    vfo_mode: &mut bool,
+) -> Result<RigReply, String> {
     let io = async {
-        sock.write_all(req.wire().as_bytes()).await.map_err(|e| format!("could not send: {e}"))?;
+        sock.write_all(req.wire_for_vfo_mode(*vfo_mode).as_bytes())
+            .await
+            .map_err(|e| format!("could not send: {e}"))?;
         let mut buf = Vec::new();
         let mut chunk = [0u8; 4096];
         loop {
@@ -35,10 +42,14 @@ async fn ask(sock: &mut TcpStream, req: &RigRequest, timeout: Duration) -> Resul
             buf.extend_from_slice(&chunk[..n]);
             let text = String::from_utf8_lossy(&buf);
             if block_complete(&text) {
-                return parse_reply(req, &text).map_err(|e| match e {
+                let reply = parse_reply(req, &text).map_err(|e| match e {
                     RigProtoError::Rprt(n) => format!("RPRT {n}"),
                     other => format!("{other:?}"),
-                });
+                })?;
+                if matches!(reply, RigReply::Caps(_)) {
+                    *vfo_mode = caps_vfo_mode(&text);
+                }
+                return Ok(reply);
             }
         }
     };
@@ -69,12 +80,13 @@ pub async fn probe(addr: &str, timeout: Duration) -> Vec<ProbeStep> {
     };
     let reqs = [RigRequest::DumpCaps, RigRequest::GetFreq, RigRequest::GetMode, RigRequest::GetPtt];
     let mut usable = true;
+    let mut vfo_mode = false;
     for (name, req) in names.into_iter().zip(reqs) {
         if !usable {
             steps.push(step(name, None, "skipped: the connection stopped answering"));
             continue;
         }
-        let s = match ask(&mut sock, &req, timeout).await {
+        let s = match ask(&mut sock, &req, timeout, &mut vfo_mode).await {
             Ok(RigReply::Caps(c)) => step(name, Some(true), format!("{} ({} modes)", c.model, c.modes.len())),
             Ok(RigReply::Freq(hz)) => step(name, Some(true), format!("{:.6} MHz", hz as f64 / 1e6)),
             Ok(RigReply::Mode { mode, passband_hz }) => step(name, Some(true), format!("{mode}, {passband_hz} Hz")),
