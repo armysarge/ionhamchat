@@ -4,7 +4,7 @@
 //! rule about *when* a change is allowed lives in the app (mc-core's rig
 //! policy), never here.
 
-use super::proto::{block_complete, parse_reply, Level, RigCaps, RigProtoError, RigReply, RigRequest};
+use super::proto::{block_complete, caps_vfo_mode, parse_reply, Level, RigCaps, RigProtoError, RigReply, RigRequest};
 use crate::telemetry::{jitter, BACKOFF};
 use std::collections::VecDeque;
 use std::future::Future;
@@ -243,6 +243,7 @@ struct Session<'a> {
     buf: String,
     out: &'a mpsc::Sender<RigMsg>,
     caps: RigCaps,
+    vfo_mode: bool,
     keyed: bool,
     timeouts: u32,
     /// Replies still owed for requests that timed out. rigctld answers in
@@ -271,7 +272,16 @@ fn header(req: &RigRequest) -> &'static str {
 
 impl<'a> Session<'a> {
     fn new(conn: RigConn, out: &'a mpsc::Sender<RigMsg>) -> Self {
-        Session { conn, buf: String::new(), out, caps: RigCaps::default(), keyed: false, timeouts: 0, late: 0 }
+        Session {
+            conn,
+            buf: String::new(),
+            out,
+            caps: RigCaps::default(),
+            vfo_mode: false,
+            keyed: false,
+            timeouts: 0,
+            late: 0,
+        }
     }
 
     async fn send(&mut self, m: RigMsg) -> Result<(), End> {
@@ -458,7 +468,7 @@ impl<'a> Session<'a> {
                 }
             }
         }
-        if let Err(e) = self.conn.write_all(req.wire().as_bytes()).await {
+        if let Err(e) = self.conn.write_all(req.wire_for_vfo_mode(self.vfo_mode).as_bytes()).await {
             return Err(End::Lost(format!("write to rigctld failed: {e}")));
         }
         let deadline = Instant::now() + limit;
@@ -473,12 +483,16 @@ impl<'a> Session<'a> {
                 }
                 if block.lines().next().is_some_and(|l| l.starts_with(want)) {
                     self.timeouts = 0;
-                    return Ok(match parse_reply(req, &block) {
+                    let reply = match parse_reply(req, &block) {
                         Ok(r) => Ok(r),
                         Err(RigProtoError::Rprt(n)) => Err(format!("RPRT {n}")),
                         Err(RigProtoError::Malformed(m)) => Err(format!("malformed reply: {m}")),
                         Err(RigProtoError::Incomplete) => Err("incomplete reply".into()),
-                    });
+                    };
+                    if matches!(reply, Ok(RigReply::Caps(_))) {
+                        self.vfo_mode = caps_vfo_mode(&block);
+                    }
+                    return Ok(reply);
                 }
             }
             if !self.read_more(deadline).await? {
