@@ -8,9 +8,10 @@
 //! 10200 are this file's; the pair the other contracts use is left alone.
 
 use mc_core::app::builtin::{BuiltInStart, MercuryPtt, Supervisor};
+use mc_core::app::{builtin_mercury_ptt, PttMethod, RigConfig};
 use mc_core::profile::BuiltInPorts;
 use mercury_adapter::telemetry::Event;
-use mercury_adapter::{Callsign, Endpoint};
+use mercury_adapter::{Ack, Callsign, Command, Endpoint, TuneArg};
 use mercury_contract::{attach, contract, Station, Tag, Target, Ws};
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -36,18 +37,44 @@ fn station() -> Station {
 }
 
 async fn start(dir: &Path, audio_null: bool) -> Supervisor {
-    let cfg = BuiltInStart {
-        mercury: mercury(),
-        dir: dir.to_path_buf(),
-        ports: PORTS,
-        ptt: MercuryPtt::None,
-        crypto: None,
-        audio_null,
-    };
+    start_with_ptt(dir, audio_null, MercuryPtt::None).await
+}
+
+async fn start_with_ptt(dir: &Path, audio_null: bool, ptt: MercuryPtt) -> Supervisor {
+    let cfg = BuiltInStart { mercury: mercury(), dir: dir.to_path_buf(), ports: PORTS, ptt, crypto: None, audio_null };
     match Supervisor::start(cfg).await {
         Ok(s) => s,
         Err(e) => panic!("the built-in Mercury did not start: {e:?}"),
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn external_rigctld_ptt_works_from_generated_ini() {
+    use super::settings::rigctl;
+
+    contract("external_rigctld_ptt_works_from_generated_ini", Tag::RealOnly, |t| async move {
+        let rig = std::env::var("MC_A_RIGCTLD").expect("MC_A_RIGCTLD names the lab's dummy rig");
+        let addr: SocketAddr = rig.parse().unwrap();
+        let mut cfg = RigConfig::external("localhost", addr.port());
+        cfg.ptt.method = PttMethod::Cat;
+
+        let dir = tempfile::tempdir().unwrap();
+        let ptt = builtin_mercury_ptt(&cfg, PORTS.rigctld);
+        let sup = start_with_ptt(dir.path(), true, ptt).await;
+        let a = attach(&station(), &t).await;
+        for (arg, expected) in [(TuneArg::Level(-20.0), "1"), (TuneArg::Off, "0")] {
+            assert_eq!(a.client.command(&Command::Tune(arg)).await, Ok(Ack::Ok));
+            tokio::time::timeout(t.reply(), async {
+                while rigctl(&rig, "t").await != expected {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+            })
+            .await
+            .unwrap_or_else(|_| panic!("rigctld never reported PTT {expected}"));
+        }
+        sup.stop().await;
+    })
+    .await;
 }
 
 async fn connects(addr: SocketAddr) -> bool {

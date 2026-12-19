@@ -26,7 +26,7 @@ fn taken_port_is_named_with_a_free_set() {
 
 use mc_core::app::builtin::ini::{write_ini, MercuryCrypto};
 use mc_core::app::builtin::{BuiltInStart, MercuryPtt, StartError, Supervisor};
-use mc_core::app::PttLine;
+use mc_core::app::{builtin_mercury_ptt, PttLine};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU16, Ordering};
 use std::time::{Duration, Instant};
@@ -157,7 +157,10 @@ fn ini_get(text: &str, section: &str, key: &str) -> Option<String> {
 fn ini_has_loopback_and_no_origins() {
     let d = tempfile::tempdir().unwrap();
     let ports = BuiltInPorts { control: 8300, broadcast: 8100, ui: 10000, rigctld: 4532 };
-    let path = write_ini(d.path(), &ports, &MercuryPtt::Rigctld { port: 4532 }, None).unwrap();
+    let mut rig = RigConfig { freq_control: FreqControl::ManagedRigctld, ..RigConfig::default() };
+    rig.ptt.method = PttMethod::Cat;
+    let ptt = builtin_mercury_ptt(&rig, ports.rigctld);
+    let path = write_ini(d.path(), &ports, &ptt, None).unwrap();
     assert_eq!(path, d.path().join("mercury.ini"));
     let t = ini_text(d.path());
     assert_eq!(ini_get(&t, "main", "bind_address").as_deref(), Some("127.0.0.1"));
@@ -188,6 +191,24 @@ fn ini_has_loopback_and_no_origins() {
     assert_eq!(ini_get(&t3, "ptt", "device").as_deref(), Some("\"/dev/hidraw0\""));
     write_ini(d.path(), &moved, &MercuryPtt::None, None).unwrap();
     assert_eq!(ini_get(&ini_text(d.path()), "ptt", "method").as_deref(), Some("none"));
+}
+
+#[test]
+fn external_rigctld_cat_ptt_is_written_at_modem_startup() {
+    let dir = tempfile::tempdir().unwrap();
+    let ports = BuiltInPorts::default();
+    for host in ["localhost", "radio.local", "192.0.2.10", "127.0.0.2"] {
+        let mut rig = RigConfig::external(host, 4600);
+        rig.ptt.method = PttMethod::Cat;
+        let ptt = builtin_mercury_ptt(&rig, ports.rigctld);
+        write_ini(dir.path(), &ports, &ptt, None).unwrap();
+
+        let ini = ini_text(dir.path());
+        let device = format!("\"{host}:4600\"");
+        assert_eq!(ini_get(&ini, "ptt", "method").as_deref(), Some("hamlib"), "{host}");
+        assert_eq!(ini_get(&ini, "ptt", "hamlib_model").as_deref(), Some("2"), "{host}");
+        assert_eq!(ini_get(&ini, "ptt", "device").as_deref(), Some(device.as_str()), "{host}");
+    }
 }
 
 /// Mercury on Windows saves a sound card name in the ANSI code page, so the

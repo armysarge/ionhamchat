@@ -135,11 +135,11 @@ pub fn write_ini(
     set(&mut doc, "main", "ui_allowed_origins", "\"\"");
     match ptt {
         MercuryPtt::None => set(&mut doc, "ptt", "method", "none"),
-        MercuryPtt::Rigctld { port } => {
+        MercuryPtt::Rigctld { address } => {
             set(&mut doc, "ptt", "method", "hamlib");
-            // Hamlib model 2: NET rigctl, the managed rigctld on loopback.
+            // Hamlib model 2: NET rigctl.
             set(&mut doc, "ptt", "hamlib_model", "2");
-            set(&mut doc, "ptt", "device", &quoted(&format!("127.0.0.1:{port}")));
+            set(&mut doc, "ptt", "device", &quoted(address));
         }
         MercuryPtt::Serial { port, line } => {
             set(&mut doc, "ptt", "method", "serial");

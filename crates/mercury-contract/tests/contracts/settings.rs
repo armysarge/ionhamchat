@@ -94,7 +94,7 @@ async fn set_audio_config_good_and_bad() {
 }
 
 /// One rigctl command on a connection of its own to rigctld.
-async fn rigctl(addr: &str, cmd: &str) -> String {
+pub(super) async fn rigctl(addr: &str, cmd: &str) -> String {
     let sock = tokio::net::TcpStream::connect(addr).await.unwrap_or_else(|e| panic!("rigctld {addr}: {e}"));
     let (r, mut w) = sock.into_split();
     w.write_all(format!("{cmd}\n").as_bytes()).await.unwrap();

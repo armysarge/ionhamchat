@@ -336,7 +336,7 @@ pub fn mercury_ptt_for(cfg: &RigConfig, managed: SocketAddr) -> Option<Telemetry
 }
 
 /// The PTT a built-in Mercury's ini starts with (M5 §5.3): the choice
-/// [`mercury_ptt_for`] sends at runtime, with the profile's own rigctld.
+/// [`mercury_ptt_for`] sends at runtime, using the profile's rigctld endpoint.
 /// "Leave Mercury's setting" is no PTT: the private ini has no other.
 pub fn builtin_mercury_ptt(cfg: &RigConfig, rigctld_port: u16) -> crate::app::builtin::MercuryPtt {
     use crate::app::builtin::MercuryPtt;
@@ -345,10 +345,7 @@ pub fn builtin_mercury_ptt(cfg: &RigConfig, rigctld_port: u16) -> crate::app::bu
         return MercuryPtt::None;
     };
     match method.as_str() {
-        "hamlib" => match device.parse::<SocketAddr>() {
-            Ok(a) if a.ip().is_loopback() => MercuryPtt::Rigctld { port: a.port() },
-            _ => MercuryPtt::None,
-        },
+        "hamlib" if !device.chars().any(char::is_control) => MercuryPtt::Rigctld { address: device },
         "serial" => MercuryPtt::Serial { port: device, line: if line == "dtr" { PttLine::Dtr } else { PttLine::Rts } },
         "cm108" => MercuryPtt::Cm108 { device },
         _ => MercuryPtt::None,
