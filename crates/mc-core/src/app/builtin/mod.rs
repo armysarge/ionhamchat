@@ -23,9 +23,9 @@ use tokio::process::Child;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MercuryPtt {
     None,
-    /// CAT: Hamlib model 2 to the managed rigctld on 127.0.0.1.
+    /// Hamlib model 2 to the profile's rigctld endpoint.
     Rigctld {
-        port: u16,
+        address: String,
     },
     Serial {
         port: String,

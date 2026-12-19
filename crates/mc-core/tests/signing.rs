@@ -22,6 +22,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::mpsc;
+use tokio::task::JoinHandle;
 
 const US: &str = "ZS6ABC";
 const PEER: &str = "ZS6PEER";
@@ -37,6 +38,7 @@ struct App {
 struct Peer {
     cmds: mpsc::Sender<SessionCommand>,
     events: mpsc::UnboundedReceiver<SessionEvent>,
+    task: JoinHandle<()>,
 }
 
 impl App {
@@ -187,11 +189,11 @@ fn peer_station(app: &App, root: &Path, signing: Option<SigningSource>) -> Stati
 fn run_peer(mut st: Station, info: mc_core::ConnectInfo) -> Peer {
     let (cmds, mut cmd_rx) = mpsc::channel(16);
     let (ev_tx, events) = mpsc::unbounded_channel();
-    tokio::spawn(async move {
+    let task = tokio::spawn(async move {
         let (_req_tx, mut req_rx) = mpsc::channel(4);
-        st.run_session(&info, &mut cmd_rx, &mut req_rx, ev_tx).await
+        st.run_session(&info, &mut cmd_rx, &mut req_rx, ev_tx).await;
     });
-    Peer { cmds, events }
+    Peer { cmds, events, task }
 }
 
 /// The peer calls the app; both sessions negotiated.
@@ -279,6 +281,8 @@ async fn switch_applies_from_the_next_link() {
     assert!(app.snapshot().await.encryption.signing_on);
     assert_eq!(peer.signed(Duration::from_secs(2)).await, None, "nothing is signed late");
     hang_up(&mut app).await;
+    // The app can return to Listening before the peer releases its data root.
+    tokio::time::timeout(Duration::from_secs(10), peer.task).await.expect("peer finished").unwrap();
     let mut peer = peer_calls(&mut app, dir.path(), Some(signing)).await;
     let want = SignatureCheck::Verified { fingerprint: keys::fingerprint(&app_public) };
     assert_eq!(peer.signed(Duration::from_secs(10)).await, Some(want));
