@@ -144,19 +144,32 @@ jobs:
   windows-install:
     needs: windows
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - upgrade: MercuryChat-beta.4
+            installer: https://github.com/armysarge/mercurychat/releases/download/v0.5.0-beta.4/MercuryChat_0.5.0-beta.4_x64-setup.exe
+            sha256: d66ad99b6e4891b0fadb853cf00bad6990a9995189e5a6f9156b99c610488347
+          - upgrade: IonHamChat-beta.6
+            installer: https://github.com/armysarge/ionhamchat/releases/download/v0.5.0-beta.6/IonHamChat_0.5.0-beta.6_x64-setup.exe
+            sha256: ec31295745fb655316d6a836f9c119cdf4e37e2c3f68cc557350d9f466e549b2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows
           path: ${{ runner.temp }}/install-in
-      - name: Fetch the last public MercuryChat installer for the upgrade test
+      - name: Fetch the public installer for the upgrade test
         shell: pwsh
+        env:
+          PRIOR_INSTALLER_URL: ${{ matrix.installer }}
+          PRIOR_INSTALLER_SHA256: ${{ matrix.sha256 }}
         run: |
           $file = Join-Path $env:RUNNER_TEMP "install-in/older-setup.exe"
-          Invoke-WebRequest "https://github.com/armysarge/mercurychat/releases/download/v0.5.0-beta.4/MercuryChat_0.5.0-beta.4_x64-setup.exe" -OutFile $file
-          if ((Get-FileHash $file).Hash -ne "d66ad99b6e4891b0fadb853cf00bad6990a9995189e5a6f9156b99c610488347") {
-            throw "Unexpected MercuryChat installer"
+          Invoke-WebRequest $env:PRIOR_INSTALLER_URL -OutFile $file
+          if ((Get-FileHash $file).Hash -ne $env:PRIOR_INSTALLER_SHA256) {
+            throw "Unexpected contents in the prior public installer"
           }
       - name: Install and check
         shell: pwsh

@@ -105,6 +105,45 @@ const scenarios = {
 
   // The send dialog: a second file dropped on it stops Send until it is
   // ready, and a new link closes it, discarding what was prepared for the old.
+  async modem_picker_preserves_chat_and_blocks_ptt(peer) {
+    const Picker = (await import("/src/components/ModemPicker.vue")).default;
+    const mercury = { kind: "existing", host: "127.0.0.1", controlPort: 8300, dataPort: 8301 };
+    const data2g = { kind: "data2g", host: "127.0.0.1", controlPort: 8500 };
+    snap.tune = { active: false, supported: true };
+    snap.profiles[0].modem = mercury;
+    snap.stationModems = [mercury, data2g];
+    snap.modemCapabilities = { "1": { files: true, tune: true, broadcast: true } };
+    store.chat.open = peer;
+    store.chat.messages = [{ id: "preserved", body: "keep this" }];
+    mountDialog(Picker);
+    document.querySelector(".modem-picker").click();
+    await tick();
+    snap.rig.modemKeyed = true;
+    await tick();
+    const choice = document.querySelector(".modem-panel .choice");
+    const busyDisabled = choice.disabled;
+    choice.click();
+    const callsWhileKeyed = window.sent.filter(c => c.type === "switchModem").length;
+    snap.rig.modemKeyed = false;
+    await tick();
+    choice.click();
+    await tick();
+    reply("switchModem", { type: "done" });
+    snap.profiles[0].modem = data2g;
+    snap.stationModems = [data2g, mercury];
+    snap.modemCapabilities["1"] = { files: false, tune: false, broadcast: false };
+    await tick();
+    document.querySelector(".modem-picker").click();
+    await tick();
+    return {
+      busyDisabled, callsWhileKeyed,
+      switch: window.sent.find(c => c.type === "switchModem"),
+      visible: document.querySelector(".modem-picker").getAttribute("aria-label"),
+      unavailable: document.querySelector(".modem-panel").textContent.includes("Unavailable"),
+      peer: store.chat.open,
+      history: store.chat.messages[0].id,
+    };
+  },
   async send_dialog_follows_file_and_link(peer) {
     const { default: Dialog } = await import("/src/components/SendFileDialog.vue");
     snap.modem = { type: "connected" };
@@ -138,6 +177,11 @@ const expected = {
   live_changes_survive_reload: ["final", 90],
   station_change_shows_new_logbook: ["new"],
   newer_snapshot_reloads: 2,
+  modem_picker_preserves_chat_and_blocks_ptt: {
+    busyDisabled: true, callsWhileKeyed: 0,
+    switch: { type: "switchModem", profileId: "1", modem: { kind: "data2g", host: "127.0.0.1", controlPort: 8500 } },
+    visible: "Switch modem · Data2G (beta)", unavailable: true, peer: PEER, history: "preserved",
+  },
   send_dialog_follows_file_and_link: { sendOff: true, discarded: ["one", "two"], open: null },
 };
 

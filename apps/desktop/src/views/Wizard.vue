@@ -34,7 +34,7 @@ const { t } = useI18n();
 
 const state = computed<WizardState>(() => wizard.value ?? { step: "welcome", draftProfileId: null, done: false, skipped: [], station: null });
 const draft = computed(() => snapshot.value?.profiles.find((p) => p.id === state.value.draftProfileId) ?? null);
-const pathOf = (p: StationProfile | null): WizardPath => (p?.modem.kind === "builtIn" ? "builtIn" : p?.modem.kind === "existing" ? "existing" : null);
+const pathOf = (p: StationProfile | null): WizardPath => (p?.modem.kind === "builtIn" ? "builtIn" : p?.modem.kind === "existing" || p?.modem.kind === "data2g" ? "existing" : null);
 const path = computed(() => pathOf(draft.value));
 const steps = computed(() => stepsFor(path.value));
 // A state saved by an older version may sit on the removed tour step: that is now part of Done.

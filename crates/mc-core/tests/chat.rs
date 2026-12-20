@@ -569,3 +569,6 @@ async fn draft_survives_restart_and_is_never_sent() {
     };
     assert!(convs.iter().all(|c| c.draft.is_none()));
 }
+
+#[path = "chat/data2g.rs"]
+mod data2g;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { modemCapabilities } from "../store";
 // The encryption switch of the station in use, in the window header. It is
 // offered once it can be turned on, and waits while a call or session is up.
 import { computed, ref } from "vue";
@@ -10,7 +11,7 @@ import { activeProfile, modemState, setEncryptionOn, snapshot } from "../store";
 const { t } = useI18n();
 const emit = defineEmits<{ failed: [reason: string] }>();
 const on = computed(() => snapshot.value?.encryption.on ?? false);
-const shown = computed(() => !!snapshot.value && switchShown(snapshot.value.encryption, activeProfile.value?.modem.kind));
+const shown = computed(() => modemCapabilities.value?.encryption !== false && !!snapshot.value && switchShown(snapshot.value.encryption, activeProfile.value?.modem.kind));
 const busy = computed(() => switchBusy(modemState.value));
 const title = computed(() => t(busy.value ? "encryption.switch.busy" : on.value ? "encryption.switch.onTitle" : "encryption.switch.offTitle"));
 const working = ref(false);

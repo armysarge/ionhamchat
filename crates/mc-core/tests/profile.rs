@@ -346,3 +346,20 @@ async fn simulator_profile_without_sim_is_unavailable() {
     assert_eq!(s.modem, ModemState::Unavailable);
     assert_eq!(s.modem_detail.as_deref(), Some("The simulator is not available in this build."));
 }
+
+#[test]
+fn data2g_profile_round_trip_and_port_bounds() {
+    let mut p = StationProfile::new_existing("ZS6ABC");
+    assert_eq!(from_row(&to_row(&p)).unwrap().modem.driver().adapter().name(), "Mercury");
+    for port in [0, u16::MAX] {
+        p.modem = ModemTarget::Data2g { host: "localhost".into(), control_port: port };
+        assert_eq!(fields(&p.validate().unwrap_err()), ["controlPort"]);
+        assert!(from_row(&to_row(&p)).is_err());
+    }
+    p.modem = ModemTarget::Data2g { host: " localhost ".into(), control_port: 8300 };
+    let p = p.validate().unwrap();
+    let row = to_row(&p);
+    assert_eq!(row.host.as_deref(), Some("localhost"));
+    assert_eq!(row.data_port, Some(8301));
+    assert_eq!(from_row(&row).unwrap(), p);
+}

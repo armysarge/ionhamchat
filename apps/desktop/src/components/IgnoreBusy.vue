@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { modemCapabilities } from "../store";
 // Ignore busy for 2 hours (VarAC's "Ignore DCD"; wait-for-clear design, 7 Dec
 // 2026): for a channel that reads busy with nothing on it. Nothing waits for
 // the channel meanwhile; it ends by itself, at a profile switch and when the
@@ -10,7 +11,7 @@ import { modemState, setIgnoreBusy, snapshot } from "../store";
 
 const { t } = useI18n();
 const DETACHED = ["unavailable", "attaching", "recovering", "faulted"];
-const shown = computed(() => (snapshot.value?.busyDetect ?? false) && !DETACHED.includes(modemState.value));
+const shown = computed(() => modemCapabilities.value?.busyControl !== false && (snapshot.value?.busyDetect ?? false) && !DETACHED.includes(modemState.value));
 const until = computed(() => snapshot.value?.ignoreBusyUntilUtc ?? null);
 
 // The time left ticks each second while it is on.

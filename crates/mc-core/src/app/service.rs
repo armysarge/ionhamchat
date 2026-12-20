@@ -49,6 +49,7 @@ mod info;
 mod qsy;
 mod rig;
 mod station_id;
+mod switching;
 mod updates;
 mod wait;
 use freq::FreqSide;
@@ -384,8 +385,9 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                                     continue;
                                 }
                                 AppCommand::CheckEndpoints { modem } => {
+                                    let active = app.active_profile().map(|p| p.modem);
                                     tokio::spawn(async move {
-                                        let r = match super::endpoints::check(&modem).await {
+                                        let r = match super::endpoints::check(&modem, active.as_ref()).await {
                                             Some(results) => Ok(CommandOk::Endpoints { results }),
                                             None => Err(AppError::Validation {
                                                 errors: chat::field("modemKind", "Only My own Mercury is checked this way"),
@@ -653,6 +655,14 @@ impl App {
                 // the modem now, not at the next selection.
                 let old = self.active_profile().filter(|old| old.id == p.id);
                 let reattach = old.as_ref().is_some_and(|old| old.callsign != p.callsign || old.modem != p.modem);
+                if reattach {
+                    self.require_idle_station()?;
+                    if let Some(previous) = &old {
+                        if previous.modem != p.modem {
+                            self.remember_modem(previous, &p.modem)?;
+                        }
+                    }
+                }
                 let receive_only_changed = old.as_ref().is_some_and(|old| old.receive_only != p.receive_only);
                 self.store.save_profile(&to_row(&p)).map_err(storage)?;
                 self.emit(AppEvent::ProfilesChanged);
@@ -666,10 +676,14 @@ impl App {
                 Ok(CommandOk::Profile(p))
             }
             AppCommand::DeleteProfile { id } => {
+                if self.store.setting(ACTIVE_PROFILE).map_err(storage)?.as_ref() == Some(&id) {
+                    self.require_idle_station()?;
+                }
                 if !self.store.delete_profile(&id).map_err(storage)? {
                     return Err(AppError::NotFound { id });
                 }
                 self.emit(AppEvent::ProfilesChanged);
+                self.forget_modems(&id);
                 BeaconPrefs::forget(&mut self.store, &id);
                 self.forget_encryption(&id);
                 if let Err(e) = self.store.delete_setting(&macros_seeded_key(&id)) {
@@ -960,6 +974,9 @@ impl App {
                 Err(AppError::Internal { message: "PskSpots is answered by the service loop".into() })
             }
             AppCommand::SetBusyDetect { on } => {
+                if self.active_profile().is_some_and(|p| !p.modem.capabilities().busy_control) {
+                    return Err(conflict("Busy detection is managed by this modem".into()));
+                }
                 self.store.set_setting(BUSY_DETECT_SETTING, if on { "true" } else { "false" }).map_err(storage)?;
                 self.modem_opts.busy_detect = on;
                 if !on {
@@ -1074,7 +1091,22 @@ impl App {
                 let rows = self.chat_store()?.search_messages(q, limit.clamp(1, 100)).map_err(storage)?;
                 Ok(CommandOk::History { messages: rows.iter().map(ChatMessage::from).collect() })
             }
+            AppCommand::SwitchModem { profile_id, modem } => {
+                let mut profile = self
+                    .active_profile()
+                    .filter(|p| p.id == profile_id)
+                    .ok_or_else(|| conflict("The active station changed. Choose its modem again.".into()))?;
+                self.require_idle_station()?;
+                if matches!(profile.modem, ModemTarget::Simulator) || matches!(modem, ModemTarget::Simulator) {
+                    return Err(conflict("Use a separate station for the simulator".into()));
+                }
+                // Keep the profile ID, store, station information and receive-only choice.
+                // SaveProfile validates the target and schedules the normal handover.
+                profile.modem = modem;
+                self.handle_command(AppCommand::SaveProfile { profile })
+            }
             AppCommand::SelectProfile { id } => {
+                self.require_idle_station()?;
                 let target = match &id {
                     Some(i) => {
                         let row = self.store.profiles().map_err(storage)?.into_iter().find(|r| &r.id == i);
@@ -1385,6 +1417,9 @@ impl App {
     /// if the gate allows it now (DSC-02), once the channel is clear. A
     /// refusal is answered, published and logged, never queued.
     fn send_broadcast(&mut self, kind: BroadcastKind, payload: Vec<u8>) -> Result<(), AppError> {
+        if self.active_profile().is_some_and(|p| !p.modem.capabilities().broadcast) {
+            return Err(self.refuse_broadcast(kind, "This modem adapter does not support broadcasts".into()));
+        }
         // Every broadcast comes through here, the station ID and a QSY
         // suggestion too: none starts while an update is installed (audit 2 M1).
         if self.update_hold {
@@ -1938,7 +1973,7 @@ impl App {
         self.broadcast_silent = false;
         self.reopen_port = false;
         self.listen_mode = ListenMode::default();
-        let telemetry = matches!(&target, Some(p) if matches!(&p.modem, ModemTarget::Existing { telemetry_url: Some(_), .. } | ModemTarget::BuiltIn { .. }));
+        let telemetry = target.as_ref().is_some_and(|p| p.modem.capabilities().telemetry);
         self.telemetry.reset(telemetry);
         // Beacons are armed for one run: a new modem or profile starts disarmed (RF-02).
         self.beacon.select(target.as_ref().map(|p| p.id.clone()), &self.store);
@@ -2409,6 +2444,8 @@ impl App {
             away: self.away_view(),
             modem_detail: self.modem_detail.clone(),
             builtin_detail: self.builtin_detail.clone(),
+            station_modems: self.station_modems(&profiles, active.as_deref())?.into_boxed_slice(),
+            modem_capabilities: Box::new(profiles.iter().map(|p| (p.id.clone(), p.modem.capabilities())).collect()),
             profiles,
             receive_only,
             receive_only_pending: self.receive_only_pending(receive_only),

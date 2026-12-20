@@ -55,7 +55,15 @@ $location = Get-ItemPropertyValue "$uninstall\IonHamChat" -Name InstallLocation
 if ($location -ne ('"' + $app + '"') -or (Test-Path "$uninstall\MercuryChat")) {
   Fail "Expected a single IonHamChat registration at $app, got $location"
 }
-if ($p.ExitCode -eq 0 -and (Test-Path "$app\mercurychat.exe")) { Pass "I1 installed per user in $app" } else { Fail "I1 install (exit $($p.ExitCode)); $app\mercurychat.exe missing" }
+if ($p.ExitCode -eq 0 -and (Test-Path "$app\mercurychat.exe")) {
+  $expectedVersion = $setup.Name -replace '^IonHamChat_(.+)_x64-setup\.exe$', '$1'
+  $versionInfo = (Get-Item "$app\mercurychat.exe").VersionInfo
+  if ($versionInfo.ProductName -ne "IonHamChat" -or $versionInfo.ProductVersion -ne $expectedVersion) {
+    Fail "I1 expected IonHamChat $expectedVersion, found $($versionInfo.ProductName) $($versionInfo.ProductVersion)"
+  } else {
+    Pass "I1 installed IonHamChat $expectedVersion per user in $app"
+  }
+} else { Fail "I1 install (exit $($p.ExitCode)); $app\mercurychat.exe missing" }
 
 # I2: the modem's programs.
 $m = Run-Capture "$app\modem\mercury.exe" "-h"

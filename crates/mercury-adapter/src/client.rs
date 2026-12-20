@@ -1,4 +1,4 @@
-//! Paired control/data attachment to one Mercury instance.
+//! Paired control/data attachment to a paired TCP modem.
 //!
 //! * Control and data are attached as a pair; a partial attach closes both.
 //! * Mercury closes a second client at once (one-client rule); that is detected
@@ -8,7 +8,8 @@
 //!   because its effect is unknown (docs/02 §3).
 
 use crate::command::Command;
-use crate::control::{parse_event, ControlEvent, LineParser};
+use crate::control::{ControlEvent, LineParser};
+use crate::ModemDriver;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
@@ -57,7 +58,7 @@ pub enum AttachError {
     Connect { plane: &'static str, port: u16, source: std::io::Error },
     #[error("{plane} port {port}: timed out connecting")]
     ConnectTimeout { plane: &'static str, port: u16 },
-    #[error("{plane} port {port}: another client holds this Mercury (connection closed at once)")]
+    #[error("{plane} port {port}: another client holds this modem (connection closed at once)")]
     Occupied { plane: &'static str, port: u16 },
 }
 
@@ -67,6 +68,8 @@ pub enum CommandError {
     Timeout,
     #[error("an earlier command timed out; re-attach before issuing commands")]
     NeedsReconcile,
+    #[error("unsupported modem query")]
+    Unsupported,
     #[error("control connection closed")]
     Closed,
 }
@@ -90,12 +93,16 @@ pub enum AdapterEvent {
 }
 
 pub struct Attachment {
-    pub client: MercuryClient,
+    pub client: TncClient,
     pub events: mpsc::Receiver<AdapterEvent>,
     pub data: TcpStream,
 }
 
-pub struct MercuryClient {
+/// Backwards-compatible entry point for Mercury callers.
+pub type MercuryClient = TncClient;
+
+pub struct TncClient {
+    driver: ModemDriver,
     generation: u64,
     writer: Mutex<OwnedWriteHalf>,
     pending: Arc<StdMutex<Option<oneshot::Sender<Ack>>>>,
@@ -119,8 +126,16 @@ async fn refused(s: &TcpStream, probe: Duration) -> bool {
     matches!(tokio::time::timeout(probe, s.peek(&mut b)).await, Ok(Ok(0)) | Ok(Err(_)))
 }
 
-impl MercuryClient {
+impl TncClient {
     pub async fn attach(ep: &Endpoint, t: Timeouts) -> Result<Attachment, AttachError> {
+        Self::attach_with_driver(ep, t, ModemDriver::Mercury).await
+    }
+
+    pub async fn attach_with_driver(
+        ep: &Endpoint,
+        t: Timeouts,
+        driver: ModemDriver,
+    ) -> Result<Attachment, AttachError> {
         let ctrl = connect_one(&ep.host, ep.control_port, "control", &t).await?;
         let data = match connect_one(&ep.host, ep.data_port, "data", &t).await {
             Ok(d) => d,
@@ -161,7 +176,7 @@ impl MercuryClient {
                     };
                     for line in lines {
                         let _ = tx.send(AdapterEvent::RawLine(line.clone())).await;
-                        let ev = parse_event(&line);
+                        let ev = driver.adapter().event(&line);
                         let ack = match ev {
                             ControlEvent::Ok => Some(Ack::Ok),
                             ControlEvent::Wrong => Some(Ack::Wrong),
@@ -189,7 +204,8 @@ impl MercuryClient {
         }
 
         Ok(Attachment {
-            client: MercuryClient {
+            client: TncClient {
+                driver,
                 generation: GENERATION.fetch_add(1, Ordering::SeqCst),
                 writer: Mutex::new(wh),
                 pending,
@@ -221,6 +237,7 @@ impl MercuryClient {
     /// Send one command and wait for its OK/WRONG. Acknowledgement is not
     /// completion of any RF operation.
     pub async fn command(&self, cmd: &Command) -> Result<Ack, CommandError> {
+        let Some(wire) = self.driver.adapter().encode(cmd) else { return Ok(Ack::Wrong) };
         if self.needs_reconcile.load(Ordering::SeqCst) {
             return Err(CommandError::NeedsReconcile);
         }
@@ -230,7 +247,7 @@ impl MercuryClient {
         let mut w = self.writer.lock().await;
         let (tx, rx) = oneshot::channel();
         *self.pending.lock().unwrap() = Some(tx);
-        if w.write_all(cmd.wire().as_bytes()).await.is_err() {
+        if w.write_all(wire.as_bytes()).await.is_err() {
             self.pending.lock().unwrap().take();
             return Err(CommandError::Closed);
         }
@@ -247,6 +264,10 @@ impl MercuryClient {
 
     /// Send a query whose answer is an asynchronous line (BUFFER, SN, VERSION).
     pub async fn query(&self, word: &str) -> Result<(), CommandError> {
+        // Data2G pushes BUFFER. An unsupported query would leave a stray WRONG.
+        if !self.driver.adapter().poll_buffer() {
+            return Err(CommandError::Unsupported);
+        }
         if !word.bytes().all(|b| b.is_ascii_uppercase()) {
             return Err(CommandError::Closed);
         }

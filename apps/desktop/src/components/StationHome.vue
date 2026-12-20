@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { modemCapabilities } from "../store";
 // The idle station home (the design canvas, M5 Task 11b), shown in Operate
 // while no conversation is open. Owner, 1 Dec: no cards for CQ, broadcasts,
 // beacons or the latest broadcasts. Above the spectrum, three buttons (Call CQ
@@ -33,7 +34,7 @@ const encrypting = computed(() => snapshot.value?.encryption.on ?? false);
 /** Mercury is not connected (not started, failed, or being reconnected): nothing can go on the air. */
 const modemDown = computed(() => ["unavailable", "attaching", "faulted", "recovering"].includes(modemState.value));
 // One send at a time: not while another waits for a clear channel (wait-for-clear design).
-const canSend = computed(() => !!activeProfile.value && idle.value && !discovery.onAir && !txWait.value);
+const canSend = computed(() => !!activeProfile.value && modemCapabilities.value?.broadcast !== false && idle.value && !discovery.onAir && !txWait.value);
 
 /** Which settings box is open. */
 const box = ref<"broadcast" | "beacons" | null>(null);
@@ -62,7 +63,8 @@ const beaconSub = computed(() => (beacon.value?.active ? t("home.beaconsOn") : t
 <template>
   <section class="station-home" :aria-label="t('home.aria')">
     <div class="top">
-      <div class="actions" role="group" :aria-label="t('home.actionsAria')">
+      <p v-if="modemCapabilities?.broadcast === false" class="muted">{{ t("features.noBroadcast") }}</p>
+      <div v-else class="actions" role="group" :aria-label="t('home.actionsAria')">
         <button type="button" class="action send-cq" :disabled="!canSend || !!gapLeftFor('cq')" :title="gapTitle('cq') || t('home.cqBody')" @click="sendCq">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12v.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13" /></svg>
           <span class="name">{{ t("home.cqTitle") }}<GapTime kind="cq" /></span>

@@ -153,32 +153,23 @@ async fn peer_station(net: &FakeNet, dir: &Path) -> Station {
     st
 }
 
-/// Audit M1: leaving the station mid-session (another station, a saved
-/// profile, quit) still closes the session's record and its in-flight state.
 #[tokio::test(flavor = "multi_thread")]
-async fn leaving_the_station_mid_session_closes_its_record() {
+async fn switching_is_blocked_mid_session() {
     let dir = tempfile::tempdir().unwrap();
     let (h, mut rx, id) = ready(dir.path(), StationProfile::new_simulator("ZS6ABC")).await;
     call(&h, "sim1").await.unwrap();
-    let session = loop {
-        if let AppEvent::Session { session: Some(s) } = next(&mut rx, 15).await {
-            break s;
+    until(&mut rx, ModemState::Connected, 15).await;
+    let before = loop {
+        if let AppEvent::Session { session: Some(session) } = next(&mut rx, 15).await {
+            break session;
         }
     };
-    let wire = in_flight(dir.path(), &id, "SIM1");
-    h.call(AppCommand::SelectProfile { id: None }).await.unwrap();
-    let db = station_db(dir.path(), &id);
-    let end = tokio::time::Instant::now() + Duration::from_secs(10);
-    let row = loop {
-        let row = Store::open(&db).unwrap().session(&session.session_id).unwrap().expect("the session row");
-        if row.ended_utc.is_some() || tokio::time::Instant::now() > end {
-            break row;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    };
-    assert!(row.ended_utc.is_some(), "the session is still open: {row:?}");
-    assert_eq!(row.outcome.as_deref(), Some("commands_closed"));
-    assert_eq!(out_state(dir.path(), &id, "SIM1", &wire), Some(OutState::Uncertain), "in flight is uncertain");
+    assert!(matches!(h.call(AppCommand::SelectProfile { id: None }).await, Err(AppError::Conflict { .. })));
+    let after = snapshot(&h).await;
+    assert_eq!(after.active_profile_id.as_deref(), Some(id.as_str()));
+    assert_eq!(after.session.unwrap().session_id, before.session_id);
+    h.call(AppCommand::Disconnect).await.unwrap();
+    until(&mut rx, ModemState::Listening, 15).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -325,7 +316,7 @@ async fn control_loss_recovers_and_resumes_listening() {
 /// station selected again must wait for it to let go, not fault with
 /// "another IonHamChat instance" naming our own pid (final review I1).
 #[tokio::test(flavor = "multi_thread")]
-async fn reselect_while_recovering_hands_over() {
+async fn recovery_blocks_switching_until_the_modem_is_idle() {
     let dir = tempfile::tempdir().unwrap();
     let net = FakeNet::start().await;
     let h = spawn_app(
@@ -342,16 +333,15 @@ async fn reselect_while_recovering_hands_over() {
 
     net.kill_client(0); // idle: recovery waits ~20 s for a teardown frame that never keys
     until(&mut rx, ModemState::Recovering, 10).await;
+    assert!(matches!(h.call(AppCommand::SelectProfile { id: None }).await, Err(AppError::Conflict { .. })));
+    until(&mut rx, ModemState::Listening, 45).await;
     h.call(AppCommand::SelectProfile { id: None }).await.unwrap();
     h.call(AppCommand::SelectProfile { id: Some(id) }).await.unwrap();
     until(&mut rx, ModemState::Listening, 15).await;
     assert_eq!(snapshot(&h).await.modem, ModemState::Listening);
 }
 
-/// Deterministic form of the above: a task stopped while calling ends the call
-/// at the modem first (about 2 s) and holds the endpoint lock meanwhile. "No
-/// station" then the same station again must still wait for it (CI found the
-/// hand-over lost across the "no station" selection).
+/// The operator cancels the call before selecting another station.
 #[tokio::test(flavor = "multi_thread")]
 async fn reselect_while_a_call_is_cancelled_hands_over() {
     let dir = tempfile::tempdir().unwrap();
@@ -370,7 +360,9 @@ async fn reselect_while_a_call_is_cancelled_hands_over() {
     until(&mut rx, ModemState::Listening, 15).await;
     call(&h, "SIM1").await.unwrap();
     until(&mut rx, ModemState::Calling, 5).await;
-
+    assert!(matches!(h.call(AppCommand::SelectProfile { id: None }).await, Err(AppError::Conflict { .. })));
+    h.call(AppCommand::CancelCall).await.unwrap();
+    until(&mut rx, ModemState::Listening, 15).await;
     h.call(AppCommand::SelectProfile { id: None }).await.unwrap();
     h.call(AppCommand::SelectProfile { id: Some(id) }).await.unwrap();
     until(&mut rx, ModemState::Listening, 15).await;

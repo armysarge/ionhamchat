@@ -69,4 +69,6 @@ These dates are targets, not promises. See the [full roadmap](ROADMAP.md).
 
 ## Contributing
 
+[How to add a modem adapter and run the Data2G audio loopback test](crates/mercury-adapter/README.md)
+
 Help is welcome, and you do not need to write code: translations (Spanish, French and Brazilian Portuguese are machine drafts), definitions for more radios, tests on a real radio and bug reports all matter. Read [CONTRIBUTING.md](CONTRIBUTING.md) to start, and [SECURITY.md](SECURITY.md) before you report a security problem. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).

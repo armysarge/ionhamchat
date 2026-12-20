@@ -373,6 +373,29 @@
     "startReceiveOnly": "Start in Receive only",
     "startReceiveOnlyNote": "Receive only listens without ever answering. You can switch it any time from the header."
   },
+  "switching": {
+    "title": "Switch modem",
+    "busy": "Finish the call or transmission and wait for PTT to release before switching.",
+    "history": "This station keeps its conversations and drafts. Queued messages will use the next connection.",
+    "keep": "Use these modem settings with {call} and keep its chat history when the callsign matches.",
+    "configure": "Configure a modem",
+    "encrypted": "Data2G is unavailable while link encryption is enabled."
+  },
+  "features": {
+    "title": "Modem features",
+    "hint": "Availability depends on the adapter, configured ports and running modem.",
+    "yes": "Supported",
+    "no": "Unavailable",
+    "files": "File transfers",
+    "connectedChat": "Connected chat",
+    "broadcast": "CQ, broadcasts and beacons",
+    "tune": "Tune",
+    "telemetry": "Telemetry",
+    "encryption": "Link encryption",
+    "busyControl": "Busy detection control",
+    "unsupported": "This adapter does not support this feature.",
+    "noBroadcast": "Call a station directly. This adapter does not support CQ, broadcasts or beacons."
+  },
   "profile": {
     "simulatorTitle": "Simulator",
     "simulatorBody": "A simulated Mercury in this app, with a station SIM1 that answers and echoes. No radio, no audio.",
@@ -381,6 +404,10 @@
     "callsignNoCall": "Mercury can answer calls for a 15-character callsign but cannot place calls: a call carries 14 at most.",
     "useSimulator": "Use simulator",
     "simulatorUnavailable": "Simulator: not available in this build",
+    "data2g": "Data2G (beta)",
+    "externalModem": "External modem",
+    "useData2g": "Use Data2G",
+    "data2gBody": "Start Data2G separately and configure audio and PTT there. Use dedicated ports. Connecting replaces any other client. Both stations need IonHamChat. Broadcasts, tuning and Mercury encryption are unavailable.",
     "existingTitle": "External Mercury",
     "existingBody": "A Mercury modem already running, on this computer or one you name. IonHamChat attaches to its control and data ports; it answers incoming calls unless you turn on Receive only.",
     "host": "Host",
@@ -1369,6 +1396,8 @@
       "hours": "about {n} h"
     },
     "card": {
+      "resume": "Connect to the same station to resume this file.",
+      "discardResume": "Discard saved transfer",
       "from": "From {peer}",
       "to": "To {peer}",
       "sizes": "{size}, {wire} on the air",
@@ -1791,6 +1820,7 @@
       "removeConfirm": "Remove {callsign}"
     },
     "refused": {
+      "unsupported": "This modem does not support link encryption.",
       "notice": "Read the notice about encryption and acknowledge it first.",
       "keyExists": "This station already has a key.",
       "ownModem": "Keys for your own Mercury are set up in its settings.",
