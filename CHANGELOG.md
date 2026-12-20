@@ -1,11 +1,26 @@
 # Planning changes
 
-## Unreleased: IonHamChat
+## Unreleased: modem adapters
+
+- On Windows, IonHamChat and MercuryChat 0.5.0-beta.3 or later can update in place using the existing update channel. Station profiles, drafts, conversations, and settings stay in the same data folder.
+
+- Resume interrupted Data2G file transfers by reconnecting to the same station. Both stations must support resume. The receiver keeps its saved bytes and verifies the finished file before acknowledging it.
+
+- Send and receive files over Data2G. Both stations need a connected IonHamChat session that supports file transfers.
+
+- Switch modems from the operating window while keeping the station's conversations, drafts and queued messages. The menu shows available features, and the app blocks switching during calls and transmissions.
+
+- Choose external Data2G in the setup guide or Settings for connected chat between IonHamChat stations. Configure audio and PTT in Data2G and reserve both TCP ports for IonHamChat. Connecting replaces another client on those ports.
+- Settings → Modem lists the features supported by the selected adapter. Existing Mercury profiles keep their settings.
+
+## 0.5.0-beta.6 — 19 December 2026
+
+### IonHamChat
 
 - MercuryChat is now **IonHamChat**. Look for the two speech bubbles under a cyan arc. Station profiles, keys, chat history and logbook entries stay in their existing folders.
 - On Windows, MercuryChat 0.5.0-beta.3 and later can update in place. On Linux, install the new package with your usual package manager. The [website](https://armysarge.github.io/ionhamchat/) and [issue tracker](https://github.com/armysarge/ionhamchat/issues) have moved.
 
-## Unreleased: radio safety
+### radio safety
 
 - **The radio is unkeyed before IonHamChat lets go of it.** Switching station or quitting while the radio was keyed through IonHamChat's own `rigctld` could leave it transmitting; it now gets a PTT off first. Use and Stop using a station in Settings wait until the link is over, as the station strip already did.
 - **Tune off and stop commands are sent again until they arrive.** If Mercury refused a Tune off, or a stop never reached the radio, it was not tried again; now it is, every second, and Tune stays shown as on until it is really off.
@@ -13,7 +28,7 @@
 - **The data mode chosen in Settings → Rig is the one set before transmitting.** It was always USB-D (PKTUSB).
 - **No broadcast starts while an update installs**, the station ID owed after a link included.
 
-## Unreleased: fixes
+### fixes
 
 - **External Hamlib rigctld** now works with the built-in modem when the server uses a hostname or LAN address. This fixes a startup PTT issue reported on the FTdx10 ([#71](https://github.com/armysarge/ionhamchat/issues/71)).
 - **Rigctld in VFO mode** now gets the VFO argument it expects. This fixes timeouts when reading frequency, mode and PTT in Settings and during use ([#73](https://github.com/armysarge/ionhamchat/issues/73)).
@@ -36,12 +51,12 @@
 - **Windows:** the built-in Mercury starts even when the Windows account name has characters outside the system code page. The station's private key file is readable only by its owner.
 - **Smaller fixes:** double clicks on Accept, Decline and Send unencrypted act once; Map → Open shows the conversation on Operate; the System theme follows a light/dark switch while running; a heard station's name can no longer carry characters that disguise it; and others from the second bug audit.
 
-## Unreleased: games
+### games
 
 - **Give up at any time**, also on the opponent's turn. Before anyone has replied, giving up withdraws your invitation (or declines theirs). Another station on 0.5.0-beta.4 takes a give-up only on your turn.
 - **Game invitations and moves get their own desktop notice** ("ZS6ABC invites you to a game", "Your turn against ZS6ABC"), which opens Games, and a counter beside Games on the left. They no longer count as unread chat messages.
 
-## Unreleased: propagation
+### propagation
 
 - **A Propagation page, below Map on the left.** It works with no internet. It shows your station's sunrise and sunset (UTC), an estimate of which bands are likely open at each hour of the day, and the distance and bearing to a heard station or a grid square you type. It needs your grid square in your station profile.
 - **What you really heard is marked on the estimate:** a cell is outlined wherever a station was heard on that band at that hour in the last 24 hours, from every observation, not just each station's latest.

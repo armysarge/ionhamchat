@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { modemCapabilities } from "../store";
 // The station strip across the top of every page (owner direction, 16 Nov):
 //  1. Station: the radio's frequency in seven-segment digits, read-only from
 //     telemetry with its age (dashes when there is none, never 0), band, mode,
@@ -17,7 +18,7 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type { BroadcastOutcome } from "../bindings/BroadcastOutcome";
 import {
-  activeProfile, app, discovery, discoveryError, gapLeftFor, gapTitle, inSession, modemState, selectProfile, sendBeaconNow, sendCq,
+  activeProfile, app, discovery, discoveryError, gapLeftFor, gapTitle, stationSwitchBlocked, modemState, selectProfile, sendBeaconNow, sendCq,
   snapshot, txWait,
 } from "../store";
 import type { FrequencyEntry } from "../bindings/FrequencyEntry";
@@ -192,8 +193,8 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
             <option v-for="e in rigUi.entries" :key="e.id" :value="e.id" :disabled="!!freqRefusal">{{ entryLabel(e) }}</option>
             <option :value="ADD_FREQ" class="add-freq">{{ t("strip.freqListAdd") }}</option>
           </select>
-          <select class="profile-switch small" :value="activeProfile?.id ?? ''" :aria-label="t('strip.profile')" :disabled="inSession" @change="pickStation">
-            <option v-for="p in snapshot?.profiles ?? []" :key="p.id" :value="p.id">{{ p.callsign }}</option>
+          <select class="profile-switch small" :value="activeProfile?.id ?? ''" :aria-label="t('strip.profile')" :disabled="stationSwitchBlocked" :title="t(stationSwitchBlocked ? 'switching.busy' : 'strip.profile')" @change="pickStation">
+            <option v-for="p in snapshot?.profiles ?? []" :key="p.id" :value="p.id">{{ p.callsign }} · {{ p.modem.kind === "data2g" ? t("profile.data2g") : p.modem.kind === "simulator" ? t("settings.simulator") : p.modem.kind === "builtIn" ? t("settings.builtIn") : t("profile.existingTitle") }}</option>
           </select>
         </div>
       </div>
@@ -201,9 +202,9 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
       <div class="group actions">
         <div class="buttons">
           <!-- While a gap runs its time takes the label's place: a longer button would push Tune off the row at 768 px (send gaps). -->
-          <button class="cq small" :disabled="!activeProfile || !idle || !!discovery.onAir || !!txWait || !!gapLeftFor('cq')" :title="gapTitle('cq') || t('strip.idleOnly')" :aria-label="gapLeftFor('cq') ? t('strip.gapLabel', { label: t('strip.cq'), time: gapLeftFor('cq') }) : undefined" @click="sendCq"><span :class="{ covered: !!gapLeftFor('cq') }">{{ t("strip.cq") }}</span><GapTime kind="cq" cover /></button>
-          <button class="beacon-now small" :disabled="!activeProfile || !idle || !!discovery.onAir || !!txWait || !!gapLeftFor('beacon')" :title="gapTitle('beacon') || t('strip.idleOnly')" :aria-label="gapLeftFor('beacon') ? t('strip.gapLabel', { label: t('strip.beaconNow'), time: gapLeftFor('beacon') }) : undefined" @click="sendBeaconNow"><span :class="{ covered: !!gapLeftFor('beacon') }">{{ t("strip.beaconNow") }}</span><GapTime kind="beacon" cover /></button>
-          <button v-if="activeProfile" ref="tuneBtn" :class="['tune', 'small', { danger: tuneView?.active }]" :disabled="!!tuneRefusal" :title="tuneRefusal || (tuneWaiting ? t('strip.tuneWaitingTitle') : t('strip.tuneTitle'))" @click="onTune">{{ tuneLabel }}</button>
+          <button v-if="modemCapabilities?.broadcast !== false" class="cq small" :disabled="!activeProfile || !idle || !!discovery.onAir || !!txWait || !!gapLeftFor('cq')" :title="gapTitle('cq') || t('strip.idleOnly')" :aria-label="gapLeftFor('cq') ? t('strip.gapLabel', { label: t('strip.cq'), time: gapLeftFor('cq') }) : undefined" @click="sendCq"><span :class="{ covered: !!gapLeftFor('cq') }">{{ t("strip.cq") }}</span><GapTime kind="cq" cover /></button>
+          <button v-if="modemCapabilities?.broadcast !== false" class="beacon-now small" :disabled="!activeProfile || !idle || !!discovery.onAir || !!txWait || !!gapLeftFor('beacon')" :title="gapTitle('beacon') || t('strip.idleOnly')" :aria-label="gapLeftFor('beacon') ? t('strip.gapLabel', { label: t('strip.beaconNow'), time: gapLeftFor('beacon') }) : undefined" @click="sendBeaconNow"><span :class="{ covered: !!gapLeftFor('beacon') }">{{ t("strip.beaconNow") }}</span><GapTime kind="beacon" cover /></button>
+          <button v-if="activeProfile && modemCapabilities?.tune !== false && tuneView?.supported !== false" ref="tuneBtn" :class="['tune', 'small', { danger: tuneView?.active }]" :disabled="!!tuneRefusal" :title="tuneRefusal || (tuneWaiting ? t('strip.tuneWaitingTitle') : t('strip.tuneTitle'))" @click="onTune">{{ tuneLabel }}</button>
           <!-- "I'm away" (chat extras): an incoming link hears the away message; answering is unchanged. -->
           <button v-if="activeProfile" class="away-toggle small" :aria-pressed="away.on" :title="t('extras.away.toggleTitle')" @click="setAway(!away.on)">{{ t(away.on ? "extras.away.back" : "extras.away.go") }}</button>
           <button v-if="rigConfigured" ref="moreBtn" class="rig-more small" :aria-expanded="moreOpen" :title="t('strip.rigMore')" @click="moreOpen = !moreOpen">{{ t("strip.rig") }}</button>

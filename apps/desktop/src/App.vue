@@ -40,6 +40,7 @@ import { linkStarted } from "./callConfirm";
 import { answerCall, callAsk } from "./callConfirmState";
 import UpdateNotice from "./components/UpdateNotice.vue";
 import Sidebar from "./components/Sidebar.vue";
+import ModemPicker from "./components/ModemPicker.vue";
 import StationStrip from "./components/StationStrip.vue";
 import WindowControls from "./components/WindowControls.vue";
 import WaitNotice from "./components/WaitNotice.vue";
@@ -265,6 +266,7 @@ const where = computed(() => {
   if (!p) return "";
   if (p.modem.kind === "simulator") return info.value?.simulator === false ? t("profile.simulatorUnavailable") : t("where.simulator");
   if (p.modem.kind === "builtIn") return builtin.value?.mercury ? t("where.builtInVersion", { version: builtin.value.mercury }) : t("where.builtIn");
+  if (p.modem.kind === "data2g") return `Data2G · ${p.modem.host}:${p.modem.controlPort}`;
   return t("where.mercury", { host: p.modem.host, port: p.modem.controlPort });
 });
 
@@ -486,6 +488,7 @@ onUnmounted(() => {
         </span>
         <span v-if="!setup" class="chevron" aria-hidden="true">{{ stripOpen ? "▴" : "▾" }}</span>
       </button>
+      <ModemPicker v-if="activeProfile && !inWizard && !setup" />
       <span v-if="activeProfile && !inWizard" class="station-mode" role="status" aria-live="polite">
         <span :class="['mode-word', { rx: receiveOnly }]">{{ t(modeWordKey) }}</span>
         <label class="switch warn" :title="t(switchTitleKey)">

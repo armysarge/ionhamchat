@@ -48,6 +48,8 @@ pub struct StationProfile {
 #[ts(export)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum ModemTarget {
+    /// External Data2G uses the port immediately after control for data.
+    Data2g { host: String, control_port: u16 },
     /// A Mercury the operator runs (SET-03).
     Existing {
         host: String,
@@ -251,11 +253,18 @@ impl StationProfile {
             None => None,
         };
 
-        if let ModemTarget::Existing { host, control_port, data_port, broadcast_port, telemetry_url } = &mut p.modem {
+        if let ModemTarget::Data2g { control_port, .. } = &p.modem {
+            if matches!(*control_port, 0 | u16::MAX) {
+                errors.push(err("controlPort", "Use a control port from 1 to 65534"));
+            }
+        }
+        if let ModemTarget::Data2g { host, .. } | ModemTarget::Existing { host, .. } = &mut p.modem {
             *host = host.trim().to_string();
             if host.is_empty() || host.len() > HOST_MAX || host.contains(char::is_whitespace) {
                 errors.push(err("host", "Enter a host name or address"));
             }
+        }
+        if let ModemTarget::Existing { control_port, data_port, broadcast_port, telemetry_url, .. } = &mut p.modem {
             for (field, port) in [("controlPort", Some(*control_port)), ("dataPort", Some(*data_port))]
                 .into_iter()
                 .chain([("broadcastPort", *broadcast_port)])
@@ -321,6 +330,9 @@ fn builtin_port_errors(ports: &BuiltInPorts, errors: &mut Vec<FieldError>) {
 
 pub fn to_row(p: &StationProfile) -> ProfileRow {
     let (kind, host, control_port, data_port, broadcast_port, telemetry_url) = match &p.modem {
+        ModemTarget::Data2g { host, control_port } => {
+            ("data2g", Some(host.clone()), Some(*control_port), control_port.checked_add(1), None, None)
+        }
         ModemTarget::Existing { host, control_port, data_port, broadcast_port, telemetry_url } => (
             "existing",
             Some(host.clone()),
@@ -378,6 +390,13 @@ pub fn from_row(r: &ProfileRow) -> Result<StationProfile, FieldError> {
             broadcast_port: r.broadcast_port,
             telemetry_url: r.telemetry_url.clone(),
         },
+        "data2g" => ModemTarget::Data2g {
+            host: r.host.clone().unwrap_or_default(),
+            control_port: r
+                .control_port
+                .filter(|port| (1..u16::MAX).contains(port))
+                .ok_or_else(|| err("controlPort", "Invalid Data2G port"))?,
+        },
         "simulator" => ModemTarget::Simulator,
         "builtin" => {
             let d = BuiltInPorts::default();
@@ -407,4 +426,35 @@ pub fn from_row(r: &ProfileRow) -> Result<StationProfile, FieldError> {
         email: r.email.clone(),
         about: r.about.clone(),
     })
+}
+
+impl ModemTarget {
+    /// Connecting a probe to either Data2G port would evict its current client.
+    pub fn probe_would_disrupt(&self, host: &str, port: u16) -> bool {
+        let Self::Data2g { host: saved, control_port } = self else { return false };
+        let local = |h: &str| {
+            h.eq_ignore_ascii_case("localhost") || h.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
+        };
+        (saved.eq_ignore_ascii_case(host) || (local(saved) && local(host)))
+            && (port == *control_port || control_port.checked_add(1) == Some(port))
+    }
+
+    pub fn driver(&self) -> mercury_adapter::ModemDriver {
+        use mercury_adapter::ModemDriver;
+        match self {
+            Self::Data2g { .. } => ModemDriver::Data2g,
+            Self::Existing { .. } | Self::BuiltIn { .. } | Self::Simulator => ModemDriver::Mercury,
+        }
+    }
+
+    pub fn capabilities(&self) -> mercury_adapter::ModemCapabilities {
+        let mut caps = self.driver().adapter().capabilities();
+        if let Self::Existing { telemetry_url, .. } = self {
+            caps.telemetry = telemetry_url.is_some();
+        }
+        if matches!(self, Self::Simulator) {
+            caps.telemetry = false;
+        }
+        caps
+    }
 }

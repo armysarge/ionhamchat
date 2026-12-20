@@ -374,6 +374,29 @@
     "startReceiveOnly": "Démarrer en Réception seule",
     "startReceiveOnlyNote": "Réception seule écoute sans jamais répondre. Vous pouvez la changer à tout moment depuis l'en-tête."
   },
+  "switching": {
+    "title": "Changer de modem",
+    "busy": "Terminez l’appel ou la transmission et attendez la fin du PTT avant de changer.",
+    "history": "Cette station conserve ses conversations et ses brouillons. Les messages en attente partiront à la prochaine connexion.",
+    "keep": "Appliquer ces réglages de modem à {call} et conserver son historique si l’indicatif correspond.",
+    "configure": "Configurer un modem",
+    "encrypted": "Data2G est indisponible avec le chiffrement de liaison activé."
+  },
+  "features": {
+    "title": "Fonctions du modem",
+    "hint": "La disponibilité dépend de l’adaptateur, des ports et du modem.",
+    "yes": "Pris en charge",
+    "no": "Indisponible",
+    "files": "Transferts de fichiers",
+    "connectedChat": "Discussion connectée",
+    "broadcast": "CQ, diffusion et balises",
+    "tune": "Accord",
+    "telemetry": "Télémétrie",
+    "encryption": "Chiffrement de liaison",
+    "busyControl": "Contrôle de détection du canal occupé",
+    "unsupported": "Cet adaptateur ne prend pas en charge cette fonction.",
+    "noBroadcast": "Appelez directement une station. Cet adaptateur ne prend pas en charge les CQ, diffusions ou balises."
+  },
   "profile": {
     "simulatorTitle": "Simulateur",
     "simulatorBody": "Un Mercury simulé dans cette application, avec une station SIM1 qui répond et renvoie vos messages. Sans radio, sans audio.",
@@ -382,6 +405,10 @@
     "callsignNoCall": "Mercury peut répondre aux appels pour un indicatif de 15 caractères, mais ne peut pas appeler : un appel en porte 14 au plus.",
     "useSimulator": "Utiliser le simulateur",
     "simulatorUnavailable": "Simulateur : indisponible dans cette version",
+    "data2g": "Data2G (beta)",
+    "externalModem": "Modem externe",
+    "useData2g": "Utiliser Data2G",
+    "data2gBody": "Démarrez Data2G séparément et configurez le son et le PTT dans Data2G. Réservez ces ports. La connexion remplace tout autre client. Les deux stations doivent utiliser IonHamChat. Diffusion, réglage et chiffrement Mercury indisponibles.",
     "existingTitle": "Mercury externe",
     "existingBody": "Un modem Mercury déjà lancé, sur cet ordinateur ou un autre que vous indiquez. IonHamChat se connecte à ses ports de contrôle et de données ; il répond aux appels entrants sauf si vous activez Réception seule.",
     "host": "Hôte",
@@ -1370,6 +1397,8 @@
       "hours": "environ {n} h"
     },
     "card": {
+      "resume": "Connectez-vous à la même station pour reprendre ce fichier.",
+      "discardResume": "Supprimer le transfert en attente",
       "from": "De {peer}",
       "to": "Pour {peer}",
       "sizes": "{size}, {wire} sur l'air",
@@ -1792,6 +1821,7 @@
       "removeConfirm": "Retirer {callsign}"
     },
     "refused": {
+      "unsupported": "Ce modem ne prend pas en charge le chiffrement de liaison.",
       "notice": "Lisez et acceptez d'abord l'avis sur le chiffrement.",
       "keyExists": "Cette station a déjà une clé.",
       "ownModem": "Les clés de votre propre Mercury se configurent dans ses réglages.",

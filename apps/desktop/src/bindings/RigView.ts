@@ -26,4 +26,4 @@ banners: Array<RigBanner>, meters: RigMeters, caps: RigCapsView | null, ownerChe
  * IonHamChat's own rigctld: `starting`, `running`, `reused`,
  * `restarting`, `failed: <reason>` or `notFound`; `None` without one.
  */
-daemon: string | null, };
+daemon: string | null, modemKeyed: boolean, };

@@ -306,6 +306,7 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     "wizard.steps.": () => constOf("wizard.ts", "STEPS"),
     "licences.kind.": () => constOf("components/Licences.vue", "KINDS"),
     "logbook.export.formatOpt.": () => unionOf("ExportFormat.ts"),
+    "features.": () => ["connectedChat", "files", "broadcast", "tune", "telemetry", "encryption", "busyControl"],
     "profile.endpoint.": () => ["control", "data", "broadcast", "telemetry"],
     "files.photo.": () => unionOf("PhotoSize.ts"),
     "files.state.": () => unionOf("TransferState.ts"),

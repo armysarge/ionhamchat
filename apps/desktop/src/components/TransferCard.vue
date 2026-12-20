@@ -9,6 +9,7 @@ import { useI18n } from "vue-i18n";
 import type { TransferView } from "../bindings/TransferView";
 import { fileAct, session } from "../store";
 import { useBusy } from "../busy";
+import { stationSwitchBlocked } from "../store";
 import { airtime, formatSize, isFinal, offerAirtimeS, reasonKey } from "../transfers";
 
 const props = defineProps<{ v: TransferView }>();
@@ -83,7 +84,11 @@ async function extend() {
       </div>
     </template>
     <template v-else>
-      <div v-if="reason" class="small reason">{{ reason }}</div>
+      <div v-if="v.state === 'interrupted' && v.reason === 'resume'" class="small">
+        {{ t("files.card.resume") }}
+        <button class="quiet cancel" :disabled="stationSwitchBlocked" @click="fileAct({ type: 'cancelFile', id: v.id })">{{ t("files.card.discardResume") }}</button>
+      </div>
+      <div v-else-if="reason" class="small reason">{{ reason }}</div>
       <template v-if="v.state === 'complete' && incoming">
         <div class="small ok">{{ t("files.card.verified") }}</div>
         <div v-if="renamed" class="small">{{ t("files.card.savedAs", { name: v.savedName }) }}</div>

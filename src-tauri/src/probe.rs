@@ -13,6 +13,12 @@ fn is_loopback(host: &str) -> bool {
 
 /// This machine, or exactly an endpoint a station profile already names.
 pub fn probe_target_allowed(host: &str, port: u16, profiles: &[StationProfile]) -> Result<(), String> {
+    if profiles
+        .iter()
+        .any(|p| p.modem.probe_would_disrupt(host, port) || p.modem.probe_would_disrupt(host, port.saturating_add(1)))
+    {
+        return Err("A probe could disconnect the Data2G client on these ports".into());
+    }
     if is_loopback(host) {
         return Ok(());
     }
@@ -50,6 +56,13 @@ mod tests {
             telemetry_url: None,
         };
         p
+    }
+
+    #[test]
+    fn probe_leaves_data2g_sockets_alone() {
+        let mut p = profile_at("localhost", 8300);
+        p.modem = ModemTarget::Data2g { host: "localhost".into(), control_port: 8300 };
+        assert!(probe_target_allowed("127.0.0.1", 8300, &[p]).is_err());
     }
 
     #[test]

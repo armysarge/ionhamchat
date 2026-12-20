@@ -4,8 +4,10 @@ import type { BeaconStatus } from "./BeaconStatus";
 import type { BroadcastGaps } from "./BroadcastGaps";
 import type { DiscoveryStats } from "./DiscoveryStats";
 import type { EncryptionState } from "./EncryptionState";
+import type { ModemCapabilities } from "./ModemCapabilities";
 import type { ModemDetail } from "./ModemDetail";
 import type { ModemState } from "./ModemState";
+import type { ModemTarget } from "./ModemTarget";
 import type { NotifyPrefs } from "./NotifyPrefs";
 import type { PskView } from "./PskView";
 import type { Qso } from "./Qso";
@@ -139,4 +141,4 @@ qsy: QsyView | null,
 /**
  * "I'm away" (chat extras).
  */
-away: AwayView, };
+away: AwayView, modemCapabilities: { [key in string]: ModemCapabilities }, stationModems: Array<ModemTarget>, };

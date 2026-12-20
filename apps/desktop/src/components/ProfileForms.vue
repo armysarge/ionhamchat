@@ -19,7 +19,7 @@ import type { WizardStation } from "../bindings/WizardStation";
 import { builtin } from "../builtin";
 import { callsignLimit } from "../callsignLimit";
 import { info } from "../diag";
-import { activeProfile, flushDrafts, snapshot } from "../store";
+import { activeProfile, flushDrafts, snapshot, stationSwitchBlocked, switchModem } from "../store";
 import { askToSwitch } from "../switchConfirmState";
 import { wizard } from "../wizardState";
 
@@ -48,6 +48,7 @@ const taken = ref<{ port: number; suggestion: BuiltInPorts } | null>(null);
 const builtinTitle = computed(() =>
   builtin.value?.mercury ? t("profile.builtInTitle", { version: builtin.value.mercury }) : t("profile.builtInTitleNoVersion"),
 );
+const data2g = ref(false);
 const ex = ref({
   callsign: known.value.callsign, host: "127.0.0.1", controlPort: 8300, dataPort: 8301,
   // Optional, prefilled with Mercury's defaults (-b 8100, -U 10000).
@@ -95,7 +96,29 @@ const reuse = (p: StationProfile, modem: StationProfile["modem"]): StationProfil
   name: p.name ?? given.value?.name ?? null, grid: p.grid ?? given.value?.grid ?? null,
 });
 
+const keepStation = ref(true);
+const stationAvailable = computed(() => !props.wizard && !!activeProfile.value && activeProfile.value.modem.kind !== "simulator");
+
 async function use(draft: StationProfile, prefix: string) {
+  if (stationSwitchBlocked.value) return;
+  const station = activeProfile.value;
+  if (stationAvailable.value && keepStation.value && station && prefix !== "sim" &&
+      station.callsign === wantedCall(draft.callsign)) {
+    busy.value = true;
+    errors.value = {};
+    formError.value = "";
+    try {
+      if (await switchModem(draft.modem)) emit("done", { ...station, modem: draft.modem });
+    } catch (e) {
+      const err = e as AppError;
+      if (err?.code === "validation") {
+        for (const f of err.errors) errors.value[`${prefix}.${f.field}`] = f.message;
+      } else formError.value = describeError(e);
+    } finally {
+      busy.value = false;
+    }
+    return;
+  }
   // Using another station: unsaved edits of the one in use are asked about first (audit 2 L39).
   if (!(await askToSwitch(draft.id || null, activeProfile.value?.id))) return;
   busy.value = true;
@@ -170,6 +193,7 @@ function useFreeSet() {
 
 function existingModem(): StationProfile["modem"] {
   const v = ex.value;
+  if (data2g.value) return { kind: "data2g", host: v.host, controlPort: Number(v.controlPort) };
   return {
     kind: "existing",
     host: v.host,
@@ -182,18 +206,20 @@ function existingModem(): StationProfile["modem"] {
 
 function useExisting() {
   const v = ex.value;
-  // The same Mercury for the same callsign is the same station: reuse it, so
+  // The same modem for the same callsign is the same station: reuse it, so
   // its history stays reachable (as useSimulator does); its optional ports
   // follow the form.
   const existing = snapshot.value?.profiles.find(
     (p) =>
-      p.modem.kind === "existing" &&
+      (p.modem.kind === "existing" || p.modem.kind === "data2g") &&
+      (p.modem.kind === "data2g") === data2g.value &&
       p.callsign === wantedCall(v.callsign) &&
       p.modem.host.toLowerCase() === v.host.trim().toLowerCase() &&
       p.modem.controlPort === Number(v.controlPort) &&
-      p.modem.dataPort === Number(v.dataPort),
+      (p.modem.kind === "data2g" || p.modem.dataPort === Number(v.dataPort)),
   );
   const modem = existingModem();
+  if (existing?.modem.kind === "data2g") return use(reuse(existing, modem), "ex");
   if (existing?.modem.kind === "existing" && modem.kind === "existing") {
     return use(reuse(existing, { ...existing.modem, broadcastPort: modem.broadcastPort, telemetryUrl: modem.telemetryUrl }), "ex");
   }
@@ -225,6 +251,10 @@ async function checkExisting() {
 
 <template>
   <div class="forms">
+    <label v-if="stationAvailable && activeProfile" class="span-all">
+      <input v-model="keepStation" type="checkbox" name="keepStation" :disabled="busy || stationSwitchBlocked" />
+      {{ t("switching.keep", { call: activeProfile.callsign }) }}
+    </label>
     <p v-if="given" class="as-station muted small span-all">{{ t("profile.asStation", { callsign: given.callsign.trim().toUpperCase() }) }}</p>
     <span v-if="given && (errors['bi.callsign'] || errors['ex.callsign'])" class="field-error span-all">{{ errors["bi.callsign"] || errors["ex.callsign"] }}</span>
 
@@ -254,11 +284,11 @@ async function checkExisting() {
       </template>
       <div v-if="taken" class="port-taken" role="alert">
         <p class="warn small">{{ t("profile.portTaken", { port: taken.port }) }}</p>
-        <button type="button" class="use-free" :disabled="busy" @click="useFreeSet">
+        <button type="button" class="use-free" :disabled="busy || stationSwitchBlocked" @click="useFreeSet">
           {{ t("profile.useFreeSet", { control: taken.suggestion.control, broadcast: taken.suggestion.broadcast, ui: taken.suggestion.ui, rigctld: taken.suggestion.rigctld }) }}
         </button>
       </div>
-      <div><button type="submit" class="primary" :disabled="busy">{{ t("profile.useBuiltIn") }}</button></div>
+      <div><button type="submit" class="primary" :disabled="busy || stationSwitchBlocked">{{ t("profile.useBuiltIn") }}</button></div>
     </form>
 
     <section v-else-if="builtin && !builtin.available" class="card stack builtin-missing" aria-labelledby="builtin-missing-title">
@@ -267,8 +297,12 @@ async function checkExisting() {
     </section>
 
     <form class="card stack existing" @submit.prevent="useExisting">
-      <h2>{{ t("profile.existingTitle") }}</h2>
-      <p class="muted small">{{ t("profile.existingBody") }}</p>
+      <h2>{{ t("profile.externalModem") }}</h2>
+      <select v-model="data2g" name="externalModem" :aria-label="t('profile.externalModem')" :disabled="checking || busy">
+        <option :value="false">{{ t("profile.existingTitle") }}</option>
+        <option :value="true">{{ t("profile.data2g") }}</option>
+      </select>
+      <p class="muted small">{{ t(data2g ? "profile.data2gBody" : "profile.existingBody") }}</p>
       <template v-if="!given">
         <label>{{ t("profile.callsign") }} <input v-model="ex.callsign" name="callsign" class="mono" maxlength="15" autocomplete="off" spellcheck="false" /></label>
         <span v-if="errors['ex.callsign']" class="field-error">{{ errors["ex.callsign"] }}</span>
@@ -277,25 +311,25 @@ async function checkExisting() {
       <div class="row">
         <label>{{ t("profile.host") }} <input v-model="ex.host" name="host" class="mono" size="16" autocomplete="off" spellcheck="false" @input="hostChanged" /></label>
         <label>{{ t("profile.controlPort") }} <input v-model.number="ex.controlPort" name="controlPort" class="mono" type="number" min="1" max="65534" /></label>
-        <label>{{ t("profile.dataPort") }} <input v-model.number="ex.dataPort" name="dataPort" class="mono" type="number" min="1" max="65535" /></label>
+        <label>{{ t("profile.dataPort") }} <input v-if="data2g" :value="Number(ex.controlPort) + 1" class="mono" readonly /><input v-else v-model.number="ex.dataPort" name="dataPort" class="mono" type="number" min="1" max="65535" /></label>
       </div>
-      <div class="row">
+      <div v-if="!data2g" class="row">
         <label class="bport">{{ t("profile.broadcastPort") }} <input v-model.number="ex.broadcastPort" name="broadcastPort" class="mono" type="number" min="1" max="65535" /></label>
         <label class="turl">{{ t("profile.telemetryUrl") }} <input v-model="ex.telemetryUrl" name="telemetryUrl" class="mono" autocomplete="off" spellcheck="false" @input="markTelemetryEdited" /></label>
       </div>
-      <p class="muted small">{{ t("profile.optionalHint") }}</p>
+      <p v-if="!data2g" class="muted small">{{ t("profile.optionalHint") }}</p>
       <template v-for="f in ['host', 'controlPort', 'dataPort', 'broadcastPort', 'telemetryUrl', 'modemKind', 'name', 'grid']" :key="f">
         <span v-if="errors['ex.' + f]" class="field-error">{{ errors["ex." + f] }}</span>
       </template>
-      <ul v-if="checks" class="endpoint-results small" role="status">
+      <ul v-if="!data2g && checks" class="endpoint-results small" role="status">
         <li v-for="c in checks" :key="c.name" :class="c.ok ? 'ok' : 'err'" :data-name="c.name">
           <span aria-hidden="true">{{ tick(c.ok) }}</span>
           <b>{{ t(`profile.endpoint.${c.name}`) }}</b> <span class="mono">{{ c.address }}</span>: {{ c.ok ? t("profile.endpointOk") : c.detail }}
         </li>
       </ul>
       <div class="buttons">
-        <button type="submit" class="primary" :disabled="busy">{{ t("profile.useExisting") }}</button>
-        <button type="button" class="check-endpoints" :disabled="checking" :title="t('profile.checkHint')" @click="checkExisting">
+        <button type="submit" class="primary" :disabled="busy || stationSwitchBlocked">{{ t(data2g ? "profile.useData2g" : "profile.useExisting") }}</button>
+        <button v-if="!data2g" type="button" class="check-endpoints" :disabled="checking" :title="t('profile.checkHint')" @click="checkExisting">
           {{ checking ? t("profile.checking") : t("profile.check") }}
         </button>
       </div>
@@ -309,7 +343,7 @@ async function checkExisting() {
         <span v-if="errors['sim.callsign']" class="field-error">{{ errors["sim.callsign"] }}</span>
         <span v-else-if="simLimit" class="warn small callsign-limit">{{ t(simLimit) }}</span>
       </template>
-      <div><button type="submit" class="primary" :disabled="busy">{{ t("profile.useSimulator") }}</button></div>
+      <div><button type="submit" class="primary" :disabled="busy || stationSwitchBlocked">{{ t("profile.useSimulator") }}</button></div>
     </form>
     <p v-if="formError" class="err span-all" role="alert">{{ formError }}</p>
   </div>

@@ -9,7 +9,8 @@ use crate::session::{LinkState, ModemSignal, Session, SessionCommand, SessionCon
 use mc_storage::Store;
 use mercury_adapter::{
     monitor::{parse_broadcast, parse_cq, MonitorBroadcast, MonitorCq},
-    Ack, AdapterEvent, Attachment, Bandwidth, Callsign, Command, ControlEvent, Endpoint, MercuryClient, Timeouts,
+    Ack, AdapterEvent, Attachment, Bandwidth, Callsign, Command, ControlEvent, Endpoint, ModemDriver, Timeouts,
+    TncClient,
 };
 use std::path::PathBuf;
 use std::time::Duration;
@@ -258,6 +259,7 @@ fn forward(observer: &Option<mpsc::Sender<Observation>>, dropped: &mut u64, owed
 pub struct Station {
     pub cfg: StationConfig,
     pub store: Store,
+    driver: ModemDriver,
     att: Option<Attachment>,
     started: std::time::Instant,
     pub transcript: Vec<TranscriptLine>,
@@ -299,6 +301,7 @@ impl Station {
             hold_next_link: false,
             cfg,
             store,
+            driver: ModemDriver::Mercury,
             att: None,
             started: std::time::Instant::now(),
             transcript: Vec::new(),
@@ -409,8 +412,17 @@ impl Station {
 
     /// Attach and put the modem in the safe idle state.
     pub async fn attach(&mut self) -> Result<(), StationError> {
+        self.attach_with_driver(self.driver).await
+    }
+
+    pub fn driver(&self) -> ModemDriver {
+        self.driver
+    }
+
+    pub async fn attach_with_driver(&mut self, driver: ModemDriver) -> Result<(), StationError> {
+        self.driver = driver;
         self.att = None;
-        let att = MercuryClient::attach(&self.cfg.endpoint, self.cfg.timeouts).await?;
+        let att = TncClient::attach_with_driver(&self.cfg.endpoint, self.cfg.timeouts, self.driver).await?;
         tracing::debug!("attach: connected to both ports");
         self.att = Some(att);
         self.init_modem().await
@@ -419,34 +431,34 @@ impl Station {
     /// Safe idle configuration on a fresh attachment.
     async fn init_modem(&mut self) -> Result<(), StationError> {
         let call = self.cfg.callsign.clone();
+        for cmd in self.driver.adapter().startup() {
+            self.cmd(cmd).await?;
+        }
         self.cmd(Command::MyCall(call.clone())).await?;
         let want = call.as_str().to_string();
         self.wait_for("REGISTERED", Duration::from_secs(5), |e| matches!(e, ControlEvent::Registered(c) if *c == want))
             .await?;
         tracing::debug!("attach: registered");
-        self.cmd(Command::Public(false)).await?;
-        self.cmd(Command::Listen(false)).await?;
-        self.cmd(Command::Bw(self.cfg.bandwidth)).await?;
-        // The broadcast listen mode (MFSK) and CQ monitoring are best effort:
-        // a modem that refuses either still attaches.
-        let mode = mercury_adapter::kiss::BROADCAST_MODE;
-        self.listen_mode = match self.cmd(Command::Mode(mode)).await {
-            Ok(()) => Some(mode),
-            Err(StationError::Wrong(_)) => None,
-            Err(e) => return Err(e),
-        };
-        match self.cmd(Command::Monitor(true)).await {
-            Ok(()) | Err(StationError::Wrong(_)) => {}
-            Err(e) => return Err(e),
+        let adapter = self.driver.adapter();
+        for cmd in adapter.idle(self.cfg.bandwidth) {
+            self.cmd(cmd).await?;
         }
-        // The busy detector is best effort too: an older Mercury may not have it.
-        match self.cmd(Command::BusyDetect(self.cfg.busy_detect)).await {
-            Ok(()) | Err(StationError::Wrong(_)) => {}
-            Err(e) => return Err(e),
+        self.listen_mode = None;
+        for cmd in adapter.optional_setup(self.cfg.busy_detect) {
+            let mode = if let Command::Mode(mode) = &cmd { Some(*mode) } else { None };
+            match self.cmd(cmd).await {
+                Ok(()) => {
+                    if mode.is_some() {
+                        self.listen_mode = mode;
+                    }
+                }
+                Err(StationError::Wrong(_)) => {}
+                Err(e) => return Err(e),
+            }
         }
-        tracing::debug!("attach: modem set up");
-        self.purge_stale_tx().await?;
-        tracing::debug!("attach: buffer checked");
+        if adapter.poll_buffer() {
+            self.purge_stale_tx().await?;
+        }
         self.store.log_event("modem", &format!("attached gen {}", self.generation()))?;
         Ok(())
     }
@@ -477,6 +489,10 @@ impl Station {
     /// +/-20% jitter), then quarantine any surviving RF session. Leaves the
     /// station receive-only: no automatic re-call, listen or resend.
     pub async fn recover(&mut self, max_attempts: u32) -> Result<(), StationError> {
+        // Reopening Data2G sockets would evict a replacement client.
+        if !self.driver.adapter().auto_reconnect() {
+            return Err(StationError::Detached);
+        }
         self.att = None;
         let n = self.store.mark_in_flight_uncertain()?;
         self.store.transfers_interrupt_unfinished()?;
@@ -489,7 +505,8 @@ impl Station {
             // during that drain releases the radio WITHOUT telling the peer
             // (observed in the M0 lab: peer waited ~235 s for its timeout).
             // ABORT sends one DISCONNECT frame, so the peer ends at once.
-            let attached = match MercuryClient::attach(&self.cfg.endpoint, self.cfg.timeouts).await {
+            let attached = match TncClient::attach_with_driver(&self.cfg.endpoint, self.cfg.timeouts, self.driver).await
+            {
                 Ok(att) => {
                     self.att = Some(att);
                     Ok(())
@@ -559,6 +576,13 @@ impl Station {
     /// links are in the clear. Send it only while not listening: the wait for
     /// the status would otherwise take an incoming CONNECTED.
     pub async fn set_encryption(&mut self, on: bool) -> Result<(), StationError> {
+        if !self.driver.adapter().capabilities().encryption {
+            if on {
+                return Err(StationError::Wrong("This modem does not support link encryption".into()));
+            }
+            self.encrypt = Some(false);
+            return Ok(());
+        }
         self.encrypt = Some(on);
         self.can_encrypt = true;
         self.cmd(Command::Encrypt(on)).await?;
@@ -701,6 +725,9 @@ impl Station {
     /// Wait for that PTT ON → PTT OFF cycle, bounded by `max`. Returns whether
     /// it was seen; on timeout the caller proceeds (conservative fallback).
     pub async fn wait_teardown_keyed(&mut self, max: Duration) -> bool {
+        if !self.driver.adapter().wait_for_ptt() {
+            return false;
+        }
         if self.wait_for("teardown PTT ON", max, |e| *e == ControlEvent::Ptt(true)).await.is_err() {
             return false;
         }
@@ -742,6 +769,12 @@ impl Station {
         if let Some(reason) = signing_warning {
             let _ = events.send(SessionEvent::PeerSendRefused { what: "link signature", reason });
         }
+        let mut capabilities = self.cfg.capabilities.clone();
+        if !self.driver.adapter().capabilities().files {
+            capabilities.retain(|c| c != mch_protocol::CAP_FILE);
+        } else if self.driver == ModemDriver::Data2g && capabilities.iter().any(|c| c == mch_protocol::CAP_FILE) {
+            capabilities.push(mch_protocol::CAP_FILE_RESUME.into());
+        }
         let scfg = SessionConfig {
             link: self.link_state(),
             local_call: self.cfg.callsign.as_str().into(),
@@ -757,7 +790,7 @@ impl Station {
             hello_timeout: self.cfg.hello_timeout,
             nominal_bps: crate::files::pace::nominal_rate(self.cfg.bandwidth),
             proto_minor: self.cfg.proto_minor,
-            capabilities: self.cfg.capabilities.clone(),
+            capabilities,
             outgoing: info.initiator,
             ping: info.ping && info.initiator,
             link_line_wait: crate::session::LINK_LINE_WAIT,
@@ -797,7 +830,7 @@ impl Station {
                             _ => {}
                         }
                     }
-                    _ = poll.tick() => { let _ = client.query("BUFFER").await; }
+                    _ = poll.tick(), if self.driver.adapter().poll_buffer() => { let _ = client.query("BUFFER").await; }
                     r = reqs.recv() => match r {
                         Some(StationRequest::Command(c, reply)) => {
                             if matches!(c, Command::Abort) {

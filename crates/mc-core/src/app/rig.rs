@@ -270,6 +270,7 @@ pub struct RigView {
     /// IonHamChat's own rigctld: `starting`, `running`, `reused`,
     /// `restarting`, `failed: <reason>` or `notFound`; `None` without one.
     pub daemon: Option<String>,
+    pub modem_keyed: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -737,6 +738,7 @@ impl RigPolicy {
             split: self.split,
             rf_power: self.rf_power.as_ref().map(|p| p.reading(now)),
             ptt: self.rig_ptt,
+            modem_keyed: self.mercury_keyed(),
             ptt_check_off: self.link_up()
                 && self.unknown_since.is_some_and(|s| now.saturating_duration_since(s) >= PTT_CHECK_OFF_AFTER),
             fault: self.fault,

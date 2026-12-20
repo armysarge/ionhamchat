@@ -68,7 +68,9 @@ In planned order. Each item needs its own protocol proposal and tests before it 
 
 ## More modems
 
-**Planned, no release date yet.** Choose Mercury, Data2G, VARA HF or XARA per station profile.
+**Beta 7 in development.** Mercury and experimental external Data2G profiles
+use the [modem adapter framework](crates/mercury-adapter/README.md). VARA HF and XARA
+are planned. Data2G 0.6.2 passed two-way connected chat and delivery receipt tests over virtual audio. On-air validation remains pending.
 Mercury stays the built-in default. The first milestone is a two-way text chat
 between two copies of IonHamChat using compatible modems on the same mode.
 Operators start Data2G, VARA HF or XARA separately and enter the host and ports in Settings.
@@ -88,25 +90,17 @@ still need separate tests for each pairing.
    Record the build, port defaults, command replies, incoming and outgoing calls,
    PTT events, buffer drain and disconnects. Verify binary data passes intact.
    Turn these exchanges into fixtures for a fake TCP server so CI needs no radio.
-2. **Isolate Mercury in the core.** In `crates/mc-core/src/station.rs` wrap the
-   concrete `Attachment` behind a small interface for attach, listen, call,
-   a connected byte stream, link events, abort and disconnect. Implement it for
-   Mercury and the simulator first. Keep HELLO, message acknowledgements, the
-   outbox and history in the existing session and store code. Run the Mercury
-   regression suite before adding a second driver.
-3. **Add Data2G.** Implement the command and data sockets in a new Rust adapter
-   crate. Map unsolicited events separately from command replies. In
-   `mc-core/src/app/modem.rs` reuse the endpoint lock and task shutdown sequence.
-   Give one component responsibility for PTT per profile. Test lost sockets,
-   a busy channel, cancelled calls and switching profiles with a pending send.
-   A drained modem buffer alone must never mark a message delivered.
-4. **Expose the choice in Settings.** Add explicit external targets to
-   `mc-core/src/profile.rs`. Keep old `existing` profiles mapped to Mercury and
-   test loading saved profiles. Regenerate TypeScript bindings. Route
-   `src-tauri/src/probe.rs` through the selected driver and update
-   `ProfileForms.vue`, the wizard and diagnostics. Show modem and mode before
-   calling. Check capabilities in the core and UI for CQ, beacons, telemetry,
-   tuning, files and encryption. Block a send that requires unavailable encryption.
+2. **Keep the adapter boundary small.** The shared TCP client handles paired
+   sockets and acknowledgements. Each adapter defines its commands, events,
+   capabilities and recovery policy. Keep HELLO, receipts, history and the
+   outbox independent of the modem.
+3. **Validate Data2G.** Repeat the [audio loopback test](crates/mercury-adapter/README.md#repeat-the-data2g-audio-test) when upgrading the pinned modem.
+   Exercise lost sockets, channel busy, cancelled calls and profile switching
+   during pending sends. Verify external PTT and ensure a drained modem buffer
+   never counts as a delivery receipt.
+4. **Report capabilities.** Settings now shows adapter support per profile.
+   Next, distinguish runtime probe failures from features missing in the
+   adapter. Data2G supports the shared file transfer protocol.
 5. **Add VARA HF, then XARA.** Reuse the tested TCP framing where it
    matches. Keep command differences and timeouts in each driver. Verify VARA HF
    initialization, callsign setup, bandwidth selection and PTT release against

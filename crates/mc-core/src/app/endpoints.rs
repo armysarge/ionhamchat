@@ -50,8 +50,16 @@ fn ws_endpoint(url: &str) -> Option<(String, u16)> {
     }
 }
 
-async fn one(name: &str, host: &str, port: u16) -> EndpointCheck {
+async fn one(active: Option<&ModemTarget>, name: &str, host: &str, port: u16) -> EndpointCheck {
     let addr = address(host, port);
+    if active.is_some_and(|m| m.probe_would_disrupt(host, port)) {
+        return EndpointCheck {
+            name: name.into(),
+            address: addr,
+            ok: false,
+            detail: "Skipped to avoid disconnecting the active modem".into(),
+        };
+    }
     let (ok, detail) = match tokio::time::timeout(TIMEOUT, tokio::net::TcpStream::connect(&addr)).await {
         Ok(Ok(_)) => (true, "Answers".to_string()),
         Ok(Err(e)) if e.kind() == std::io::ErrorKind::ConnectionRefused => {
@@ -65,18 +73,18 @@ async fn one(name: &str, host: &str, port: u16) -> EndpointCheck {
 
 /// Check My own Mercury's endpoints, in order: control, data, then the
 /// optional broadcast port and telemetry link. `None` for other modems.
-pub async fn check(target: &ModemTarget) -> Option<Vec<EndpointCheck>> {
+pub async fn check(target: &ModemTarget, active: Option<&ModemTarget>) -> Option<Vec<EndpointCheck>> {
     let ModemTarget::Existing { host, control_port, data_port, broadcast_port, telemetry_url } = target else {
         return None;
     };
     let host = host.trim();
-    let mut out = vec![one("control", host, *control_port).await, one("data", host, *data_port).await];
+    let mut out = vec![one(active, "control", host, *control_port).await, one(active, "data", host, *data_port).await];
     if let Some(p) = broadcast_port {
-        out.push(one("broadcast", host, *p).await);
+        out.push(one(active, "broadcast", host, *p).await);
     }
     if let Some(url) = telemetry_url.as_deref().map(str::trim).filter(|u| !u.is_empty()) {
         out.push(match ws_endpoint(url) {
-            Some((h, p)) => one("telemetry", &h, p).await,
+            Some((h, p)) => one(active, "telemetry", &h, p).await,
             None => EndpointCheck {
                 name: "telemetry".into(),
                 address: url.into(),

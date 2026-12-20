@@ -286,6 +286,8 @@ async fn mercury_ptt_on_with_rig_unkeyed_raises_fault() {
     net.send_control(0, "PTT ON"); // the rig never keys
     let s = wait_for(&h, 3, "the PTT fault", |s| s.rig.fault == Some(RigBanner::PttNotFollowing)).await;
     assert!(s.rig.banners.contains(&RigBanner::PttNotFollowing));
+    assert!(s.rig.modem_keyed);
+    assert!(matches!(h.call(AppCommand::SelectProfile { id: None }).await, Err(AppError::Conflict { .. })));
     net.send_control(0, "PTT OFF");
     wait_for(&h, 3, "the fault to clear", |s| s.rig.fault.is_none()).await;
     let s = snapshot(&h).await;
@@ -582,6 +584,7 @@ async fn tune_probe_sets_supported_and_tune_round_trips() {
     tune(&h, true).await.unwrap();
     wait_for(&h, 3, "tuning", |s| s.tune.active && s.tune.ends_utc.is_some() && net.tuning(0).is_some()).await;
     assert_eq!(net.tuning(0).as_deref(), Some("-20"), "the default tune level");
+    assert!(matches!(h.call(AppCommand::SelectProfile { id: None }).await, Err(AppError::Conflict { .. })));
     rig.set_ptt(false);
     tune(&h, false).await.unwrap();
     wait_for(&h, 3, "stopped", |s| !s.tune.active).await;
