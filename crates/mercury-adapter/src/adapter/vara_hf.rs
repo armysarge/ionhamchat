@@ -11,7 +11,8 @@ impl ModemAdapter for VaraHf {
     fn capabilities(&self) -> ModemCapabilities {
         ModemCapabilities {
             connected_chat: true,
-            files: false,
+            // VARA sends BUFFER updates as the transmit queue drains.
+            files: true,
             broadcast: false,
             tune: false,
             telemetry: false,

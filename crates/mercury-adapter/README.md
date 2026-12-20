@@ -7,7 +7,11 @@
 3. Put both stations in **Operate** and call the other station by callsign. Both ends need IonHamChat and VARA HF. Confirm the message status moves to **Delivered** after the receiving app acknowledges it.
 4. After losing the modem connection, reselect the station when the ports are free again.
 
-Settings → Modem shows supported features. This adapter offers text chat and delivery receipts. File transfers, broadcasts, spectrum telemetry, tuning and link encryption are unavailable.
+Settings → Modem shows supported features. Choose **Send file** in a connected
+conversation. The receiving operator accepts the offer, and the sender sees
+**Complete** after the receiving app saves and verifies the file. If the link
+drops mid-transfer, reconnect and send the file again. Broadcasts, spectrum
+telemetry, tuning and link encryption are unavailable.
 
 ### Repeat the VARA HF audio test
 
@@ -58,6 +62,19 @@ The app test checks that both stations can initiate a call, exchange messages
 with matching delivery receipts, and return to listening. `chat.log` records
 the message IDs and state changes. The `audio` directory records the
 impairment settings, simulator block counts, clipping and audio stream faults.
+
+### Repeat the VARA HF file transfer test
+
+After preparing the bridge and recording a calibration as above, run:
+
+```powershell
+./lab/windows/run-vara-hf-chat.ps1 -Files -Output lab/run/vara-files-clean
+./lab/windows/run-vara-hf-chat.ps1 -Files -Output lab/run/vara-files-mpm -Calibration lab/run/vara-chat-cal
+```
+
+Each station initiates one call and sends a binary file spanning multiple
+chunks. The test checks the saved bytes and the matching completion receipt
+before disconnecting. See `files.log` and the `audio` directory in each result.
 
 ## Try Data2G in beta 7
 

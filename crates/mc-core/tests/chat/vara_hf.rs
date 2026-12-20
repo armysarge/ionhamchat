@@ -1,5 +1,8 @@
-//! VARA HF startup contract and end-to-end chat over crossed virtual audio.
+//! VARA HF startup contract and end-to-end tests over crossed virtual audio.
 use super::*;
+
+const LEFT_CALL: &str = "N0AAA";
+const RIGHT_CALL: &str = "N0BBB";
 
 fn profile(call: &str, control_port: u16) -> StationProfile {
     let mut p = StationProfile::new_existing(call);
@@ -51,27 +54,30 @@ async fn vara_hf_connects_without_a_registered_callsign_event() {
         panic!("expected snapshot")
     };
     let caps = snapshot.modem_capabilities[&app.id];
-    assert!(caps.connected_chat);
-    assert!(!caps.files && !caps.broadcast && !caps.tune && !caps.telemetry && !caps.encryption && !caps.busy_control);
+    assert!(caps.connected_chat && caps.files);
+    assert!(!caps.broadcast && !caps.tune && !caps.telemetry && !caps.encryption && !caps.busy_control);
     shutdown.send(()).unwrap();
     contract.await.unwrap();
+}
+
+async fn audio_lab() -> (tempfile::TempDir, App, tempfile::TempDir, App) {
+    assert_eq!(std::env::var("ION_VARA_HF_LAB").as_deref(), Ok("isolated-audio"));
+    let left = tempfile::tempdir().unwrap();
+    let right = tempfile::tempdir().unwrap();
+    let left_app = start(&left.path().join("app.db"), left.path(), Some(profile(LEFT_CALL, 18300))).await;
+    let right_app = start(&right.path().join("app.db"), right.path(), Some(profile(RIGHT_CALL, 18400))).await;
+    (left, left_app, right, right_app)
 }
 
 #[tokio::test]
 #[ignore = "requires two isolated VARA HF hosts connected by virtual audio"]
 async fn vara_hf_audio_loopback() {
-    assert_eq!(std::env::var("ION_VARA_HF_LAB").as_deref(), Ok("isolated-audio"));
-    let left = tempfile::tempdir().unwrap();
-    let right = tempfile::tempdir().unwrap();
-    let left_call = "N0AAA";
-    let right_call = "N0BBB";
-    let mut left_app = start(&left.path().join("app.db"), left.path(), Some(profile(left_call, 18300))).await;
-    let mut right_app = start(&right.path().join("app.db"), right.path(), Some(profile(right_call, 18400))).await;
+    let (_left, mut left_app, _right, mut right_app) = audio_lab().await;
     for reverse in [false, true] {
         let (caller, listener, src, dst) = if reverse {
-            (&mut right_app, &mut left_app, right_call, left_call)
+            (&mut right_app, &mut left_app, RIGHT_CALL, LEFT_CALL)
         } else {
-            (&mut left_app, &mut right_app, left_call, right_call)
+            (&mut left_app, &mut right_app, LEFT_CALL, RIGHT_CALL)
         };
         eprintln!("Calling {src} → {dst}");
         caller.h.call(AppCommand::Call { peer: dst.into() }).await.unwrap();
@@ -83,10 +89,45 @@ async fn vara_hf_audio_loopback() {
         until(&mut caller.rx, ModemState::Listening, 120).await;
         until(&mut listener.rx, ModemState::Listening, 120).await;
     }
-    for (app, peer) in [(&left_app, right_call), (&right_app, left_call)] {
+    for (app, peer) in [(&left_app, RIGHT_CALL), (&right_app, LEFT_CALL)] {
         let log = history(&app.h, peer).await;
         assert_eq!(log.len(), 4);
         assert_eq!(log.iter().filter(|m| m.direction == "out" && m.state == "delivered").count(), 2);
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires two isolated VARA HF hosts connected by virtual audio"]
+async fn vara_hf_file_audio_loopback() {
+    let (left, mut left_app, right, mut right_app) = audio_lab().await;
+    for reverse in [false, true] {
+        let (caller, listener, source, dest, src, dst) = if reverse {
+            (&mut right_app, &mut left_app, right.path(), left.path(), RIGHT_CALL, LEFT_CALL)
+        } else {
+            (&mut left_app, &mut right_app, left.path(), right.path(), LEFT_CALL, RIGHT_CALL)
+        };
+        eprintln!("Calling {src} → {dst}");
+        caller.h.call(AppCommand::Call { peer: dst.into() }).await.unwrap();
+        until(&mut caller.rx, ModemState::Connected, 120).await;
+        until(&mut listener.rx, ModemState::Connected, 120).await;
+
+        // Use distinct incompressible payloads spanning multiple file chunks.
+        let mut word = if reverse { 0x87654321_u32 } else { 0x12345678 };
+        let content: Vec<u8> = (0..1152)
+            .map(|_| {
+                word ^= word << 13;
+                word ^= word >> 17;
+                word ^= word << 5;
+                word as u8
+            })
+            .collect();
+        let file = source.join(format!("{src}.bin"));
+        std::fs::write(&file, &content).unwrap();
+        audio_file(caller, listener, &file, dest, &content).await;
+        caller.h.call(AppCommand::Disconnect).await.unwrap();
+        until(&mut caller.rx, ModemState::Listening, 120).await;
+        until(&mut listener.rx, ModemState::Listening, 120).await;
+        eprintln!("Both stations listening again");
     }
 }
 

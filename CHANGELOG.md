@@ -3,6 +3,7 @@
 ## Unreleased: VARA HF
 
 - Choose **VARA HF (beta)** for connected text chat and delivery receipts between IonHamChat stations using VARA HF. Start VARA HF separately and configure its audio and PTT there. Reserve its host ports for IonHamChat.
+- Send and receive files over VARA HF between IonHamChat stations. The receiver approves the transfer and verifies the saved file before the sender sees it as complete.
 
 ## 0.5.0-beta.7 — 20 December 2026
 

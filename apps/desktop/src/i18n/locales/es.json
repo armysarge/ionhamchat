@@ -410,7 +410,7 @@
     "useData2g": "Usar Data2G",
     "varaHf": "VARA HF (beta)",
     "useVaraHf": "Usar VARA HF",
-    "varaHfBody": "Inicia VARA HF por separado y configura allí el audio y el PTT. Reserva ambos puertos para IonHamChat. Ambas estaciones necesitan IonHamChat y VARA HF. Este adaptador admite chat de texto en conexión y confirmaciones de entrega.",
+    "varaHfBody": "Inicia VARA HF por separado y configura allí el audio y el PTT. Reserva ambos puertos para IonHamChat. Ambas estaciones necesitan IonHamChat y VARA HF. Este adaptador admite chat de texto en conexión, confirmaciones de entrega y transferencias de archivos.",
     "data2gBody": "Inicia Data2G por separado y configura allí el audio y el PTT. Usa puertos exclusivos. La conexión sustituye a cualquier otro cliente. Ambas estaciones necesitan IonHamChat. No hay difusión, sintonización ni cifrado de Mercury.",
     "existingTitle": "Mercury externo",
     "existingBody": "Un módem Mercury que ya está en marcha, en este ordenador o en otro que indiques. IonHamChat se conecta a sus puertos de control y de datos; responde a las llamadas entrantes salvo que actives Solo recepción.",

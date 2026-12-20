@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$Output,
     [string]$Calibration,
+    [switch]$Files,
     [ValidateSet('MPG','MPM','MPP','MPD')][string]$Fading = 'MPM',
     [double]$SnrDb = 3,
     [int]$Seed = 4243,
@@ -22,8 +23,8 @@ if (Test-Path -LiteralPath $out) { throw "Use a new result directory: $out" }
 if (Get-NetTCPConnection -State Listen -LocalPort 18300,18301,18400,18401 -ErrorAction SilentlyContinue) {
     throw 'VARA HF lab ports are already in use'
 }
-$calibrate = !$Calibration
-if (!$calibrate) {
+$calibrate = !$Calibration -and !$Files
+if ($Calibration) {
     $levels = Get-Content -LiteralPath "$Calibration/audio/audio.json" -Raw | ConvertFrom-Json
     if ($levels.mode -ne 'WGN' -or $null -ne $levels.snr_db -or
         $levels.peak_a -le 0 -or $levels.peak_b -le 0) {
@@ -81,11 +82,11 @@ CommandsLog=1
             Set-Content -LiteralPath (Join-Path $dir 'binary-sha256.txt')
     }
     $null = New-Item -ItemType Directory -Path $audio
-    $mode = if ($calibrate) { 'WGN' } else { $Fading }
+    $mode = if ($Calibration) { $Fading } else { 'WGN' }
     $bridgeArgs = @("$PSScriptRoot/hf-ionos-bridge.py", '--engine', $engine, '--output', $audio,
                     '--mode', $mode, '--seed', $Seed, '--loopback', $capture,
                     '--pids', $modems[0].Id, $modems[1].Id, '--playback-prefill', 4)
-    if (!$calibrate) {
+    if ($Calibration) {
         $bridgeArgs += @('--snr', $SnrDb.ToString($invariant), '--peaks',
                          $levels.peak_a.ToString($invariant), $levels.peak_b.ToString($invariant),
                          '--normalize', '--rx-gain-db', '-12')
@@ -110,9 +111,10 @@ CommandsLog=1
         }
     } else {
         $env:ION_VARA_HF_LAB = 'isolated-audio'
-        cargo test --manifest-path "$root/Cargo.toml" -p mc-core --features sim --test chat vara_hf_audio_loopback `
-            -- --ignored --nocapture 2>&1 | Tee-Object -FilePath "$out/chat.log"
-        if ($LASTEXITCODE -ne 0) { throw "VARA HF chat failed. See $out/chat.log" }
+        $test, $log = if ($Files) { 'vara_hf_file_audio_loopback', 'files.log' } else { 'vara_hf_audio_loopback', 'chat.log' }
+        cargo test --manifest-path "$root/Cargo.toml" -p mc-core --features sim --test chat $test `
+            -- --ignored --nocapture 2>&1 | Tee-Object -FilePath "$out/$log"
+        if ($LASTEXITCODE -ne 0) { throw "VARA HF test failed. See $out/$log" }
         if ($bridge.HasExited) { throw "Audio bridge stopped during the test. See $audio/stderr.log" }
     }
 } finally {

@@ -409,7 +409,7 @@
     "useData2g": "Use Data2G",
     "varaHf": "VARA HF (beta)",
     "useVaraHf": "Use VARA HF",
-    "varaHfBody": "Start VARA HF separately and configure audio and PTT there. Reserve both host ports for IonHamChat. Both stations need IonHamChat and VARA HF. This adapter supports connected text chat and delivery receipts.",
+    "varaHfBody": "Start VARA HF separately and configure audio and PTT there. Reserve both host ports for IonHamChat. Both stations need IonHamChat and VARA HF. This adapter supports connected text chat, delivery receipts and file transfers.",
     "data2gBody": "Start Data2G separately and configure audio and PTT there. Use dedicated ports. Connecting replaces any other client. Both stations need IonHamChat. Broadcasts, tuning and Mercury encryption are unavailable.",
     "existingTitle": "External Mercury",
     "existingBody": "A Mercury modem already running, on this computer or one you name. IonHamChat attaches to its control and data ports; it answers incoming calls unless you turn on Receive only.",
