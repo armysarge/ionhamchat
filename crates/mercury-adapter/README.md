@@ -31,6 +31,34 @@ receipt, and returns to listening. The test connects only to the modem host
 ports. The virtual cables carry all ARQ audio. The Windows lab passed using two
 unregistered instances reporting v4.9.0 and the default 2300 Hz bandwidth.
 
+### Repeat the VARA HF weak-signal test
+
+On Windows, follow the [HF benchmark tool setup](../../lab/README.md#one-time-setup)
+to build the audio bridge and install VB-Audio Cable, Cable A and Cable B.
+Reserve those virtual audio devices for the test and keep the lab disconnected
+from the radio. The runner starts two unregistered VARA HF copies from fresh
+settings. Use `-VaraDir` for a different installation location and
+`-VirtualPttA` and `-VirtualPttB` for your lab's virtual serial ports.
+
+From the repository root in PowerShell:
+
+```powershell
+./lab/windows/run-vara-hf-chat.ps1 -Output lab/run/vara-chat-cal
+./lab/windows/run-vara-hf-chat.ps1 -Output lab/run/vara-chat-mpm -Calibration lab/run/vara-chat-cal
+```
+
+Use `-AudioPython` if NumPy and SoundDevice are installed in a separate Python
+environment. The first run measures the transmit peak for each direction
+over a clean simulated path. The second applies IONOS MPM fading and 3 kHz
+Gaussian noise together with nominal +3 dB SNR and seed 4243. The SNR
+references a sine at the calibrated transmit peak. Fading and the transmitted
+waveform change the instantaneous received SNR.
+
+The app test checks that both stations can initiate a call, exchange messages
+with matching delivery receipts, and return to listening. `chat.log` records
+the message IDs and state changes. The `audio` directory records the
+impairment settings, simulator block counts, clipping and audio stream faults.
+
 ## Try Data2G in beta 7
 
 1. Start [Data2G](https://github.com/arodland/Data2G/blob/v0.6.2/docs/user-guide.md) separately at each station. Configure audio and PTT there. Reserve its host ports for IonHamChat. A second TCP client can disconnect the first.

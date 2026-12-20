@@ -81,8 +81,9 @@ IonHamChat text chat and delivery receipts. Operators install VARA HF separately
 configure its audio and PTT, and select **VARA HF (beta)** using its control
 port and the adjacent data port. Both stations need IonHamChat and VARA HF.
 Two unregistered VARA HF instances reporting v4.9.0 passed virtual-audio chat
-and receipt tests with each station initiating a call. Mercury remains the
-built-in default.
+and receipt tests on clean audio and with [MPM fading plus Gaussian noise at
+a nominal +3 dB SNR](crates/mercury-adapter/README.md#repeat-the-vara-hf-weak-signal-test).
+In both cases, each station initiated a call. Mercury remains the built-in default.
 
 ### Remaining modem work
 
