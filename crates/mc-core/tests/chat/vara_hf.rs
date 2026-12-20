@@ -12,38 +12,45 @@ fn profile(call: &str, control_port: u16) -> StationProfile {
 
 #[tokio::test]
 async fn vara_hf_connects_without_a_registered_callsign_event() {
-    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-    use tokio::net::TcpListener;
+    test_vara_hf_startup(false).await;
+}
 
-    let (control, data, port) = (0..32)
-        .find_map(|_| {
-            let control = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
-            let port = control.local_addr().unwrap().port();
-            let data = std::net::TcpListener::bind(("127.0.0.1", port.checked_add(1)?)).ok()?;
-            Some((control, data, port))
-        })
-        .expect("adjacent loopback ports");
-    control.set_nonblocking(true).unwrap();
-    data.set_nonblocking(true).unwrap();
-    let control = TcpListener::from_std(control).unwrap();
-    let data = TcpListener::from_std(data).unwrap();
+#[tokio::test]
+async fn vara_hf_waits_for_an_active_link_to_end_during_reattach() {
+    test_vara_hf_startup(true).await;
+}
+
+async fn test_vara_hf_startup(old_link: bool) {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    let (control, data) = bind_host_ports().await;
+    let port = control.local_addr().unwrap().port();
     let (shutdown, hold) = tokio::sync::oneshot::channel();
     let contract = tokio::spawn(async move {
         let (control, _) = control.accept().await.unwrap();
         let (_data, _) = data.accept().await.unwrap();
         let (read, mut write) = control.into_split();
         let mut lines = BufReader::new(read).split(b'\r');
-        for (command, response) in [
-            ("ABORT", "OK\r"),
+        let mut commands = vec![("ABORT", "OK\r")];
+        if old_link {
+            commands.push(("MYCALL N0AAA", "WRONG\r"));
+        }
+        commands.extend([
             ("MYCALL N0AAA", "OK\r"),
             ("CHAT ON", "BUSY ON\rOK\rBUSY OFF\r"),
             ("LISTEN OFF", "OK\r"),
             ("BW2300", "OK\r"),
             ("LISTEN ON", "OK\r"),
-        ] {
+        ]);
+        for (command, response) in commands {
             let line = lines.next_segment().await.unwrap().unwrap();
             assert_eq!(line, command.as_bytes());
             write.write_all(response.as_bytes()).await.unwrap();
+            if response == "WRONG\r" {
+                // The radio link is still ending after ABORT's immediate OK.
+                assert!(tokio::time::timeout(Duration::from_millis(100), lines.next_segment()).await.is_err());
+                write.write_all(b"DISCONNECTED\r").await.unwrap();
+            }
         }
         hold.await.unwrap();
     });
@@ -128,6 +135,16 @@ async fn vara_hf_file_audio_loopback() {
         until(&mut caller.rx, ModemState::Listening, 120).await;
         until(&mut listener.rx, ModemState::Listening, 120).await;
         eprintln!("Both stations listening again");
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires two isolated VARA HF hosts connected by virtual audio"]
+async fn vara_hf_resume_audio_loopback() {
+    assert_eq!(std::env::var("ION_VARA_HF_LAB").as_deref(), Ok("isolated-audio"));
+    let (left, right) = ((LEFT_CALL, 18300), (RIGHT_CALL, 18400));
+    for (from, to) in [(left, right), (right, left)] {
+        file_lab::resume_after_host_loss(from, to, profile, 1152).await;
     }
 }
 

@@ -6,6 +6,7 @@ mod data2g;
 mod mercury;
 mod vara_hf;
 use serde::Serialize;
+use std::time::Duration;
 use ts_rs::TS;
 
 /// Support in this adapter. A particular installation can still refuse a
@@ -26,8 +27,17 @@ pub struct ModemCapabilities {
 pub trait ModemAdapter: Sync {
     fn name(&self) -> &'static str;
     fn capabilities(&self) -> ModemCapabilities;
+    /// Advertise file-resume/1 once file transfers across a new link are verified.
+    fn supports_file_resume(&self) -> bool {
+        false
+    }
     fn startup(&self) -> Vec<Command> {
         Vec::new()
+    }
+    /// Some modems acknowledge a startup ABORT before an old link ends.
+    /// If MYCALL is refused, wait this long for DISCONNECTED before retrying it.
+    fn startup_disconnect_timeout(&self) -> Option<Duration> {
+        None
     }
     /// Whether MYCALL also reports REGISTERED with the configured callsign.
     fn awaits_registered_callsign(&self) -> bool {

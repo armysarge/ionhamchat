@@ -77,7 +77,8 @@ transfer resume. On-air validation remains pending. Modem switching preserves
 station history and is blocked during active calls and transmissions.
 
 **Beta 8 in development.** The VARA HF adapter supports connected IonHamChat
-text chat, delivery receipts and file transfers. Operators install VARA HF separately,
+text chat, delivery receipts, file transfers and interrupted-transfer resume.
+Operators install VARA HF separately,
 configure its audio and PTT, and select **VARA HF (beta)** using its control
 port and the adjacent data port. Both stations need IonHamChat and VARA HF.
 Two unregistered VARA HF instances reporting v4.9.0 passed virtual-audio chat
@@ -86,14 +87,15 @@ a nominal +3 dB SNR](crates/mercury-adapter/README.md#repeat-the-vara-hf-weak-si
 In both cases, each station initiated a call. Mercury remains the built-in default.
 The same clean and impaired profiles also passed binary file transfers
 and completion receipts in both directions.
+On clean virtual audio, both stations resumed an interrupted file after
+reattaching to VARA HF and reconnecting to the peer. Each resumed from the
+receiver's saved offset and produced one verified copy with a completion receipt.
 
 ### Remaining modem work
 
 1. **Qualify VARA HF for beta 8.** Check on-air calls, PTT release on real
-   rigs, and behavior after a dropped RF link or host socket. Document the
-   VARA HF builds and settings tested. Drop the link during a send and verify
-   that reconnecting produces one copy with the expected receipt. Interrupted
-   VARA HF file transfer resume remains follow-up work.
+   rigs, and interruption and resume over the air. Document the VARA HF builds
+   and settings tested.
 2. **Evaluate XARA.** The [original project](https://github.com/x0rro/xara) is
    discontinued. Find a reproducible build, check its
    [host interface](https://github.com/Guru-RF/OpenX6X00/blob/main/tools/xara/UPSTREAM.md),

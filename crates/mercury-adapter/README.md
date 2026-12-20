@@ -5,13 +5,15 @@
 1. Install and start [VARA HF](https://rosmodem.wordpress.com/) separately at each station. Configure audio and PTT in VARA HF and reserve its host ports for IonHamChat.
 2. In Settings → Stations, choose **External modem → VARA HF (beta)**. Use the modem's control host and port. With the local defaults, the control port is 127.0.0.1:8300 and the data port is 8301.
 3. Put both stations in **Operate** and call the other station by callsign. Both ends need IonHamChat and VARA HF. Confirm the message status moves to **Delivered** after the receiving app acknowledges it.
-4. After losing the modem connection, reselect the station when the ports are free again.
+4. After losing the modem connection, use **Retry** when both host ports are free.
 
 Settings → Modem shows supported features. Choose **Send file** in a connected
 conversation. The receiving operator accepts the offer, and the sender sees
-**Complete** after the receiving app saves and verifies the file. If the link
-drops mid-transfer, reconnect and send the file again. Broadcasts, spectrum
-telemetry, tuning and link encryption are unavailable.
+**Complete** after the receiving app saves and verifies the file. If an accepted
+transfer is interrupted, connect to the same station again. When both stations
+support resume, IonHamChat continues from the bytes the receiver saved and
+verifies the full file before sending the completion receipt. Broadcasts,
+spectrum telemetry, tuning and link encryption are unavailable.
 
 ### Repeat the VARA HF audio test
 
@@ -75,6 +77,20 @@ After preparing the bridge and recording a calibration as above, run:
 Each station initiates one call and sends a binary file spanning multiple
 chunks. The test checks the saved bytes and the matching completion receipt
 before disconnecting. See `files.log` and the `audio` directory in each result.
+
+### Repeat the VARA HF resume test
+
+```powershell
+./lab/windows/run-vara-hf-chat.ps1 -Resume -Output lab/run/vara-resume-clean
+```
+
+In each direction the test drops both apps' TCP connections to the modems
+mid-transfer, leaving the VARA HF processes and virtual audio running. It
+reattaches both station profiles, lets the receiving station place the new
+call, and verifies a nonzero resume offset for the original transfer ID.
+The receiver saves one byte-identical copy, the sender receives a completion
+receipt, and the temporary resume files are cleared. See `resume.log` and
+the `audio` directory in the result.
 
 ## Try Data2G in beta 7
 

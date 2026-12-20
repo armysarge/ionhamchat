@@ -22,6 +22,27 @@ use tokio::sync::mpsc;
 
 const PEER: &str = "SIM1";
 
+async fn bind_host_ports() -> (tokio::net::TcpListener, tokio::net::TcpListener) {
+    use tokio::net::TcpListener;
+    let mut tried = Vec::new();
+    for _ in 0..32 {
+        let socket = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = socket.local_addr().unwrap().port();
+        if let Some(next) = port.checked_add(1) {
+            if let Ok(data) = TcpListener::bind(("127.0.0.1", next)).await {
+                return (socket, data);
+            }
+        }
+        if let Ok(control) = TcpListener::bind(("127.0.0.1", port - 1)).await {
+            return (control, socket);
+        }
+        // Hold failed candidates until another pair is found so the OS cannot
+        // hand us the same ephemeral port again.
+        tried.push(socket);
+    }
+    panic!("no adjacent TCP ports");
+}
+
 fn opts(root: &Path) -> AppOptions {
     AppOptions {
         sim_root: Some(root.to_path_buf()),
@@ -574,6 +595,6 @@ async fn draft_survives_restart_and_is_never_sent() {
 mod data2g;
 #[path = "chat/file_lab.rs"]
 mod file_lab;
-use file_lab::{audio_file, transfer_event};
+use file_lab::audio_file;
 #[path = "chat/vara_hf.rs"]
 mod vara_hf;

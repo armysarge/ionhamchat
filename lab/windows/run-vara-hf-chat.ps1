@@ -2,6 +2,7 @@ param(
     [Parameter(Mandatory)][string]$Output,
     [string]$Calibration,
     [switch]$Files,
+    [switch]$Resume,
     [ValidateSet('MPG','MPM','MPP','MPD')][string]$Fading = 'MPM',
     [double]$SnrDb = 3,
     [int]$Seed = 4243,
@@ -23,7 +24,8 @@ if (Test-Path -LiteralPath $out) { throw "Use a new result directory: $out" }
 if (Get-NetTCPConnection -State Listen -LocalPort 18300,18301,18400,18401 -ErrorAction SilentlyContinue) {
     throw 'VARA HF lab ports are already in use'
 }
-$calibrate = !$Calibration -and !$Files
+if ($Files -and $Resume) { throw 'Choose Files or Resume for a single run' }
+$calibrate = !$Calibration -and !$Files -and !$Resume
 if ($Calibration) {
     $levels = Get-Content -LiteralPath "$Calibration/audio/audio.json" -Raw | ConvertFrom-Json
     if ($levels.mode -ne 'WGN' -or $null -ne $levels.snr_db -or
@@ -111,7 +113,13 @@ CommandsLog=1
         }
     } else {
         $env:ION_VARA_HF_LAB = 'isolated-audio'
-        $test, $log = if ($Files) { 'vara_hf_file_audio_loopback', 'files.log' } else { 'vara_hf_audio_loopback', 'chat.log' }
+        $test, $log = if ($Resume) {
+            'vara_hf_resume_audio_loopback', 'resume.log'
+        } elseif ($Files) {
+            'vara_hf_file_audio_loopback', 'files.log'
+        } else {
+            'vara_hf_audio_loopback', 'chat.log'
+        }
         cargo test --manifest-path "$root/Cargo.toml" -p mc-core --features sim --test chat $test `
             -- --ignored --nocapture 2>&1 | Tee-Object -FilePath "$out/$log"
         if ($LASTEXITCODE -ne 0) { throw "VARA HF test failed. See $out/$log" }

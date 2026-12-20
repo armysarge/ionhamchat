@@ -435,7 +435,15 @@ impl Station {
         for cmd in adapter.startup() {
             self.cmd(cmd).await?;
         }
-        self.cmd(Command::MyCall(call.clone())).await?;
+        let my_call = Command::MyCall(call.clone());
+        match (self.cmd(my_call.clone()).await, adapter.startup_disconnect_timeout()) {
+            (Err(StationError::Wrong(_)), Some(timeout)) => {
+                self.wait_for("startup DISCONNECTED", timeout, |e| *e == ControlEvent::Disconnected).await?;
+                self.discard_stale_data(Duration::from_millis(150)).await;
+                self.cmd(my_call).await?;
+            }
+            (result, _) => result?,
+        }
         if adapter.awaits_registered_callsign() {
             let want = call.as_str();
             self.wait_for(
@@ -776,9 +784,10 @@ impl Station {
             let _ = events.send(SessionEvent::PeerSendRefused { what: "link signature", reason });
         }
         let mut capabilities = self.cfg.capabilities.clone();
-        if !self.driver.adapter().capabilities().files {
+        let adapter = self.driver.adapter();
+        if !adapter.capabilities().files {
             capabilities.retain(|c| c != mch_protocol::CAP_FILE);
-        } else if self.driver == ModemDriver::Data2g && capabilities.iter().any(|c| c == mch_protocol::CAP_FILE) {
+        } else if adapter.supports_file_resume() && capabilities.iter().any(|c| c == mch_protocol::CAP_FILE) {
             capabilities.push(mch_protocol::CAP_FILE_RESUME.into());
         }
         let scfg = SessionConfig {

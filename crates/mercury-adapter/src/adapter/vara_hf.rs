@@ -1,5 +1,6 @@
 use super::{ModemAdapter, ModemCapabilities};
 use crate::{Bandwidth, Command};
+use std::time::Duration;
 
 pub(super) struct VaraHf;
 
@@ -21,8 +22,16 @@ impl ModemAdapter for VaraHf {
         }
     }
 
+    fn supports_file_resume(&self) -> bool {
+        true
+    }
+
     fn startup(&self) -> Vec<Command> {
         vec![Command::Abort]
+    }
+
+    fn startup_disconnect_timeout(&self) -> Option<Duration> {
+        Some(Duration::from_secs(30))
     }
 
     fn awaits_registered_callsign(&self) -> bool {
