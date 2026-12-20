@@ -92,6 +92,34 @@ The receiver saves one byte-identical copy, the sender receives a completion
 receipt, and the temporary resume files are cleared. See `resume.log` and
 the `audio` directory in the result.
 
+### Repeat the VARA HF multipath, interference and drift tests
+
+Use the same bridge and clean transmit calibration as above.
+
+```powershell
+./lab/windows/run-vara-hf-chat.ps1 -Hf -Calibration lab/run/vara-chat-cal -Output lab/run/vara-hf-combined
+```
+
+The 48 kHz bridge uses the Data2G echo, drift and interference model at
+10% strength by default. Both directions receive echoes delayed by 1.25 ms
+and 3 ms, with gains of +0.04 and −0.024. The A → B path drifts around
++1.7 Hz by up to 0.9 Hz on a 31-second cycle. The B → A path drifts around
+−1.3 Hz by up to 0.7 Hz on a 39-second cycle. Each path has its own in-band
+interference tone (1,350 Hz or 1,650 Hz), active for 1.6 seconds every four
+seconds. The tone peaks at 0.011 of full scale and the calibrated transmit
+signal peaks at 0.5 of full scale. The runner also accepts `-HfStrength`
+and `-HfRxGainDb` for testing other levels.
+
+Each station initiates a call, exchanges chat and receipts, and sends one
+file to completion. It then starts another file. The lab cuts both hosts'
+connections to the modems, reconnects, and verifies that the original file
+transfer resumes from the receiver's saved offset. The results are in
+`suite.log`. Check `audio/audio.json` for the measured drift range and
+echo and interference peaks on active audio, along with stream fault counts.
+Use `-ReverseOnly` to start the B → A case with a fresh modem pair.
+`-LabHelloSeconds 240` gives the test apps four minutes to exchange
+HELLO messages while leaving the desktop app's timeout at two minutes.
+
 ## Try Data2G in beta 7
 
 1. Start [Data2G](https://github.com/arodland/Data2G/blob/v0.6.2/docs/user-guide.md) separately at each station. Configure audio and PTT there. Reserve its host ports for IonHamChat. A second TCP client can disconnect the first.

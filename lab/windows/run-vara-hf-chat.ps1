@@ -3,6 +3,11 @@ param(
     [string]$Calibration,
     [switch]$Files,
     [switch]$Resume,
+    [switch]$Hf,
+    [ValidateRange(0.01,1)][double]$HfStrength = 0.1,
+    [ValidateRange(-30,0)][double]$HfRxGainDb = 0,
+    [switch]$ReverseOnly,
+    [ValidateRange(0,360)][int]$LabHelloSeconds = 0,
     [ValidateSet('MPG','MPM','MPP','MPD')][string]$Fading = 'MPM',
     [double]$SnrDb = 3,
     [int]$Seed = 4243,
@@ -25,6 +30,7 @@ if (Get-NetTCPConnection -State Listen -LocalPort 18300,18301,18400,18401 -Error
     throw 'VARA HF lab ports are already in use'
 }
 if ($Files -and $Resume) { throw 'Choose Files or Resume for a single run' }
+if ($Hf -and !$Calibration) { throw 'Pass the clean transmit calibration for the HF profile' }
 $calibrate = !$Calibration -and !$Files -and !$Resume
 if ($Calibration) {
     $levels = Get-Content -LiteralPath "$Calibration/audio/audio.json" -Raw | ConvertFrom-Json
@@ -43,6 +49,8 @@ $audio = Join-Path $out 'audio'
 $modems = @()
 $bridge = $null
 $previousLab = $env:ION_VARA_HF_LAB
+$previousDirection = $env:ION_VARA_HF_REVERSE_ONLY
+$previousHello = $env:ION_VARA_HF_HELLO_SECONDS
 $invariant = [Globalization.CultureInfo]::InvariantCulture
 try {
     foreach ($index in 0,1) {
@@ -84,14 +92,20 @@ CommandsLog=1
             Set-Content -LiteralPath (Join-Path $dir 'binary-sha256.txt')
     }
     $null = New-Item -ItemType Directory -Path $audio
-    $mode = if ($Calibration) { $Fading } else { 'WGN' }
+    $mode = if ($Hf) { 'HF' } elseif ($Calibration) { $Fading } else { 'WGN' }
     $bridgeArgs = @("$PSScriptRoot/hf-ionos-bridge.py", '--engine', $engine, '--output', $audio,
                     '--mode', $mode, '--seed', $Seed, '--loopback', $capture,
                     '--pids', $modems[0].Id, $modems[1].Id, '--playback-prefill', 4)
     if ($Calibration) {
-        $bridgeArgs += @('--snr', $SnrDb.ToString($invariant), '--peaks',
+        $bridgeArgs += @('--peaks',
                          $levels.peak_a.ToString($invariant), $levels.peak_b.ToString($invariant),
-                         '--normalize', '--rx-gain-db', '-12')
+                         '--normalize')
+        if ($Hf) {
+            $bridgeArgs += @('--hf-strength', $HfStrength.ToString($invariant),
+                             '--rx-gain-db', $HfRxGainDb.ToString($invariant))
+        } else {
+            $bridgeArgs += @('--snr', $SnrDb.ToString($invariant), '--rx-gain-db', '-12')
+        }
     }
     $bridgeArgs = $bridgeArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }
     $bridge = Start-Process -FilePath $python -ArgumentList $bridgeArgs -WindowStyle Hidden -PassThru `
@@ -113,10 +127,14 @@ CommandsLog=1
         }
     } else {
         $env:ION_VARA_HF_LAB = 'isolated-audio'
+        $env:ION_VARA_HF_REVERSE_ONLY = if ($ReverseOnly) { '1' } else { $null }
+        $env:ION_VARA_HF_HELLO_SECONDS = if ($LabHelloSeconds) { "$LabHelloSeconds" } else { $null }
         $test, $log = if ($Resume) {
             'vara_hf_resume_audio_loopback', 'resume.log'
         } elseif ($Files) {
             'vara_hf_file_audio_loopback', 'files.log'
+        } elseif ($Hf) {
+            'vara_hf_combined_audio_loopback', 'suite.log'
         } else {
             'vara_hf_audio_loopback', 'chat.log'
         }
@@ -127,6 +145,8 @@ CommandsLog=1
     }
 } finally {
     $env:ION_VARA_HF_LAB = $previousLab
+    $env:ION_VARA_HF_REVERSE_ONLY = $previousDirection
+    $env:ION_VARA_HF_HELLO_SECONDS = $previousHello
     if ($bridge -and !$bridge.HasExited) {
         $null = New-Item -ItemType File -Path (Join-Path $audio 'stop')
         if (!$bridge.WaitForExit(8000)) { Stop-Process -InputObject $bridge }
@@ -144,4 +164,16 @@ if ($engineLog -notmatch '(?m)^BLOCKS (\d+) \([^)]+\), clipped (\d+)\s*$' -or
     $report.engine_exit_code -ne 0 -or $report.impairment_blocks -eq 0 -or
     $report.sample_errors -or $report.input_overflow -or $report.output_underrun -or $report.normalization_clipped_samples) {
     throw "Audio bridge reported faults. See $audio/audio.json"
+}
+if ($Hf) {
+    $paths = $report.hf_paths
+    if ($report.mode -ne 'HF' -or $report.hf_strength -ne $HfStrength -or $paths.Count -ne 2) {
+        throw "Missing HF channel diagnostics in $audio/audio.json"
+    }
+    foreach ($path in $paths) {
+        if (!$path.active_blocks -or $path.clipped_samples -or
+            $path.echo_peak -le 0 -or $path.interference_peak -le 0 -or $path.drift_low_hz -ge $path.drift_high_hz) {
+            throw "HF path diagnostics failed. See $audio/audio.json"
+        }
+    }
 }

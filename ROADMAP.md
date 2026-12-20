@@ -90,6 +90,15 @@ and completion receipts in both directions.
 On clean virtual audio, both stations resumed an interrupted file after
 reattaching to VARA HF and reconnecting to the peer. Each resumed from the
 receiver's saved offset and produced one verified copy with a completion receipt.
+The [combined echo, interference and drift test](crates/mercury-adapter/README.md#repeat-the-vara-hf-multipath-interference-and-drift-tests)
+verified chat receipts, file delivery and resume in both directions at 10%
+model strength. The reverse verification used a fresh modem pair and a
+four-minute lab HELLO window after the normal two-minute window timed out.
+The forward run recorded one 20 ms audio underrun and still verified the file
+and receipt. The fresh reverse run recorded zero audio faults.
+At 20% strength, chat receipts passed both ways and one file completed. The
+reverse file case timed out during session negotiation, as did the stronger
+40% and full-strength attempts.
 
 ### Remaining modem work
 

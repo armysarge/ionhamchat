@@ -272,5 +272,5 @@ async fn resume_audio_loopback(reverse: bool) {
     assert_eq!(std::env::var("ION_DATA2G_LAB").as_deref(), Ok("isolated-audio"));
     let (left, right) = (("K1ABC", 18300), ("W2XYZ", 18400));
     let (from, to) = if reverse { (right, left) } else { (left, right) };
-    file_lab::resume_after_host_loss(from, to, profile, 6144).await;
+    file_lab::resume_after_host_loss(from, to, profile, 6144, false, None).await;
 }

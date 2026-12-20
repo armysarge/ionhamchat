@@ -3,6 +3,16 @@ use super::*;
 use mc_core::app::files::{TransferDirection, TransferState, TransferView};
 use mc_core::files::PhotoSize;
 
+pub(super) async fn chat_exchange(from: &mut App, to: &mut App, sender: &str, recipient: &str) {
+    let text = format!("VARA HF from {sender} to {recipient}\n73 · café");
+    let sent = send(&from.h, recipient, &text).await.unwrap();
+    let received = message(&mut to.rx, None, 120).await;
+    assert_eq!(received.body, text);
+    assert_eq!(received.id, sent.id);
+    let states = states_of(&mut from.rx, &sent.id, "delivered", 120).await;
+    eprintln!("{sender} → {recipient} {}: {states:?}", sent.id);
+}
+
 pub(super) async fn transfer_event(
     app: &mut App,
     id: Option<&str>,
@@ -116,12 +126,17 @@ async fn faulted(app: &mut App) {
     .expect("host socket loss was reported");
 }
 
-async fn actual_call(sender: &mut App, receiver: &mut App, peer: &str) {
+pub(super) async fn actual_call(sender: &mut App, receiver: &mut App, peer: &str, hello_timeout: Option<Duration>) {
     sender.h.call(AppCommand::Call { peer: peer.into() }).await.unwrap();
-    tokio::join!(
-        until(&mut sender.rx, ModemState::Connected, 120),
-        until(&mut receiver.rx, ModemState::Connected, 120),
-    );
+    let deadline = 120 + hello_timeout.map_or(120, |time| time.as_secs());
+    tokio::time::timeout(common::secs(deadline), async {
+        tokio::join!(
+            until(&mut sender.rx, ModemState::Connected, deadline),
+            until(&mut receiver.rx, ModemState::Connected, deadline),
+        );
+    })
+    .await
+    .unwrap_or_else(|_| panic!("call to {peer} did not complete IonHamChat negotiation"));
 }
 
 pub(super) async fn resume_after_host_loss(
@@ -129,6 +144,8 @@ pub(super) async fn resume_after_host_loss(
     (to, to_port): (&str, u16),
     profile: impl Fn(&str, u16) -> StationProfile,
     size: usize,
+    check_chat_and_file: bool,
+    hello_timeout: Option<Duration>,
 ) {
     let left = tempfile::tempdir().unwrap();
     let right = tempfile::tempdir().unwrap();
@@ -137,10 +154,14 @@ pub(super) async fn resume_after_host_loss(
     eprintln!("Resume test {from} to {to}");
     let mut a_pipes = a_host.forward();
     let mut b_pipes = b_host.forward();
-    let mut a = start(&left.path().join("app.db"), left.path(), Some(a_host.target.clone())).await;
-    let mut b = start(&right.path().join("app.db"), right.path(), Some(b_host.target.clone())).await;
+    let mut a_opts = opts(left.path());
+    let mut b_opts = opts(right.path());
+    a_opts.radio_hello_timeout = hello_timeout;
+    b_opts.radio_hello_timeout = hello_timeout;
+    let mut a = start_with_options(&left.path().join("app.db"), a_opts, Some(a_host.target.clone())).await;
+    let mut b = start_with_options(&right.path().join("app.db"), b_opts, Some(b_host.target.clone())).await;
 
-    actual_call(&mut a, &mut b, to).await;
+    actual_call(&mut a, &mut b, to, hello_timeout).await;
     let mut seed = 0x4e91492d_u32;
     let content: Vec<u8> = (0..size)
         .map(|_| {
@@ -150,6 +171,14 @@ pub(super) async fn resume_after_host_loss(
             seed as u8
         })
         .collect();
+    if check_chat_and_file {
+        chat_exchange(&mut a, &mut b, from, to).await;
+        chat_exchange(&mut b, &mut a, to, from).await;
+        let complete = left.path().join(format!("{from}.bin"));
+        let bytes = &content[..576];
+        std::fs::write(&complete, bytes).unwrap();
+        audio_file(&mut a, &mut b, &complete, right.path(), bytes).await;
+    }
     let source = left.path().join("resume.bin");
     std::fs::write(&source, &content).unwrap();
     let CommandOk::Prepared(p) =
@@ -186,7 +215,7 @@ pub(super) async fn resume_after_host_loss(
     }
     // Let the receiver place the new call. Resuming depends on peer identity,
     // independent of which station initiated either call.
-    actual_call(&mut b, &mut a, from).await;
+    actual_call(&mut b, &mut a, from, hello_timeout).await;
     let resumed = transfer_where(&mut a, "nonzero resume offset", |t| {
         t.id == offer.id && t.state == TransferState::Sending && t.bytes_done == offset
     })
@@ -203,7 +232,10 @@ pub(super) async fn resume_after_host_loss(
     let saved = right.path().join("stations").join(&b.id).join("files");
     assert_eq!(std::fs::read(saved.join(received.saved_name.unwrap())).unwrap(), content);
     assert_eq!(sent.id, offer.id);
-    assert_eq!(std::fs::read_dir(&saved).unwrap().flatten().filter(|e| e.path().is_file()).count(), 1);
+    assert_eq!(
+        std::fs::read_dir(&saved).unwrap().flatten().filter(|e| e.path().is_file()).count(),
+        1 + usize::from(check_chat_and_file)
+    );
     for (root, app) in [(left.path(), &a), (right.path(), &b)] {
         let parked = root.join("stations").join(&app.id).join("file-resume");
         assert_eq!(std::fs::read_dir(parked).unwrap().count(), 0);

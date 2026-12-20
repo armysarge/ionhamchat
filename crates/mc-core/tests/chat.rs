@@ -110,7 +110,11 @@ struct App {
 }
 
 async fn start(db: &Path, root: &Path, profile: Option<StationProfile>) -> App {
-    let h = spawn_app(Store::open(db).unwrap(), opts(root));
+    start_with_options(db, opts(root), profile).await
+}
+
+async fn start_with_options(db: &Path, options: AppOptions, profile: Option<StationProfile>) -> App {
+    let h = spawn_app(Store::open(db).unwrap(), options);
     let mut rx = h.subscribe();
     let id = match profile {
         Some(p) => {

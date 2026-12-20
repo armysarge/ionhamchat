@@ -87,11 +87,9 @@ async fn vara_hf_audio_loopback() {
             (&mut left_app, &mut right_app, LEFT_CALL, RIGHT_CALL)
         };
         eprintln!("Calling {src} → {dst}");
-        caller.h.call(AppCommand::Call { peer: dst.into() }).await.unwrap();
-        until(&mut caller.rx, ModemState::Connected, 120).await;
-        until(&mut listener.rx, ModemState::Connected, 120).await;
-        exchange(caller, listener, src, dst).await;
-        exchange(listener, caller, dst, src).await;
+        file_lab::actual_call(caller, listener, dst, None).await;
+        file_lab::chat_exchange(caller, listener, src, dst).await;
+        file_lab::chat_exchange(listener, caller, dst, src).await;
         caller.h.call(AppCommand::Disconnect).await.unwrap();
         until(&mut caller.rx, ModemState::Listening, 120).await;
         until(&mut listener.rx, ModemState::Listening, 120).await;
@@ -114,9 +112,7 @@ async fn vara_hf_file_audio_loopback() {
             (&mut left_app, &mut right_app, left.path(), right.path(), LEFT_CALL, RIGHT_CALL)
         };
         eprintln!("Calling {src} → {dst}");
-        caller.h.call(AppCommand::Call { peer: dst.into() }).await.unwrap();
-        until(&mut caller.rx, ModemState::Connected, 120).await;
-        until(&mut listener.rx, ModemState::Connected, 120).await;
+        file_lab::actual_call(caller, listener, dst, None).await;
 
         // Use distinct incompressible payloads spanning multiple file chunks.
         let mut word = if reverse { 0x87654321_u32 } else { 0x12345678 };
@@ -141,19 +137,30 @@ async fn vara_hf_file_audio_loopback() {
 #[tokio::test]
 #[ignore = "requires two isolated VARA HF hosts connected by virtual audio"]
 async fn vara_hf_resume_audio_loopback() {
-    assert_eq!(std::env::var("ION_VARA_HF_LAB").as_deref(), Ok("isolated-audio"));
-    let (left, right) = ((LEFT_CALL, 18300), (RIGHT_CALL, 18400));
-    for (from, to) in [(left, right), (right, left)] {
-        file_lab::resume_after_host_loss(from, to, profile, 1152).await;
-    }
+    recover_both_directions(false).await;
 }
 
-async fn exchange(from: &mut App, to: &mut App, sender: &str, recipient: &str) {
-    let text = format!("VARA HF from {sender} to {recipient}\n73 · café");
-    let sent = send(&from.h, recipient, &text).await.unwrap();
-    let received = message(&mut to.rx, None, 120).await;
-    assert_eq!(received.body, text);
-    assert_eq!(received.id, sent.id);
-    let states = states_of(&mut from.rx, &sent.id, "delivered", 120).await;
-    eprintln!("{sender} → {recipient} {}: {states:?}", sent.id);
+#[tokio::test]
+#[ignore = "requires two isolated VARA HF hosts connected by virtual audio"]
+async fn vara_hf_combined_audio_loopback() {
+    recover_both_directions(true).await;
+}
+
+async fn recover_both_directions(check_chat_and_file: bool) {
+    assert_eq!(std::env::var("ION_VARA_HF_LAB").as_deref(), Ok("isolated-audio"));
+    let (left, right) = ((LEFT_CALL, 18300), (RIGHT_CALL, 18400));
+    let directions = [(left, right), (right, left)];
+    let reverse_only = check_chat_and_file && std::env::var_os("ION_VARA_HF_REVERSE_ONLY").is_some();
+    let hello_timeout = if check_chat_and_file {
+        std::env::var("ION_VARA_HF_HELLO_SECONDS").ok().map(|secs| {
+            let secs = secs.parse().unwrap();
+            eprintln!("Lab HELLO timeout: {secs} seconds");
+            Duration::from_secs(secs)
+        })
+    } else {
+        None
+    };
+    for &(from, to) in &directions[usize::from(reverse_only)..] {
+        file_lab::resume_after_host_loss(from, to, profile, 1152, check_chat_and_file, hello_timeout).await;
+    }
 }

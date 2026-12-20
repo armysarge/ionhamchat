@@ -18,13 +18,15 @@ class HfChannelTest(unittest.TestCase):
         np.testing.assert_allclose(echo[[10, 24]], [0.40, -0.24])
 
     def test_frequency_translation_in_both_directions(self):
-        t = np.arange(self.rate) / self.rate
-        sine = np.sin(2 * np.pi * 1000 * t)
-        for seed, expected in [(2718, 1018), (3141, 988)]:
-            with self.subTest(seed=seed):
-                output, _, _, _ = HfChannel(self.rate, seed).process(sine)
-                peak = np.argmax(np.abs(np.fft.rfft(output * np.hanning(len(output)))))
-                self.assertLessEqual(abs(peak - expected), 1)
+        for rate in (self.rate, 48000):
+            t = np.arange(rate) / rate
+            sine = np.sin(2 * np.pi * 1000 * t)
+            for seed, expected in [(2718, 1018), (3141, 988)]:
+                for strength in (1.0, 0.4):
+                    with self.subTest(rate=rate, seed=seed, strength=strength):
+                        output, _, _, _ = HfChannel(rate, seed, strength).process(sine)
+                        peak = np.argmax(np.abs(np.fft.rfft(output * np.hanning(len(output)))))
+                        self.assertLessEqual(abs(peak - (1000 + strength * (expected - 1000))), 1)
 
     def test_continuity_and_independent_interference(self):
         source = np.random.default_rng(77).standard_normal(3200)
