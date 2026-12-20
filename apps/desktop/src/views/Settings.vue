@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isPairedModem, pairedModemNames } from "../modems";
 import { modemCapabilities } from "../store";
 import ModemFeatures from "../components/ModemFeatures.vue";
 import ModemPicker from "../components/ModemPicker.vue";
@@ -123,7 +124,7 @@ const where = (p: StationProfile) =>
       : t("settings.simulator")
     : p.modem.kind === "builtIn"
       ? t("settings.builtIn")
-      : `${p.modem.kind === "data2g" ? "Data2G · " : ""}${p.modem.host}:${p.modem.controlPort}`;
+      : `${isPairedModem(p.modem) ? pairedModemNames[p.modem.kind] + " · " : ""}${p.modem.host}:${p.modem.controlPort}`;
 
 /** Where a skipped wizard step is done instead (M5 §6). */
 const STEP_TAB: Partial<Record<WizardStep, Tab>> = { station: "station", audio: "audio", rig: "rig", computer: "computer" };

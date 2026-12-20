@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isPairedModem, type PairedModemKind } from "../modems";
 // Make a station profile and use it (M5 §5.1): the built-in Mercury
 // (recommended: IonHamChat starts its own Mercury and rigctld), my own
 // Mercury at host:port, or the simulator in development builds. The core
@@ -48,7 +49,10 @@ const taken = ref<{ port: number; suggestion: BuiltInPorts } | null>(null);
 const builtinTitle = computed(() =>
   builtin.value?.mercury ? t("profile.builtInTitle", { version: builtin.value.mercury }) : t("profile.builtInTitleNoVersion"),
 );
-const data2g = ref(false);
+const externalKind = ref<"existing" | PairedModemKind>("existing");
+const adjacentDataPort = computed(() => externalKind.value !== "existing");
+const externalHelp = { existing: "profile.existingBody", data2g: "profile.data2gBody", varaHf: "profile.varaHfBody" } as const;
+const externalAction = { existing: "profile.useExisting", data2g: "profile.useData2g", varaHf: "profile.useVaraHf" } as const;
 const ex = ref({
   callsign: known.value.callsign, host: "127.0.0.1", controlPort: 8300, dataPort: 8301,
   // Optional, prefilled with Mercury's defaults (-b 8100, -U 10000).
@@ -193,7 +197,7 @@ function useFreeSet() {
 
 function existingModem(): StationProfile["modem"] {
   const v = ex.value;
-  if (data2g.value) return { kind: "data2g", host: v.host, controlPort: Number(v.controlPort) };
+  if (externalKind.value !== "existing") return { kind: externalKind.value, host: v.host, controlPort: Number(v.controlPort) };
   return {
     kind: "existing",
     host: v.host,
@@ -211,15 +215,14 @@ function useExisting() {
   // follow the form.
   const existing = snapshot.value?.profiles.find(
     (p) =>
-      (p.modem.kind === "existing" || p.modem.kind === "data2g") &&
-      (p.modem.kind === "data2g") === data2g.value &&
+      p.modem.kind === externalKind.value &&
       p.callsign === wantedCall(v.callsign) &&
       p.modem.host.toLowerCase() === v.host.trim().toLowerCase() &&
       p.modem.controlPort === Number(v.controlPort) &&
-      (p.modem.kind === "data2g" || p.modem.dataPort === Number(v.dataPort)),
+      (p.modem.kind !== "existing" || p.modem.dataPort === Number(v.dataPort)),
   );
   const modem = existingModem();
-  if (existing?.modem.kind === "data2g") return use(reuse(existing, modem), "ex");
+  if (existing && isPairedModem(existing.modem)) return use(reuse(existing, modem), "ex");
   if (existing?.modem.kind === "existing" && modem.kind === "existing") {
     return use(reuse(existing, { ...existing.modem, broadcastPort: modem.broadcastPort, telemetryUrl: modem.telemetryUrl }), "ex");
   }
@@ -298,11 +301,12 @@ async function checkExisting() {
 
     <form class="card stack existing" @submit.prevent="useExisting">
       <h2>{{ t("profile.externalModem") }}</h2>
-      <select v-model="data2g" name="externalModem" :aria-label="t('profile.externalModem')" :disabled="checking || busy">
-        <option :value="false">{{ t("profile.existingTitle") }}</option>
-        <option :value="true">{{ t("profile.data2g") }}</option>
+      <select v-model="externalKind" name="externalModem" :aria-label="t('profile.externalModem')" :disabled="checking || busy">
+        <option value="existing">{{ t("profile.existingTitle") }}</option>
+        <option value="data2g">{{ t("profile.data2g") }}</option>
+        <option value="varaHf">{{ t("profile.varaHf") }}</option>
       </select>
-      <p class="muted small">{{ t(data2g ? "profile.data2gBody" : "profile.existingBody") }}</p>
+      <p class="muted small">{{ t(externalHelp[externalKind]) }}</p>
       <template v-if="!given">
         <label>{{ t("profile.callsign") }} <input v-model="ex.callsign" name="callsign" class="mono" maxlength="15" autocomplete="off" spellcheck="false" /></label>
         <span v-if="errors['ex.callsign']" class="field-error">{{ errors["ex.callsign"] }}</span>
@@ -311,25 +315,25 @@ async function checkExisting() {
       <div class="row">
         <label>{{ t("profile.host") }} <input v-model="ex.host" name="host" class="mono" size="16" autocomplete="off" spellcheck="false" @input="hostChanged" /></label>
         <label>{{ t("profile.controlPort") }} <input v-model.number="ex.controlPort" name="controlPort" class="mono" type="number" min="1" max="65534" /></label>
-        <label>{{ t("profile.dataPort") }} <input v-if="data2g" :value="Number(ex.controlPort) + 1" class="mono" readonly /><input v-else v-model.number="ex.dataPort" name="dataPort" class="mono" type="number" min="1" max="65535" /></label>
+        <label>{{ t("profile.dataPort") }} <input v-if="adjacentDataPort" :value="Number(ex.controlPort) + 1" class="mono" readonly /><input v-else v-model.number="ex.dataPort" name="dataPort" class="mono" type="number" min="1" max="65535" /></label>
       </div>
-      <div v-if="!data2g" class="row">
+      <div v-if="!adjacentDataPort" class="row">
         <label class="bport">{{ t("profile.broadcastPort") }} <input v-model.number="ex.broadcastPort" name="broadcastPort" class="mono" type="number" min="1" max="65535" /></label>
         <label class="turl">{{ t("profile.telemetryUrl") }} <input v-model="ex.telemetryUrl" name="telemetryUrl" class="mono" autocomplete="off" spellcheck="false" @input="markTelemetryEdited" /></label>
       </div>
-      <p v-if="!data2g" class="muted small">{{ t("profile.optionalHint") }}</p>
+      <p v-if="!adjacentDataPort" class="muted small">{{ t("profile.optionalHint") }}</p>
       <template v-for="f in ['host', 'controlPort', 'dataPort', 'broadcastPort', 'telemetryUrl', 'modemKind', 'name', 'grid']" :key="f">
         <span v-if="errors['ex.' + f]" class="field-error">{{ errors["ex." + f] }}</span>
       </template>
-      <ul v-if="!data2g && checks" class="endpoint-results small" role="status">
+      <ul v-if="!adjacentDataPort && checks" class="endpoint-results small" role="status">
         <li v-for="c in checks" :key="c.name" :class="c.ok ? 'ok' : 'err'" :data-name="c.name">
           <span aria-hidden="true">{{ tick(c.ok) }}</span>
           <b>{{ t(`profile.endpoint.${c.name}`) }}</b> <span class="mono">{{ c.address }}</span>: {{ c.ok ? t("profile.endpointOk") : c.detail }}
         </li>
       </ul>
       <div class="buttons">
-        <button type="submit" class="primary" :disabled="busy || stationSwitchBlocked">{{ t(data2g ? "profile.useData2g" : "profile.useExisting") }}</button>
-        <button v-if="!data2g" type="button" class="check-endpoints" :disabled="checking" :title="t('profile.checkHint')" @click="checkExisting">
+        <button type="submit" class="primary" :disabled="busy || stationSwitchBlocked">{{ t(externalAction[externalKind]) }}</button>
+        <button v-if="!adjacentDataPort" type="button" class="check-endpoints" :disabled="checking" :title="t('profile.checkHint')" @click="checkExisting">
           {{ checking ? t("profile.checking") : t("profile.check") }}
         </button>
       </div>

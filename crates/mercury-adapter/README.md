@@ -1,5 +1,36 @@
 # IonHamChat modem adapters
 
+## Try VARA HF in beta 8
+
+1. Install and start [VARA HF](https://rosmodem.wordpress.com/) separately at each station. Configure audio and PTT in VARA HF and reserve its host ports for IonHamChat.
+2. In Settings → Stations, choose **External modem → VARA HF (beta)**. Use the modem's control host and port. With the local defaults, the control port is 127.0.0.1:8300 and the data port is 8301.
+3. Put both stations in **Operate** and call the other station by callsign. Both ends need IonHamChat and VARA HF. Confirm the message status moves to **Delivered** after the receiving app acknowledges it.
+4. After losing the modem connection, reselect the station when the ports are free again.
+
+Settings → Modem shows supported features. This adapter offers text chat and delivery receipts. File transfers, broadcasts, spectrum telemetry, tuning and link encryption are unavailable.
+
+### Repeat the VARA HF audio test
+
+Use two dedicated VARA HF installations with separate settings and control
+ports 18300 and 18400. The matching data ports are 18301 and 18401. In VARA HF,
+set station A's playback to virtual cable A and its recording to cable B.
+Set station B's playback to cable B and its recording to cable A. Keep the
+lab disconnected from the radio and set PTT to an unused virtual serial port
+with RTS and DTR disabled. Close other clients on those ports.
+
+From the repository root in PowerShell:
+
+```powershell
+$env:ION_VARA_HF_LAB = "isolated-audio"
+cargo test -p mc-core --features sim --test chat vara_hf_audio_loopback -- --ignored --nocapture
+```
+
+The test uses two fresh IonHamChat station stores. Each station originates a
+call, sends and receives a message, verifies the matching application
+receipt, and returns to listening. The test connects only to the modem host
+ports. The virtual cables carry all ARQ audio. The Windows lab passed using two
+unregistered instances reporting v4.9.0 and the default 2300 Hz bandwidth.
+
 ## Try Data2G in beta 7
 
 1. Start [Data2G](https://github.com/arodland/Data2G/blob/v0.6.2/docs/user-guide.md) separately at each station. Configure audio and PTT there. Reserve its host ports for IonHamChat. A second TCP client can disconnect the first.
@@ -27,7 +58,7 @@ The core closes the previous task before opening the new connection.
 
 ## How to add a modem
 
-Start with [Data2G](src/adapter/data2g.rs) for a minimal external adapter.
+Start with [Data2G](src/adapter/data2g.rs) or [VARA HF](src/adapter/vara_hf.rs) for a minimal external adapter.
 [Mercury](src/adapter/mercury.rs) shows optional commands, buffer polling and PTT
 teardown. These are compiled Rust adapters. Adding one requires rebuilding the app.
 

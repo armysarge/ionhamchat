@@ -7,6 +7,8 @@ IonHamChat is in beta. It has not been tested on air. The dates below are target
 | Release | Target |
 | --- | --- |
 | Public beta (Windows and Linux) | Out: 0.5.0-beta.1 (6 December), beta.2 (9 December), beta.3 (12 December) and beta.4 (14 December 2026) |
+| Beta 7 | [Released 20 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.7) |
+| Beta 8 | In development |
 | 1.0 | February 2027 |
 
 ## Built so far
@@ -68,48 +70,34 @@ In planned order. Each item needs its own protocol proposal and tests before it 
 
 ## More modems
 
-**Beta 7 in development.** Mercury and experimental external Data2G profiles
-use the [modem adapter framework](crates/mercury-adapter/README.md). VARA HF and XARA
-are planned. Data2G 0.6.2 passed two-way connected chat and delivery receipt tests over virtual audio. On-air validation remains pending.
-Mercury stays the built-in default. The first milestone is a two-way text chat
-between two copies of IonHamChat using compatible modems on the same mode.
-Operators start Data2G, VARA HF or XARA separately and enter the host and ports in Settings.
+**Beta 7 shipped.** The [modem adapter framework](crates/mercury-adapter/README.md)
+supports built-in Mercury and external Data2G. Data2G 0.6.2 passed virtual-audio
+tests for two-way chat, delivery receipts, file transfers and interrupted
+transfer resume. On-air validation remains pending. Modem switching preserves
+station history and is blocked during active calls and transmissions.
 
-Start with [Data2G](https://github.com/arodland/Data2G), followed by
-[VARA HF](https://varamodem.com/). Evaluate VARA FM as part of the VHF/UHF work.
-The original
-[XARA project](https://github.com/x0rro/xara) is discontinued, so identify a
-reproducible build for testing before enabling its profile. All three use a VARA-style
-host interface ([XARA interface notes](https://github.com/Guru-RF/OpenX6X00/blob/main/tools/xara/UPSTREAM.md)).
-That lets us share some TCP code. On-air compatibility and the chat protocol
-still need separate tests for each pairing.
+**Beta 8 in development.** The first VARA HF adapter supports connected
+IonHamChat text chat and delivery receipts. Operators install VARA HF separately,
+configure its audio and PTT, and select **VARA HF (beta)** using its control
+port and the adjacent data port. Both stations need IonHamChat and VARA HF.
+Two unregistered VARA HF instances reporting v4.9.0 passed virtual-audio chat
+and receipt tests with each station initiating a call. Mercury remains the
+built-in default.
 
-### Implementation plan
+### Remaining modem work
 
-1. **Record how each modem behaves.** Use two local instances with loopback audio.
-   Record the build, port defaults, command replies, incoming and outgoing calls,
-   PTT events, buffer drain and disconnects. Verify binary data passes intact.
-   Turn these exchanges into fixtures for a fake TCP server so CI needs no radio.
-2. **Keep the adapter boundary small.** The shared TCP client handles paired
-   sockets and acknowledgements. Each adapter defines its commands, events,
-   capabilities and recovery policy. Keep HELLO, receipts, history and the
-   outbox independent of the modem.
-3. **Validate Data2G.** Repeat the [audio loopback test](crates/mercury-adapter/README.md#repeat-the-data2g-audio-test) when upgrading the pinned modem.
-   Exercise lost sockets, channel busy, cancelled calls and profile switching
-   during pending sends. Verify external PTT and ensure a drained modem buffer
-   never counts as a delivery receipt.
-4. **Report capabilities.** Settings now shows adapter support per profile.
-   Next, distinguish runtime probe failures from features missing in the
-   adapter. Data2G supports the shared file transfer protocol.
-5. **Add VARA HF, then XARA.** Reuse the tested TCP framing where it
-   matches. Keep command differences and timeouts in each driver. Verify VARA HF
-   initialization, callsign setup, bandwidth selection and PTT release against
-   an operator-installed copy.
-6. **Verify each driver.** For each
-   supported build, test calls in both directions, exchange text, drop the link
-   during delivery, reconnect and verify one copy arrives with the correct
-   delivery status. Confirm PTT releases and stale data stays out of the next
-   session. Publish the tested versions, modes and feature matrix before release.
+1. **Qualify VARA HF for beta 8.** Check on-air calls, PTT release on real
+   rigs, and behavior after a dropped RF link or host socket. Document the
+   VARA HF builds and settings tested. Drop the link during a send and verify
+   that reconnecting produces one copy with the expected receipt. File transfer
+   and resume remain follow-up work.
+2. **Evaluate XARA.** The [original project](https://github.com/x0rro/xara) is
+   discontinued. Find a reproducible build, check its
+   [host interface](https://github.com/Guru-RF/OpenX6X00/blob/main/tools/xara/UPSTREAM.md),
+   and qualify connected chat and receipts with two real instances before
+   enabling an adapter.
+3. **Evaluate VARA FM for VHF/UHF.** Check its separate host behavior and
+   audio settings as part of the VHF/UHF work.
 
 ## After everything above
 

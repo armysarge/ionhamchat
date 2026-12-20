@@ -572,3 +572,5 @@ async fn draft_survives_restart_and_is_never_sent() {
 
 #[path = "chat/data2g.rs"]
 mod data2g;
+#[path = "chat/vara_hf.rs"]
+mod vara_hf;

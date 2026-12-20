@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isPairedModem } from "../modems";
 // Diagnostics (docs/04 §4): build and storage, the read-only modem probe and
 // the IPC round-trip measurement (moved here from the M1 window).
 import { invoke } from "@tauri-apps/api/core";
@@ -49,7 +50,7 @@ async function runProbe() {
       <p v-else class="muted">{{ t("diag.loading") }}</p>
     </section>
 
-    <section v-if="activeProfile?.modem.kind !== 'data2g'" class="card stack" aria-labelledby="h-probe">
+    <section v-if="!isPairedModem(activeProfile?.modem)" class="card stack" aria-labelledby="h-probe">
       <h2 id="h-probe">{{ t("diag.probeTitle") }}</h2>
       <p class="muted small">{{ t("diag.probeBody") }}</p>
       <form class="row" @submit.prevent="runProbe">

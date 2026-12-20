@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isPairedModem, pairedModemNames } from "../modems";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { describeError } from "../api";
@@ -21,6 +22,7 @@ const label = (m: ModemTarget) => {
     case "builtIn": return t("settings.builtIn");
     case "existing": return t("profile.existingTitle");
     case "data2g": return t("profile.data2g");
+    case "varaHf": return t("profile.varaHf");
     case "simulator": return t("settings.simulator");
   }
 };
@@ -29,7 +31,7 @@ const address = (m: ModemTarget) => {
   if (m.kind === "builtIn") return `127.0.0.1:${m.ports.control}`;
   return `${m.host}:${m.controlPort}`;
 };
-const shortLabel = (m: ModemTarget) => m.kind === "data2g" ? "Data2G" : "Mercury";
+const shortLabel = (m: ModemTarget) => isPairedModem(m) ? pairedModemNames[m.kind] : "Mercury";
 const encrypted = computed(() => snapshot.value?.encryption?.on === true);
 watch(() => activeProfile.value?.id, () => { open.value = false; });
 async function choose(m: ModemTarget) {
@@ -69,13 +71,14 @@ function configure() {
         <ModemFeatures />
         <strong class="section-title">{{ t("switching.title") }}</strong>
         <p v-if="stationSwitchBlocked" class="warn" role="status">{{ t("switching.busy") }}</p>
-        <p v-else-if="encrypted && alternatives.some(m => m.kind === 'data2g')" class="warn">{{ t("switching.encrypted") }}</p>
+        <p v-else-if="encrypted && alternatives.some(isPairedModem)" class="warn">{{ t("switching.encrypted") }}</p>
         <p v-else class="muted">{{ t("switching.history") }}</p>
         <button v-for="m in alternatives" :key="JSON.stringify(m)" class="choice"
-          :disabled="stationSwitchBlocked || working || (encrypted && m.kind === 'data2g')" @click="choose(m)">
+          :disabled="stationSwitchBlocked || working || (encrypted && isPairedModem(m))" @click="choose(m)">
           <b>{{ label(m) }}</b><span class="mono small">{{ address(m) }}</span>
         </button>
         <p v-if="alternatives.some(m => m.kind === 'data2g')" class="muted">{{ t("profile.data2gBody") }}</p>
+        <p v-if="alternatives.some(m => m.kind === 'varaHf')" class="muted">{{ t("profile.varaHfBody") }}</p>
         <button class="quiet" @click="configure">{{ t("switching.configure") }}</button>
         <p v-if="error" class="err" role="alert">{{ error }}</p>
       </div>

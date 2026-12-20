@@ -431,15 +431,21 @@ impl Station {
     /// Safe idle configuration on a fresh attachment.
     async fn init_modem(&mut self) -> Result<(), StationError> {
         let call = self.cfg.callsign.clone();
-        for cmd in self.driver.adapter().startup() {
+        let adapter = self.driver.adapter();
+        for cmd in adapter.startup() {
             self.cmd(cmd).await?;
         }
         self.cmd(Command::MyCall(call.clone())).await?;
-        let want = call.as_str().to_string();
-        self.wait_for("REGISTERED", Duration::from_secs(5), |e| matches!(e, ControlEvent::Registered(c) if *c == want))
+        if adapter.awaits_registered_callsign() {
+            let want = call.as_str();
+            self.wait_for(
+                "REGISTERED",
+                Duration::from_secs(5),
+                |e| matches!(e, ControlEvent::Registered(c) if c == want),
+            )
             .await?;
-        tracing::debug!("attach: registered");
-        let adapter = self.driver.adapter();
+        }
+        tracing::debug!("attach: callsign configured");
         for cmd in adapter.idle(self.cfg.bandwidth) {
             self.cmd(cmd).await?;
         }
@@ -489,7 +495,7 @@ impl Station {
     /// +/-20% jitter), then quarantine any surviving RF session. Leaves the
     /// station receive-only: no automatic re-call, listen or resend.
     pub async fn recover(&mut self, max_attempts: u32) -> Result<(), StationError> {
-        // Reopening Data2G sockets would evict a replacement client.
+        // Reopening these sockets could evict a replacement client.
         if !self.driver.adapter().auto_reconnect() {
             return Err(StationError::Detached);
         }

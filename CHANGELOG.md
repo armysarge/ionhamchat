@@ -1,6 +1,12 @@
 # Planning changes
 
-## Unreleased: modem adapters
+## Unreleased: VARA HF
+
+- Choose **VARA HF (beta)** for connected text chat and delivery receipts between IonHamChat stations using VARA HF. Start VARA HF separately and configure its audio and PTT there. Reserve its host ports for IonHamChat.
+
+## 0.5.0-beta.7 — 20 December 2026
+
+### Modem adapters
 
 - On Windows, IonHamChat and MercuryChat 0.5.0-beta.3 or later can update in place using the existing update channel. Station profiles, drafts, conversations, and settings stay in the same data folder.
 

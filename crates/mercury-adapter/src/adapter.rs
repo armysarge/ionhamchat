@@ -4,6 +4,7 @@ use crate::control::parse_event;
 use crate::{Command, ControlEvent};
 mod data2g;
 mod mercury;
+mod vara_hf;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -27,6 +28,10 @@ pub trait ModemAdapter: Sync {
     fn capabilities(&self) -> ModemCapabilities;
     fn startup(&self) -> Vec<Command> {
         Vec::new()
+    }
+    /// Whether MYCALL also reports REGISTERED with the configured callsign.
+    fn awaits_registered_callsign(&self) -> bool {
+        true
     }
     fn idle(&self, bw: crate::Bandwidth) -> Vec<Command> {
         vec![Command::Listen(false), Command::Bw(bw)]
@@ -55,6 +60,7 @@ pub trait ModemAdapter: Sync {
 pub enum ModemDriver {
     Mercury,
     Data2g,
+    VaraHf,
 }
 
 impl ModemDriver {
@@ -62,6 +68,7 @@ impl ModemDriver {
         match self {
             Self::Mercury => &mercury::Mercury,
             Self::Data2g => &data2g::Data2g,
+            Self::VaraHf => &vara_hf::VaraHf,
         }
     }
 }

@@ -1,0 +1,101 @@
+//! VARA HF startup contract and end-to-end chat over crossed virtual audio.
+use super::*;
+
+fn profile(call: &str, control_port: u16) -> StationProfile {
+    let mut p = StationProfile::new_existing(call);
+    p.modem = ModemTarget::VaraHf { host: "127.0.0.1".into(), control_port };
+    p
+}
+
+#[tokio::test]
+async fn vara_hf_connects_without_a_registered_callsign_event() {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    use tokio::net::TcpListener;
+
+    let (control, data, port) = (0..32)
+        .find_map(|_| {
+            let control = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+            let port = control.local_addr().unwrap().port();
+            let data = std::net::TcpListener::bind(("127.0.0.1", port.checked_add(1)?)).ok()?;
+            Some((control, data, port))
+        })
+        .expect("adjacent loopback ports");
+    control.set_nonblocking(true).unwrap();
+    data.set_nonblocking(true).unwrap();
+    let control = TcpListener::from_std(control).unwrap();
+    let data = TcpListener::from_std(data).unwrap();
+    let (shutdown, hold) = tokio::sync::oneshot::channel();
+    let contract = tokio::spawn(async move {
+        let (control, _) = control.accept().await.unwrap();
+        let (_data, _) = data.accept().await.unwrap();
+        let (read, mut write) = control.into_split();
+        let mut lines = BufReader::new(read).split(b'\r');
+        for (command, response) in [
+            ("ABORT", "OK\r"),
+            ("MYCALL N0AAA", "OK\r"),
+            ("CHAT ON", "BUSY ON\rOK\rBUSY OFF\r"),
+            ("LISTEN OFF", "OK\r"),
+            ("BW2300", "OK\r"),
+            ("LISTEN ON", "OK\r"),
+        ] {
+            let line = lines.next_segment().await.unwrap().unwrap();
+            assert_eq!(line, command.as_bytes());
+            write.write_all(response.as_bytes()).await.unwrap();
+        }
+        hold.await.unwrap();
+    });
+
+    let root = tempfile::tempdir().unwrap();
+    let app = start(&root.path().join("app.db"), root.path(), Some(profile("N0AAA", port))).await;
+    let CommandOk::Snapshot(snapshot) = app.h.call(AppCommand::Snapshot).await.unwrap() else {
+        panic!("expected snapshot")
+    };
+    let caps = snapshot.modem_capabilities[&app.id];
+    assert!(caps.connected_chat);
+    assert!(!caps.files && !caps.broadcast && !caps.tune && !caps.telemetry && !caps.encryption && !caps.busy_control);
+    shutdown.send(()).unwrap();
+    contract.await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires two isolated VARA HF hosts connected by virtual audio"]
+async fn vara_hf_audio_loopback() {
+    assert_eq!(std::env::var("ION_VARA_HF_LAB").as_deref(), Ok("isolated-audio"));
+    let left = tempfile::tempdir().unwrap();
+    let right = tempfile::tempdir().unwrap();
+    let left_call = "N0AAA";
+    let right_call = "N0BBB";
+    let mut left_app = start(&left.path().join("app.db"), left.path(), Some(profile(left_call, 18300))).await;
+    let mut right_app = start(&right.path().join("app.db"), right.path(), Some(profile(right_call, 18400))).await;
+    for reverse in [false, true] {
+        let (caller, listener, src, dst) = if reverse {
+            (&mut right_app, &mut left_app, right_call, left_call)
+        } else {
+            (&mut left_app, &mut right_app, left_call, right_call)
+        };
+        eprintln!("Calling {src} → {dst}");
+        caller.h.call(AppCommand::Call { peer: dst.into() }).await.unwrap();
+        until(&mut caller.rx, ModemState::Connected, 120).await;
+        until(&mut listener.rx, ModemState::Connected, 120).await;
+        exchange(caller, listener, src, dst).await;
+        exchange(listener, caller, dst, src).await;
+        caller.h.call(AppCommand::Disconnect).await.unwrap();
+        until(&mut caller.rx, ModemState::Listening, 120).await;
+        until(&mut listener.rx, ModemState::Listening, 120).await;
+    }
+    for (app, peer) in [(&left_app, right_call), (&right_app, left_call)] {
+        let log = history(&app.h, peer).await;
+        assert_eq!(log.len(), 4);
+        assert_eq!(log.iter().filter(|m| m.direction == "out" && m.state == "delivered").count(), 2);
+    }
+}
+
+async fn exchange(from: &mut App, to: &mut App, sender: &str, recipient: &str) {
+    let text = format!("VARA HF from {sender} to {recipient}\n73 · café");
+    let sent = send(&from.h, recipient, &text).await.unwrap();
+    let received = message(&mut to.rx, None, 120).await;
+    assert_eq!(received.body, text);
+    assert_eq!(received.id, sent.id);
+    let states = states_of(&mut from.rx, &sent.id, "delivered", 120).await;
+    eprintln!("{sender} → {recipient} {}: {states:?}", sent.id);
+}

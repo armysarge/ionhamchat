@@ -379,7 +379,7 @@
     "history": "This station keeps its conversations and drafts. Queued messages will use the next connection.",
     "keep": "Use these modem settings with {call} and keep its chat history when the callsign matches.",
     "configure": "Configure a modem",
-    "encrypted": "Data2G is unavailable while link encryption is enabled."
+    "encrypted": "Turn off link encryption before switching to a modem that does not support it."
   },
   "features": {
     "title": "Modem features",
@@ -407,6 +407,9 @@
     "data2g": "Data2G (beta)",
     "externalModem": "External modem",
     "useData2g": "Use Data2G",
+    "varaHf": "VARA HF (beta)",
+    "useVaraHf": "Use VARA HF",
+    "varaHfBody": "Start VARA HF separately and configure audio and PTT there. Reserve both host ports for IonHamChat. Both stations need IonHamChat and VARA HF. This adapter supports connected text chat and delivery receipts.",
     "data2gBody": "Start Data2G separately and configure audio and PTT there. Use dedicated ports. Connecting replaces any other client. Both stations need IonHamChat. Broadcasts, tuning and Mercury encryption are unavailable.",
     "existingTitle": "External Mercury",
     "existingBody": "A Mercury modem already running, on this computer or one you name. IonHamChat attaches to its control and data ports; it answers incoming calls unless you turn on Receive only.",
