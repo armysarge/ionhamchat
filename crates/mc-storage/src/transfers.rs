@@ -219,7 +219,16 @@ impl Store {
         )?)
     }
 
-    /// On start-up: nothing mid-flight survives a restart (no resume, FIL-05).
+    /// One paused transfer per direction. The application owns the staged bytes.
+    pub fn paused_transfer(&self, dir: Direction) -> Result<Option<TransferRow>> {
+        self.conn.query_row(
+            &format!("SELECT {COLUMNS} FROM transfers WHERE direction = ?1 AND state = 'interrupted' AND detail = 'resume' ORDER BY updated_utc DESC LIMIT 1"),
+            [dir.as_str()],
+            from_row,
+        ).optional().map_err(Into::into)
+    }
+
+    /// Mark unfinished transfers interrupted after an unclean shutdown.
     pub fn transfers_interrupt_unfinished(&mut self) -> Result<u64> {
         let n = self.conn.execute(
             "UPDATE transfers SET state = 'interrupted', detail = 'restart', updated_utc = ?1

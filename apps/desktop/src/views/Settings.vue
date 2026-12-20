@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { modemCapabilities } from "../store";
+import ModemFeatures from "../components/ModemFeatures.vue";
+import ModemPicker from "../components/ModemPicker.vue";
 import { info } from "../diag";
 // Settings (docs/04 §4), in tabs (owner request, 18 Nov): Station (its
 // information, macros and the Logbook preference), Profiles (and new ones from
@@ -29,7 +32,7 @@ import RigSettings from "../components/RigSettings.vue";
 import StationInfo from "../components/StationInfo.vue";
 import ThemePicker from "../components/ThemePicker.vue";
 import LanguagePicker from "../components/LanguagePicker.vue";
-import { activeProfile, flushDrafts, inSession, setBusyDetect, setFinaliseOnDisconnect, snapshot } from "../store";
+import { activeProfile, flushDrafts, stationSwitchBlocked, setBusyDetect, setFinaliseOnDisconnect, snapshot } from "../store";
 import Switch from "../components/Switch.vue";
 import { builtin, settingsTabRequest } from "../builtin";
 import type { WizardStep } from "../bindings/WizardStep";
@@ -120,7 +123,7 @@ const where = (p: StationProfile) =>
       : t("settings.simulator")
     : p.modem.kind === "builtIn"
       ? t("settings.builtIn")
-      : `${p.modem.host}:${p.modem.controlPort}`;
+      : `${p.modem.kind === "data2g" ? "Data2G · " : ""}${p.modem.host}:${p.modem.controlPort}`;
 
 /** Where a skipped wizard step is done instead (M5 §6). */
 const STEP_TAB: Partial<Record<WizardStep, Tab>> = { station: "station", audio: "audio", rig: "rig", computer: "computer" };
@@ -187,6 +190,7 @@ async function chooseFinalise(on: boolean) {
     <div v-show="tab === 'profiles'" id="panel-profiles" class="panel" role="tabpanel" aria-labelledby="tab-profiles">
     <section class="card stack span-all" aria-labelledby="h-profiles">
       <h2 id="h-profiles">{{ t("settings.stationProfiles") }}</h2>
+      <p v-if="stationSwitchBlocked" class="warn small" role="status">{{ t("switching.busy") }}</p>
       <ul v-if="snapshot?.profiles.length" class="profiles">
         <li v-for="p in snapshot.profiles" :key="p.id" :class="{ active: p.id === snapshot.activeProfileId }">
           <span class="mono call">{{ p.callsign }}</span>
@@ -200,14 +204,14 @@ async function chooseFinalise(on: boolean) {
               {{ t("settings.deleteKeeps") }}
               <template v-if="p.modem.kind !== 'existing'">{{ " " }}{{ t("settings.deleteKey") }}</template>
             </p>
-            <button class="danger" :disabled="working" @click="remove(p.id)">{{ t("settings.deleteConfirm", { callsign: p.callsign }) }}</button>
+            <button class="danger" :disabled="working || (stationSwitchBlocked && p.id === snapshot.activeProfileId)" @click="remove(p.id)">{{ t("settings.deleteConfirm", { callsign: p.callsign }) }}</button>
             <button :disabled="working" @click="confirming = null">{{ t("settings.cancel") }}</button>
           </template>
           <template v-else>
             <!-- Not mid-link, as the station strip's switch (audit 2 H1). -->
-            <button v-if="p.id === snapshot.activeProfileId" :disabled="working || inSession" @click="select(null)">{{ t("settings.stopUsing") }}</button>
-            <button v-else :disabled="working || inSession" @click="select(p.id)">{{ t("settings.use") }}</button>
-            <button class="quiet" :disabled="working" :aria-label="t('settings.deleteAria', { callsign: p.callsign })" @click="confirming = p.id">{{ t("settings.delete") }}</button>
+            <button v-if="p.id === snapshot.activeProfileId" :disabled="working || stationSwitchBlocked" @click="select(null)">{{ t("settings.stopUsing") }}</button>
+            <button v-else :disabled="working || stationSwitchBlocked" @click="select(p.id)">{{ t("settings.use") }}</button>
+            <button class="quiet" :disabled="working || (stationSwitchBlocked && p.id === snapshot.activeProfileId)" :aria-label="t('settings.deleteAria', { callsign: p.callsign })" @click="confirming = p.id">{{ t("settings.delete") }}</button>
           </template>
         </li>
       </ul>
@@ -231,6 +235,12 @@ async function chooseFinalise(on: boolean) {
     <ProfileForms class="span-all" />
     </div>
     <div v-show="tab === 'modem'" id="panel-modem" class="panel" role="tabpanel" aria-labelledby="tab-modem">
+      <section v-if="modemCapabilities && activeProfile" class="card stack modem-features">
+        <h2>{{ t("features.title") }} · {{ activeProfile.callsign }}</h2>
+        <div><ModemPicker /></div>
+        <p class="small muted">{{ t("features.hint") }}</p>
+        <ModemFeatures />
+      </section>
       <section class="card stack modem-info" aria-labelledby="h-modem">
         <h2 id="h-modem">{{ t("modem.title") }}</h2>
         <template v-if="builtin?.available">
@@ -243,7 +253,7 @@ async function chooseFinalise(on: boolean) {
         </template>
         <p v-else class="muted">{{ t("modem.none") }}</p>
       </section>
-      <section class="card stack listen-before-tx" aria-labelledby="h-lbt">
+      <section v-if="modemCapabilities?.busyControl !== false" class="card stack listen-before-tx" aria-labelledby="h-lbt">
         <h2 id="h-lbt">{{ t("modem.lbtTitle") }}</h2>
         <label class="switch-row">
           <span>{{ t("modem.lbt") }}<span class="hint">{{ t("modem.lbtHint") }}</span></span>
@@ -260,21 +270,24 @@ async function chooseFinalise(on: boolean) {
       <AudioSettings v-if="tab === 'audio'" />
     </div>
     <div v-show="tab === 'beacon'" id="panel-beacon" class="panel" role="tabpanel" aria-labelledby="tab-beacon">
-      <BeaconSettings v-if="tab === 'beacon'" />
+      <p v-if="modemCapabilities?.broadcast === false" class="muted">{{ t("features.unsupported") }}</p>
+      <BeaconSettings v-else-if="tab === 'beacon'" />
     </div>
     <!-- Writing messages, asking before calling, and away: no longer under Appearance (owner, 9 Dec 2026). -->
     <div v-show="tab === 'chat'" id="panel-chat" class="panel" role="tabpanel" aria-labelledby="tab-chat">
       <ChatSettings />
     </div>
     <div v-show="tab === 'files'" id="panel-files" class="panel" role="tabpanel" aria-labelledby="tab-files">
-    <FileSettings />
+      <p v-if="modemCapabilities?.files === false" class="muted">{{ t("features.unsupported") }}</p>
+      <FileSettings v-else />
     </div>
     <div v-show="tab === 'notifications'" id="panel-notifications" class="panel" role="tabpanel" aria-labelledby="tab-notifications">
       <NotificationSettings />
       <SoundSettings v-if="tab === 'notifications'" />
     </div>
     <div v-show="tab === 'encryption'" id="panel-encryption" class="panel" role="tabpanel" aria-labelledby="tab-encryption">
-      <EncryptionSettings />
+      <p v-if="modemCapabilities?.encryption === false" class="muted">{{ t("features.unsupported") }}</p>
+      <EncryptionSettings v-else />
     </div>
     <div v-show="tab === 'computer'" id="panel-computer" class="panel" role="tabpanel" aria-labelledby="tab-computer">
       <ThisComputer v-if="tab === 'computer'" />

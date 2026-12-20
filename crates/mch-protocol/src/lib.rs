@@ -33,6 +33,9 @@ pub const CAP_QSY: &str = "qsy/1";
 pub const CAP_INFO: &str = "info/1";
 /// Files with an encoding and a wire size (minor 2, M4 C1): 0x20..=0x26.
 pub const CAP_FILE: &str = "file/2";
+/// A file offer may be repeated for the same transfer. The receiver can
+/// answer with a saved wire offset instead of an ordinary FILE_ACCEPT.
+pub const CAP_FILE_RESUME: &str = "file-resume/1";
 /// The chat extras (minor 3): TYPING, REACTION and AWAY (0x12..=0x14).
 pub const CAP_EXTRAS: &str = "extras/1";
 /// Signed links (minor 4): LINK_SIGNATURE (0x15). Every station lists it,
@@ -68,6 +71,7 @@ pub enum FrameType {
     FileEnd = 0x24,
     FileReceipt = 0x25,
     FileCancel = 0x26,
+    FileResumeAt = 0x27,
     QsyPropose = 0x30,
     QsyAnswer = 0x31,
     InfoRequest = 0x40,
@@ -94,6 +98,7 @@ impl FrameType {
             0x24 => FileEnd,
             0x25 => FileReceipt,
             0x26 => FileCancel,
+            0x27 => FileResumeAt,
             0x30 => QsyPropose,
             0x31 => QsyAnswer,
             0x40 => InfoRequest,
@@ -115,6 +120,7 @@ impl FrameType {
             Away => 512,
             FileOffer => 2048,
             FileAccept => 256,
+            FileResumeAt => 12,
             FileReject | FileCancel | Error => 256,
             FileChunk => 8 + MAX_CHUNK_DATA,
             QsyPropose | InfoResponse => 1024,
@@ -130,6 +136,7 @@ impl FrameType {
             QsyPropose | QsyAnswer => Some(CAP_QSY),
             InfoRequest | InfoResponse => Some(CAP_INFO),
             FileOffer | FileAccept | FileReject | FileChunk | FileEnd | FileReceipt | FileCancel => Some(CAP_FILE),
+            FileResumeAt => Some(CAP_FILE_RESUME),
             Typing | Reaction | Away => Some(CAP_EXTRAS),
             LinkSignature => Some(CAP_SIGN),
             _ => None,

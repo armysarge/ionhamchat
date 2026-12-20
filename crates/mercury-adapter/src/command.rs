@@ -74,6 +74,8 @@ impl Bandwidth {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
+    Data2gOn,
+    ChatOn,
     MyCall(Callsign),
     Listen(bool),
     Public(bool),
@@ -124,6 +126,8 @@ impl Command {
     pub fn wire(&self) -> String {
         let on = |b: bool| if b { "ON" } else { "OFF" };
         let s = match self {
+            Command::Data2gOn => "DATA2G ON".into(),
+            Command::ChatOn => "CHAT ON".into(),
             Command::MyCall(c) => format!("MYCALL {c}"),
             Command::Listen(b) => format!("LISTEN {}", on(*b)),
             Command::Public(b) => format!("PUBLIC {}", on(*b)),

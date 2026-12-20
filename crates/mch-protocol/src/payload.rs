@@ -277,6 +277,50 @@ impl FileAccept {
     }
 }
 
+/// FILE_RESUME_AT (0x27), twelve bytes in network byte order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FileResumeAt {
+    pub offset: u64,
+    pub chunk: u32,
+}
+
+impl FileResumeAt {
+    pub fn to_frame(self, id: ObjectId) -> Frame {
+        let mut payload = self.offset.to_be_bytes().to_vec();
+        payload.extend(self.chunk.to_be_bytes());
+        Frame::new(FrameType::FileResumeAt, id, payload)
+    }
+
+    pub fn from_frame(f: &Frame) -> Result<Self, ProtocolError> {
+        let data: [u8; 12] = f.payload.as_slice().try_into().map_err(|_| bad("invalid resume offset frame"))?;
+        let chunk = u32::from_be_bytes(data[8..].try_into().expect("fixed length"));
+        if chunk == 0 || chunk as usize > MAX_CHUNK_DATA {
+            return Err(bad("chunk limit out of range"));
+        }
+        Ok(Self { offset: u64::from_be_bytes(data[..8].try_into().expect("fixed length")), chunk })
+    }
+}
+
+#[cfg(test)]
+mod resume_tests {
+    use super::*;
+
+    #[test]
+    fn resume_offset_uses_a_fixed_wire_format_and_bounds_chunk_size() {
+        let resume = FileResumeAt { offset: 0x0102_0304_0506_0708, chunk: 256 };
+        let mut frame = resume.to_frame(ObjectId::ZERO);
+        assert_eq!(frame.ftype.capability(), Some(crate::CAP_FILE_RESUME));
+        assert_eq!(frame.payload, [1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 1, 0]);
+        assert_eq!(FileResumeAt::from_frame(&frame).unwrap(), resume);
+        frame.payload[8..].copy_from_slice(&0_u32.to_be_bytes());
+        assert!(FileResumeAt::from_frame(&frame).is_err());
+        frame.payload[8..].copy_from_slice(&(MAX_CHUNK_DATA as u32 + 1).to_be_bytes());
+        assert!(FileResumeAt::from_frame(&frame).is_err());
+        frame.payload.pop();
+        assert!(FileResumeAt::from_frame(&frame).is_err());
+    }
+}
+
 /// Bounded reason for FILE_REJECT / FILE_CANCEL / ERROR.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

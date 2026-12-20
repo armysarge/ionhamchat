@@ -1,0 +1,247 @@
+# IonHamChat modem adapters
+
+## Try Data2G in beta 7
+
+1. Start [Data2G](https://github.com/arodland/Data2G/blob/v0.6.2/docs/user-guide.md) separately at each station. Configure audio and PTT there. Reserve its host ports for IonHamChat. A second TCP client can disconnect the first.
+2. In Settings → Stations, select **External modem → Data2G (beta)**. Use the control host and port configured in Data2G. The defaults are 127.0.0.1 and 8300. The data port follows automatically at 8301.
+3. Check **Settings → Modem**. This adapter supports connected text chat and file transfers. For a first test, use two IonHamChat stations on matching Data2G settings with isolated loopback audio. Call the other station by callsign, exchange messages, check delivery receipts, disconnect and reverse the call.
+4. If the modem disconnects, check for other clients, then deselect and reselect the station. IonHamChat avoids reconnecting automatically because doing so could take over another session.
+
+Both ends need the IonHamChat application protocol. Selecting Data2G does not make a Mercury station compatible on air. The beta adapter leaves CQ, beacons, broadcasts, telemetry, tuning and Mercury link encryption unavailable. The capability list describes adapter and port support. A running modem may also refuse individual commands.
+
+## Switch modems
+
+Use the modem button in the operating window to change the connection for
+the active station. The menu shows connection status and features. From
+**Configure a modem**, fill in the new endpoint and keep the option to use the
+active station's history selected. The previous modem settings are available
+from the menu when you want to switch back.
+
+The station keeps its conversations, history, drafts and outbox. An existing
+profile with the same callsign can supply its modem settings. Its history
+stays accessible through that profile in **Settings → Station profiles**.
+
+Finish the call or transmission and wait for PTT to release before switching.
+IonHamChat checks both modem and radio PTT when those readings are available.
+The core closes the previous task before opening the new connection.
+
+## How to add a modem
+
+Start with [Data2G](src/adapter/data2g.rs) for a minimal external adapter.
+[Mercury](src/adapter/mercury.rs) shows optional commands, buffer polling and PTT
+teardown. These are compiled Rust adapters. Adding one requires rebuilding the app.
+
+### 1. Check the transport
+
+Record a session against a specific modem version. Identify framing, control
+and data ports, which side opens each socket, registration replies, callsign
+limits, incoming and outgoing events, bandwidth selection, busy reports,
+buffer semantics and the owner of audio and PTT. Check how the modem handles
+a second TCP client before enabling probes or reconnects.
+
+The [paired TCP client](src/client.rs) assumes CR-delimited control messages,
+one outstanding command with an OK/WRONG acknowledgement, and an ordered
+binary stream. It handles deadlines, socket lifetimes and acknowledgement
+ordering. For a serial, framed or non-acknowledging modem, first introduce a
+transport that can expose the same session events and byte stream. Keep MCH/1
+HELLO, message IDs, receipts, duplicate suppression, history and retries in
+[mc-core](../mc-core/src/session.rs).
+
+### 2. Implement the dialect
+
+Create `src/adapter/example.rs`. This outline assumes the modem accepts the
+shared call, listen and bandwidth commands. Check those assumptions with a
+fixture before using it.
+
+```rust
+use super::{ModemAdapter, ModemCapabilities};
+use crate::Command;
+
+pub(super) struct Example;
+
+impl ModemAdapter for Example {
+    fn name(&self) -> &'static str { "Example" }
+
+    fn capabilities(&self) -> ModemCapabilities {
+        ModemCapabilities {
+            connected_chat: true,
+            files: false,
+            broadcast: false,
+            tune: false,
+            telemetry: false,
+            encryption: false,
+            busy_control: false,
+        }
+    }
+
+    fn encode(&self, cmd: &Command) -> Option<String> {
+        use Command::*;
+        matches!(cmd, MyCall(_) | Listen(_) | Bw(_) | Connect { .. } |
+                 Disconnect | Abort).then(|| cmd.wire())
+    }
+}
+```
+
+Register `mod example;`, add `Example` to `ModemDriver` and map it to
+`&example::Example` in [adapter.rs](src/adapter.rs). The compiler checks that
+every driver has an implementation.
+
+| Hook | Responsibility |
+| --- | --- |
+| `startup` | Required commands before MYCALL and REGISTERED. |
+| `idle` | Required commands after registration. The default disables listening and sets bandwidth. |
+| `optional_setup` | Best-effort controls. A rejected optional command may be skipped. |
+| `encode` | Translate a supported command, including its terminator. Return `None` to refuse locally. |
+| `event` | Normalize incoming lines into [ControlEvent](src/control.rs). Preserve caller and destination order. |
+| `poll_buffer` | Opt in to the Mercury BUFFER query and stale transmit queue cleanup only if both are supported. |
+| `wait_for_ptt` | Opt in if the modem reports teardown keying. |
+| `auto_reconnect` | Opt in only if opening a socket cannot evict another client. |
+
+### 3. Register a station profile
+
+1. In [profile.rs](../mc-core/src/profile.rs), add an external `ModemTarget`
+   variant with the necessary connection fields. Map it in `driver()` and
+   validate the host, every port and any derived ports. Restrict capabilities
+   when optional ports are absent.
+2. Update `to_row` and `from_row` with a stable storage tag. Preserve the
+   existing Mercury tags. Test old profiles, invalid input and a round trip
+   in [profile tests](../mc-core/tests/profile.rs).
+3. In [app/modem.rs](../mc-core/src/app/modem.rs) resolve the endpoint and
+   pass the driver to the shared attach path. Reuse its lock and shutdown
+   handling. For exclusive clients update `probe_would_disrupt` and test
+   overlapping ports. Avoid opening a connection just to see if it responds.
+
+### 4. Connect the desktop and feature gates
+
+- Add the profile option and its fields to [ProfileForms.vue](../../apps/desktop/src/components/ProfileForms.vue).
+  Include the modem kind in profile matching. Map external setup in Wizard.vue
+  and label the station in Settings.vue, App.vue and SessionPanel.vue.
+- The core publishes `AppSnapshot.modemCapabilities` by profile ID.
+  [store.ts](../../apps/desktop/src/store.ts) selects the current entry.
+  Use those flags for controls and explanations. Keep runtime probes and peer
+  negotiation as additional checks. A feature flag alone cannot implement a
+  new broadcast protocol or telemetry channel.
+- Enforce the same restrictions in the core and adapter. Never silently send
+  clear text when encryption is required. Filter unsupported file capabilities
+  before HELLO. A drained modem queue never proves delivery.
+- For a new feature, add a field to `ModemCapabilities`, set it explicitly on
+  every adapter, update all four locales and the `features.` key list in
+  `apps/desktop/scripts/check-i18n.mjs`. Regenerate bindings with the Rust
+  tests below. Do not hand-edit generated TypeScript.
+
+### 5. Test the adapter
+
+Use the [Data2G fixture and live test](../mc-core/tests/chat/data2g.rs) as a
+template. Cover refused commands, unsolicited events, both call directions,
+binary-safe chat, receipts, disconnects, socket loss, and switching profiles
+with a queued message. Run from the repository root.
+
+```sh
+cargo test -p mercury-adapter --lib
+cargo test -p mc-core --features sim --lib --test profile --test chat --test modem
+cargo clippy --workspace --all-targets -- -D warnings
+node apps/desktop/scripts/check-i18n.mjs
+npm --prefix apps/desktop run build
+```
+
+## Repeat the Data2G audio test
+
+With Docker running Linux containers, Python 3.9+, Rust and free localhost
+ports 18300–18301 and 18400–18401, run `python lab/data2g/run.py`. The runner
+downloads the pinned [Data2G 0.6.2 Linux x86-64 release](https://github.com/arodland/Data2G/releases/tag/v0.6.2),
+checks its SHA-256 and builds a disposable lab container. It keeps the image,
+download and modem logs for reuse. Logs are under `target/data2g-lab/`.
+
+Two real `data2g-host` processes exchange 8 kHz mono float audio through crossed
+named pipes. Each has its own control and data sockets. Two fresh IonHamChat
+services call each other in turn and exchange a message and reply on each call.
+The test checks text, IDs, sender receipts, history counts and return to
+listening. No sound card, rig, physical PTT or RF path participates.
+
+### Resume a Data2G file
+
+An unexpected link loss pauses an accepted transfer if both stations negotiated
+resume support. Call the same peer again to continue from the receiver's saved
+wire offset. The file offer keeps its original ID and metadata. Peers that
+negotiated `file-resume/1` can answer with `FILE_RESUME_AT`, which carries the
+saved wire-byte offset and chunk limit. A receiver that already published the
+file can repeat its completion receipt. If the host sockets closed, first reconnect to Data2G using the
+station's **Retry** control. The final file is verified before it is published
+and acknowledged. An explicit disconnect or cancel ends the active transfer.
+
+A station can keep one paused outgoing and one paused incoming file. A newer
+interruption in the same direction supersedes the previous checkpoint. Use
+**Discard saved transfer** in Files to remove the paused copy.
+
+Run `python lab/data2g/run.py --test resume --channel clean` to reproduce the
+recovery test. It cuts both apps' host sockets part-way through a file, restores
+the connections, and reconnects the RF session with the receiver placing the
+second call. It checks that the same transfer resumes at a nonzero offset and
+publishes exactly one matching file. The test records its log under
+`target/data2g-lab/resume-clean/`.
+
+### Test file transfers
+
+Add `--test files` to the lab command. Each Data2G station initiates one call
+and sends a 2,304-byte binary file. The other station accepts it and checks
+the saved bytes. Both stations must report completion using the same transfer
+ID before the test disconnects. The test uses the standard IonHamChat file
+protocol, including the receiver's completion receipt.
+
+```sh
+python lab/data2g/run.py --test files --channel clean
+python lab/data2g/run.py --test files --channel weak
+```
+
+File runs save logs under `target/data2g-lab/files-<profile>/`.
+
+### Simulate a weak path
+
+Run one profile at a time. Each command runs both call directions through the
+same chat and receipt assertions. The default `clean` profile connects the
+two modem audio pipes directly.
+
+| Command | Added Gaussian noise RMS | Fade depth |
+| --- | ---: | ---: |
+| `python lab/data2g/run.py --channel noise` | 0.18 | 0 dB |
+| `python lab/data2g/run.py --channel fading` | 0.15 | 8 dB |
+| `python lab/data2g/run.py --channel weak` | 0.25 | 10 dB |
+| `python lab/data2g/run.py --channel deep` | 0.38 | 12 dB |
+
+[The channel](../../lab/data2g/channel.py) applies a smooth sinusoidal loss
+in dB to the entire waveform. K1ABC → W2XYZ uses a 5.3 s period, and the
+reverse direction uses 6.7 s. Each direction has its own seeded noise stream
+and initial fade phase. Noise continues through silence. The same fixed
+headroom is applied to signal and noise. Scheduling affects which part of a
+fade each burst encounters.
+
+Inspect `target/data2g-lab/<profile>/chat.log` for matching message IDs and
+receipts and the two callsign logs for modem retries. Each run replaces that
+profile's logs. For impaired paths, `ab.csv` records K1ABC → W2XYZ and
+`ba.csv` the reverse. Each row describes 100 ms before the common headroom
+scaling. The summary computes `20 log10(faded RMS / noise RMS)` across the
+full 0–4 kHz audio band for blocks with original RMS ≥ 0.01. It includes call
+setup, control bursts and retries. Use these figures to compare lab runs only.
+This model omits multipath delay, frequency drift, interference and radio
+hardware. A successful run does not establish an on-air sensitivity limit.
+
+### Test with multipath, interference and frequency drift
+
+Run `python lab/data2g/run.py --channel hf --test suite` from the repository
+root. The suite makes fresh connections for chat, file transfer, and a
+cut-and-resume test with each station as the file sender. Logs and the two
+directional channel traces are saved separately for each test.
+
+Both paths have continuous Gaussian noise (RMS 0.10 before headroom scaling)
+and flat fades up to 6 dB. The multipath model adds echoes delayed by 1.25 ms
+and 3.0 ms, with gains of +0.40 and −0.24 relative to the direct path.
+K1ABC → W2XYZ has a frequency offset of +17 ± 9 Hz on a 31-second cycle.
+W2XYZ → K1ABC uses −13 ± 7 Hz on a 39-second cycle. The interference is
+a 1,350 Hz or 1,650 Hz tone, depending on direction, with peak amplitude
+0.11 and a 1.6-second burst every four seconds. The phases differ by direction.
+
+The channel shifts the real audio spectrum using a continuous quadrature
+signal so that all modem tones receive the same frequency offset. The
+HF trace reports echo and interference RMS alongside the applied drift and
+the signal-to-interference-plus-noise ratio over active blocks. This is a
+repeatable audio model with fixed echo taps and a narrowband interferer.

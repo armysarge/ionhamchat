@@ -11,7 +11,7 @@ import QsoCard from "./QsoCard.vue";
 import QsyCard from "./QsyCard.vue";
 import SessionMenu from "./SessionMenu.vue";
 import TelemetryPanel from "./TelemetryPanel.vue";
-import { activeProfile, chat, files, inSession, modemLabel, modemState, pickFile, queuedBytes, sendFileBlock, session, snapshot } from "../store";
+import { activeProfile, modemCapabilities, chat, files, inSession, modemLabel, modemState, pickFile, queuedBytes, sendFileBlock, session, snapshot } from "../store";
 
 const { t } = useI18n();
 const now = ref(Date.now());
@@ -37,6 +37,7 @@ function where() {
   if (!p) return "";
   if (p.modem.kind === "simulator") return info.value?.simulator === false ? t("profile.simulatorUnavailable") : t("session.simulator");
   if (p.modem.kind === "builtIn") return t("session.builtIn");
+  if (p.modem.kind === "data2g") return `Data2G · ${p.modem.host}:${p.modem.controlPort}`;
   return t("session.mercuryAt", { host: p.modem.host, port: p.modem.controlPort });
 }
 </script>
@@ -106,7 +107,7 @@ function where() {
       <div class="stat"><span class="muted">{{ t("session.state") }}</span><span class="mono">{{ modemLabel }}</span></div>
     </section>
 
-    <TelemetryPanel />
+    <TelemetryPanel v-if="modemCapabilities?.telemetry !== false" />
     <ActivityDrawer />
 
     <p v-if="snapshot && !activeProfile" class="muted small">{{ t("session.chooseStation") }}</p>

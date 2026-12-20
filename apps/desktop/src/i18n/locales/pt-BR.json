@@ -374,6 +374,29 @@
     "startReceiveOnly": "Começar em Somente recepção",
     "startReceiveOnlyNote": "Somente recepção escuta sem nunca atender. Você pode mudar isso quando quiser pelo cabeçalho."
   },
+  "switching": {
+    "title": "Trocar de modem",
+    "busy": "Encerre a chamada ou a transmissão e aguarde a liberação do PTT antes de trocar.",
+    "history": "A estação mantém as conversas e os rascunhos. As mensagens na fila serão enviadas na próxima conexão.",
+    "keep": "Usar estas configurações de modem com {call} e manter o histórico se o indicativo for igual.",
+    "configure": "Configurar um modem",
+    "encrypted": "O Data2G fica indisponível com a criptografia do enlace ativada."
+  },
+  "features": {
+    "title": "Recursos do modem",
+    "hint": "A disponibilidade depende do adaptador, das portas e do modem.",
+    "yes": "Compatível",
+    "no": "Indisponível",
+    "files": "Transferências de arquivos",
+    "connectedChat": "Conversa conectada",
+    "broadcast": "CQ, difusão e balizas",
+    "tune": "Sintonia",
+    "telemetry": "Telemetria",
+    "encryption": "Criptografia do enlace",
+    "busyControl": "Controle de detecção de canal ocupado",
+    "unsupported": "Este adaptador não oferece este recurso.",
+    "noBroadcast": "Chame uma estação diretamente. Este adaptador não oferece CQ, difusão ou balizas."
+  },
   "profile": {
     "simulatorTitle": "Simulador",
     "simulatorBody": "Um Mercury simulado dentro deste aplicativo, com uma estação SIM1 que responde e devolve suas mensagens. Sem rádio e sem áudio.",
@@ -382,6 +405,10 @@
     "callsignNoCall": "O Mercury pode atender chamadas para um indicativo de 15 caracteres, mas não pode fazer chamadas: uma chamada leva no máximo 14.",
     "useSimulator": "Usar o simulador",
     "simulatorUnavailable": "Simulador: indisponível nesta versão",
+    "data2g": "Data2G (beta)",
+    "externalModem": "Modem externo",
+    "useData2g": "Usar Data2G",
+    "data2gBody": "Inicie o Data2G separadamente e configure nele o áudio e o PTT. Use portas exclusivas. A conexão substitui qualquer outro cliente. As duas estações precisam usar o IonHamChat. Difusão, sintonia e criptografia do Mercury indisponíveis.",
     "existingTitle": "Mercury externo",
     "existingBody": "Um modem Mercury que já está em execução, neste computador ou em outro que você indicar. O IonHamChat se conecta às portas de controle e de dados dele; atende as chamadas recebidas, a menos que você ative Somente recepção.",
     "host": "Host",
@@ -1370,6 +1397,8 @@
       "hours": "cerca de {n} h"
     },
     "card": {
+      "resume": "Conecte-se à mesma estação para retomar o arquivo.",
+      "discardResume": "Descartar transferência salva",
       "from": "De {peer}",
       "to": "Para {peer}",
       "sizes": "{size}, {wire} no ar",
@@ -1792,6 +1821,7 @@
       "removeConfirm": "Remover {callsign}"
     },
     "refused": {
+      "unsupported": "Este modem não oferece criptografia do enlace.",
       "notice": "Primeiro leia e aceite o aviso sobre criptografia.",
       "keyExists": "Esta estação já tem uma chave.",
       "ownModem": "As chaves do seu próprio Mercury são configuradas nos ajustes dele.",

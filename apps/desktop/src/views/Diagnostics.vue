@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { describeError } from "../api";
+import { activeProfile } from "../store";
 import { info, measureIpc, pingMs } from "../diag";
 
 interface ProbeResult {
@@ -48,7 +49,7 @@ async function runProbe() {
       <p v-else class="muted">{{ t("diag.loading") }}</p>
     </section>
 
-    <section class="card stack" aria-labelledby="h-probe">
+    <section v-if="activeProfile?.modem.kind !== 'data2g'" class="card stack" aria-labelledby="h-probe">
       <h2 id="h-probe">{{ t("diag.probeTitle") }}</h2>
       <p class="muted small">{{ t("diag.probeBody") }}</p>
       <form class="row" @submit.prevent="runProbe">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { modemCapabilities } from "../store";
 // The header's quick access to what goes out to everyone (owner, 24 Nov): Call
 // CQ, Beacon now, and a short message to all stations (a one-off beacon whose
 // status line is the message, up to 40 bytes). Only while the modem is idle.
@@ -45,7 +46,7 @@ onUnmounted(() => document.removeEventListener("pointerdown", away));
 </script>
 
 <template>
-  <div v-if="activeProfile" ref="root" class="broadcast-menu" @keydown="onKey">
+  <div v-if="activeProfile && modemCapabilities?.broadcast !== false" ref="root" class="broadcast-menu" @keydown="onKey">
     <button type="button" class="broadcast-toggle quiet" aria-haspopup="dialog" :aria-expanded="open" :title="t('broadcast.title')" @click="toggle">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8" /></svg>
       <span class="label">{{ t("broadcast.button") }}</span>

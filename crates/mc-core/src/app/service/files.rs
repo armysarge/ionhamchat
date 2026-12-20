@@ -308,6 +308,21 @@ impl App {
     pub(super) fn cancel_file(&mut self, id: &str) -> Result<CommandOk, AppError> {
         let raw = parse_id(id)?;
         let row = self.row(&raw).ok_or_else(|| AppError::NotFound { id: id.to_string() })?;
+        if row.state == TransferState::Interrupted && row.reason.as_deref() == Some(crate::session::resume::PAUSED) {
+            self.require_idle_station()?;
+            let dir = self.station_dir().ok_or_else(|| conflict("no station is selected".into()))?;
+            let path = crate::session::resume::path(&dir.join("tmp"), row.direction, ObjectId(raw));
+            match std::fs::remove_file(path) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(conflict(format!("could not discard the saved file: {e}"))),
+            }
+            self.chat_store()?
+                .transfer_set_state(row.direction, &raw, TransferState::Cancelled, row.bytes_done, Some("user"))
+                .map_err(storage)?;
+            self.publish_transfer(&raw);
+            return Ok(CommandOk::Done);
+        }
         if row.state.is_final() {
             return Err(conflict("that transfer has already ended".into()));
         }
@@ -402,7 +417,8 @@ impl App {
         let now = Instant::now();
         let (id, progress) = match &ev {
             SessionEvent::FileProgress { id, bytes, total } => (id.0, Some((*bytes, *total))),
-            SessionEvent::FileOffered { id, .. }
+            SessionEvent::FilePaused { id }
+            | SessionEvent::FileOffered { id, .. }
             | SessionEvent::FileSending { id, .. }
             | SessionEvent::FileReceived { id, .. }
             | SessionEvent::FileDelivered { id }
@@ -425,6 +441,7 @@ impl App {
         if let Some(store) = self.chat.as_mut() {
             if let Some(sid) = &session_id {
                 let _ = store.transfer_set_session(Direction::In, &id, sid);
+                let _ = store.transfer_set_session(Direction::Out, &id, sid);
             }
             if let Some((state, reason)) = ended.clone() {
                 for dir in [Direction::Out, Direction::In] {
@@ -436,7 +453,14 @@ impl App {
                 }
             }
         }
-        if ended.is_some() || matches!(ev, SessionEvent::FileReceived { .. } | SessionEvent::FileDelivered { .. }) {
+        if ended.is_some()
+            || matches!(
+                ev,
+                SessionEvent::FilePaused { .. }
+                    | SessionEvent::FileReceived { .. }
+                    | SessionEvent::FileDelivered { .. }
+            )
+        {
             self.files.live.remove(&id);
         } else {
             self.files.live.insert(id);
@@ -463,8 +487,8 @@ impl App {
         self.publish_transfer(&id);
     }
 
-    /// The session ended: whatever had not finished is interrupted (there is
-    /// no resume, FIL-05), and the next estimate starts from nominal again.
+    /// Publish the engine's final transfer states, including any saved resume
+    /// checkpoints. The next link starts with a fresh airtime estimate.
     pub(super) fn files_session_ended(&mut self) {
         let live: Vec<[u8; 16]> = self.files.live.drain().collect();
         for id in &live {

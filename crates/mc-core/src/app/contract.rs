@@ -123,6 +123,10 @@ pub struct AppSnapshot {
     pub qsy: Option<QsyView>,
     /// "I'm away" (chat extras).
     pub away: super::extras::AwayView,
+    // Derived by the adapter, keyed by profile id. Never trusted from input.
+    pub modem_capabilities: Box<std::collections::BTreeMap<String, mercury_adapter::ModemCapabilities>>,
+    // The active station's current modem first, then saved alternatives.
+    pub station_modems: Box<[crate::profile::ModemTarget]>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, TS)]
@@ -625,6 +629,10 @@ pub enum AppCommand {
     FileSettings,
     SetFileSettings {
         settings: FileSettings,
+    },
+    SwitchModem {
+        profile_id: String,
+        modem: crate::profile::ModemTarget,
     },
 }
 

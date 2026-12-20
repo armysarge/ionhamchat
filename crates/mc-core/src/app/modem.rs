@@ -20,7 +20,7 @@ use mch_protocol::ObjectId;
 use mercury_adapter::broadcast::{BroadcastAbort, BroadcastPort};
 use mercury_adapter::kiss::KissFrame;
 use mercury_adapter::telemetry::{Spectrum, TelemetryClient, TelemetryCmd, TelemetryLink, TelemetryMsg};
-use mercury_adapter::{Callsign, Command, CommandError, Endpoint, TuneArg};
+use mercury_adapter::{Callsign, Command, CommandError, Endpoint, ModemDriver, TuneArg};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -609,9 +609,17 @@ async fn run(
         Err(e) => return r.fault(format!("callsign: {e}")).await,
     };
     let mut forwarders = Forwarders::default();
+    let driver = profile.modem.driver();
     match profile.modem.clone() {
+        ModemTarget::Data2g { host, control_port } => {
+            let Some(data_port) = control_port.checked_add(1) else {
+                return r.fault("Invalid Data2G port".into()).await;
+            };
+            let t = Target { driver, host, control_port, data_port, broadcast_port: None, telemetry_url: None };
+            attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, Duration::ZERO, switches).await
+        }
         ModemTarget::Existing { host, control_port, data_port, broadcast_port, telemetry_url } => {
-            let t = Target { host, control_port, data_port, broadcast_port, telemetry_url };
+            let t = Target { driver, host, control_port, data_port, broadcast_port, telemetry_url };
             let patience = if handed_over { HANDOVER_ATTACH } else { Duration::ZERO };
             attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, patience, switches).await
         }
@@ -623,6 +631,7 @@ async fn run(
             };
             let Some(keeper) = start_builtin(&b, ports, &mut cmds, &r).await else { return };
             let t = Target {
+                driver,
                 host: "127.0.0.1".into(),
                 control_port: ports.control,
                 data_port: ports.control.wrapping_add(1),
@@ -640,8 +649,9 @@ async fn run(
     }
 }
 
-/// A Mercury to attach to.
+/// A paired TCP modem and any optional side channels.
 struct Target {
+    driver: ModemDriver,
     host: String,
     control_port: u16,
     data_port: u16,
@@ -649,7 +659,7 @@ struct Target {
     telemetry_url: Option<String>,
 }
 
-/// Attach to a real Mercury (MOD-02's endpoint lock held throughout), open
+/// Attach to a real modem (MOD-02's endpoint lock held throughout), open
 /// its broadcast port and telemetry, and serve until stopped. An attach that
 /// finds Mercury occupied is retried for `patience`.
 #[allow(clippy::too_many_arguments)]
@@ -664,7 +674,7 @@ async fn attach(
     patience: Duration,
     switches: Switches,
 ) {
-    let Target { host, control_port, data_port, broadcast_port, telemetry_url } = t;
+    let Target { driver, host, control_port, data_port, broadcast_port, telemetry_url } = t;
     let _lock = match &opts.locks_dir {
         Some(dir) => match crate::lock::lock_endpoint(dir, &host, control_port) {
             Ok(l) => Some(l),
@@ -690,7 +700,7 @@ async fn attach(
     let attach = async {
         let deadline = tokio::time::Instant::now() + patience;
         loop {
-            let res = station.attach().await;
+            let res = station.attach_with_driver(driver).await;
             tracing::debug!(ok = res.is_ok(), err = ?res.as_ref().err(), "attach: tried");
             match res {
                 Err(StationError::Attach(mercury_adapter::AttachError::Occupied { .. }))
@@ -704,7 +714,7 @@ async fn attach(
     };
     tokio::select! {
         res = attach => if let Err(e) = res {
-            return r.fault(format!("could not attach to Mercury at {host}:{control_port}: {e}")).await;
+            return r.fault(format!("could not attach to {} at {host}:{control_port}: {e}", driver.adapter().name())).await;
         },
         _ = stopped(&mut cmds, r) => return,
     }
@@ -716,7 +726,11 @@ async fn attach(
     tracing::debug!("attach: broadcast port open");
     let _telemetry = telemetry_url.map(|url| Telemetry::start(url, &opts.spectrum, r));
     let mut station = station;
-    probe_tune(&mut station, r).await;
+    if driver.adapter().capabilities().tune {
+        probe_tune(&mut station, r).await;
+    } else {
+        r.send(ReportKind::Tune(TuneResult::Supported(false))).await;
+    }
     tracing::debug!("attach: tune probed");
     // Mercury hears the switch before Ready, so before it listens or calls.
     let refused = apply_encryption(&mut station, &switches).await.err();
@@ -1365,6 +1379,15 @@ async fn serve(
                     Err(e) => return r.fault(e).await,
                 }
             }
+            After::Recover if !st.driver().adapter().auto_reconnect() => {
+                r.session(None).await;
+                return r
+                    .fault(format!(
+                        "{} disconnected. Check the modem and reselect the profile to reconnect.",
+                        st.driver().adapter().name()
+                    ))
+                    .await;
+            }
             After::Recover => {
                 // A recovered modem is not listening until told to be (below).
                 listening = false;
@@ -1537,7 +1560,8 @@ impl Link {
                     r.send(ReportKind::Security(s)).await;
                 }
             }
-            ev @ (SessionEvent::FileOffered { .. }
+            ev @ (SessionEvent::FilePaused { .. }
+            | SessionEvent::FileOffered { .. }
             | SessionEvent::FileSending { .. }
             | SessionEvent::FileProgress { .. }
             | SessionEvent::FileReceived { .. }

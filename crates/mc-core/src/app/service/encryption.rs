@@ -273,6 +273,9 @@ impl App {
             return Err(refused("encryption.refused.busy", "end the call or session before changing the switch"));
         }
         let setting = encryption::on_setting(&p.id);
+        if on && !p.modem.capabilities().encryption {
+            return Err(refused("encryption.refused.unsupported", "This modem does not support link encryption"));
+        }
         if on {
             self.require_notice(&p.id)?;
             if keys_here(&p) {

@@ -25,6 +25,8 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{mpsc, oneshot};
 use ts_rs::TS;
 
+pub(crate) mod resume;
+
 /// What is known about the link's encryption, with the operator's switch.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -57,6 +59,7 @@ fn operator_content(t: FrameType) -> bool {
         FrameType::Chat
             | FrameType::FileOffer
             | FrameType::FileAccept
+            | FrameType::FileResumeAt
             | FrameType::QsyPropose
             | FrameType::QsyAnswer
             | FrameType::InfoResponse
@@ -309,6 +312,9 @@ pub enum SessionEvent {
         id: ObjectId,
         by_peer: bool,
     },
+    FilePaused {
+        id: ObjectId,
+    },
     FileSending {
         id: ObjectId,
         sha256: String,
@@ -372,6 +378,7 @@ struct OutFile {
     sent: u64,
     file: Option<tokio::fs::File>,
     state: OutFileState,
+    resumed: bool,
 }
 
 #[derive(PartialEq, Debug)]
@@ -445,6 +452,7 @@ pub struct Session<'a> {
     pending_user: VecDeque<SessionCommand>,
     /// `EndFiles` was handled: `FilesEnded` goes once the queue is written.
     files_ended_owed: bool,
+    resume_checked: bool,
     /// Set when ABORT goes to the modem: nothing more is written to the
     /// data port, even mid-batch, so no queued chat or file bytes follow
     /// it (audit M12). See [`Session::halt_flag`].
@@ -520,6 +528,7 @@ impl<'a> Session<'a> {
             out_file: None,
             queued_files: VecDeque::new(),
             files_ended_owed: false,
+            resume_checked: false,
             halted: Arc::new(AtomicBool::new(false)),
             in_file: None,
             cancelled_after_end: VecDeque::new(),
@@ -622,35 +631,13 @@ impl<'a> Session<'a> {
         let end = self.run_inner(data, cmds, modem).await;
         // Truthful states on any ending: nothing in flight is "delivered".
         let _ = self.store.mark_in_flight_uncertain();
-        if let Some(of) = self.out_file.take() {
-            let _ = self.store.transfer_set_state(Direction::Out, &of.id.0, TransferState::Interrupted, of.sent, None);
-            let _ = tokio::fs::remove_file(&of.prepared.path).await;
-        }
-        for (_, p) in self.queued_files.drain(..) {
-            let _ = tokio::fs::remove_file(&p.path).await;
-        }
-        if let Some(inf) = self.in_file.take() {
-            drop(inf.file);
-            let check = self.verify.take().filter(|(id, _)| inf.verifying && *id == inf.id).map(|(_, rx)| rx);
-            let (wire, out) = (inf.wire.clone(), inf.out.clone());
-            match check {
-                // The check still writes `out` on its own thread: remove the
-                // files once it has stopped, or it leaves a stray `.part` (L3).
-                Some(rx) => {
-                    tokio::spawn(async move {
-                        let _ = rx.await;
-                        let _ = tokio::fs::remove_file(&wire).await;
-                        let _ = tokio::fs::remove_file(&out).await;
-                    });
-                }
-                None => {
-                    let _ = tokio::fs::remove_file(&wire).await;
-                    let _ = tokio::fs::remove_file(&out).await;
-                }
-            }
-            let _ =
-                self.store.transfer_set_state(Direction::In, &inf.id.0, TransferState::Interrupted, inf.received, None);
-        }
+        let resumable = self.can_resume()
+            && !self.halted.load(Ordering::SeqCst)
+            && matches!(
+                end,
+                SessionEnd::Disconnected | SessionEnd::ControlLost | SessionEnd::DataLost | SessionEnd::LocalDrop
+            );
+        self.interrupt_files(resumable).await;
         let _ = self.store.log_event("session", &format!("gen {} ended: {end:?}", self.cfg.generation));
         end
     }
@@ -892,6 +879,11 @@ impl<'a> Session<'a> {
         if !self.ready() {
             return Ok(());
         }
+        if !self.resume_checked && !self.link.holds() {
+            self.resume_checked = true;
+            self.resume_outgoing().await;
+            self.flush_proto(data).await?;
+        }
         while let Some(c) = self.pending_user.pop_front() {
             self.on_command(c).await;
             self.flush_proto(data).await?;
@@ -1113,8 +1105,17 @@ impl<'a> Session<'a> {
         self.q_proto.push_back(frame);
         let sha256 = p.sha256.clone();
         let size = p.wire_size;
-        self.out_file =
-            Some(OutFile { id, prepared: p, size, chunk: 0, sent: 0, file: None, state: OutFileState::Offered });
+        let resumed = p.path == resume::path(&self.cfg.tmp_dir, Direction::Out, id);
+        self.out_file = Some(OutFile {
+            id,
+            prepared: p,
+            size,
+            chunk: 0,
+            sent: 0,
+            file: None,
+            state: OutFileState::Offered,
+            resumed,
+        });
         self.emit(SessionEvent::FileSending { id, sha256 });
     }
 
@@ -1186,6 +1187,7 @@ impl<'a> Session<'a> {
             // Files need file/2 (M4 C1); without it the frame ends the session.
             FrameType::FileOffer
             | FrameType::FileAccept
+            | FrameType::FileResumeAt
             | FrameType::FileReject
             | FrameType::FileChunk
             | FrameType::FileEnd
@@ -1197,30 +1199,31 @@ impl<'a> Session<'a> {
             }
             FrameType::FileOffer => self.on_offer(&f).await?,
             FrameType::FileAccept => {
-                let a = FileAccept::from_frame(&f).map_err(proto_err)?;
-                let Some(of) = self.out_file.as_mut().filter(|o| o.id == f.id && o.state == OutFileState::Offered)
-                else {
-                    return Err(SessionEnd::Protocol("FILE_ACCEPT for no pending offer".into()));
-                };
-                of.chunk = (a.chunk as usize).min(mch_protocol::MAX_CHUNK_DATA).min(self.cfg.chunk as usize);
-                match tokio::fs::File::open(&of.prepared.path).await {
-                    Ok(file) => {
-                        of.file = Some(file);
-                        of.state = OutFileState::Sending;
-                        let _ = self.store.transfer_set_state(Direction::Out, &f.id.0, TransferState::Sending, 0, None);
-                    }
-                    Err(_) => self.fail_out_file(f.id, "local file vanished"),
-                }
+                let accept = FileAccept::from_frame(&f).map_err(proto_err)?;
+                self.accept_outgoing(f.id, accept.chunk, 0, false).await?;
+            }
+            FrameType::FileResumeAt => {
+                let accept = FileResumeAt::from_frame(&f).map_err(proto_err)?;
+                self.accept_outgoing(f.id, accept.chunk, accept.offset, true).await?;
             }
             FrameType::FileReject => {
                 let r = Reason::from_frame(&f).map_err(proto_err)?;
-                if self.out_file.as_ref().is_some_and(|o| o.id == f.id) {
+                let paused = r.code == "busy" && self.pause_resumed_offer(f.id).await;
+                if paused {
+                    self.emit(SessionEvent::FilePaused { id: f.id });
+                } else if self.out_file.as_ref().is_some_and(|o| o.id == f.id) {
                     self.end_out_file(TransferState::Rejected, Some(&r.code)).await;
                     self.emit(SessionEvent::FileRejected { id: f.id, reason: r.code.clone() });
                 }
             }
             FrameType::FileReceipt => {
-                if self.out_file.as_ref().is_some_and(|o| o.id == f.id && o.state == OutFileState::AwaitingReceipt) {
+                if self.out_file.as_ref().is_some_and(|o| {
+                    o.id == f.id
+                        && (o.state == OutFileState::AwaitingReceipt || o.resumed && o.state == OutFileState::Offered)
+                }) {
+                    if let Some(of) = self.out_file.as_mut() {
+                        of.sent = of.size;
+                    }
                     self.end_out_file(TransferState::Complete, None).await;
                     self.emit(SessionEvent::FileDelivered { id: f.id });
                 } else if let Some(i) = self.cancelled_after_end.iter().position(|(c, _)| *c == f.id) {
@@ -1278,6 +1281,10 @@ impl<'a> Session<'a> {
 
     async fn on_offer(&mut self, f: &Frame) -> Result<(), SessionEnd> {
         let mut o = FileOffer::from_frame(f).map_err(proto_err)?;
+        o.name = display_name(&o.name);
+        if self.can_resume() && self.resume_incoming(f.id, &o).await {
+            return Ok(());
+        }
         // A transfer id we already hold (from any station, either way) is
         // refused, and its record is left alone: ids travel in the clear and
         // could be reused, and one of our own sends must never be touched.
@@ -1289,8 +1296,6 @@ impl<'a> Session<'a> {
             let _ = self.store.log_event("file", &format!("offer reuses transfer id {}", f.id));
             return Ok(());
         }
-        // What the operator sees can't be disguised by format characters.
-        o.name = display_name(&o.name);
         let row = TransferRow {
             id: f.id.0,
             direction: Direction::In,
@@ -1664,6 +1669,57 @@ mod tests {
             link_line_wait: LINK_LINE_WAIT,
             signing: LinkSigning::default(),
         }
+    }
+
+    #[tokio::test]
+    async fn resume_requires_matching_peer_and_content_metadata() {
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = cfg(dir.path());
+        let id = ObjectId([1; 16]);
+        let wire = resume::path(&cfg.tmp_dir, Direction::In, id);
+        std::fs::create_dir_all(wire.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(&cfg.files_dir).unwrap();
+        std::fs::write(&wire, b"part").unwrap();
+        let mut store = Store::open_in_memory().unwrap();
+        let mut offer = FileOffer {
+            name: "example.txt".into(),
+            size: 8,
+            wire_size: 8,
+            sha256: "a".repeat(64),
+            mime: None,
+            encoding: None,
+        };
+        store
+            .transfer_upsert(&TransferRow {
+                id: id.0,
+                direction: Direction::In,
+                peer: cfg.peer_call.clone(),
+                session_id: None,
+                original_name: offer.name.clone(),
+                saved_name: None,
+                size: 8,
+                wire_size: 8,
+                sha256: offer.sha256.clone(),
+                encoding: None,
+                state: TransferState::Interrupted,
+                bytes_done: 4,
+                reason: Some(resume::PAUSED.into()),
+                created_utc: String::new(),
+                updated_utc: String::new(),
+                saved_path: None,
+            })
+            .unwrap();
+        let (events, _) = mpsc::unbounded_channel();
+        let mut session = Session::new(cfg, &mut store, events);
+        session.cfg.peer_call = "ANOTHER".into();
+        assert!(!session.resume_incoming(id, &offer).await);
+        session.cfg.peer_call = "SIM1".into();
+        offer.sha256 = "b".repeat(64);
+        assert!(!session.resume_incoming(id, &offer).await);
+        assert_eq!(std::fs::read(&wire).unwrap(), b"part");
+        offer.sha256 = "a".repeat(64);
+        assert!(session.resume_incoming(id, &offer).await);
+        assert_eq!(FileResumeAt::from_frame(session.q_proto.back().unwrap()).unwrap().offset, 4);
     }
 
     /// Bytes the session writes to the data port within `wait`, with the

@@ -1111,7 +1111,7 @@ impl App {
     pub(super) fn on_mercury_ptt(&mut self, on: bool) {
         let actions = self.rig.policy.on_mercury_ptt(on, Instant::now());
         self.rig_actions(actions);
-        self.rig.dirty |= self.rig.policy.configured();
+        self.rig.dirty = true;
     }
 
     fn rig_done(&mut self, id: u64, result: Result<RigReply, String>, now: Instant) {

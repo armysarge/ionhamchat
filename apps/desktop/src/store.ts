@@ -69,6 +69,10 @@ export const activeProfile = computed(() => {
   const s = snapshot.value;
   return s?.profiles.find((p) => p.id === s.activeProfileId) ?? null;
 });
+export const modemCapabilities = computed(() => {
+  const s = snapshot.value;
+  return s?.activeProfileId ? s.modemCapabilities?.[s.activeProfileId] : undefined;
+});
 export const session = computed(() => snapshot.value?.session ?? null);
 
 // The language chosen in Settings is kept by the core: show it as soon as the
@@ -452,11 +456,33 @@ export const setBeaconContent = (includeGrid: boolean) =>
   });
 export const setFavourite = (callsign: string, on: boolean) => discoveryAct("star", () => call({ type: "setFavourite", callsign, on }));
 /** Switch station: false when the operator kept editing unsaved forms (audit 2 L39). */
+export const stationSwitchBlocked = computed(() =>
+  canAbort.value || modemState.value === "recovering" || transmitting.value || !!txWait.value || snapshot.value?.rig?.modemKeyed === true ||
+  snapshot.value?.rig?.ptt === "on" || !!session.value,
+);
+
+export async function switchModem(modem: NonNullable<typeof activeProfile.value>["modem"]) {
+  const station = activeProfile.value;
+  if (!station || stationSwitchBlocked.value) return false;
+  // Rig/audio forms may be replaced even though the station ID is stable.
+  if (!(await askToSwitch(null, station.id))) return false;
+  if (activeProfile.value?.id !== station.id || stationSwitchBlocked.value) return false;
+  flushDrafts();
+  await call({ type: "switchModem", profileId: station.id, modem });
+  return true;
+}
+
 export const selectProfile = async (id: string) => {
+  if (stationSwitchBlocked.value) return false;
   if (!(await askToSwitch(id, activeProfile.value?.id))) return false;
   flushDrafts();
-  await act(() => call({ type: "selectProfile", id }));
-  return true;
+  try {
+    await call({ type: "selectProfile", id });
+    return true;
+  } catch (e) {
+    chat.error = describeError(e);
+    return false;
+  }
 };
 
 let convTimer: ReturnType<typeof setTimeout> | undefined;

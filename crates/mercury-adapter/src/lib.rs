@@ -1,6 +1,8 @@
 //! Headless Mercury adapter: control-line parsing, validated commands and a
 //! paired control/data attachment. No UI dependency (docs/05 §2 WP2).
 
+pub mod adapter;
+pub use adapter::{ModemAdapter, ModemCapabilities, ModemDriver};
 pub mod broadcast;
 pub mod cat;
 pub mod child;
@@ -22,6 +24,8 @@ pub mod rigctl;
 pub mod serial;
 pub mod telemetry;
 
-pub use client::{Ack, AdapterEvent, AttachError, Attachment, CommandError, Endpoint, MercuryClient, Timeouts};
+pub use client::{
+    Ack, AdapterEvent, AttachError, Attachment, CommandError, Endpoint, MercuryClient, Timeouts, TncClient,
+};
 pub use command::{Bandwidth, Callsign, Command, TuneArg};
 pub use control::ControlEvent;
