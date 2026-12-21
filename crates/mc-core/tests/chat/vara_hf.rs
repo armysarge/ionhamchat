@@ -115,15 +115,7 @@ async fn vara_hf_file_audio_loopback() {
         file_lab::actual_call(caller, listener, dst, None).await;
 
         // Use distinct incompressible payloads spanning multiple file chunks.
-        let mut word = if reverse { 0x87654321_u32 } else { 0x12345678 };
-        let content: Vec<u8> = (0..1152)
-            .map(|_| {
-                word ^= word << 13;
-                word ^= word >> 17;
-                word ^= word << 5;
-                word as u8
-            })
-            .collect();
+        let content = file_lab::binary_payload(1152, if reverse { 0x87654321 } else { 0x12345678 });
         let file = source.join(format!("{src}.bin"));
         std::fs::write(&file, &content).unwrap();
         audio_file(caller, listener, &file, dest, &content).await;

@@ -3,6 +3,17 @@ use super::*;
 use mc_core::app::files::{TransferDirection, TransferState, TransferView};
 use mc_core::files::PhotoSize;
 
+pub(super) fn binary_payload(size: usize, mut seed: u32) -> Vec<u8> {
+    (0..size)
+        .map(|_| {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            seed as u8
+        })
+        .collect()
+}
+
 pub(super) async fn chat_exchange(from: &mut App, to: &mut App, sender: &str, recipient: &str) {
     let text = format!("HF from {sender} to {recipient}\n73 · café");
     let sent = send(&from.h, recipient, &text).await.unwrap();
@@ -13,13 +24,16 @@ pub(super) async fn chat_exchange(from: &mut App, to: &mut App, sender: &str, re
     eprintln!("{sender} → {recipient} {}: {states:?}", sent.id);
 }
 
-pub(super) async fn transfer_event(
+const FILE_WAIT: Duration = Duration::from_secs(240);
+
+async fn transfer_event(
     app: &mut App,
     id: Option<&str>,
     direction: TransferDirection,
     want: TransferState,
+    timeout: Duration,
 ) -> TransferView {
-    tokio::time::timeout(Duration::from_secs(240), async {
+    tokio::time::timeout(timeout, async {
         loop {
             if let AppEvent::Transfer { transfer } = app.rx.recv().await.unwrap().event {
                 if transfer.direction != direction || id.is_some_and(|id| transfer.id != id) {
@@ -46,6 +60,17 @@ pub(super) async fn transfer_event(
 }
 
 pub(super) async fn audio_file(sender: &mut App, receiver: &mut App, src: &Path, dst: &Path, content: &[u8]) {
+    audio_file_with_completion_timeout(sender, receiver, src, dst, content, FILE_WAIT).await;
+}
+
+pub(super) async fn audio_file_with_completion_timeout(
+    sender: &mut App,
+    receiver: &mut App,
+    src: &Path,
+    dst: &Path,
+    content: &[u8],
+    completion_timeout: Duration,
+) {
     let CommandOk::Prepared(prepared) = sender
         .h
         .call(AppCommand::PrepareFile { path: src.to_string_lossy().into_owned(), photo: PhotoSize::Original })
@@ -57,13 +82,13 @@ pub(super) async fn audio_file(sender: &mut App, receiver: &mut App, src: &Path,
     assert_eq!(prepared.size, content.len() as u64);
     eprintln!("Sending {} ({} bytes, {} on wire)", prepared.name, prepared.size, prepared.wire_size);
     sender.h.call(AppCommand::SendFile { prep_id: prepared.prep_id }).await.unwrap();
-    let offer = transfer_event(receiver, None, TransferDirection::In, TransferState::Offered).await;
+    let offer = transfer_event(receiver, None, TransferDirection::In, TransferState::Offered, FILE_WAIT).await;
     assert_eq!(offer.original_name, prepared.name);
     assert_eq!(offer.size, prepared.size);
     receiver.h.call(AppCommand::AcceptFile { id: offer.id.clone() }).await.unwrap();
     let (received, confirmed) = tokio::join!(
-        transfer_event(receiver, Some(&offer.id), TransferDirection::In, TransferState::Complete),
-        transfer_event(sender, Some(&offer.id), TransferDirection::Out, TransferState::Complete),
+        transfer_event(receiver, Some(&offer.id), TransferDirection::In, TransferState::Complete, completion_timeout),
+        transfer_event(sender, Some(&offer.id), TransferDirection::Out, TransferState::Complete, completion_timeout),
     );
     let saved = dst.join("stations").join(&receiver.id).join("files").join(received.saved_name.unwrap());
     assert_eq!(std::fs::read(saved).unwrap(), content);
@@ -164,15 +189,7 @@ pub(super) async fn resume_after_host_loss(
     let mut b = start_with_options(&right.path().join("app.db"), b_opts, Some(b_host.target.clone())).await;
 
     actual_call(&mut a, &mut b, to, hello_timeout).await;
-    let mut seed = 0x4e91492d_u32;
-    let content: Vec<u8> = (0..size)
-        .map(|_| {
-            seed ^= seed << 13;
-            seed ^= seed >> 17;
-            seed ^= seed << 5;
-            seed as u8
-        })
-        .collect();
+    let content = binary_payload(size, 0x4e91492d);
     if check_chat_and_file {
         chat_exchange(&mut a, &mut b, from, to).await;
         chat_exchange(&mut b, &mut a, to, from).await;
@@ -192,7 +209,7 @@ pub(super) async fn resume_after_host_loss(
     };
     assert_eq!(p.wire_size, content.len() as u64, "exercise binary wire offsets");
     a.h.call(AppCommand::SendFile { prep_id: p.prep_id }).await.unwrap();
-    let offer = transfer_event(&mut b, None, TransferDirection::In, TransferState::Offered).await;
+    let offer = transfer_event(&mut b, None, TransferDirection::In, TransferState::Offered, FILE_WAIT).await;
     b.h.call(AppCommand::AcceptFile { id: offer.id.clone() }).await.unwrap();
     let partial = transfer_where(&mut b, "first saved bytes", |t| t.id == offer.id && t.bytes_done >= 256).await;
     assert!(partial.bytes_done < p.wire_size);
@@ -228,8 +245,8 @@ pub(super) async fn resume_after_host_loss(
     })
     .await;
     let (sent, received) = tokio::join!(
-        transfer_event(&mut a, Some(&offer.id), TransferDirection::Out, TransferState::Complete),
-        transfer_event(&mut b, Some(&offer.id), TransferDirection::In, TransferState::Complete),
+        transfer_event(&mut a, Some(&offer.id), TransferDirection::Out, TransferState::Complete, FILE_WAIT),
+        transfer_event(&mut b, Some(&offer.id), TransferDirection::In, TransferState::Complete, FILE_WAIT),
     );
     let saved = right.path().join("stations").join(&b.id).join("files");
     assert_eq!(std::fs::read(saved.join(received.saved_name.unwrap())).unwrap(), content);

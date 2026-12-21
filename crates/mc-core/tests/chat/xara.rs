@@ -1,10 +1,12 @@
-//! End-to-end chat with two real XARA HF hosts on crossed virtual audio.
+//! End-to-end chat and files with two real XARA HF hosts on crossed virtual audio.
 use super::*;
 
-#[tokio::test]
-#[ignore = "requires two isolated XARA HF hosts connected by virtual audio"]
-async fn xara_audio_loopback() {
+const LEFT_CALL: &str = "N0AAA";
+const RIGHT_CALL: &str = "N0BBB";
+
+async fn audio_lab() -> (tempfile::TempDir, App, tempfile::TempDir, App) {
     assert_eq!(std::env::var("ION_XARA_LAB").as_deref(), Ok("isolated-audio"));
+    let port: u16 = std::env::var("ION_XARA_LAB_BASE_PORT").map(|value| value.parse().unwrap()).unwrap_or(18500);
     let left = tempfile::tempdir().unwrap();
     let right = tempfile::tempdir().unwrap();
     let profile = |call, control_port| {
@@ -12,25 +14,67 @@ async fn xara_audio_loopback() {
         p.modem = ModemTarget::Xara { host: "127.0.0.1".into(), control_port };
         p
     };
-    let mut a = start(&left.path().join("app.db"), left.path(), Some(profile("N0AAA", 18500))).await;
-    let mut b = start(&right.path().join("app.db"), right.path(), Some(profile("N0BBB", 18600))).await;
+    let a = start(&left.path().join("app.db"), left.path(), Some(profile(LEFT_CALL, port))).await;
+    let b =
+        start(&right.path().join("app.db"), right.path(), Some(profile(RIGHT_CALL, port.checked_add(100).unwrap())))
+            .await;
+    (left, a, right, b)
+}
+
+async fn disconnect(caller: &mut App, listener: &mut App) {
+    caller.h.call(AppCommand::Disconnect).await.unwrap();
+    tokio::join!(
+        until(&mut caller.rx, ModemState::Listening, 120),
+        until(&mut listener.rx, ModemState::Listening, 120)
+    );
+    eprintln!("Both stations listening again");
+}
+
+#[tokio::test]
+#[ignore = "requires two isolated XARA HF hosts connected by virtual audio"]
+async fn xara_audio_loopback() {
+    let (_left, mut a, _right, mut b) = audio_lab().await;
     for reverse in [false, true] {
         let (caller, listener, src, dst) =
-            if reverse { (&mut b, &mut a, "N0BBB", "N0AAA") } else { (&mut a, &mut b, "N0AAA", "N0BBB") };
+            if reverse { (&mut b, &mut a, RIGHT_CALL, LEFT_CALL) } else { (&mut a, &mut b, LEFT_CALL, RIGHT_CALL) };
         eprintln!("Calling {src} → {dst}");
         file_lab::actual_call(caller, listener, dst, None).await;
         file_lab::chat_exchange(caller, listener, src, dst).await;
         file_lab::chat_exchange(listener, caller, dst, src).await;
-        caller.h.call(AppCommand::Disconnect).await.unwrap();
-        tokio::join!(
-            until(&mut caller.rx, ModemState::Listening, 120),
-            until(&mut listener.rx, ModemState::Listening, 120)
-        );
-        eprintln!("Both stations listening again");
+        disconnect(caller, listener).await;
     }
-    for (app, peer) in [(&a, "N0BBB"), (&b, "N0AAA")] {
+    for (app, peer) in [(&a, RIGHT_CALL), (&b, LEFT_CALL)] {
         let log = history(&app.h, peer).await;
         assert_eq!(log.len(), 4);
         assert_eq!(log.iter().filter(|m| m.direction == "out" && m.state == "delivered").count(), 2);
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires two isolated XARA HF hosts connected by virtual audio"]
+async fn xara_file_audio_loopback() {
+    let (left, mut a, right, mut b) = audio_lab().await;
+    let directions: &[bool] = match std::env::var("ION_XARA_LAB_FILE_DIRECTION").as_deref() {
+        Ok("forward") => &[false],
+        Ok("reverse") => &[true],
+        Err(std::env::VarError::NotPresent) => &[false, true],
+        _ => panic!("ION_XARA_LAB_FILE_DIRECTION must be forward or reverse"),
+    };
+    for &reverse in directions {
+        let (sender, receiver, source, dest, src, dst) = if reverse {
+            (&mut b, &mut a, right.path(), left.path(), RIGHT_CALL, LEFT_CALL)
+        } else {
+            (&mut a, &mut b, left.path(), right.path(), LEFT_CALL, RIGHT_CALL)
+        };
+        eprintln!("Calling {src} → {dst}");
+        file_lab::actual_call(sender, receiver, dst, None).await;
+        // Distinct binary payloads that span multiple file chunks.
+        let content = file_lab::binary_payload(1152, if reverse { 0x87654321 } else { 0x12345678 });
+        let file = source.join(format!("{src}.bin"));
+        std::fs::write(&file, &content).unwrap();
+        // At XARA's lower rates a complete file and receipt can take several minutes.
+        file_lab::audio_file_with_completion_timeout(sender, receiver, &file, dest, &content, Duration::from_secs(480))
+            .await;
+        disconnect(sender, receiver).await;
     }
 }

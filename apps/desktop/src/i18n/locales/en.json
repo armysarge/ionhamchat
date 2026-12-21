@@ -409,7 +409,7 @@
     "useData2g": "Use Data2G",
     "xara": "XARA HF (beta)",
     "useXara": "Use XARA HF",
-    "xaraBody": "Start XARA in HF mode and configure its audio and PTT there. Reserve both host ports for IonHamChat. Both stations need IonHamChat and XARA HF for connected text chat and delivery receipts.",
+    "xaraBody": "Start XARA in HF mode and configure its audio and PTT there. Reserve both host ports for IonHamChat. Both stations need IonHamChat and XARA HF for connected chat, file transfers, and receipts.",
     "varaHf": "VARA HF (beta)",
     "useVaraHf": "Use VARA HF",
     "varaHfBody": "Start VARA HF separately and configure audio and PTT there. Reserve both host ports for IonHamChat. Both stations need IonHamChat and VARA HF. This adapter supports connected text chat, delivery receipts and file transfers.",

@@ -7,9 +7,10 @@ Stations → External modem**, choose **XARA HF (beta)**, then enter the host
 and command port. XARA's defaults are 127.0.0.1:8300 for commands and
 8301 for data. Reserve both TCP ports for IonHamChat.
 
-Both stations need IonHamChat and XARA HF. The adapter supports connected
-text chat and application delivery receipts. Start with matching 2300 Hz
-HF settings at both stations.
+Both stations need IonHamChat and XARA HF. Start with matching 2300 Hz HF
+settings. Choose **Send file** in a connected conversation. The receiver
+accepts the offer, and the sender sees **Complete** when the receiver saves
+and verifies the file. Chat messages use their own delivery receipts.
 
 ### Build and test XARA HF
 
@@ -38,8 +39,8 @@ call, verifies both messages and their receipts, and returns to listening.
 The [PipeWire lab](../../lab/xara/README.md) builds the same pinned XARA
 source for Linux. It uses a dedicated virtual transmit and receive path for
 each modem, with IONOS MPM fading and 3 kHz Gaussian noise applied in both
-directions. The same IonHamChat scenario verifies both call directions,
-message bodies, and matching delivery receipts.
+directions. The IonHamChat scenarios verify both call directions, exact
+message text and file contents, and matching receipts.
 
 ## Try VARA HF in beta 8
 

@@ -100,21 +100,23 @@ cluster of playback underruns, and all application checks passed. Earlier
 runs before the handshake change timed out at higher impairment levels.
 
 **Beta 9 in development.** XARA HF uses a pinned build of [NR5P's maintained
-fork](https://github.com/NR5P/xara). Its first adapter supports connected
-text chat and delivery receipts. The [Windows audio lab](crates/mercury-adapter/README.md#build-and-test-xara-hf)
+fork](https://github.com/NR5P/xara). Its adapter supports connected chat and
+file transfers with delivery receipts. The [Windows audio lab](crates/mercury-adapter/README.md#build-and-test-xara-hf)
 reproduced the same executable in two builds. With two real instances over
 crossed virtual audio at 2300 Hz, each station initiated a call and verified
 both messages and their delivery receipts. The [PipeWire lab](lab/xara/README.md)
 also passed both call directions and all four receipts with IONOS MPM fading
-and 3 kHz Gaussian noise at nominal +3 dB SNR.
+and 3 kHz Gaussian noise at nominal +3 dB SNR. File transfers passed in both
+directions on clean audio and under the same noise and fading profile.
 
 ### Remaining modem work
 
 1. **Qualify VARA HF on air.** Check on-air calls, PTT release on real
    rigs, and interruption and resume over the air. Document the VARA HF builds
    and settings tested.
-2. **Qualify XARA HF on air.** Check calls, delivery receipts and radio PTT.
-   Evaluate file transfer and resume as follow-up work.
+2. **Qualify XARA HF on air.** Check calls, file transfers, delivery receipts
+   and radio PTT. Verify interrupted transfers can resume before enabling
+   that capability.
 3. **Evaluate VARA FM for VHF/UHF.** Check its separate host behavior and
    audio settings as part of the VHF/UHF work.
 

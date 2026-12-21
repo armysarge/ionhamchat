@@ -1,4 +1,4 @@
-# XARA HF weak-signal loopback
+# XARA HF virtual audio lab
 
 The Docker image keeps both XARA v0.1.2 instances on private PipeWire virtual
 audio devices. A separate IONOS channel connects each transmitter to the other
@@ -50,7 +50,8 @@ if ($appStatus -ne 0 -or $bridgeStatus -ne '0') {
 
 For the impaired run, use the measured transmit peaks from the clean run's
 `audio.json`. The requested SNR references a sine at the calibrated transmit
-peak. Fading and waveform power vary the instantaneous received SNR.
+peak. Fading and waveform power vary the instantaneous received SNR. The
+simulator attenuates signal and noise together to leave headroom for peaks.
 
 ```powershell
 $levels = Get-Content target/xara-pipewire/calibration/audio.json -Raw | ConvertFrom-Json
@@ -65,3 +66,19 @@ Repeat the app test and shutdown commands for this run. Check for four
 matching delivery receipts in `chat.log`, a successful container exit, and
 the noise levels and clipping counts in `ionos.log`. The impaired run uses
 3 kHz Gaussian noise and IONOS MPM fading with base seed 4243.
+
+For file transfers, run the clean and impaired paths with fresh output folders
+and use `xara_file_audio_loopback` in the Cargo command. A station calls the
+other station and offers a 1,152-byte binary file in each direction. The test
+checks that the receiver saves the exact bytes, both sides report completion
+for the same transfer ID, and both return to listening.
+
+Both directions passed on clean audio and under MPM fading with 3 kHz
+Gaussian noise at nominal +3 dB SNR. The validated impaired runs reported
+zero clipped samples. The XARA file test allows up to eight minutes after
+acceptance for the payload and completion receipt.
+
+To run the paths in parallel, publish one container's ports on 18700–18701
+and 18800–18801. Set `ION_XARA_LAB_BASE_PORT=18700` in the test shell for that
+container. The file test defaults to both directions. Use
+`ION_XARA_LAB_FILE_DIRECTION=forward` or `reverse` to repeat one direction.

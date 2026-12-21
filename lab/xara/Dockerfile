@@ -15,6 +15,7 @@ RUN git clone --quiet --no-checkout https://github.com/jesseforkum/ion-hf.git /s
     && cd /src/ion-hf/crates/ion-dsp \
     && sed -e 's/const RATE: u32 = 8_000;/const RATE: u32 = 48_000;/' \
            -e 's/const DELAY: usize = 320;/const DELAY: usize = 1920;/' \
+           -e 's/const OUT_GAIN: f32 = 0.5;/const OUT_GAIN: f32 = 0.25;/' \
            examples/ionos_pipe.rs >/tmp/ionos_pipe_48k.rs \
     && rustc --edition=2024 --crate-type lib --crate-name ion_dsp -O src/lib.rs -o /tmp/libion_dsp.rlib \
     && rustc --edition=2024 -O /tmp/ionos_pipe_48k.rs --extern ion_dsp=/tmp/libion_dsp.rlib \

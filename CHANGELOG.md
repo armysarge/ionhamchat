@@ -2,7 +2,7 @@
 
 ## Unreleased: XARA
 
-- Choose **XARA HF (beta)** for connected text chat and delivery receipts between IonHamChat stations using XARA. Start XARA separately and reserve its host ports for IonHamChat.
+- Choose **XARA HF (beta)** for connected chat and file transfers with delivery receipts between IonHamChat stations using XARA. Start XARA separately and reserve its host ports for IonHamChat.
 
 ## 0.5.0-beta.8 — 21 December 2026
 
