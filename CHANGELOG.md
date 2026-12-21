@@ -6,6 +6,7 @@
 - Send and receive files over VARA HF between IonHamChat stations. The receiver approves the transfer and verifies the saved file before the sender sees it as complete.
 - Resume an interrupted VARA HF file transfer by connecting to the same station again. Both stations need resume support. If IonHamChat lost its connection to VARA HF, use **Retry** to reconnect to the modem first.
 - VARA HF sessions exchange smaller handshake acknowledgements when both IonHamChat stations support them. This reduces the airtime needed to connect on slow links. Older peers still receive the original acknowledgement.
+- Windows users on MercuryChat or IonHamChat 0.5.0-beta.3 or later can update in place via the existing update channel. Station profiles, drafts, conversations and settings stay in the existing data folder.
 
 ## 0.5.0-beta.7 — 20 December 2026
 
