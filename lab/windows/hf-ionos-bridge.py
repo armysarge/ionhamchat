@@ -3,10 +3,12 @@
 import argparse
 from contextlib import ExitStack
 import json
+import math
 from pathlib import Path
 import queue
 import socket
 import subprocess
+import sys
 import threading
 import time
 
@@ -47,6 +49,39 @@ class ImpulseNoise:
         return self.period[offset * BLOCK:(offset + 1) * BLOCK]
 
 
+class HfPath:
+    """Apply and measure one direction of the shared echo, drift and tone model."""
+
+    def __init__(self, model):
+        self.model = model
+        self.active_blocks = 0
+        self.drift_low = math.inf
+        self.drift_high = -math.inf
+        self.echo_peak = 0.0
+        self.interference_peak = 0.0
+        self.clipped_samples = 0
+
+    def apply(self, audio, active):
+        desired, interference, echo, drift = self.model.process(audio.astype(float) / 32768)
+        if active:
+            self.active_blocks += 1
+            self.drift_low = min(self.drift_low, drift)
+            self.drift_high = max(self.drift_high, drift)
+            self.echo_peak = max(self.echo_peak, np.max(np.abs(echo)))
+            self.interference_peak = max(self.interference_peak, np.max(np.abs(interference)))
+        # Shared headroom preserves the ratio of interference to wanted audio.
+        mixed = np.rint(16384 * (desired + interference))
+        self.clipped_samples += int(np.count_nonzero((mixed < -32768) | (mixed > 32767)))
+        return np.clip(mixed, -32768, 32767).astype("<i2")
+
+    def report(self):
+        return dict(active_blocks=self.active_blocks,
+                    drift_low_hz=self.drift_low if self.active_blocks else None,
+                    drift_high_hz=self.drift_high if self.active_blocks else None,
+                    echo_peak=self.echo_peak, interference_peak=self.interference_peak,
+                    clipped_samples=self.clipped_samples)
+
+
 def endpoint(sd, prefix, direction):
     channel_key = f"max_{direction}_channels"
     wasapi = next(api for api in sd.query_hostapis() if api["name"] == "Windows WASAPI")
@@ -63,7 +98,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--mode", choices=("WGN", "IMPULSE", "MPG", "MPM", "MPP", "MPD"), required=True)
+    parser.add_argument("--mode", choices=("WGN", "IMPULSE", "MPG", "MPM", "MPP", "MPD", "HF"), required=True)
+    parser.add_argument("--hf-strength", type=float, default=1.0,
+                        help="Scale the HF profile's echo gains, drift and interference amplitude")
     parser.add_argument("--seed", type=int, default=4242)
     parser.add_argument("--snr", type=float)
     parser.add_argument("--peaks", nargs=2, type=float)
@@ -83,7 +120,14 @@ def main():
         parser.error("--normalize requires calibrated TX peaks in (0, 1]")
     if args.mode == "IMPULSE" and (args.snr is None or not (args.normalize and args.align)):
         parser.error("IMPULSE requires --snr, --normalize and --align")
-    mode = "WGN" if args.mode == "IMPULSE" else args.mode
+    if not 0 < args.hf_strength <= 1:
+        parser.error("--hf-strength must be greater than zero and at most one")
+    hf_paths = []
+    if args.mode == "HF":
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data2g"))
+        from hf_channel import HfChannel
+        hf_paths = [HfPath(HfChannel(RATE, seed, args.hf_strength)) for seed in (2718, 3141)]
+    mode = "WGN" if args.mode in ("IMPULSE", "HF") else args.mode
     impulse = ImpulseNoise(args.seed, args.snr, args.rx_gain_db) if args.mode == "IMPULSE" else None
     tx_gain = [REFERENCE_PEAK / peak for peak in args.peaks] if args.normalize else [1.0, 1.0]
     command = [str(args.engine.resolve()), "--mode", mode, "--paths", "2",
@@ -197,6 +241,9 @@ def main():
                                     int(np.count_nonzero((audio < -32768) | (audio > 32767))) for audio in scaled
                                 )
                                 samples = [np.clip(audio, -32768, 32767).astype("<i2") for audio in scaled]
+                            if hf_paths:
+                                samples = [path.apply(audio, peak > 0.015)
+                                           for path, audio, peak in zip(hf_paths, samples, level)]
                             # Keying flags collect burst stats. The simulator processes every sample.
                             engine.stdin.write(bytes(int(value > 0.015) for value in level)
                                                + b"".join(audio.astype("<i2", copy=False).tobytes() for audio in samples))
@@ -244,6 +291,8 @@ def main():
                               impairment_aligned=args.align, engine_exit_code=engine.returncode,
                               impulse_period_seconds=0.4 if impulse else None,
                               impulse_width_seconds=0.04 if impulse else None,
+                              hf_strength=args.hf_strength if hf_paths else None,
+                              hf_paths=[path.report() for path in hf_paths],
                               fault_times_monotonic=fault_times,
                               finished_monotonic=time.monotonic(),
                               routing="process loopback" if args.pids else "stereo cable",

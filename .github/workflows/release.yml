@@ -154,6 +154,9 @@ jobs:
           - upgrade: IonHamChat-beta.6
             installer: https://github.com/armysarge/ionhamchat/releases/download/v0.5.0-beta.6/IonHamChat_0.5.0-beta.6_x64-setup.exe
             sha256: ec31295745fb655316d6a836f9c119cdf4e37e2c3f68cc557350d9f466e549b2
+          - upgrade: IonHamChat-beta.7
+            installer: https://github.com/armysarge/ionhamchat/releases/download/v0.5.0-beta.7/IonHamChat_0.5.0-beta.7_x64-setup.exe
+            sha256: b14e6dba92d18839b869972eb4f8d3ea14f1b72a88c7100f51ada5ce4092998f
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

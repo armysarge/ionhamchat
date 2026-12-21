@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isPairedModem, pairedModemNames } from "./modems";
 // The IonHamChat window (docs/04 §2, M2 parts): header with the explicit
 // mode, navigation rail, persistent recovery banners and the views. Every
 // action is a typed command (api.ts); state comes back as events (store.ts).
@@ -266,7 +267,7 @@ const where = computed(() => {
   if (!p) return "";
   if (p.modem.kind === "simulator") return info.value?.simulator === false ? t("profile.simulatorUnavailable") : t("where.simulator");
   if (p.modem.kind === "builtIn") return builtin.value?.mercury ? t("where.builtInVersion", { version: builtin.value.mercury }) : t("where.builtIn");
-  if (p.modem.kind === "data2g") return `Data2G · ${p.modem.host}:${p.modem.controlPort}`;
+  if (isPairedModem(p.modem)) return `\${pairedModemNames[p.modem.kind]} · ${p.modem.host}:${p.modem.controlPort}`;
   return t("where.mercury", { host: p.modem.host, port: p.modem.controlPort });
 });
 

@@ -4,7 +4,9 @@ use crate::control::parse_event;
 use crate::{Command, ControlEvent};
 mod data2g;
 mod mercury;
+mod vara_hf;
 use serde::Serialize;
+use std::time::Duration;
 use ts_rs::TS;
 
 /// Support in this adapter. A particular installation can still refuse a
@@ -25,8 +27,21 @@ pub struct ModemCapabilities {
 pub trait ModemAdapter: Sync {
     fn name(&self) -> &'static str;
     fn capabilities(&self) -> ModemCapabilities;
+    /// Advertise file-resume/1 once file transfers across a new link are verified.
+    fn supports_file_resume(&self) -> bool {
+        false
+    }
     fn startup(&self) -> Vec<Command> {
         Vec::new()
+    }
+    /// Some modems acknowledge a startup ABORT before an old link ends.
+    /// If MYCALL is refused, wait this long for DISCONNECTED before retrying it.
+    fn startup_disconnect_timeout(&self) -> Option<Duration> {
+        None
+    }
+    /// Whether MYCALL also reports REGISTERED with the configured callsign.
+    fn awaits_registered_callsign(&self) -> bool {
+        true
     }
     fn idle(&self, bw: crate::Bandwidth) -> Vec<Command> {
         vec![Command::Listen(false), Command::Bw(bw)]
@@ -55,6 +70,7 @@ pub trait ModemAdapter: Sync {
 pub enum ModemDriver {
     Mercury,
     Data2g,
+    VaraHf,
 }
 
 impl ModemDriver {
@@ -62,6 +78,7 @@ impl ModemDriver {
         match self {
             Self::Mercury => &mercury::Mercury,
             Self::Data2g => &data2g::Data2g,
+            Self::VaraHf => &vara_hf::VaraHf,
         }
     }
 }

@@ -11,8 +11,8 @@ import unittest
 import numpy as np
 
 
-def load(stem):
-    spec = spec_from_file_location(stem, Path(__file__).with_name(stem + ".py"))
+def load(stem, folder=Path(__file__).parent):
+    spec = spec_from_file_location(stem, folder / (stem + ".py"))
     module = module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -21,6 +21,7 @@ def load(stem):
 arq = load("hf-arq-benchmark")
 bridge = load("hf-ionos-bridge")
 suite = load("hf-benchmark-suite")
+hf_channel = load("hf_channel", Path(__file__).parents[1] / "data2g")
 
 
 class IntegrityTests(unittest.TestCase):
@@ -78,6 +79,24 @@ class IntegrityTests(unittest.TestCase):
 
 
 class ChannelTests(unittest.TestCase):
+    def test_combined_hf_profile_reports_each_impairment_without_clipping(self):
+        t = np.arange(4 * bridge.RATE) / bridge.RATE
+        audio = (16384 * np.sin(2 * np.pi * 1000 * t)).astype("<i2")
+        for seed, direction in [(2718, 1), (3141, -1)]:
+            with self.subTest(seed=seed):
+                path = bridge.HfPath(hf_channel.HfChannel(bridge.RATE, seed))
+                for block in np.split(audio, len(audio) // bridge.BLOCK):
+                    rendered = path.apply(block, active=True)
+                    self.assertEqual(rendered.shape, block.shape)
+                    self.assertEqual(rendered.dtype, np.dtype("<i2"))
+                report = path.report()
+                self.assertEqual(report["active_blocks"], len(audio) // bridge.BLOCK)
+                self.assertGreater(report["echo_peak"], 0)
+                self.assertGreater(report["interference_peak"], 0)
+                self.assertLess(report["drift_low_hz"], report["drift_high_hz"])
+                self.assertGreater(direction * report["drift_low_hz"], 0)
+                self.assertEqual(report["clipped_samples"], 0)
+
     def test_impulse_replay_is_seeded_and_calibrated(self):
         def samples(seed):
             impulse = bridge.ImpulseNoise(seed, 0, -12)
