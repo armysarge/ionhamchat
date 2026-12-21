@@ -18,12 +18,13 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--snr", type=float)
     parser.add_argument("--peaks", type=float, nargs=2)
+    parser.add_argument("--fading", choices=("MPG", "MPM", "MPP", "MPD"), default="MPM")
     args = parser.parse_args()
     if args.snr is not None and (not args.peaks or any(not 0 < peak <= 1 for peak in args.peaks)):
         parser.error("--snr requires two transmit peaks in (0, 1] from the clean run")
 
     out = args.output
-    mode = "WGN" if args.snr is None else "MPM"
+    mode = "WGN" if args.snr is None else args.fading
     engine_args = [str(args.engine), "--mode", mode, "--paths", "2", "--seed", "4243", "--block", str(BLOCK)]
     if args.snr is not None:
         engine_args.extend(["--snr", str(args.snr), "--peak-a", str(args.peaks[0]), "--peak-b", str(args.peaks[1])])

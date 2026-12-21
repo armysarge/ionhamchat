@@ -109,7 +109,9 @@ also passed both call directions and all four receipts with IONOS MPM fading
 and 3 kHz Gaussian noise at nominal +3 dB SNR. File transfers passed in both
 directions on clean audio and under the same noise and fading profile. After
 dropping the host connections mid-transfer on clean audio, both directions
-reconnected and resumed from the receiver's saved offset.
+reconnected and resumed from the receiver's saved offset. Resume also passed
+in both directions with IONOS MPG fading and 3 kHz Gaussian noise at nominal
++12 dB SNR.
 
 ### Remaining modem work
 

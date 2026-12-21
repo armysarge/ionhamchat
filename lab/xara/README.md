@@ -85,7 +85,7 @@ and 18800–18801. Set `ION_XARA_LAB_BASE_PORT=18700` in the test shell for that
 container. The file test defaults to both directions. Use
 `ION_XARA_LAB_FILE_DIRECTION=forward` or `reverse` to repeat one direction.
 
-To test resume, start a clean path in a fresh output folder and use
+To test resume, start a fresh path and use
 `xara_resume_audio_loopback` in the Cargo command. The test cuts both stations'
 control and data connections after the receiver saves part of a 768-byte file.
 The two XARA processes and the virtual audio path stay up. The test checks that
@@ -94,5 +94,11 @@ listening. The original receiver then calls back. Both apps must resume the
 same transfer ID at the receiver's saved offset, deliver the exact file,
 confirm its receipt, and clear the saved resume state.
 
-Both directions passed after resuming at byte 256. Both receivers saved all
-768 bytes exactly, and the simulator reported zero clipped samples.
+The clean runs and the +12 dB MPG runs passed in both directions after
+resuming at byte 256. The receivers saved all 768 bytes exactly, and the
+simulator reported zero clipped samples. For a repeat with noise and fading, use
+`-e XARA_LAB_AUDIO_LATENCY_MS=600` as a Docker option, and pass
+`--fading MPG --snr 12 --peaks $levels.peak_a $levels.peak_b` after the output
+path. The extra latency allowance applies to the virtual audio path.
+The MPM attempts stalled during call setup or application negotiation,
+before reaching the transfer interruption.
