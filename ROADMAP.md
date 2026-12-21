@@ -104,7 +104,9 @@ fork](https://github.com/NR5P/xara). Its first adapter supports connected
 text chat and delivery receipts. The [Windows audio lab](crates/mercury-adapter/README.md#build-and-test-xara-hf)
 reproduced the same executable in two builds. With two real instances over
 crossed virtual audio at 2300 Hz, each station initiated a call and verified
-both messages and their delivery receipts.
+both messages and their delivery receipts. The [PipeWire lab](lab/xara/README.md)
+also passed both call directions and all four receipts with IONOS MPM fading
+and 3 kHz Gaussian noise at nominal +3 dB SNR.
 
 ### Remaining modem work
 

@@ -33,6 +33,14 @@ and no hardware PTT. It records the built executable's SHA-256, both modem
 logs and the application test in the output folder. Each station initiates a
 call, verifies both messages and their receipts, and returns to listening.
 
+### Repeat the XARA HF weak-signal test
+
+The [PipeWire lab](../../lab/xara/README.md) builds the same pinned XARA
+source for Linux. It uses a dedicated virtual transmit and receive path for
+each modem, with IONOS MPM fading and 3 kHz Gaussian noise applied in both
+directions. The same IonHamChat scenario verifies both call directions,
+message bodies, and matching delivery receipts.
+
 ## Try VARA HF in beta 8
 
 1. Install and start [VARA HF](https://rosmodem.wordpress.com/) separately at each station. Configure audio and PTT in VARA HF and reserve its host ports for IonHamChat.
