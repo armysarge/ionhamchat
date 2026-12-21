@@ -431,15 +431,29 @@ impl Station {
     /// Safe idle configuration on a fresh attachment.
     async fn init_modem(&mut self) -> Result<(), StationError> {
         let call = self.cfg.callsign.clone();
-        for cmd in self.driver.adapter().startup() {
+        let adapter = self.driver.adapter();
+        for cmd in adapter.startup() {
             self.cmd(cmd).await?;
         }
-        self.cmd(Command::MyCall(call.clone())).await?;
-        let want = call.as_str().to_string();
-        self.wait_for("REGISTERED", Duration::from_secs(5), |e| matches!(e, ControlEvent::Registered(c) if *c == want))
+        let my_call = Command::MyCall(call.clone());
+        match (self.cmd(my_call.clone()).await, adapter.startup_disconnect_timeout()) {
+            (Err(StationError::Wrong(_)), Some(timeout)) => {
+                self.wait_for("startup DISCONNECTED", timeout, |e| *e == ControlEvent::Disconnected).await?;
+                self.discard_stale_data(Duration::from_millis(150)).await;
+                self.cmd(my_call).await?;
+            }
+            (result, _) => result?,
+        }
+        if adapter.awaits_registered_callsign() {
+            let want = call.as_str();
+            self.wait_for(
+                "REGISTERED",
+                Duration::from_secs(5),
+                |e| matches!(e, ControlEvent::Registered(c) if c == want),
+            )
             .await?;
-        tracing::debug!("attach: registered");
-        let adapter = self.driver.adapter();
+        }
+        tracing::debug!("attach: callsign configured");
         for cmd in adapter.idle(self.cfg.bandwidth) {
             self.cmd(cmd).await?;
         }
@@ -489,7 +503,7 @@ impl Station {
     /// +/-20% jitter), then quarantine any surviving RF session. Leaves the
     /// station receive-only: no automatic re-call, listen or resend.
     pub async fn recover(&mut self, max_attempts: u32) -> Result<(), StationError> {
-        // Reopening Data2G sockets would evict a replacement client.
+        // Reopening these sockets could evict a replacement client.
         if !self.driver.adapter().auto_reconnect() {
             return Err(StationError::Detached);
         }
@@ -770,10 +784,14 @@ impl Station {
             let _ = events.send(SessionEvent::PeerSendRefused { what: "link signature", reason });
         }
         let mut capabilities = self.cfg.capabilities.clone();
-        if !self.driver.adapter().capabilities().files {
+        let adapter = self.driver.adapter();
+        if !adapter.capabilities().files {
             capabilities.retain(|c| c != mch_protocol::CAP_FILE);
-        } else if self.driver == ModemDriver::Data2g && capabilities.iter().any(|c| c == mch_protocol::CAP_FILE) {
+        } else if adapter.supports_file_resume() && capabilities.iter().any(|c| c == mch_protocol::CAP_FILE) {
             capabilities.push(mch_protocol::CAP_FILE_RESUME.into());
+        }
+        if self.driver == ModemDriver::VaraHf {
+            capabilities.push(mch_protocol::CAP_COMPACT_HELLO_ACK.into());
         }
         let scfg = SessionConfig {
             link: self.link_state(),

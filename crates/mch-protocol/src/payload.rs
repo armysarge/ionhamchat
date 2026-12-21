@@ -86,6 +86,8 @@ pub struct HelloAck {
 }
 
 impl HelloAck {
+    pub const COMPACT_LEN: usize = 18;
+
     pub fn to_frame(&self) -> Result<Frame, ProtocolError> {
         Ok(Frame::new(FrameType::HelloAck, ObjectId::ZERO, to_json(self, 1024)?))
     }
@@ -95,6 +97,22 @@ impl HelloAck {
             return Err(bad("capabilities too long"));
         }
         Ok(a)
+    }
+
+    /// Binary encoding negotiated via ack/1. Capabilities come from the two
+    /// HELLO frames, so the acknowledgement only carries versions and nonce.
+    pub fn to_compact_frame(&self) -> Result<Frame, ProtocolError> {
+        let nonce = ObjectId::from_hex(&self.nonce).ok_or_else(|| bad("invalid HELLO_ACK nonce"))?;
+        let mut payload = Vec::with_capacity(Self::COMPACT_LEN);
+        payload.extend_from_slice(&[self.major, self.minor]);
+        payload.extend_from_slice(&nonce.0);
+        Ok(Frame::new(FrameType::HelloAck, ObjectId::ZERO, payload))
+    }
+
+    pub fn from_compact_frame(f: &Frame) -> Result<Self, ProtocolError> {
+        let [major, minor, nonce @ ..] = <[u8; Self::COMPACT_LEN]>::try_from(f.payload.as_slice())
+            .map_err(|_| bad("invalid compact HELLO_ACK length"))?;
+        Ok(Self { nonce: ObjectId(nonce).to_hex(), major, minor, capabilities: Vec::new() })
     }
 }
 

@@ -611,9 +611,9 @@ async fn run(
     let mut forwarders = Forwarders::default();
     let driver = profile.modem.driver();
     match profile.modem.clone() {
-        ModemTarget::Data2g { host, control_port } => {
+        ModemTarget::Data2g { host, control_port } | ModemTarget::VaraHf { host, control_port } => {
             let Some(data_port) = control_port.checked_add(1) else {
-                return r.fault("Invalid Data2G port".into()).await;
+                return r.fault(format!("Invalid {} control port", driver.adapter().name())).await;
             };
             let t = Target { driver, host, control_port, data_port, broadcast_port: None, telemetry_url: None };
             attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, Duration::ZERO, switches).await

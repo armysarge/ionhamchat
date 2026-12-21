@@ -1,5 +1,132 @@
 # IonHamChat modem adapters
 
+## Try VARA HF in beta 8
+
+1. Install and start [VARA HF](https://rosmodem.wordpress.com/) separately at each station. Configure audio and PTT in VARA HF and reserve its host ports for IonHamChat.
+2. In Settings → Stations, choose **External modem → VARA HF (beta)**. Use the modem's control host and port. With the local defaults, the control port is 127.0.0.1:8300 and the data port is 8301.
+3. Put both stations in **Operate** and call the other station by callsign. Both ends need IonHamChat and VARA HF. Confirm the message status moves to **Delivered** after the receiving app acknowledges it.
+4. After losing the modem connection, use **Retry** when both host ports are free.
+
+Settings → Modem shows supported features. Choose **Send file** in a connected
+conversation. The receiving operator accepts the offer, and the sender sees
+**Complete** after the receiving app saves and verifies the file. If an accepted
+transfer is interrupted, connect to the same station again. When both stations
+support resume, IonHamChat continues from the bytes the receiver saved and
+verifies the full file before sending the completion receipt. Broadcasts,
+spectrum telemetry, tuning and link encryption are unavailable.
+
+### Repeat the VARA HF audio test
+
+Use two dedicated VARA HF installations with separate settings and control
+ports 18300 and 18400. The matching data ports are 18301 and 18401. In VARA HF,
+set station A's playback to virtual cable A and its recording to cable B.
+Set station B's playback to cable B and its recording to cable A. Keep the
+lab disconnected from the radio and set PTT to an unused virtual serial port
+with RTS and DTR disabled. Close other clients on those ports.
+
+From the repository root in PowerShell:
+
+```powershell
+$env:ION_VARA_HF_LAB = "isolated-audio"
+cargo test -p mc-core --features sim --test chat vara_hf_audio_loopback -- --ignored --nocapture
+```
+
+The test uses two fresh IonHamChat station stores. Each station originates a
+call, sends and receives a message, verifies the matching application
+receipt, and returns to listening. The test connects only to the modem host
+ports. The virtual cables carry all ARQ audio. The Windows lab passed using two
+unregistered instances reporting v4.9.0 and the default 2300 Hz bandwidth.
+
+### Repeat the VARA HF weak-signal test
+
+On Windows, follow the [HF benchmark tool setup](../../lab/README.md#one-time-setup)
+to build the audio bridge and install VB-Audio Cable, Cable A and Cable B.
+Reserve those virtual audio devices for the test and keep the lab disconnected
+from the radio. The runner starts two unregistered VARA HF copies from fresh
+settings. Use `-VaraDir` for a different installation location and
+`-VirtualPttA` and `-VirtualPttB` for your lab's virtual serial ports.
+
+From the repository root in PowerShell:
+
+```powershell
+./lab/windows/run-vara-hf-chat.ps1 -Output lab/run/vara-chat-cal
+./lab/windows/run-vara-hf-chat.ps1 -Output lab/run/vara-chat-mpm -Calibration lab/run/vara-chat-cal
+```
+
+Use `-AudioPython` if NumPy and SoundDevice are installed in a separate Python
+environment. The first run measures the transmit peak for each direction
+over a clean simulated path. The second applies IONOS MPM fading and 3 kHz
+Gaussian noise together with nominal +3 dB SNR and seed 4243. The SNR
+references a sine at the calibrated transmit peak. Fading and the transmitted
+waveform change the instantaneous received SNR.
+
+The app test checks that both stations can initiate a call, exchange messages
+with matching delivery receipts, and return to listening. `chat.log` records
+the message IDs and state changes. The `audio` directory records the
+impairment settings, simulator block counts, clipping and audio stream faults.
+
+### Repeat the VARA HF file transfer test
+
+After preparing the bridge and recording a calibration as above, run:
+
+```powershell
+./lab/windows/run-vara-hf-chat.ps1 -Files -Output lab/run/vara-files-clean
+./lab/windows/run-vara-hf-chat.ps1 -Files -Output lab/run/vara-files-mpm -Calibration lab/run/vara-chat-cal
+```
+
+Each station initiates one call and sends a binary file spanning multiple
+chunks. The test checks the saved bytes and the matching completion receipt
+before disconnecting. See `files.log` and the `audio` directory in each result.
+
+### Repeat the VARA HF resume test
+
+```powershell
+./lab/windows/run-vara-hf-chat.ps1 -Resume -Output lab/run/vara-resume-clean
+```
+
+In each direction the test drops both apps' TCP connections to the modems
+mid-transfer, leaving the VARA HF processes and virtual audio running. It
+reattaches both station profiles, lets the receiving station place the new
+call, and verifies a nonzero resume offset for the original transfer ID.
+The receiver saves one byte-identical copy, the sender receives a completion
+receipt, and the temporary resume files are cleared. See `resume.log` and
+the `audio` directory in the result.
+
+### Repeat the VARA HF multipath, interference and drift tests
+
+Use the same bridge and clean transmit calibration as above.
+
+```powershell
+./lab/windows/run-vara-hf-chat.ps1 -Hf -Calibration lab/run/vara-chat-cal -Output lab/run/vara-hf-combined
+```
+
+The 48 kHz bridge uses the Data2G echo, drift and interference model at
+10% strength by default. Both directions receive echoes delayed by 1.25 ms
+and 3 ms, with gains of +0.04 and −0.024. The A → B path drifts around
++1.7 Hz by up to 0.9 Hz on a 31-second cycle. The B → A path drifts around
+−1.3 Hz by up to 0.7 Hz on a 39-second cycle. Each path has its own in-band
+interference tone (1,350 Hz or 1,650 Hz), active for 1.6 seconds every four
+seconds. The tone peaks at 0.011 of full scale and the calibrated transmit
+signal peaks at 0.5 of full scale. The runner also accepts `-HfStrength`
+and `-HfRxGainDb` for testing other levels.
+
+Each station initiates a call, exchanges chat and receipts, and sends one
+file to completion. It then starts another file. The lab cuts both hosts'
+connections to the modems, reconnects, and verifies that the original file
+transfer resumes from the receiver's saved offset. The results are in
+`suite.log`. Check `audio/audio.json` for the measured drift range and
+echo and interference peaks on active audio, along with stream fault counts.
+This suite uses the desktop's two-minute HELLO window by default.
+Use `-ReverseOnly` to start the B → A case with a fresh modem pair.
+`-LabHelloSeconds 240` gives the test apps four minutes to exchange
+HELLO messages while leaving the desktop app's timeout at two minutes.
+
+VARA HF sessions advertise `ack/1` in their HELLO. When both peers advertise
+it, a HELLO_ACK has an 18-byte payload containing its major version, minor
+version and 16-byte echoed nonce. Both sides derive the agreed capabilities
+from their HELLO messages. Peers without `ack/1` use the original JSON
+HELLO_ACK.
+
 ## Try Data2G in beta 7
 
 1. Start [Data2G](https://github.com/arodland/Data2G/blob/v0.6.2/docs/user-guide.md) separately at each station. Configure audio and PTT there. Reserve its host ports for IonHamChat. A second TCP client can disconnect the first.
@@ -27,7 +154,7 @@ The core closes the previous task before opening the new connection.
 
 ## How to add a modem
 
-Start with [Data2G](src/adapter/data2g.rs) for a minimal external adapter.
+Start with [Data2G](src/adapter/data2g.rs) or [VARA HF](src/adapter/vara_hf.rs) for a minimal external adapter.
 [Mercury](src/adapter/mercury.rs) shows optional commands, buffer polling and PTT
 teardown. These are compiled Rust adapters. Adding one requires rebuilding the app.
 

@@ -380,7 +380,7 @@
     "history": "A estação mantém as conversas e os rascunhos. As mensagens na fila serão enviadas na próxima conexão.",
     "keep": "Usar estas configurações de modem com {call} e manter o histórico se o indicativo for igual.",
     "configure": "Configurar um modem",
-    "encrypted": "O Data2G fica indisponível com a criptografia do enlace ativada."
+    "encrypted": "Desative a criptografia do enlace antes de mudar para um modem que não ofereça esse recurso."
   },
   "features": {
     "title": "Recursos do modem",
@@ -408,6 +408,9 @@
     "data2g": "Data2G (beta)",
     "externalModem": "Modem externo",
     "useData2g": "Usar Data2G",
+    "varaHf": "VARA HF (beta)",
+    "useVaraHf": "Usar VARA HF",
+    "varaHfBody": "Inicie o VARA HF separadamente e configure nele o áudio e o PTT. Reserve as duas portas para o IonHamChat. As duas estações precisam usar IonHamChat e VARA HF. Este adaptador oferece chat de texto conectado, confirmações de entrega e transferências de arquivos.",
     "data2gBody": "Inicie o Data2G separadamente e configure nele o áudio e o PTT. Use portas exclusivas. A conexão substitui qualquer outro cliente. As duas estações precisam usar o IonHamChat. Difusão, sintonia e criptografia do Mercury indisponíveis.",
     "existingTitle": "Mercury externo",
     "existingBody": "Um modem Mercury que já está em execução, neste computador ou em outro que você indicar. O IonHamChat se conecta às portas de controle e de dados dele; atende as chamadas recebidas, a menos que você ative Somente recepção.",

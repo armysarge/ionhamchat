@@ -19,6 +19,9 @@ impl ModemAdapter for Data2g {
             busy_control: false,
         }
     }
+    fn supports_file_resume(&self) -> bool {
+        true
+    }
     fn startup(&self) -> Vec<Command> {
         vec![Command::Data2gOn, Command::ChatOn, Command::Abort]
     }

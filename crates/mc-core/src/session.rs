@@ -1149,14 +1149,26 @@ impl<'a> Session<'a> {
                 self.caps = caps.clone();
                 let minor = self.cfg.proto_minor.min(h.proto_minor);
                 let ack = HelloAck { nonce: h.nonce.clone(), major: 1, minor, capabilities: caps };
-                self.q_proto.push_back(ack.to_frame().map_err(proto_err)?);
+                let frame = if self.caps.iter().any(|c| c == mch_protocol::CAP_COMPACT_HELLO_ACK) {
+                    ack.to_compact_frame()
+                } else {
+                    ack.to_frame()
+                };
+                self.q_proto.push_back(frame.map_err(proto_err)?);
                 let chunk = self.agreed_chunk();
                 self.decoder.set_chunk_limit(chunk as usize);
                 self.peer_info = Some((h.app, h.app_version, h.proto_minor));
                 self.maybe_ready();
             }
             FrameType::HelloAck => {
-                let a = HelloAck::from_frame(&f).map_err(proto_err)?;
+                let a = if f.payload.len() == HelloAck::COMPACT_LEN
+                    && self.caps.iter().any(|c| c == mch_protocol::CAP_COMPACT_HELLO_ACK)
+                {
+                    HelloAck::from_compact_frame(&f)
+                } else {
+                    HelloAck::from_frame(&f)
+                }
+                .map_err(proto_err)?;
                 if a.nonce != self.nonce.to_hex() || a.major != 1 {
                     return Err(SessionEnd::Protocol("HELLO_ACK nonce/version mismatch".into()));
                 }
@@ -1668,6 +1680,54 @@ mod tests {
             link: LinkState::Plain,
             link_line_wait: LINK_LINE_WAIT,
             signing: LinkSigning::default(),
+        }
+    }
+
+    #[tokio::test]
+    async fn compact_hello_ack_is_used_only_with_a_peer_that_advertises_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let compact = mch_protocol::CAP_COMPACT_HELLO_ACK.to_string();
+        for peer_supports_compact in [false, true] {
+            let mut store = Store::open_in_memory().unwrap();
+            let mut c = cfg(dir.path());
+            c.capabilities.push(compact.clone());
+            let (ev_tx, _ev_rx) = mpsc::unbounded_channel();
+            let mut session = Session::new(c, &mut store, ev_tx);
+            let mut capabilities = vec![mch_protocol::CAP_FILE.into()];
+            if peer_supports_compact {
+                capabilities.push(compact.clone());
+            }
+            let hello = Hello {
+                app: "IonHamChat".into(),
+                app_version: "0".into(),
+                proto_minor: mch_protocol::MINOR,
+                nonce: ObjectId([2; 16]).to_hex(),
+                callsign: "SIM1".into(),
+                capabilities,
+                max_frame: mch_protocol::MAX_PAYLOAD as u32,
+                max_file: 1 << 20,
+                max_chunk: 1024,
+            };
+            session.on_frame(hello.to_frame().unwrap()).await.unwrap();
+            let reply = session.q_proto.pop_front().unwrap();
+            let ack = if peer_supports_compact {
+                assert_eq!(reply.payload.len(), 18);
+                HelloAck::from_compact_frame(&reply).unwrap()
+            } else {
+                let ack = HelloAck::from_frame(&reply).unwrap();
+                assert_eq!(ack.capabilities, vec![mch_protocol::CAP_FILE]);
+                ack
+            };
+            assert_eq!(ack.nonce, hello.nonce);
+            let nonce = if peer_supports_compact { ObjectId([7; 16]) } else { session.nonce };
+            let mut peer_ack = HelloAck { nonce: nonce.to_hex(), ..ack };
+            let compact_frame = peer_ack.to_compact_frame().unwrap();
+            assert!(session.on_frame(compact_frame).await.is_err(), "invalid or unnegotiated acknowledgement");
+            peer_ack.nonce = session.nonce.to_hex();
+            let frame = if peer_supports_compact { peer_ack.to_compact_frame() } else { peer_ack.to_frame() };
+            session.on_frame(frame.unwrap()).await.unwrap();
+            assert!(session.ready());
+            assert!(session.negotiated(FrameType::FileOffer));
         }
     }
 

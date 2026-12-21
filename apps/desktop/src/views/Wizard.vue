@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isPairedModem } from "../modems";
 // The first-run wizard (M5 §6; 05 §M5 steps 1–6 and 8, and a tour). Each
 // step but Welcome, Modem and Done can be skipped; the progress is kept by
 // the core, so a restart resumes here. Its station stays in Receive only
@@ -34,7 +35,7 @@ const { t } = useI18n();
 
 const state = computed<WizardState>(() => wizard.value ?? { step: "welcome", draftProfileId: null, done: false, skipped: [], station: null });
 const draft = computed(() => snapshot.value?.profiles.find((p) => p.id === state.value.draftProfileId) ?? null);
-const pathOf = (p: StationProfile | null): WizardPath => (p?.modem.kind === "builtIn" ? "builtIn" : p?.modem.kind === "existing" || p?.modem.kind === "data2g" ? "existing" : null);
+const pathOf = (p: StationProfile | null): WizardPath => (p?.modem.kind === "builtIn" ? "builtIn" : p?.modem.kind === "existing" || isPairedModem(p?.modem) ? "existing" : null);
 const path = computed(() => pathOf(draft.value));
 const steps = computed(() => stepsFor(path.value));
 // A state saved by an older version may sit on the removed tour step: that is now part of Done.

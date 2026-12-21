@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isPairedModem, pairedModemNames } from "../modems";
 import { info } from "../diag";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -37,7 +38,7 @@ function where() {
   if (!p) return "";
   if (p.modem.kind === "simulator") return info.value?.simulator === false ? t("profile.simulatorUnavailable") : t("session.simulator");
   if (p.modem.kind === "builtIn") return t("session.builtIn");
-  if (p.modem.kind === "data2g") return `Data2G · ${p.modem.host}:${p.modem.controlPort}`;
+  if (isPairedModem(p.modem)) return `\${pairedModemNames[p.modem.kind]} · ${p.modem.host}:${p.modem.controlPort}`;
   return t("session.mercuryAt", { host: p.modem.host, port: p.modem.controlPort });
 }
 </script>
