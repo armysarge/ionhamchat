@@ -107,16 +107,17 @@ crossed virtual audio at 2300 Hz, each station initiated a call and verified
 both messages and their delivery receipts. The [PipeWire lab](lab/xara/README.md)
 also passed both call directions and all four receipts with IONOS MPM fading
 and 3 kHz Gaussian noise at nominal +3 dB SNR. File transfers passed in both
-directions on clean audio and under the same noise and fading profile.
+directions on clean audio and under the same noise and fading profile. After
+dropping the host connections mid-transfer on clean audio, both directions
+reconnected and resumed from the receiver's saved offset.
 
 ### Remaining modem work
 
 1. **Qualify VARA HF on air.** Check on-air calls, PTT release on real
    rigs, and interruption and resume over the air. Document the VARA HF builds
    and settings tested.
-2. **Qualify XARA HF on air.** Check calls, file transfers, delivery receipts
-   and radio PTT. Verify interrupted transfers can resume before enabling
-   that capability.
+2. **Qualify XARA HF on air.** Check calls, file transfers, delivery receipts,
+   radio PTT and interrupted-transfer resume.
 3. **Evaluate VARA FM for VHF/UHF.** Check its separate host behavior and
    audio settings as part of the VHF/UHF work.
 

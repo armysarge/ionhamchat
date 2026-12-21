@@ -38,7 +38,8 @@ for side in a b; do
     printf '# PipeWire virtual audio lab\n' >"$out/side-$side.conf"
     "$xara" --config "$out/side-$side.conf" --call "$call" --hf 2300 --audio pulse \
         --capture "xara_rx_$side.monitor" --playback "xara_tx_$side" --addr 0.0.0.0 --port "$port" \
-        --kiss-port off --audio-latency-ms 200 --debug-log "$out/modem-$side.log" >"$out/stderr-$side.log" 2>&1 &
+        --kiss-port off --audio-latency-ms "${XARA_LAB_AUDIO_LATENCY_MS:-200}" \
+        --debug-log "$out/modem-$side.log" >"$out/stderr-$side.log" 2>&1 &
     pids+=("$!")
 done
 python3 "$(dirname "$0")/xara-pulse-bridge.py" "$engine" "$out" "$@" >"$out/bridge.log" 2>&1 &

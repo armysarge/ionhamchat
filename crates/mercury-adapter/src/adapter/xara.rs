@@ -9,6 +9,10 @@ impl ModemAdapter for Xara {
         "XARA"
     }
 
+    fn supports_file_resume(&self) -> bool {
+        true
+    }
+
     fn capabilities(&self) -> ModemCapabilities {
         ModemCapabilities {
             connected_chat: true,

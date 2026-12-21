@@ -12,6 +12,11 @@ settings. Choose **Send file** in a connected conversation. The receiver
 accepts the offer, and the sender sees **Complete** when the receiver saves
 and verifies the file. Chat messages use their own delivery receipts.
 
+After an interrupted transfer, call the same station again. When both stations
+support file resume, the transfer continues from the bytes the receiver saved.
+If IonHamChat lost the connection to XARA, use **Retry** after the modem's host
+ports are available, then reconnect to the peer.
+
 ### Build and test XARA HF
 
 The Windows lab builds [NR5P's XARA fork](https://github.com/NR5P/xara/tree/d4c1ef74196a3e563f07faf44bceb762f8032ea2)
@@ -40,7 +45,8 @@ The [PipeWire lab](../../lab/xara/README.md) builds the same pinned XARA
 source for Linux. It uses a dedicated virtual transmit and receive path for
 each modem, with IONOS MPM fading and 3 kHz Gaussian noise applied in both
 directions. The IonHamChat scenarios verify both call directions, exact
-message text and file contents, and matching receipts.
+message text and file contents, matching receipts, and interrupted transfers
+resumed from a saved offset.
 
 ## Try VARA HF in beta 8
 

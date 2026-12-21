@@ -4,16 +4,30 @@ use super::*;
 const LEFT_CALL: &str = "N0AAA";
 const RIGHT_CALL: &str = "N0BBB";
 
+fn base_port() -> u16 {
+    std::env::var("ION_XARA_LAB_BASE_PORT").map(|value| value.parse().unwrap()).unwrap_or(18500)
+}
+
+fn profile(call: &str, control_port: u16) -> StationProfile {
+    let mut p = StationProfile::new_existing(call);
+    p.modem = ModemTarget::Xara { host: "127.0.0.1".into(), control_port };
+    p
+}
+
+fn file_directions() -> &'static [bool] {
+    match std::env::var("ION_XARA_LAB_FILE_DIRECTION").as_deref() {
+        Ok("forward") => &[false],
+        Ok("reverse") => &[true],
+        Err(std::env::VarError::NotPresent) => &[false, true],
+        _ => panic!("ION_XARA_LAB_FILE_DIRECTION must be forward or reverse"),
+    }
+}
+
 async fn audio_lab() -> (tempfile::TempDir, App, tempfile::TempDir, App) {
     assert_eq!(std::env::var("ION_XARA_LAB").as_deref(), Ok("isolated-audio"));
-    let port: u16 = std::env::var("ION_XARA_LAB_BASE_PORT").map(|value| value.parse().unwrap()).unwrap_or(18500);
+    let port = base_port();
     let left = tempfile::tempdir().unwrap();
     let right = tempfile::tempdir().unwrap();
-    let profile = |call, control_port| {
-        let mut p = StationProfile::new_existing(call);
-        p.modem = ModemTarget::Xara { host: "127.0.0.1".into(), control_port };
-        p
-    };
     let a = start(&left.path().join("app.db"), left.path(), Some(profile(LEFT_CALL, port))).await;
     let b =
         start(&right.path().join("app.db"), right.path(), Some(profile(RIGHT_CALL, port.checked_add(100).unwrap())))
@@ -54,13 +68,7 @@ async fn xara_audio_loopback() {
 #[ignore = "requires two isolated XARA HF hosts connected by virtual audio"]
 async fn xara_file_audio_loopback() {
     let (left, mut a, right, mut b) = audio_lab().await;
-    let directions: &[bool] = match std::env::var("ION_XARA_LAB_FILE_DIRECTION").as_deref() {
-        Ok("forward") => &[false],
-        Ok("reverse") => &[true],
-        Err(std::env::VarError::NotPresent) => &[false, true],
-        _ => panic!("ION_XARA_LAB_FILE_DIRECTION must be forward or reverse"),
-    };
-    for &reverse in directions {
+    for &reverse in file_directions() {
         let (sender, receiver, source, dest, src, dst) = if reverse {
             (&mut b, &mut a, right.path(), left.path(), RIGHT_CALL, LEFT_CALL)
         } else {
@@ -76,5 +84,18 @@ async fn xara_file_audio_loopback() {
         file_lab::audio_file_with_completion_timeout(sender, receiver, &file, dest, &content, Duration::from_secs(480))
             .await;
         disconnect(sender, receiver).await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires two isolated XARA HF hosts connected by virtual audio"]
+async fn xara_resume_audio_loopback() {
+    assert_eq!(std::env::var("ION_XARA_LAB").as_deref(), Ok("isolated-audio"));
+    let port = base_port();
+    let left = (LEFT_CALL, port);
+    let right = (RIGHT_CALL, port.checked_add(100).unwrap());
+    for &reverse in file_directions() {
+        let (from, to) = if reverse { (right, left) } else { (left, right) };
+        file_lab::resume_after_host_loss(from, to, profile, 768, false, None).await;
     }
 }

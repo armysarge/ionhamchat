@@ -3,7 +3,9 @@
 The Docker image keeps both XARA v0.1.2 instances on private PipeWire virtual
 audio devices. A separate IONOS channel connects each transmitter to the other
 modem's receiver. Both modems use 2300 Hz bandwidth and a 200 ms lab audio
-latency allowance. The test uses the default IonHamChat handshake timeout.
+latency allowance by default. Pass `-e XARA_LAB_AUDIO_LATENCY_MS=450` to
+`docker run` if the virtual path delays a modem answer past its call window.
+The test uses the default IonHamChat handshake timeout.
 
 The clean calibration and the +3 dB MPM run each passed both call directions
 and all four delivery receipts. The impaired calls completed IonHamChat's
@@ -82,3 +84,15 @@ To run the paths in parallel, publish one container's ports on 18700–18701
 and 18800–18801. Set `ION_XARA_LAB_BASE_PORT=18700` in the test shell for that
 container. The file test defaults to both directions. Use
 `ION_XARA_LAB_FILE_DIRECTION=forward` or `reverse` to repeat one direction.
+
+To test resume, start a clean path in a fresh output folder and use
+`xara_resume_audio_loopback` in the Cargo command. The test cuts both stations'
+control and data connections after the receiver saves part of a 768-byte file.
+The two XARA processes and the virtual audio path stay up. The test checks that
+IonHamChat parks the transfer and that reattaching each profile restores
+listening. The original receiver then calls back. Both apps must resume the
+same transfer ID at the receiver's saved offset, deliver the exact file,
+confirm its receipt, and clear the saved resume state.
+
+Both directions passed after resuming at byte 256. Both receivers saved all
+768 bytes exactly, and the simulator reported zero clipped samples.
