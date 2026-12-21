@@ -790,6 +790,9 @@ impl Station {
         } else if adapter.supports_file_resume() && capabilities.iter().any(|c| c == mch_protocol::CAP_FILE) {
             capabilities.push(mch_protocol::CAP_FILE_RESUME.into());
         }
+        if self.driver == ModemDriver::VaraHf {
+            capabilities.push(mch_protocol::CAP_COMPACT_HELLO_ACK.into());
+        }
         let scfg = SessionConfig {
             link: self.link_state(),
             local_call: self.cfg.callsign.as_str().into(),

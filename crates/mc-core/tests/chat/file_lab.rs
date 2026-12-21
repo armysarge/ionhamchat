@@ -127,6 +127,7 @@ async fn faulted(app: &mut App) {
 }
 
 pub(super) async fn actual_call(sender: &mut App, receiver: &mut App, peer: &str, hello_timeout: Option<Duration>) {
+    let began = std::time::Instant::now();
     sender.h.call(AppCommand::Call { peer: peer.into() }).await.unwrap();
     let deadline = 120 + hello_timeout.map_or(120, |time| time.as_secs());
     tokio::time::timeout(common::secs(deadline), async {
@@ -137,6 +138,7 @@ pub(super) async fn actual_call(sender: &mut App, receiver: &mut App, peer: &str
     })
     .await
     .unwrap_or_else(|_| panic!("call to {peer} did not complete IonHamChat negotiation"));
+    eprintln!("Call to {peer} negotiated in {:.1}s", began.elapsed().as_secs_f64());
 }
 
 pub(super) async fn resume_after_host_loss(

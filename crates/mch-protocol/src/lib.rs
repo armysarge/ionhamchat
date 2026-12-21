@@ -36,6 +36,8 @@ pub const CAP_FILE: &str = "file/2";
 /// A file offer may be repeated for the same transfer. The receiver can
 /// answer with a saved wire offset instead of an ordinary FILE_ACCEPT.
 pub const CAP_FILE_RESUME: &str = "file-resume/1";
+/// Both peers can use the binary HELLO_ACK encoding.
+pub const CAP_COMPACT_HELLO_ACK: &str = "ack/1";
 /// The chat extras (minor 3): TYPING, REACTION and AWAY (0x12..=0x14).
 pub const CAP_EXTRAS: &str = "extras/1";
 /// Signed links (minor 4): LINK_SIGNATURE (0x15). Every station lists it,

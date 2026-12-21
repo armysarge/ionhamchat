@@ -116,9 +116,16 @@ connections to the modems, reconnects, and verifies that the original file
 transfer resumes from the receiver's saved offset. The results are in
 `suite.log`. Check `audio/audio.json` for the measured drift range and
 echo and interference peaks on active audio, along with stream fault counts.
+This suite uses the desktop's two-minute HELLO window by default.
 Use `-ReverseOnly` to start the B → A case with a fresh modem pair.
 `-LabHelloSeconds 240` gives the test apps four minutes to exchange
 HELLO messages while leaving the desktop app's timeout at two minutes.
+
+VARA HF sessions advertise `ack/1` in their HELLO. When both peers advertise
+it, a HELLO_ACK has an 18-byte payload containing its major version, minor
+version and 16-byte echoed nonce. Both sides derive the agreed capabilities
+from their HELLO messages. Peers without `ack/1` use the original JSON
+HELLO_ACK.
 
 ## Try Data2G in beta 7
 
