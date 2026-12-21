@@ -1,5 +1,18 @@
 # IonHamChat modem adapters
 
+## Start a local external modem with IonHamChat
+
+Select its station profile and open **Settings → Modem → Modem startup**.
+Enable startup, choose the executable, and enter any arguments one per line.
+Configure the modem to listen on the host ports in the profile. IonHamChat
+runs the executable from its own folder. It starts the modem on the next
+profile connection, including when the app opens with that profile selected.
+**Retry** applies the startup setting when the profile is disconnected.
+
+If the host ports are already in use, IonHamChat tries the existing connection.
+It manages only processes it started. The bundled Mercury starts as part of
+its built-in profile.
+
 ## Try XARA HF in beta 9
 
 Start XARA in HF mode and configure audio and PTT in XARA. In **Settings →

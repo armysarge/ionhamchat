@@ -99,3 +99,71 @@ async fn xara_resume_audio_loopback() {
         file_lab::resume_after_host_loss(from, to, profile, 768, false, None).await;
     }
 }
+
+#[cfg(windows)]
+#[tokio::test]
+#[ignore = "requires native XARA and dedicated VB-Audio Cable A and Cable B"]
+async fn xara_autostarts_saved_local_modem() {
+    let executable = std::env::var("ION_XARA_EXE").expect("absolute path to XARA");
+    let root = tempfile::tempdir().unwrap();
+    let db = root.path().join("app.db");
+    let (control, data) = bind_host_ports().await;
+    let port = control.local_addr().unwrap().port();
+    drop((control, data));
+    let config = root.path().join("xara.conf");
+    std::fs::write(&config, "# Dedicated virtual audio lab\n").unwrap();
+
+    let h = spawn_app(Store::open(&db).unwrap(), opts(root.path()));
+    let draft = profile(LEFT_CALL, port);
+    let CommandOk::Profile(saved) = h.call(AppCommand::SaveProfile { profile: draft }).await.unwrap() else {
+        panic!("expected saved profile")
+    };
+    h.call(AppCommand::SelectProfile { id: Some(saved.id.clone()) }).await.unwrap();
+    let args = [
+        "--config",
+        config.to_str().unwrap(),
+        "--call",
+        LEFT_CALL,
+        "--hf",
+        "2300",
+        "--audio",
+        "wasapi",
+        "--capture",
+        "CABLE-B Output",
+        "--playback",
+        "CABLE-A Input",
+        "--addr",
+        "127.0.0.1",
+        "--port",
+        &port.to_string(),
+        "--kiss-port",
+        "off",
+    ];
+    let launch = mc_core::app::ModemLaunch { executable, args: args.map(String::from).to_vec() };
+    h.call(AppCommand::SetModemLaunch {
+        id: saved.id.clone(),
+        modem: saved.modem.clone(),
+        launch: Some(launch.clone()),
+    })
+    .await
+    .unwrap();
+    h.call(AppCommand::Shutdown).await.unwrap();
+    drop(h);
+
+    let app = start(&db, root.path(), None).await;
+    assert_eq!(app.id, saved.id);
+    assert!(matches!(
+        app.h.call(AppCommand::GetModemLaunch { id: app.id.clone(), modem: saved.modem }).await.unwrap(),
+        CommandOk::ModemLaunch { available: true, launch: Some(config) } if config == launch
+    ));
+    assert!(std::net::TcpListener::bind(("127.0.0.1", port)).is_err());
+    app.h.call(AppCommand::Shutdown).await.unwrap();
+    drop(app);
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while tokio::net::TcpStream::connect(("127.0.0.1", port)).await.is_ok() {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .expect("the owned XARA process stopped");
+}

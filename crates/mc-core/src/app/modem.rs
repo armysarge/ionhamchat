@@ -57,6 +57,8 @@ pub struct ModemOptions {
     pub busy_detect: bool,
     /// A built-in profile's Mercury (M5 §5.4); set per task by the actor.
     pub builtin: Option<BuiltInRun>,
+    /// The selected local modem's executable and arguments, if configured.
+    pub external_launch: Option<super::ModemLaunch>,
     /// The profile's encryption switch; set per task by the actor.
     pub encrypt: bool,
     /// The profile's signing (signed messages); set per task by the actor.
@@ -686,6 +688,17 @@ async fn attach(
     };
     r.state(ModemState::Attaching, None).await;
     let endpoint = Endpoint { host: host.clone(), control_port, data_port };
+    let mut child = if let Some(launch) = opts.external_launch.clone() {
+        tokio::select! {
+            result = super::modem_launch::start(&endpoint, launch) => match result {
+                Ok(child) => child,
+                Err(e) => return r.fault(format!("could not start {}: {e}", driver.adapter().name())).await,
+            },
+            _ = stopped(&mut cmds, r) => return,
+        }
+    } else {
+        None
+    };
     let mut cfg = StationConfig::defaults(call, endpoint, station_dir);
     cfg.hello_timeout = opts.radio_hello_timeout.unwrap_or(crate::station::RADIO_HELLO_TIMEOUT);
     opts.files.apply(&mut cfg);
@@ -739,6 +752,9 @@ async fn attach(
     r.send(ReportKind::ListenMode(station.listen_mode())).await;
     r.state(ModemState::Ready, None).await;
     serve(&mut station, cmds, r, switches, refused, &mut broadcast).await;
+    if let Some(child) = &mut child {
+        let _ = child.kill().await;
+    }
 }
 
 /// How long a built-in start waits for its rigctld to answer.

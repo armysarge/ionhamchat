@@ -109,6 +109,17 @@
     "map": "Mapa",
     "propagation": "Propagación"
   },
+  "modemLaunch": {
+    "title": "Inicio del módem",
+    "enable": "Iniciar este módem con IonHamChat",
+    "executable": "Ejecutable del módem",
+    "browse": "Examinar…",
+    "arguments": "Argumentos",
+    "argumentsHint": "Introduce un argumento por línea. Puedes usar espacios dentro de un argumento.",
+    "hint": "IonHamChat inicia este módem local al seleccionar el perfil y al abrir la aplicación con ese perfil. Configura el módem para usar los puertos del perfil.",
+    "save": "Guardar ajustes de inicio",
+    "saved": "Ajustes de inicio guardados."
+  },
   "modem": {
     "unavailable": "no disponible",
     "attaching": "conectando",

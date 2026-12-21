@@ -108,6 +108,17 @@
     "map": "Map",
     "propagation": "Propagation"
   },
+  "modemLaunch": {
+    "title": "Modem startup",
+    "enable": "Start this modem with IonHamChat",
+    "executable": "Modem executable",
+    "browse": "Browse…",
+    "arguments": "Arguments",
+    "argumentsHint": "Enter one argument per line. Spaces within an argument are allowed.",
+    "hint": "IonHamChat starts this local modem when the profile is selected, including on app launch. The modem must be configured to use the profile’s host ports.",
+    "save": "Save startup settings",
+    "saved": "Startup settings saved."
+  },
   "modem": {
     "unavailable": "unavailable",
     "attaching": "attaching",

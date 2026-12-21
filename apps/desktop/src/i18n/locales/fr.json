@@ -109,6 +109,17 @@
     "map": "Carte",
     "propagation": "Propagation"
   },
+  "modemLaunch": {
+    "title": "Démarrage du modem",
+    "enable": "Démarrer ce modem avec IonHamChat",
+    "executable": "Exécutable du modem",
+    "browse": "Parcourir…",
+    "arguments": "Arguments",
+    "argumentsHint": "Saisissez un argument par ligne. Les espaces à l’intérieur d’un argument sont autorisés.",
+    "hint": "IonHamChat démarre ce modem local à la sélection du profil et à l’ouverture de l’application avec ce profil. Configurez le modem pour utiliser les ports du profil.",
+    "save": "Enregistrer les réglages de démarrage",
+    "saved": "Réglages de démarrage enregistrés."
+  },
   "modem": {
     "unavailable": "indisponible",
     "attaching": "connexion",

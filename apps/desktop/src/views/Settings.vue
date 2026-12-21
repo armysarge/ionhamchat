@@ -3,6 +3,7 @@ import { isPairedModem, pairedModemNames } from "../modems";
 import { modemCapabilities } from "../store";
 import ModemFeatures from "../components/ModemFeatures.vue";
 import ModemPicker from "../components/ModemPicker.vue";
+import ModemLaunchSettings from "../components/ModemLaunchSettings.vue";
 import { info } from "../diag";
 // Settings (docs/04 §4), in tabs (owner request, 18 Nov): Station (its
 // information, macros and the Logbook preference), Profiles (and new ones from
@@ -242,6 +243,7 @@ async function chooseFinalise(on: boolean) {
         <p class="small muted">{{ t("features.hint") }}</p>
         <ModemFeatures />
       </section>
+      <ModemLaunchSettings v-if="tab === 'modem'" />
       <section class="card stack modem-info" aria-labelledby="h-modem">
         <h2 id="h-modem">{{ t("modem.title") }}</h2>
         <template v-if="builtin?.available">

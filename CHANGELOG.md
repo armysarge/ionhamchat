@@ -4,6 +4,7 @@
 
 - Choose **XARA HF (beta)** for connected chat and file transfers with delivery receipts between IonHamChat stations using XARA. Start XARA separately and reserve its host ports for IonHamChat.
 - Resume an accepted XARA HF file transfer by reconnecting to the same station. If IonHamChat lost its connection to XARA, use **Retry** to reconnect to the modem before making the call.
+- Configure a local external modem to start with IonHamChat under **Settings → Modem → Modem startup**.
 
 ## 0.5.0-beta.8 — 21 December 2026
 

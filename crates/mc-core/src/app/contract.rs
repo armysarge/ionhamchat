@@ -146,6 +146,15 @@ pub enum AppCommand {
     SelectProfile {
         id: Option<String>,
     },
+    GetModemLaunch {
+        id: String,
+        modem: crate::profile::ModemTarget,
+    },
+    SetModemLaunch {
+        id: String,
+        modem: crate::profile::ModemTarget,
+        launch: Option<super::ModemLaunch>,
+    },
     /// Receive only on: the station stops answering calls (LISTEN OFF, at
     /// once when idle; during a call or a session, once it ends, never on
     /// the live link). Off: it answers calls again, at once. Stored on the
@@ -664,6 +673,10 @@ pub enum CommandOk {
         age_secs: u64,
     },
     Profile(StationProfile),
+    ModemLaunch {
+        available: bool,
+        launch: Option<super::ModemLaunch>,
+    },
     Message(ChatMessage),
     Conversations {
         conversations: Vec<Conversation>,
