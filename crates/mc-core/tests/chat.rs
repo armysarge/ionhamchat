@@ -602,3 +602,5 @@ mod file_lab;
 use file_lab::audio_file;
 #[path = "chat/vara_hf.rs"]
 mod vara_hf;
+#[path = "chat/xara.rs"]
+mod xara;

@@ -4,7 +4,7 @@ use mc_core::app::files::{TransferDirection, TransferState, TransferView};
 use mc_core::files::PhotoSize;
 
 pub(super) async fn chat_exchange(from: &mut App, to: &mut App, sender: &str, recipient: &str) {
-    let text = format!("VARA HF from {sender} to {recipient}\n73 · café");
+    let text = format!("HF from {sender} to {recipient}\n73 · café");
     let sent = send(&from.h, recipient, &text).await.unwrap();
     let received = message(&mut to.rx, None, 120).await;
     assert_eq!(received.body, text);

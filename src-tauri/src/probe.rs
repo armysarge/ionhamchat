@@ -63,6 +63,7 @@ mod tests {
         for modem in [
             ModemTarget::Data2g { host: "localhost".into(), control_port: 8300 },
             ModemTarget::VaraHf { host: "localhost".into(), control_port: 8300 },
+            ModemTarget::Xara { host: "localhost".into(), control_port: 8300 },
         ] {
             let mut p = profile_at("localhost", 8300);
             p.modem = modem;

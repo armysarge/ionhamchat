@@ -26,6 +26,10 @@ impl ModemAdapter for VaraHf {
         true
     }
 
+    fn prefers_compact_hello_ack(&self) -> bool {
+        true
+    }
+
     fn startup(&self) -> Vec<Command> {
         vec![Command::Abort]
     }

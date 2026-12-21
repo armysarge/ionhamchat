@@ -5,6 +5,7 @@ use crate::{Command, ControlEvent};
 mod data2g;
 mod mercury;
 mod vara_hf;
+mod xara;
 use serde::Serialize;
 use std::time::Duration;
 use ts_rs::TS;
@@ -29,6 +30,9 @@ pub trait ModemAdapter: Sync {
     fn capabilities(&self) -> ModemCapabilities;
     /// Advertise file-resume/1 once file transfers across a new link are verified.
     fn supports_file_resume(&self) -> bool {
+        false
+    }
+    fn prefers_compact_hello_ack(&self) -> bool {
         false
     }
     fn startup(&self) -> Vec<Command> {
@@ -71,6 +75,7 @@ pub enum ModemDriver {
     Mercury,
     Data2g,
     VaraHf,
+    Xara,
 }
 
 impl ModemDriver {
@@ -79,6 +84,7 @@ impl ModemDriver {
             Self::Mercury => &mercury::Mercury,
             Self::Data2g => &data2g::Data2g,
             Self::VaraHf => &vara_hf::VaraHf,
+            Self::Xara => &xara::Xara,
         }
     }
 }

@@ -1,5 +1,38 @@
 # IonHamChat modem adapters
 
+## Try XARA HF in beta 9
+
+Start XARA in HF mode and configure audio and PTT in XARA. In **Settings →
+Stations → External modem**, choose **XARA HF (beta)**, then enter the host
+and command port. XARA's defaults are 127.0.0.1:8300 for commands and
+8301 for data. Reserve both TCP ports for IonHamChat.
+
+Both stations need IonHamChat and XARA HF. The adapter supports connected
+text chat and application delivery receipts. Start with matching 2300 Hz
+HF settings at both stations.
+
+### Build and test XARA HF
+
+The Windows lab builds [NR5P's XARA fork](https://github.com/NR5P/xara/tree/d4c1ef74196a3e563f07faf44bceb762f8032ea2)
+at commit `d4c1ef74196a3e563f07faf44bceb762f8032ea2` with Rust 1.100.0,
+the checked-in Cargo lockfile and the Windows MSVC toolchain. The build
+uses `--no-default-features` and the native WASAPI backend.
+The runner remaps source paths and enables reproducible linking. Two builds
+from separate checkouts on the same Windows toolchain produced identical
+executables (SHA-256
+`50df606f1897034d9161346a668b2c76f352d6a3600f78ed81ba1c2cbbfb1d11`).
+
+Install VB-Audio Cable A and Cable B, then run from the repository root:
+
+```powershell
+./lab/windows/run-xara-chat.ps1 -Output target/xara-chat-lab
+```
+
+The runner starts two unregistered XARA processes with crossed virtual audio
+and no hardware PTT. It records the built executable's SHA-256, both modem
+logs and the application test in the output folder. Each station initiates a
+call, verifies both messages and their receipts, and returns to listening.
+
 ## Try VARA HF in beta 8
 
 1. Install and start [VARA HF](https://rosmodem.wordpress.com/) separately at each station. Configure audio and PTT in VARA HF and reserve its host ports for IonHamChat.

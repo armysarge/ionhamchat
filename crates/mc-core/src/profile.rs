@@ -52,6 +52,8 @@ pub enum ModemTarget {
     Data2g { host: String, control_port: u16 },
     /// External VARA HF also uses the port immediately after control for data.
     VaraHf { host: String, control_port: u16 },
+    /// External XARA in HF mode. Data uses the port immediately after control.
+    Xara { host: String, control_port: u16 },
     /// A Mercury the operator runs (SET-03).
     Existing {
         host: String,
@@ -255,13 +257,17 @@ impl StationProfile {
             None => None,
         };
 
-        if let ModemTarget::Data2g { control_port, .. } | ModemTarget::VaraHf { control_port, .. } = &p.modem {
+        if let ModemTarget::Data2g { control_port, .. }
+        | ModemTarget::VaraHf { control_port, .. }
+        | ModemTarget::Xara { control_port, .. } = &p.modem
+        {
             if matches!(*control_port, 0 | u16::MAX) {
                 errors.push(err("controlPort", "Use a control port from 1 to 65534"));
             }
         }
         if let ModemTarget::Data2g { host, .. }
         | ModemTarget::VaraHf { host, .. }
+        | ModemTarget::Xara { host, .. }
         | ModemTarget::Existing { host, .. } = &mut p.modem
         {
             *host = host.trim().to_string();
@@ -338,6 +344,9 @@ pub fn to_row(p: &StationProfile) -> ProfileRow {
         ModemTarget::Data2g { host, control_port } => {
             ("data2g", Some(host.clone()), Some(*control_port), control_port.checked_add(1), None, None)
         }
+        ModemTarget::Xara { host, control_port } => {
+            ("xara", Some(host.clone()), Some(*control_port), control_port.checked_add(1), None, None)
+        }
         ModemTarget::VaraHf { host, control_port } => {
             ("vara_hf", Some(host.clone()), Some(*control_port), control_port.checked_add(1), None, None)
         }
@@ -398,6 +407,13 @@ pub fn from_row(r: &ProfileRow) -> Result<StationProfile, FieldError> {
             broadcast_port: r.broadcast_port,
             telemetry_url: r.telemetry_url.clone(),
         },
+        "xara" => ModemTarget::Xara {
+            host: r.host.clone().unwrap_or_default(),
+            control_port: r
+                .control_port
+                .filter(|port| (1..u16::MAX).contains(port))
+                .ok_or_else(|| err("controlPort", "Invalid XARA port"))?,
+        },
         "vara_hf" => ModemTarget::VaraHf {
             host: r.host.clone().unwrap_or_default(),
             control_port: r
@@ -446,7 +462,10 @@ pub fn from_row(r: &ProfileRow) -> Result<StationProfile, FieldError> {
 impl ModemTarget {
     /// Paired external modems can evict their current client if probed.
     pub fn probe_would_disrupt(&self, host: &str, port: u16) -> bool {
-        let (Self::Data2g { host: saved, control_port } | Self::VaraHf { host: saved, control_port }) = self else {
+        let (Self::Data2g { host: saved, control_port }
+        | Self::VaraHf { host: saved, control_port }
+        | Self::Xara { host: saved, control_port }) = self
+        else {
             return false;
         };
         let local = |h: &str| {
@@ -461,6 +480,7 @@ impl ModemTarget {
         match self {
             Self::Data2g { .. } => ModemDriver::Data2g,
             Self::VaraHf { .. } => ModemDriver::VaraHf,
+            Self::Xara { .. } => ModemDriver::Xara,
             Self::Existing { .. } | Self::BuiltIn { .. } | Self::Simulator => ModemDriver::Mercury,
         }
     }
