@@ -9,8 +9,8 @@ use crate::session::{LinkState, ModemSignal, Session, SessionCommand, SessionCon
 use mc_storage::Store;
 use mercury_adapter::{
     monitor::{parse_broadcast, parse_cq, MonitorBroadcast, MonitorCq},
-    Ack, AdapterEvent, Attachment, Bandwidth, Callsign, Command, ControlEvent, Endpoint, ModemDriver, Timeouts,
-    TncClient,
+    Ack, AdapterEvent, Attachment, Bandwidth, BusySettings, Callsign, Command, ControlEvent, Endpoint, ModemDriver,
+    Timeouts, TncClient,
 };
 use std::path::PathBuf;
 use std::time::Duration;
@@ -572,6 +572,31 @@ impl Station {
     /// is `StationError::Wrong` (no TUNE, out of range, or a link is up).
     pub async fn tune(&mut self, arg: mercury_adapter::TuneArg) -> Result<(), StationError> {
         self.cmd(Command::Tune(arg)).await
+    }
+
+    /// Give Mercury the busy detector's settings; false if it refused them
+    /// (a Mercury older than the commands). Not kept for later attaches.
+    pub async fn set_busy_settings(&mut self, b: &BusySettings) -> Result<bool, StationError> {
+        let mut levels = false;
+        for order in b.level_orders() {
+            if self.takes_all(order).await? {
+                levels = true;
+                break;
+            }
+        }
+        Ok(levels && self.takes_all(b.times()).await?)
+    }
+
+    /// Send commands until one is refused; whether none was.
+    async fn takes_all(&mut self, cmds: impl IntoIterator<Item = Command>) -> Result<bool, StationError> {
+        for c in cmds {
+            match self.cmd(c).await {
+                Ok(()) => {}
+                Err(StationError::Wrong(_)) => return Ok(false),
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(true)
     }
 
     /// Turn Mercury's busy detector on or off now, and on later attaches.

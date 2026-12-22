@@ -141,6 +141,44 @@
     "lbt": "Écouter avant d'émettre",
     "lbtHint": "Mercury écoute et signale à IonHamChat quand le canal est occupé. IonHamChat retient alors un appel, un CQ, une diffusion ou l'accord jusqu'à ce qu'il soit libre, et une balise jusqu'à ce qu'il soit libre depuis une minute. Si le simple bruit est lu comme occupé, réglez le filtre de réception de la radio sur 2,4 kHz ou plus."
   },
+  "busyTuning": {
+    "title": "Détecteur de canal occupé",
+    "intro": "À partir de quel niveau un signal fait compter le canal comme occupé. Mesurez le bruit de cette station pour obtenir une suggestion, ou réglez les valeurs vous-même. Elles sont conservées pour cette station.",
+    "measure": "Mesurer le canal",
+    "again": "Mesurer à nouveau",
+    "stop": "Arrêter",
+    "measuring": "Mesure du bruit : {n} %. Elle dure une minute. Choisissez une fréquence sans station et n'émettez pas.",
+    "noTelemetry": "Pour mesurer, cette station a besoin de l'adresse de télémétrie de Mercury (sa liaison d'interface).",
+    "idleOnly": "Pour mesurer, la station doit être inactive.",
+    "result": "Le bruit reste à moins de {noise} dB de son plancher. Suggestion : seuil {threshold} dB, hystérésis {hysteresis} dB, maintien {hang} ms.",
+    "steady": "Quelque chose de constant occupait le canal. Si c'était une station, mesurez à nouveau une fois le canal libre.",
+    "use": "Utiliser la suggestion",
+    "dismiss": "Ignorer",
+    "failed": {
+      "noSpectrum": "Pas de mesure : Mercury n'a envoyé aucun spectre. Vérifiez que Mercury fonctionne avec sa cascade activée.",
+      "noAudio": "Pas de mesure : Mercury n'entend aucun son. Vérifiez l'entrée son sous Audio.",
+      "interrupted": "Pas de mesure : cette station a émis, était en appel ou a perdu son modem. Réessayez quand elle est inactive."
+    },
+    "field": {
+      "thresholdDb": "Seuil : {n} dB",
+      "hysteresisDb": "Hystérésis : {n} dB",
+      "debounceMs": "Anti-rebond : {n} ms",
+      "hangMs": "Maintien : {n} ms"
+    },
+    "hint": {
+      "thresholdDb": "Occupé dès qu'un signal dépasse le bruit d'autant. Une valeur plus haute ignore plus de bruit, et plus de stations faibles.",
+      "hysteresisDb": "Libre à nouveau seulement une fois descendu d'autant sous le seuil. Mercury garde au moins 6 dB entre les deux.",
+      "debounceMs": "Combien de temps le signal doit rester fort pour que le canal soit occupé. Plus long, les craquements sont ignorés.",
+      "hangMs": "Combien de temps le calme doit durer pour que le canal soit libre."
+    },
+    "save": "Enregistrer",
+    "defaults": "Valeurs de Mercury",
+    "notSaved": "Modifié, pas encore enregistré.",
+    "unset": "Rien de réglé pour cette station : Mercury utilise ses propres valeurs.",
+    "waiting": "Enregistré. Mercury les reçoit une fois connecté et inactif.",
+    "taken": "Mercury utilise ces valeurs.",
+    "refused": "Enregistré, mais ce Mercury ne les a pas acceptées. Il faut une version plus récente que la 1.9.28."
+  },
   "mode": {
     "noStation": "Aucune station",
     "notAttached": "Non connecté",

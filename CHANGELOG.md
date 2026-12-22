@@ -1,5 +1,9 @@
 # Planning changes
 
+## Unreleased: busy detector calibration
+
+- **Settings → Modem → Busy detector** measures this station's noise for a minute and suggests how loud a signal must be to count as busy (threshold, hysteresis and hang). You can also set the values, and the debounce, yourself. They are kept for each station and sent to Mercury each time it connects. This needs the Mercury release after 1.9.28; an older Mercury refuses the settings, and IonHamChat says so.
+
 ## Unreleased: filter width for data
 
 - Changing channel, taking a QSY or switching to data mode before transmitting no longer leaves the radio on a filter too narrow for the modem. On the Yaesu FTdx10, Hamlib's default for data is 600 Hz; IonHamChat now asks for 3000 Hz when the default is narrower than the modem's 2300 Hz signal. This also covers the FT-710, FT-891, FT-991, FTdx101, FlexRadio 6xxx and other radios with a narrow default. A width you set on a channel yourself is kept. Checked against Hamlib 4.7.2 with a simulated radio, not yet on a real one. (#79)

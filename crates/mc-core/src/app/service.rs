@@ -41,6 +41,7 @@ use std::sync::Arc;
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
 mod audio;
+mod busy;
 mod encryption;
 mod extras;
 mod files;
@@ -133,6 +134,8 @@ pub struct AppOptions {
     /// CQ, broadcast message and QSY suggestion a minute, and no two beacons
     /// closer than the beacon interval (send gaps, 7 Dec 2026).
     pub gap_timing: Option<GapTiming>,
+    /// How long a busy detector calibration takes (tests); `None` is a minute.
+    pub busy_cal_timing: Option<super::busycal::BusyCalTiming>,
     /// When the station ID goes after a link (tests); `None` is at once for
     /// the station that ended it, 10 s later for the other, and given up
     /// after 2 minutes (station-id design, 8 Dec 2026).
@@ -164,6 +167,7 @@ impl Default for AppOptions {
             psk_query_base: None,
             wait_timing: None,
             gap_timing: None,
+            busy_cal_timing: None,
             id_timing: None,
         }
     }
@@ -281,6 +285,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             sim_rig: opts.sim_rig,
             files: Default::default(),
             busy_detect: true,
+            busy_settings: None,
             builtin: None,
             external_launch: None,
             encrypt: false,
@@ -297,6 +302,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         broadcast_silent: false,
         reopen_port: false,
         beacon: BeaconState::new(),
+        busy: busy::BusySide::new(opts.busy_cal_timing.unwrap_or_default()),
         channel: ChannelWatch::new(opts.wait_timing.unwrap_or_default(), true, tokio::time::Instant::now()),
         gaps: SendGaps::new(opts.gap_timing.unwrap_or_default()),
         gaps_shown: BroadcastGaps::default(),
@@ -444,6 +450,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                     Some(msg) => app.on_rig(msg),
                     None => rig_rx = None, // the client ended
                 },
+                Some(said) = app.busy.next() => app.busy_calibration(said),
                 // A throttled rig event or a held call is due: handled just below.
                 _ = tokio::time::sleep_until(rig_wake.unwrap_or_else(tokio::time::Instant::now)), if rig_wake.is_some() => {}
                 _ = tokio::time::sleep_until(due.unwrap_or_else(tokio::time::Instant::now)), if due.is_some() => {
@@ -537,6 +544,8 @@ struct App {
     /// The channel as Mercury's busy detector reports it: when a send or a
     /// beacon may go (wait-for-clear, 7 Dec).
     channel: ChannelWatch,
+    /// The busy detector's settings and calibration.
+    busy: busy::BusySide,
     /// When each kind of broadcast may go again (send gaps, 7 Dec 2026), and
     /// what was last published of it.
     gaps: SendGaps,
@@ -715,6 +724,7 @@ impl App {
                 super::modem_launch::forget(&mut self.store, &id);
                 BeaconPrefs::forget(&mut self.store, &id);
                 self.forget_encryption(&id);
+                self.forget_busy_settings(&id);
                 if let Err(e) = self.store.delete_setting(&macros_seeded_key(&id)) {
                     tracing::warn!("could not remove a macro marker: {e}");
                 }
@@ -1015,6 +1025,9 @@ impl App {
                 let _ = self.command_modem(ModemCmd::BusyDetect(on));
                 Ok(CommandOk::Done)
             }
+            AppCommand::SetBusySettings { settings } => self.set_busy_settings(settings),
+            AppCommand::StartBusyCalibration => self.start_busy_calibration(),
+            AppCommand::ClearBusyCalibration => self.clear_busy_calibration(),
             AppCommand::SetAdifMode { mode } => {
                 let mode = super::export::adif_mode(&mode)
                     .map_err(|e| AppError::Validation { errors: chat::field("mode", e) })?;
@@ -1946,6 +1959,7 @@ impl App {
             | ModemState::Faulted => self.mercury_listening = false,
             ModemState::Calling | ModemState::Negotiating | ModemState::Connected | ModemState::Draining => {}
         }
+        self.busy_state_changed(before, state);
         let line = self.discovery.state(state, detail.as_deref());
         self.emit(AppEvent::ModemState { state, detail });
         self.emit(line);
@@ -1994,6 +2008,7 @@ impl App {
         self.station_id_reset();
         self.end_ignore();
         self.modem_opts.busy_detect = self.busy_detect();
+        self.busy_profile_changed(target.as_ref());
         self.modem_opts.signing = target.as_ref().and_then(|p| self.signing_source(p));
         self.channel.restart(self.modem_opts.busy_detect, tokio::time::Instant::now());
         let abandoned = self.broadcasts.abandon();
@@ -2185,7 +2200,9 @@ impl App {
                         }
                     }
                     Observation::Ptt(on) => {
-                        if !*on {
+                        if *on {
+                            self.interrupt_busy_calibration();
+                        } else {
                             self.channel.on_own_tx_end(now);
                         }
                         self.on_mercury_ptt(*on)
@@ -2206,6 +2223,7 @@ impl App {
             }
             ReportKind::TelemetryCmds(tx) => self.rig_telemetry(tx),
             ReportKind::BuiltIn(detail) => self.set_builtin(detail),
+            ReportKind::BusySettings { settings, taken } => self.busy_settings_answered(settings, taken),
             ReportKind::Tune(result) => self.tune_report(result),
             ReportKind::Peer(m) => self.on_peer(m),
             ReportKind::Security(security) => {
@@ -2499,6 +2517,7 @@ impl App {
             finalise_on_disconnect: self.finalise_on_disconnect(),
             adif_mode: self.adif_mode(),
             busy_detect: self.busy_detect(),
+            busy_tuning: Box::new(self.busy_tuning_view()),
             tx_wait: self.wait_view().map(Box::new),
             ignore_busy_until_utc: self.channel.ignore_until_utc(),
             broadcast_gaps: Box::new(self.gaps.view(self.beacon_every())),

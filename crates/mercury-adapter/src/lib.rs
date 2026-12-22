@@ -4,6 +4,7 @@
 pub mod adapter;
 pub use adapter::{ModemAdapter, ModemCapabilities, ModemDriver};
 pub mod broadcast;
+pub mod busy;
 pub mod cat;
 pub mod child;
 pub mod client;
@@ -24,6 +25,7 @@ pub mod rigctl;
 pub mod serial;
 pub mod telemetry;
 
+pub use busy::BusySettings;
 pub use client::{
     Ack, AdapterEvent, AttachError, Attachment, CommandError, Endpoint, MercuryClient, Timeouts, TncClient,
 };

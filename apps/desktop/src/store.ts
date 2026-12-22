@@ -5,6 +5,7 @@ import { computed, reactive, ref, watch } from "vue";
 import { call, describeError, Mirror, type View } from "./api";
 import { askToCall } from "./callConfirmState";
 import { gapLeft } from "./channelWait";
+import type { BusySettings } from "./bindings/BusySettings";
 import type { ActivityEntry } from "./bindings/ActivityEntry";
 import type { AppEvent } from "./bindings/AppEvent";
 import { Badges } from "./badges";
@@ -921,6 +922,13 @@ export async function setBusyDetect(on: boolean) {
   await call({ type: "setBusyDetect", on });
   mirror.patch({ busyDetect: on });
 }
+
+/** The active station's busy detector settings: Mercury gets them when idle. */
+export const setBusySettings = (settings: BusySettings) => call({ type: "setBusySettings", settings });
+/** Measure the channel for a minute and suggest settings. */
+export const startBusyCalibration = () => call({ type: "startBusyCalibration" });
+/** Stop measuring, or put the last result away. */
+export const clearBusyCalibration = () => call({ type: "clearBusyCalibration" });
 
 export const macros = reactive({ list: [] as MacroDef[], error: "" });
 

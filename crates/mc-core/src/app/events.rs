@@ -170,6 +170,10 @@ pub enum AppEvent {
     TxWait {
         wait: Option<TxWaitView>,
     },
+    /// The busy detector's settings, or their calibration, changed.
+    BusyTuning {
+        view: super::busycal::BusyTuningView,
+    },
     /// Ignore busy started (until then, UTC) or ended (`null`).
     IgnoreBusy {
         until_utc: Option<String>,

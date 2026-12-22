@@ -96,6 +96,13 @@ pub enum Command {
     /// session is up, so only send it while the link is idle.
     Mode(u8),
     BusyDetect(bool),
+    /// The busy detector's settings (`BusySettings`), one command each;
+    /// Mercury answers WRONG outside the range, or for a threshold and
+    /// hysteresis less than 6 dB apart.
+    BusyThreshold(u8),
+    BusyHysteresis(u8),
+    BusyDebounce(u16),
+    BusyHang(u16),
     Monitor(bool),
     /// Mercury's tuning carrier (TNC.md "TUNE"): a 1 kHz tone at a level in
     /// dBFS, its query, or off. Mercury stops it by itself after 60 s.
@@ -142,6 +149,10 @@ impl Command {
             Command::CqFrame { source, bw } => format!("CQFRAME {source} {}", bw.token()),
             Command::Mode(m) => format!("MODE {m}"),
             Command::BusyDetect(b) => format!("BUSYDETECT {}", on(*b)),
+            Command::BusyThreshold(db) => format!("BUSYTHRESHOLD {db}"),
+            Command::BusyHysteresis(db) => format!("BUSYHYSTERESIS {db}"),
+            Command::BusyDebounce(ms) => format!("BUSYDEBOUNCE {ms}"),
+            Command::BusyHang(ms) => format!("BUSYHANG {ms}"),
             Command::Encrypt(b) => format!("ENCRYPT {}", on(*b)),
             Command::Monitor(b) => format!("MONITOR {}", on(*b)),
             Command::Tune(TuneArg::Level(db)) => format!("TUNE {db}"),
@@ -191,6 +202,10 @@ mod tests {
         assert_eq!(Command::MyCall(a).wire(), "MYCALL AAAA\r");
         assert_eq!(Command::Mode(1).wire(), "MODE 1\r");
         assert_eq!(Command::BusyDetect(true).wire(), "BUSYDETECT ON\r");
+        assert_eq!(Command::BusyThreshold(14).wire(), "BUSYTHRESHOLD 14\r");
+        assert_eq!(Command::BusyHysteresis(4).wire(), "BUSYHYSTERESIS 4\r");
+        assert_eq!(Command::BusyDebounce(500).wire(), "BUSYDEBOUNCE 500\r");
+        assert_eq!(Command::BusyHang(3000).wire(), "BUSYHANG 3000\r");
         assert_eq!(Command::Encrypt(true).wire(), "ENCRYPT ON\r");
         assert_eq!(Command::Encrypt(false).wire(), "ENCRYPT OFF\r");
     }

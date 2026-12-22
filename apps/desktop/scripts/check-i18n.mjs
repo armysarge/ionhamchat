@@ -330,6 +330,10 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     "gap.": () => unionOf("BroadcastKind.ts").filter((k) => k !== "id" && k !== "signature"), // neither has a gap
     "signing.broadcast.": () => ["verified", "noKey", "mismatch"],
     // App sounds (owner, 1 Dec).
+    "busyTuning.": () => ["notSaved", "unset", "waiting", "taken", "refused"],
+    "busyTuning.failed.": () => ["noSpectrum", "noAudio", "interrupted"],
+    "busyTuning.field.": () => ["thresholdDb", "hysteresisDb", "debounceMs", "hangMs"],
+    "busyTuning.hint.": () => ["thresholdDb", "hysteresisDb", "debounceMs", "hangMs"],
     "sounds.kind.": () => constOf("chimes.ts", "CHIME_KINDS"),
     "sounds.result.": () => constOf("components/SoundSettings.vue", "RESULTS"),
     "transcript.status.": () => {
