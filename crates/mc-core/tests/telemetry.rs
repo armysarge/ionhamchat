@@ -77,12 +77,19 @@ async fn until_state(rx: &mut Receiver<EventEnvelope>, want: ModemState, secs: u
     wait_for(rx, secs, |e| matches!(e, AppEvent::ModemState { state, .. } if *state == want).then_some(())).await
 }
 
-/// The next telemetry view `want` accepts.
+/// The telemetry view once `want` accepts it: as it is now, or the next one.
+/// A view is published only when it changes, so one that came while another
+/// event was awaited is not repeated.
 async fn telemetry(
+    h: &AppHandle,
     rx: &mut Receiver<EventEnvelope>,
     secs: u64,
     want: impl Fn(&TelemetryView) -> bool,
 ) -> TelemetryView {
+    let now = *snapshot(h).await.telemetry;
+    if want(&now) {
+        return now;
+    }
     wait_for(rx, secs, |e| match e {
         AppEvent::Telemetry { telemetry } if want(telemetry) => Some(telemetry.clone()),
         _ => None,
@@ -182,7 +189,7 @@ async fn telemetry_loss_mid_session_leaves_chat_intact() {
     let ws = FakeWs::start().await;
     ws.set_status(Some(LIVE));
     let (h, mut rx) = start(dir.path(), existing(&net, Some(ws.url.clone()))).await;
-    let t = telemetry(&mut rx, 10, up_with_status).await;
+    let t = telemetry(&h, &mut rx, 10, up_with_status).await;
     assert_eq!(t.snr_db.as_ref().map(|r| (r.value, r.source.as_str())), Some((9.5, TELEMETRY)));
     assert_eq!(t.tx_mode.as_deref(), Some("DATAC3"));
     assert_eq!(t.rx_mode.as_deref(), Some("DATAC1"));
@@ -196,7 +203,7 @@ async fn telemetry_loss_mid_session_leaves_chat_intact() {
 
     // Mercury's WebSocket dies; the connection to its TNC ports does not.
     drop(ws);
-    let t = telemetry(&mut rx, 10, |t| matches!(t.link, TelemetryLinkView::Lost { .. })).await;
+    let t = telemetry(&h, &mut rx, 10, |t| matches!(t.link, TelemetryLinkView::Lost { .. })).await;
     no_telemetry_readings(&t);
     match &t.link {
         TelemetryLinkView::Lost { since_utc, reason } => assert!(!since_utc.is_empty() && !reason.is_empty()),
@@ -223,7 +230,7 @@ async fn garbage_frames_do_not_end_the_session() {
     ws.set_status(Some(LIVE));
     let (h, mut rx) = start(dir.path(), existing(&net, Some(ws.url.clone()))).await;
     let spectrum = h.spectrum();
-    telemetry(&mut rx, 10, up_with_status).await;
+    telemetry(&h, &mut rx, 10, up_with_status).await;
     connect(&h, &mut rx).await;
 
     // Non-JSON, an unknown type, a status of the wrong shape, NaN bins, a
@@ -249,7 +256,7 @@ async fn garbage_frames_do_not_end_the_session() {
     assert!(spectrum.borrow().is_none(), "no invalid spectrum is ever published");
 
     // Telemetry comes back by itself, with the good values only.
-    let t = telemetry(&mut rx, 20, up_with_status).await;
+    let t = telemetry(&h, &mut rx, 20, up_with_status).await;
     assert_eq!(t.snr_db.map(|r| r.value), Some(9.5));
     let mut good = header(64);
     for _ in 0..64 {
@@ -298,7 +305,7 @@ async fn snr_falls_back_to_control_sn_with_its_source() {
     let ws = FakeWs::start().await;
     ws.set_status(Some(LIVE));
     let (h, mut rx) = start(dir.path(), existing(&net, Some(ws.url.clone()))).await;
-    telemetry(&mut rx, 10, up_with_status).await;
+    telemetry(&h, &mut rx, 10, up_with_status).await;
     // While telemetry reports an SNR, it is the one shown.
     net.send_control(0, "SN 4.5");
     let deadline = Instant::now() + Duration::from_secs(2);
@@ -309,11 +316,11 @@ async fn snr_falls_back_to_control_sn_with_its_source() {
     }
     // Without telemetry, the control connection's SN, labelled as such.
     drop(ws);
-    let t = telemetry(&mut rx, 10, |t| matches!(t.link, TelemetryLinkView::Lost { .. })).await;
+    let t = telemetry(&h, &mut rx, 10, |t| matches!(t.link, TelemetryLinkView::Lost { .. })).await;
     let snr = t.snr_db.expect("the control SN is still a reading");
     assert_eq!((snr.value, snr.source.as_str()), (4.5, "modem control"));
     net.send_control(0, "SN -3.0");
-    let t = telemetry(&mut rx, 10, |t| t.snr_db.as_ref().is_some_and(|r| r.value == -3.0)).await;
+    let t = telemetry(&h, &mut rx, 10, |t| t.snr_db.as_ref().is_some_and(|r| r.value == -3.0)).await;
     assert_eq!(t.snr_db.unwrap().source, "modem control");
 }
 
@@ -328,7 +335,7 @@ async fn acked_throughput_only_after_first_receipt() {
     connect(&h, &mut rx).await;
     assert_eq!(snapshot(&h).await.telemetry.acked_bps, None, "a session, but nothing acknowledged yet");
     deliver(&h, &mut rx, "the first receipt").await;
-    let t = telemetry(&mut rx, 5, |t| t.acked_bps.is_some()).await;
+    let t = telemetry(&h, &mut rx, 5, |t| t.acked_bps.is_some()).await;
     let bps = t.acked_bps.unwrap();
     assert!(bps > 0.0 && bps <= "the first receipt".len() as f32, "{bps}");
     h.call(AppCommand::Disconnect).await.unwrap();
@@ -365,7 +372,7 @@ async fn heard_with(status: &str) -> (HeardStation, HeardStation) {
     let ws = FakeWs::start().await;
     ws.set_status(Some(status));
     let (h, mut rx) = start(dir.path(), existing(&net, Some(ws.url.clone()))).await;
-    telemetry(&mut rx, 10, |t| t.link == TelemetryLinkView::Up && t.snr_db.is_some()).await;
+    telemetry(&h, &mut rx, 10, |t| t.link == TelemetryLinkView::Up && t.snr_db.is_some()).await;
     let ev = heard_beacon(&net, &mut rx, "ZS6PEER").await;
     let row = heard(&h).await.into_iter().find(|s| s.callsign == "ZS6PEER").expect("listed");
     (ev, row)
@@ -443,7 +450,7 @@ async fn a_socket_without_statuses_is_lost_and_the_gate_falls_back_to_attach() {
     let odd = LIVE.replace(r#""listen_mode":1,"#, r#""listen_mode":200,"#);
     ws.set_status(Some(&odd));
     let (h, mut rx) = start(dir.path(), existing(&net, Some(ws.url.clone()))).await;
-    telemetry(&mut rx, 10, |t| t.listen_mode == Some(200)).await;
+    telemetry(&h, &mut rx, 10, |t| t.listen_mode == Some(200)).await;
     let why = beacon_now(&h).await.expect_err("live mode 200 has no known capacity");
     assert!(why.contains("listen mode unknown"), "{why}");
 
@@ -462,7 +469,7 @@ async fn a_socket_without_statuses_is_lost_and_the_gate_falls_back_to_attach() {
         ws.send_binary(spectrum.clone());
         let got = tokio::time::timeout(
             Duration::from_millis(200),
-            telemetry(&mut rx, 5, |t| matches!(t.link, TelemetryLinkView::Lost { .. })),
+            telemetry(&h, &mut rx, 5, |t| matches!(t.link, TelemetryLinkView::Lost { .. })),
         )
         .await;
         if let Ok(t) = got {
@@ -488,7 +495,7 @@ async fn a_modem_fault_with_telemetry_up_shows_it_lost() {
     let ws = FakeWs::start().await;
     ws.set_status(Some(LIVE));
     let (h, mut rx) = start(dir.path(), existing(&net, Some(ws.url.clone()))).await;
-    telemetry(&mut rx, 10, up_with_status).await;
+    telemetry(&h, &mut rx, 10, up_with_status).await;
     // A refused LISTEN OFF faults the modem (Mercury may still answer calls).
     net.set_listen_off_wrong(0, true);
     h.call(AppCommand::SetReceiveOnly { on: true }).await.unwrap();
