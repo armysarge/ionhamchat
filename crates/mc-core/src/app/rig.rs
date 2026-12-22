@@ -849,6 +849,7 @@ mod tests {
             get_levels: Level::ALL.to_vec(),
             set_levels: vec![Level::RfPower],
             modes: vec!["PKTUSB".into()],
+            default_passbands: vec![],
         }
     }
 

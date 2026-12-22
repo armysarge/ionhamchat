@@ -1,6 +1,12 @@
 # Planning changes
 
-## Unreleased: XARA
+## Unreleased: filter width for data
+
+- Changing channel, taking a QSY or switching to data mode before transmitting no longer leaves the radio on a filter too narrow for the modem. On the Yaesu FTdx10, Hamlib's default for data is 600 Hz; IonHamChat now asks for 3000 Hz when the default is narrower than the modem's 2300 Hz signal. This also covers the FT-710, FT-891, FT-991, FTdx101, FlexRadio 6xxx and other radios with a narrow default. A width you set on a channel yourself is kept. Checked against Hamlib 4.7.2 with a simulated radio, not yet on a real one. (#79)
+
+## 0.5.0-beta.9 — 22 December 2026
+
+### XARA
 
 - Choose **XARA HF (beta)** for connected chat and file transfers with delivery receipts between IonHamChat stations using XARA. Start XARA separately and reserve its host ports for IonHamChat.
 - Resume an accepted XARA HF file transfer by reconnecting to the same station. If IonHamChat lost its connection to XARA, use **Retry** to reconnect to the modem before making the call.

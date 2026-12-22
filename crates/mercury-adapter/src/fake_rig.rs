@@ -45,6 +45,7 @@ pub fn dummy_caps() -> RigCaps {
         get_levels: Level::ALL.to_vec(),
         set_levels: vec![Level::RfPower],
         modes: ["AM", "CW", "USB", "LSB", "RTTY", "FM", "PKTUSB", "PKTLSB"].map(String::from).to_vec(),
+        default_passbands: vec![],
     }
 }
 
@@ -294,8 +295,13 @@ fn answer(s: &mut State, line: &str) -> String {
 fn dump_caps(c: &RigCaps) -> String {
     let yn = |b: bool| if b { "Y" } else { "N" };
     let levels = |ls: &[Level]| ls.iter().map(|l| format!("{}(0..1/0.01) ", l.token())).collect::<String>();
+    let bandwidths: String = c
+        .default_passbands
+        .iter()
+        .map(|(mode, hz)| format!("\t{mode}\tNormal: {hz}.0 Hz,\tNarrow: 300.0 Hz,\tWide: 2.4000 kHz\n"))
+        .collect();
     format!(
-        "dump_caps:\nCaps dump for model: 1\nModel name:\t{}\nMfg name:\tHamlib\nGet level: {}\nSet level: {}\nMode list: {}\nCan set Frequency:\t{}\nCan get Frequency:\tY\nCan set Mode:\t{}\nCan get Mode:\tY\nCan set VFO:\t{}\nCan get VFO:\tY\nCan set PTT:\tY\nCan get PTT:\t{}\nCan set Split VFO:\t{}\nCan get Split VFO:\tY\nRPRT 0\n",
+        "dump_caps:\nCaps dump for model: 1\nModel name:\t{}\nMfg name:\tHamlib\nGet level: {}\nSet level: {}\nMode list: {}\nCan set Frequency:\t{}\nCan get Frequency:\tY\nCan set Mode:\t{}\nCan get Mode:\tY\nCan set VFO:\t{}\nCan get VFO:\tY\nCan set PTT:\tY\nCan get PTT:\t{}\nCan set Split VFO:\t{}\nCan get Split VFO:\tY\nBandwidths:\n{bandwidths}RPRT 0\n",
         c.model,
         levels(&c.get_levels),
         levels(&c.set_levels),
