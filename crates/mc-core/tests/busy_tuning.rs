@@ -188,9 +188,9 @@ async fn settings_mercury_would_refuse_are_refused_here() {
 fn publish(ws: &std::sync::Arc<FakeWs>, level: f32) -> tokio::task::JoinHandle<()> {
     let ws = ws.clone();
     tokio::spawn(async move {
-        for n in 0u32.. {
+        for n in (0..200usize).cycle() {
             let mut bins = vec![level; 512];
-            bins[100 + (n as usize * 37) % 200] += 15.0;
+            bins[100 + (n * 37) % 200] += 15.0;
             ws.send_binary(Spectrum { fft_size: 512, sample_rate: 8000, bins }.encode());
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
