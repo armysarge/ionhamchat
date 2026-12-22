@@ -208,6 +208,8 @@ async fn plain_file_round_trip_sha256() {
 async fn truncated_never_completes() {
     let dir = tempfile::tempdir().unwrap();
     let (net, mut a, mut b) = pair(dir.path(), &|_| {}).await;
+    // Five seconds on the air, so the link drops well before the last byte.
+    net.set_drain_rate(0, 4_000.0);
     let bytes = noise(20_000);
     let id = offer(&a, &mut b, prepared(&a, "big.bin", &bytes)).await;
     b.send(SessionCommand::AcceptFile { id }).await;
@@ -218,6 +220,7 @@ async fn truncated_never_completes() {
     let row = b.row(Direction::In, id);
     assert_ne!(row.state, TransferState::Complete);
     assert_eq!(row.state, TransferState::Interrupted);
+    assert!((1..20_000).contains(&row.bytes_done), "cut mid-file: {} bytes", row.bytes_done);
     assert!(received(&b.rx_dir()).is_empty(), "nothing published");
     assert!(empty_or_missing(&b.dir.join("tmp")) && empty_or_missing(&b.rx_dir().join(".partial")));
     assert_eq!(a.row(Direction::Out, id).state, TransferState::Interrupted);
