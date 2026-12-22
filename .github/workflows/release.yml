@@ -151,15 +151,6 @@ jobs:
           - upgrade: MercuryChat-beta.4
             installer: https://github.com/armysarge/mercurychat/releases/download/v0.5.0-beta.4/MercuryChat_0.5.0-beta.4_x64-setup.exe
             sha256: d66ad99b6e4891b0fadb853cf00bad6990a9995189e5a6f9156b99c610488347
-          - upgrade: IonHamChat-beta.6
-            installer: https://github.com/armysarge/ionhamchat/releases/download/v0.5.0-beta.6/IonHamChat_0.5.0-beta.6_x64-setup.exe
-            sha256: ec31295745fb655316d6a836f9c119cdf4e37e2c3f68cc557350d9f466e549b2
-          - upgrade: IonHamChat-beta.7
-            installer: https://github.com/armysarge/ionhamchat/releases/download/v0.5.0-beta.7/IonHamChat_0.5.0-beta.7_x64-setup.exe
-            sha256: b14e6dba92d18839b869972eb4f8d3ea14f1b72a88c7100f51ada5ce4092998f
-          - upgrade: IonHamChat-beta.8
-            installer: https://github.com/armysarge/ionhamchat/releases/download/v0.5.0-beta.8/IonHamChat_0.5.0-beta.8_x64-setup.exe
-            sha256: 520a5c3753069e01d8ebbc548d71a5db1c717b764b12cc522daf48a2f8d4e4b5
           - upgrade: IonHamChat-beta.9
             installer: https://github.com/armysarge/ionhamchat/releases/download/v0.5.0-beta.9/IonHamChat_0.5.0-beta.9_x64-setup.exe
             sha256: 6c4bbdb7579f1cdc9ff45f6723fb78908c2145734a9e3237bc854ee2bdcd7c1b
