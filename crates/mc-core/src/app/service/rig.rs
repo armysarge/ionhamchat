@@ -24,8 +24,8 @@ use mc_storage::now_utc;
 use mercury_adapter::cat::server::TxLimitEvent;
 use mercury_adapter::flrig::FlrigClient;
 use mercury_adapter::rigctl::{
-    find_rigctld, parse_model_list, probe, Before, DaemonState, Level, PollRate, RigClient, RigClientCmd, RigLink,
-    RigMsg, RigReply, RigRequest, RigctldDaemon, LOG_LINES,
+    find_rigctld, parse_model_list, probe, Before, DaemonState, Level, PollRate, RigCaps, RigClient, RigClientCmd,
+    RigLink, RigMsg, RigReply, RigRequest, RigctldDaemon, LOG_LINES,
 };
 use mercury_adapter::telemetry::{RadioList, TelemetryCmd, TelemetryMsg};
 use mercury_adapter::{Callsign, TuneArg};
@@ -50,6 +50,13 @@ pub const DATA_MODE_HOLD: Duration = Duration::from_secs(3);
 /// sends its microphone (owner, 30 Nov). Settings → Rig "Data mode" chooses
 /// another (audit 2 L8).
 const DATA_MODE: &str = "PKTUSB";
+
+/// The modes the modem's signal goes through, and its width in Hz.
+const MODEM_MODES: [&str; 4] = ["PKTUSB", "PKTLSB", "USB", "LSB"];
+const MODEM_WIDTH_HZ: i32 = 2300;
+/// Asked for when the radio's default would cut the modem's signal. Hamlib
+/// gives a radio without this width its widest data filter.
+const WIDE_PASSBAND_HZ: i32 = 3000;
 /// Rig events at most this often; the snapshot always has the latest.
 pub const RIG_EVENT_GAP: Duration = Duration::from_millis(500);
 /// The last frequency is stored at most this often.
@@ -386,6 +393,19 @@ fn request_for(change: &RigChange) -> Option<RigRequest> {
         RigChange::RfPower { level } => RigRequest::SetLevel(Level::RfPower, *level),
         RigChange::TxLevel | RigChange::Tune => return None,
     })
+}
+
+/// The passband to send for a mode. 0 asks for the radio's default, which on
+/// many radios is a narrow filter for data (issue #79: 600 Hz on the FTdx10).
+fn passband_for(caps: Option<&RigCaps>, mode: &str, passband_hz: i32) -> i32 {
+    let too_narrow = passband_hz == 0
+        && MODEM_MODES.contains(&mode)
+        && caps.is_some_and(|c| c.default_passbands.iter().any(|(m, hz)| m == mode && *hz < MODEM_WIDTH_HZ));
+    if too_narrow {
+        WIDE_PASSBAND_HZ
+    } else {
+        passband_hz
+    }
 }
 
 fn token_ok(s: &str) -> bool {
@@ -821,6 +841,13 @@ impl App {
     }
 
     fn rig_request(&mut self, req: RigRequest) -> Option<u64> {
+        let req = match req {
+            RigRequest::SetMode { mode, passband_hz } => {
+                let passband_hz = passband_for(self.rig.policy.caps(), &mode, passband_hz);
+                RigRequest::SetMode { mode, passband_hz }
+            }
+            other => other,
+        };
         let tx = self.rig.tx.as_ref()?;
         self.rig.seq += 1;
         let id = self.rig.seq;

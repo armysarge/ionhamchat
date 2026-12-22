@@ -108,6 +108,8 @@ pub struct RigCaps {
     pub get_levels: Vec<Level>,
     pub set_levels: Vec<Level>,
     pub modes: Vec<String>,
+    /// The passband in Hz each mode gets when it is set with a passband of 0.
+    pub default_passbands: Vec<(String, i32)>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -231,5 +233,21 @@ fn parse_caps(lines: &[&str]) -> RigCaps {
         get_levels: levels("Get level"),
         set_levels: levels("Set level"),
         modes: field("Mode list").unwrap_or("").split_whitespace().map(String::from).collect(),
+        default_passbands: lines.iter().filter_map(|l| default_passband(l)).collect(),
     }
+}
+
+/// A line of the caps' "Bandwidths" list, as the mode and its default width:
+/// `\tUSB\tNormal: 2.4000 kHz,\tNarrow: 1.8000 kHz,\tWide: 3.0000 kHz`.
+fn default_passband(line: &str) -> Option<(String, i32)> {
+    let (mode, widths) = line.strip_prefix('\t')?.split_once("\tNormal: ")?;
+    let (number, unit) = widths.split(',').next()?.trim().split_once(' ')?;
+    let scale = match unit {
+        "Hz" => 1.0,
+        "kHz" => 1e3,
+        "MHz" => 1e6,
+        _ => return None,
+    };
+    let hz = number.parse::<f64>().ok()? * scale;
+    (1.0..=1e9).contains(&hz).then(|| (mode.to_string(), hz.round() as i32))
 }

@@ -13,7 +13,8 @@ use mc_core::app::{
 use mc_core::profile::{ModemTarget, StationProfile};
 use mc_storage::Store;
 use mercury_adapter::fake::FakeNet;
-use mercury_adapter::fake_rig::FakeRigctld;
+use mercury_adapter::fake_rig::{dummy_caps, FakeRigctld};
+use mercury_adapter::rigctl::RigCaps;
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
@@ -856,6 +857,44 @@ async fn tune_to_entry_sets_freq_and_mode() {
     assert!(h.call(AppCommand::TuneToEntry { id: "nope".into() }).await.is_err());
 }
 
+/// The FTdx10's widths as Hamlib 4.7.2 reports them.
+fn ftdx10(rig: &FakeRigctld) {
+    rig.caps(RigCaps {
+        model: "FTDX-10".into(),
+        default_passbands: [("USB", 2400), ("CW", 600), ("PKTUSB", 600), ("PKTLSB", 600)]
+            .map(|(m, hz)| (m.to_string(), hz))
+            .to_vec(),
+        ..dummy_caps()
+    });
+}
+
+/// Issue #79: Hamlib's default width for data on the FTdx10 is 600 Hz, which
+/// cuts off most of the modem's 2300 Hz signal.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_channel_with_no_width_is_wide_enough_for_the_modem() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let rig = FakeRigctld::start().await;
+    ftdx10(&rig);
+    let (h, _rx) = ready(dir.path(), existing(&net), rigctld(&rig)).await;
+    // The operator's own width, the modes the modem does not use, and a
+    // default that is wide enough all stay as they were.
+    for (i, (mode, asked, sent)) in
+        [("PKTUSB", None, 3000), ("PKTLSB", None, 3000), ("PKTUSB", Some(500), 500), ("CW", None, 0), ("USB", None, 0)]
+            .into_iter()
+            .enumerate()
+    {
+        let freq = 7_101_000 + i as u64 * 1_000;
+        let e =
+            save_entry(&h, FrequencyEntry { mode: mode.into(), passband_hz: asked, ..entry(&format!("Ch {i}"), freq) })
+                .await;
+        h.call(AppCommand::TuneToEntry { id: e.id }).await.unwrap();
+        let sets = i + 1;
+        wait_for(&h, 5, "the mode", |_| rig.freq() == freq && mode_sets(&rig).len() == sets).await;
+        assert_eq!(rig.mode(), (mode.to_string(), sent), "{mode} {asked:?}");
+    }
+}
+
 static CLOCK_MIN: AtomicU32 = AtomicU32::new(0);
 
 fn test_clock() -> NaiveTime {
@@ -1500,6 +1539,21 @@ async fn the_chosen_data_mode_is_set_before_transmitting() {
         }
     }
     assert_eq!(rig.mode().0, "PKTLSB", "the chosen data mode: {:?}", mode_sets(&rig));
+}
+
+/// Issue #79, on the way to a transmission.
+#[tokio::test(flavor = "multi_thread")]
+async fn data_mode_before_transmitting_is_wide_enough_for_the_modem() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let rig = FakeRigctld::start().await;
+    ftdx10(&rig);
+    let (h, _rx) = ready(dir.path(), existing(&net), rigctld(&rig)).await;
+    rig.set_mode("USB", 2400);
+    wait_for(&h, 5, "the rig's USB", |s| s.rig.mode.as_deref() == Some("USB")).await;
+    h.call(AppCommand::SendCq).await.unwrap();
+    wait_for(&h, 5, "data mode", |_| rig.mode().0 == "PKTUSB").await;
+    assert_eq!(rig.mode().1, 3000, "{:?}", mode_sets(&rig));
 }
 
 #[tokio::test(flavor = "multi_thread")]

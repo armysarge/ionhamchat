@@ -141,6 +141,7 @@ pub fn flrig_caps() -> RigCaps {
         get_levels: vec![],
         set_levels: vec![],
         modes: vec![],
+        default_passbands: vec![],
     }
 }
 
