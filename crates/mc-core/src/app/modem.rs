@@ -20,7 +20,7 @@ use mch_protocol::ObjectId;
 use mercury_adapter::broadcast::{BroadcastAbort, BroadcastPort};
 use mercury_adapter::kiss::KissFrame;
 use mercury_adapter::telemetry::{Spectrum, TelemetryClient, TelemetryCmd, TelemetryLink, TelemetryMsg};
-use mercury_adapter::{Callsign, Command, CommandError, Endpoint, ModemDriver, TuneArg};
+use mercury_adapter::{BusySettings, Callsign, Command, CommandError, Endpoint, ModemDriver, TuneArg};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -55,6 +55,8 @@ pub struct ModemOptions {
     pub files: FileOptions,
     /// Mercury's busy detector on attach ("Listen before transmit"); set per task by the actor.
     pub busy_detect: bool,
+    /// The profile's busy detector settings, if it has any; set per task by the actor.
+    pub busy_settings: Option<BusySettings>,
     /// A built-in profile's Mercury (M5 §5.4); set per task by the actor.
     pub builtin: Option<BuiltInRun>,
     /// The selected local modem's executable and arguments, if configured.
@@ -114,6 +116,9 @@ pub enum ModemCmd {
     Cq,
     /// Turn Mercury's busy detector on or off (idle or mid-link: it is a setting).
     BusyDetect(bool),
+    /// The busy detector's settings changed (they are in the shared slot): an
+    /// idle modem sends them now, a busy one once it is idle.
+    BusySettingsChanged,
     /// Send one wrapped payload on the broadcast port. Idle only, as `Cq`.
     Broadcast {
         kind: BroadcastKind,
@@ -200,6 +205,11 @@ pub enum ReportKind {
     },
     /// Mercury's telemetry WebSocket: its link, or a status.
     Telemetry(TelemetryMsg),
+    /// Mercury took the busy detector's settings, or refused them.
+    BusySettings {
+        settings: BusySettings,
+        taken: bool,
+    },
     /// What became of a TUNE command, or the probe after attach.
     Tune(TuneResult),
     /// A minor-1 message from the session's peer (M3c B1).
@@ -267,9 +277,20 @@ pub struct ModemHandle {
     /// The encryption switch, shared with the task: sent to Mercury on every
     /// attach, before it listens or calls.
     encrypt: Arc<AtomicBool>,
+    /// The busy detector's settings, shared with the task: sent whenever it is
+    /// idle and Mercury does not have them yet.
+    busy: BusySlot,
 }
 
+/// The busy detector's settings a modem task sends; `None` leaves Mercury's own.
+type BusySlot = Arc<std::sync::Mutex<Option<BusySettings>>>;
+
 impl ModemHandle {
+    pub fn set_busy_settings(&self, b: BusySettings) {
+        *self.busy.lock().unwrap() = Some(b);
+        let _ = self.cmds.try_send(ModemCmd::BusySettingsChanged);
+    }
+
     pub fn set_encryption(&self, on: bool) {
         self.encrypt.store(on, Ordering::SeqCst);
         let _ = self.cmds.try_send(ModemCmd::EncryptionChanged);
@@ -304,9 +325,10 @@ pub fn spawn(
     let (tx, rx) = mpsc::channel(64);
     let receive_only = Arc::new(AtomicBool::new(profile.receive_only));
     let encrypt = Arc::new(AtomicBool::new(opts.encrypt));
-    let switches = Switches { receive_only: receive_only.clone(), encrypt: encrypt.clone() };
+    let busy = BusySlot::new(std::sync::Mutex::new(opts.busy_settings));
+    let switches = Switches { receive_only: receive_only.clone(), encrypt: encrypt.clone(), busy: busy.clone() };
     tokio::spawn(run(profile, opts, rx, Reporter { generation, tx: reports }, switches));
-    ModemHandle { generation, cmds: tx, receive_only, encrypt }
+    ModemHandle { generation, cmds: tx, receive_only, encrypt, busy }
 }
 
 /// How long a new task waits for its stopped predecessors to let go of the
@@ -329,6 +351,7 @@ const HANDOVER_ATTACH: Duration = Duration::from_secs(5);
 struct Switches {
     receive_only: Arc<AtomicBool>,
     encrypt: Arc<AtomicBool>,
+    busy: BusySlot,
 }
 
 /// Tell Mercury the encryption switch. An `Err` is why this modem may neither
@@ -1095,6 +1118,23 @@ async fn sync_encryption(
     Ok(())
 }
 
+/// Give an idle Mercury the busy detector's settings if it does not have them:
+/// after every attach (it does not save them), and after a change. `sent`: the
+/// attachment they were last sent on, and what was sent, taken or not.
+async fn sync_busy(st: &mut Station, slot: &BusySlot, r: &Reporter, sent: &mut Option<(u64, BusySettings)>) {
+    let Some(settings) = *slot.lock().unwrap() else { return };
+    let now = (st.generation(), settings);
+    if *sent == Some(now) || !st.driver().adapter().capabilities().busy_control {
+        return;
+    }
+    *sent = Some(now);
+    match st.set_busy_settings(&settings).await {
+        Ok(taken) => r.send(ReportKind::BusySettings { settings, taken }).await,
+        // The modem is lost or unanswering: it is attached again, and they are sent then.
+        Err(e) => tracing::warn!("busy detector settings not sent: {e}"),
+    }
+}
+
 /// What an idle modem says when it may not listen.
 fn not_answering(refused: &Option<String>) -> Option<String> {
     refused.as_ref().map(|why| format!("not answering calls: {why}"))
@@ -1188,8 +1228,12 @@ async fn serve(
     } else if !receive_only.load(Ordering::SeqCst) {
         arm(st, r, &mut listening).await;
     }
+    let mut busy_sent = None;
     let idle = |listening: bool| if listening { ModemState::Listening } else { ModemState::Ready };
     loop {
+        if !st.needs_reattach() {
+            sync_busy(st, &switches.busy, r, &mut busy_sent).await;
+        }
         let step = if st.needs_reattach() {
             Idle::Reattach
         } else {
@@ -1325,6 +1369,8 @@ async fn serve(
                 }
                 continue;
             }
+            // Sent at the top of the loop.
+            Idle::Cmd(Some(ModemCmd::BusySettingsChanged)) => continue,
             Idle::Cmd(Some(ModemCmd::ReopenBroadcast)) => {
                 if broadcast.port().is_none() {
                     broadcast.open(true).await;

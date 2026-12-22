@@ -1,5 +1,9 @@
 # Planning changes
 
+## Unreleased: busy detector calibration
+
+- **Settings → Modem → Busy detector** measures this station's noise for a minute and suggests how loud a signal must be to count as busy (threshold, hysteresis and hang). You can also set the values, and the debounce, yourself. They are kept for each station and sent to Mercury each time it connects. This needs the Mercury release after 1.9.28; an older Mercury refuses the settings, and IonHamChat says so.
+
 ## 0.5.0-beta.10 — 22 December 2026
 
 ### filter width for data
