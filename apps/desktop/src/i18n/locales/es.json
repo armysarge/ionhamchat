@@ -109,6 +109,17 @@
     "map": "Mapa",
     "propagation": "Propagación"
   },
+  "modemLaunch": {
+    "title": "Inicio del módem",
+    "enable": "Iniciar este módem con IonHamChat",
+    "executable": "Ejecutable del módem",
+    "browse": "Examinar…",
+    "arguments": "Argumentos",
+    "argumentsHint": "Introduce un argumento por línea. Puedes usar espacios dentro de un argumento.",
+    "hint": "IonHamChat inicia este módem local al seleccionar el perfil y al abrir la aplicación con ese perfil. Configura el módem para usar los puertos del perfil.",
+    "save": "Guardar ajustes de inicio",
+    "saved": "Ajustes de inicio guardados."
+  },
   "modem": {
     "unavailable": "no disponible",
     "attaching": "conectando",
@@ -408,6 +419,9 @@
     "data2g": "Data2G (beta)",
     "externalModem": "Módem externo",
     "useData2g": "Usar Data2G",
+    "xara": "XARA HF (beta)",
+    "useXara": "Usar XARA HF",
+    "xaraBody": "Inicia XARA en modo HF y configura allí el audio y el PTT. Reserva ambos puertos para IonHamChat. Ambas estaciones necesitan IonHamChat y XARA HF para el chat, las transferencias de archivos y las confirmaciones de entrega.",
     "varaHf": "VARA HF (beta)",
     "useVaraHf": "Usar VARA HF",
     "varaHfBody": "Inicia VARA HF por separado y configura allí el audio y el PTT. Reserva ambos puertos para IonHamChat. Ambas estaciones necesitan IonHamChat y VARA HF. Este adaptador admite chat de texto en conexión, confirmaciones de entrega y transferencias de archivos.",

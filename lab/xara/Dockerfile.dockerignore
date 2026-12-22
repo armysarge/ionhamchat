@@ -1,0 +1,7 @@
+**
+!xara/
+!xara/Dockerfile
+!xara/run-pipewire.sh
+!xara/xara-pulse-bridge.py
+!data2g/
+!data2g/hf_channel.py
