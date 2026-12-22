@@ -3,7 +3,7 @@ use mc_storage::Store;
 use mercury_adapter::Endpoint;
 use serde::{Deserialize, Serialize};
 use std::io::{self, ErrorKind};
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, TcpListener};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::Path;
 use std::time::Duration;
 use tokio::process::Child;
@@ -70,12 +70,12 @@ pub(super) fn validate(launch: &mut ModemLaunch) -> Result<(), &'static str> {
     Ok(())
 }
 
+#[cfg(not(windows))]
 fn in_use(addresses: &[IpAddr], port: u16) -> io::Result<bool> {
     for ip in addresses {
-        match TcpListener::bind((*ip, port)) {
+        match std::net::TcpListener::bind((*ip, port)) {
             Ok(_) => {}
             Err(e) if matches!(e.kind(), ErrorKind::AddrInUse | ErrorKind::PermissionDenied) => return Ok(true),
-            // localhost resolves to both loopbacks even on some IPv4-only hosts.
             Err(e) if matches!(e.kind(), ErrorKind::AddrNotAvailable | ErrorKind::Unsupported) => {}
             Err(e) => return Err(e),
         }
@@ -83,8 +83,14 @@ fn in_use(addresses: &[IpAddr], port: u16) -> io::Result<bool> {
     Ok(false)
 }
 
-/// The endpoint lock is held by the caller. Check ports by binding locally
-/// so readiness checks never take a modem's single-client host sockets.
+#[cfg(windows)]
+use windows_tcp::in_use;
+
+#[cfg(windows)]
+mod windows_tcp;
+
+/// The endpoint lock is held by the caller. Check for readiness without
+/// connecting to either of the modem's single-client host sockets.
 pub(super) async fn start(endpoint: &Endpoint, mut launch: ModemLaunch) -> io::Result<Option<Child>> {
     let addresses = loopback(&endpoint.host).ok_or_else(|| io::Error::other("Auto-start requires a local modem"))?;
     let (control, data) = (endpoint.control_port, endpoint.data_port);
@@ -120,7 +126,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_existing_listener_prevents_a_duplicate_launch() {
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let listener = std::net::TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)).unwrap();
         let control_port = listener.local_addr().unwrap().port();
         let endpoint = Endpoint { host: "127.0.0.1".into(), control_port, data_port: 1 };
         let missing = ModemLaunch { executable: "missing".into(), args: vec![] };
