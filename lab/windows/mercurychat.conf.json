@@ -1,0 +1,6 @@
+{
+  "productName": "MercuryChat",
+  "version": "0.5.0-beta.4",
+  "build": { "beforeBuildCommand": "" },
+  "bundle": { "windows": { "nsis": { "installerHooks": null } } }
+}
