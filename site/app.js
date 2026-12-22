@@ -407,15 +407,15 @@
   const PLATFORMS = "Windows and Linux · Mac and Android after 1.0";
 
   gh("/releases?per_page=10").then((list) => {
-    const relse = (list || []).find((r) => !r.draft && r.tag_name !== "updates");
+    // GitHub does not always list the newest release first, so sort by publish date.
+    const relse = (list || []).filter((r) => !r.draft && r.tag_name !== "updates")
+      .sort((a, b) => new Date(b.published_at) - new Date(a.published_at))[0];
     const summary = $("#release-summary");
     const hero = $("#hero-download");
     if (!relse) {
-      summary.textContent = "The first public beta is planned for mid-December 2026. Watch the repository on GitHub to hear when it lands.";
-      setStat("release", "Beta Dec 2026", true);
-      $("#hero-version").textContent = "Public beta in mid-December 2026 · " + PLATFORMS;
-      $("#dl-all").textContent = "Watch the repository on GitHub";
-      $("#dl-all").href = "https://github.com/" + REPO;
+      summary.textContent = "The public beta is out. Every release is listed on GitHub.";
+      setStat("release", "Public beta", true);
+      $("#hero-version").textContent = "Public beta · " + PLATFORMS;
       return;
     }
     setStat("release", relse.tag_name, true);

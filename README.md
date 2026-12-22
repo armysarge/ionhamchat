@@ -18,9 +18,9 @@ Founded by ZS6SHZ. Updates: [releases](https://github.com/armysarge/ionhamchat/r
 
 [Roadmap](#roadmap) · [Changelog](CHANGELOG.md) · [Modem lab](lab/README.md) · [CI workflow](.github/workflows/ci.yml) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/armysarge/ionhamchat/issues)
 
-> **Beta: under active development.** IonHamChat has not been tested on air and is not ready for on-air use. Interfaces and stored data may change without notice.
+> **Beta: under active development.** IonHamChat has not been tested on air beyond one radio (an Icom IC-7300) and is not ready for on-air use. Interfaces and stored data may change without notice.
 
-**Status:** the beta features are built and tested against a built-in simulator, real Mercury modems over virtual audio and Hamlib dummy rigs. No radio transmissions have been made, and rig control has not been tried on a real radio. Raspberry Pi testing is still to be done.
+**Status:** the beta features are built and tested against a built-in simulator, real Mercury modems over virtual audio and Hamlib dummy rigs. Only one radio, an Icom IC-7300, has been tried on air so far, and field testing between two stations is still to be done. Raspberry Pi testing is still to be done.
 
 ## Features
 
@@ -59,11 +59,11 @@ IonHamChat should feel like the chat apps people already use every day: a conver
 
 | When | What |
 | --- | --- |
-| **Public beta**, mid-December 2026 | Windows and Linux: chat, discovery, files, rig control and logging. The security and optimization audit is done; a clean install test on Windows comes first. |
-| **1.0**, February 2027 | Signed messages, on-air field testing (including encryption), a benchmark against VARA HF and Raspberry Pi support. |
-| **After 1.0** | An animated tour, remote station control and a mobile app, mail and relay, a GPS link for the map, other integrations, frequency slots and a user manual. |
+| **Public beta**, out since 6 December 2026 | Windows and Linux: chat, discovery, files, rig control, logging, signed messages and turn-based games. The latest is [0.5.0-beta.10](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.10) (22 December 2026), which keeps the radio's filter wide enough for the modem. The security and optimization audit is done; a clean install test on a fresh Windows machine is still open. |
+| **1.0**, February 2027 | On-air field testing (including encryption and signed messages) and a benchmark against VARA HF. |
+| **After 1.0** | Remote station control and a mobile app, mail and relay, a GPS link for the map, other integrations, frequency slots, a user manual and Raspberry Pi support. |
 | **More modems** | Data2G shipped in beta 7, VARA HF in beta 8 and XARA HF in beta 9. See the [modem roadmap](ROADMAP.md#more-modems). |
-| **Later** | Games over the air, such as tic-tac-toe, battleships and chess. Ideas with no date yet: VHF and UHF on FM, and Winlink. |
+| **Later** | Ideas with no date yet: VHF and UHF on FM, and Winlink. |
 
 These dates are targets, not promises. See the [full roadmap](ROADMAP.md).
 

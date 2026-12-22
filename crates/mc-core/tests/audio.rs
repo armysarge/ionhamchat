@@ -59,7 +59,7 @@ async fn start(root: &Path, profile: StationProfile) -> (AppHandle, Receiver<Eve
     };
     let mut rx = h.subscribe();
     h.call(AppCommand::SelectProfile { id: Some(id) }).await.unwrap();
-    let end = Instant::now() + Duration::from_secs(15);
+    let end = Instant::now() + common::secs(15);
     loop {
         let ev = tokio::time::timeout_at(end, rx.recv()).await.expect("listening in time").unwrap();
         if let AppEvent::ModemState { state: ModemState::Listening, .. } = ev.event {
@@ -77,7 +77,7 @@ async fn audio(h: &AppHandle) -> AudioSettingsView {
 }
 
 async fn audio_until(h: &AppHandle, what: &str, pred: impl Fn(&AudioSettingsView) -> bool) -> AudioSettingsView {
-    let end = Instant::now() + Duration::from_secs(10);
+    let end = Instant::now() + common::secs(10);
     loop {
         let v = audio(h).await;
         if pred(&v) {
