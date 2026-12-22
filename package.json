@@ -1,7 +1,7 @@
 {
   "name": "ionhamchat",
   "private": true,
-  "version": "0.5.0-beta.9",
+  "version": "0.5.0-beta.10",
   "license": "GPL-3.0-or-later",
   "scripts": {
     "dev": "npm --prefix apps/desktop run dev",
