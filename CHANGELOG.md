@@ -1,6 +1,15 @@
 # Planning changes
 
-## Unreleased: VARA HF
+## Unreleased: XARA
+
+- Choose **XARA HF (beta)** for connected chat and file transfers with delivery receipts between IonHamChat stations using XARA. Start XARA separately and reserve its host ports for IonHamChat.
+- Resume an accepted XARA HF file transfer by reconnecting to the same station. If IonHamChat lost its connection to XARA, use **Retry** to reconnect to the modem before making the call.
+- Configure a local external modem to start with IonHamChat under **Settings → Modem → Modem startup**.
+- Windows users on MercuryChat or IonHamChat 0.5.0-beta.3 or later can update in place from the existing update channel.
+
+## 0.5.0-beta.8 — 21 December 2026
+
+### VARA HF
 
 - Choose **VARA HF (beta)** for connected text chat and delivery receipts between IonHamChat stations using VARA HF. Start VARA HF separately and configure its audio and PTT there. Reserve its host ports for IonHamChat.
 - Send and receive files over VARA HF between IonHamChat stations. The receiver approves the transfer and verifies the saved file before the sender sees it as complete.

@@ -1,5 +1,66 @@
 # IonHamChat modem adapters
 
+## Start a local external modem with IonHamChat
+
+Select its station profile and open **Settings → Modem → Modem startup**.
+Enable startup, choose the executable, and enter any arguments one per line.
+Configure the modem to listen on the host ports in the profile. IonHamChat
+runs the executable from its own folder. It starts the modem on the next
+profile connection, including when the app opens with that profile selected.
+**Retry** applies the startup setting when the profile is disconnected.
+
+If the host ports are already in use, IonHamChat tries the existing connection.
+It manages only processes it started. The bundled Mercury starts as part of
+its built-in profile.
+
+## Try XARA HF in beta 9
+
+Start XARA in HF mode and configure audio and PTT in XARA. In **Settings →
+Stations → External modem**, choose **XARA HF (beta)**, then enter the host
+and command port. XARA's defaults are 127.0.0.1:8300 for commands and
+8301 for data. Reserve both TCP ports for IonHamChat.
+
+Both stations need IonHamChat and XARA HF. Start with matching 2300 Hz HF
+settings. Choose **Send file** in a connected conversation. The receiver
+accepts the offer, and the sender sees **Complete** when the receiver saves
+and verifies the file. Chat messages use their own delivery receipts.
+
+After an interrupted transfer, call the same station again. When both stations
+support file resume, the transfer continues from the bytes the receiver saved.
+If IonHamChat lost the connection to XARA, use **Retry** after the modem's host
+ports are available, then reconnect to the peer.
+
+### Build and test XARA HF
+
+The Windows lab builds [NR5P's XARA fork](https://github.com/NR5P/xara/tree/d4c1ef74196a3e563f07faf44bceb762f8032ea2)
+at commit `d4c1ef74196a3e563f07faf44bceb762f8032ea2` with Rust 1.100.0,
+the checked-in Cargo lockfile and the Windows MSVC toolchain. The build
+uses `--no-default-features` and the native WASAPI backend.
+The runner remaps source paths and enables reproducible linking. Two builds
+from separate checkouts on the same Windows toolchain produced identical
+executables (SHA-256
+`50df606f1897034d9161346a668b2c76f352d6a3600f78ed81ba1c2cbbfb1d11`).
+
+Install VB-Audio Cable A and Cable B, then run from the repository root:
+
+```powershell
+./lab/windows/run-xara-chat.ps1 -Output target/xara-chat-lab
+```
+
+The runner starts two unregistered XARA processes with crossed virtual audio
+and no hardware PTT. It records the built executable's SHA-256, both modem
+logs and the application test in the output folder. Each station initiates a
+call, verifies both messages and their receipts, and returns to listening.
+
+### Repeat the XARA HF weak-signal test
+
+The [PipeWire lab](../../lab/xara/README.md) builds the same pinned XARA
+source for Linux. It uses a dedicated virtual transmit and receive path for
+each modem, with IONOS MPM fading and 3 kHz Gaussian noise applied in both
+directions. The IonHamChat scenarios verify both call directions, exact
+message text and file contents, matching receipts, and interrupted transfers
+resumed from a saved offset.
+
 ## Try VARA HF in beta 8
 
 1. Install and start [VARA HF](https://rosmodem.wordpress.com/) separately at each station. Configure audio and PTT in VARA HF and reserve its host ports for IonHamChat.

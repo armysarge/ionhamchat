@@ -8,7 +8,8 @@ IonHamChat is in beta. It has not been tested on air. The dates below are target
 | --- | --- |
 | Public beta (Windows and Linux) | Out: 0.5.0-beta.1 (6 December), beta.2 (9 December), beta.3 (12 December) and beta.4 (14 December 2026) |
 | Beta 7 | [Released 20 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.7) |
-| Beta 8 | In development |
+| Beta 8 | [Released 21 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.8) |
+| Beta 9 | In development |
 | 1.0 | February 2027 |
 
 ## Built so far
@@ -76,7 +77,7 @@ tests for two-way chat, delivery receipts, file transfers and interrupted
 transfer resume. On-air validation remains pending. Modem switching preserves
 station history and is blocked during active calls and transmissions.
 
-**Beta 8 in development.** The VARA HF adapter supports connected IonHamChat
+**Beta 8 shipped.** The VARA HF adapter supports connected IonHamChat
 text chat, delivery receipts, file transfers and interrupted-transfer resume.
 Operators install VARA HF separately,
 configure its audio and PTT, and select **VARA HF (beta)** using its control
@@ -98,16 +99,30 @@ including the time to establish the modem link. The lab recorded one brief
 cluster of playback underruns, and all application checks passed. Earlier
 runs before the handshake change timed out at higher impairment levels.
 
+**Beta 9 in development.** XARA HF uses a pinned build of [NR5P's maintained
+fork](https://github.com/NR5P/xara). Its adapter supports connected chat and
+file transfers with delivery receipts. The [Windows audio lab](crates/mercury-adapter/README.md#build-and-test-xara-hf)
+reproduced the same executable in two builds. With two real instances over
+crossed virtual audio at 2300 Hz, each station initiated a call and verified
+both messages and their delivery receipts. The [PipeWire lab](lab/xara/README.md)
+also passed both call directions and all four receipts with IONOS MPM fading
+and 3 kHz Gaussian noise at nominal +3 dB SNR. File transfers passed in both
+directions on clean audio and under the same noise and fading profile. After
+dropping the host connections mid-transfer on clean audio, both directions
+reconnected and resumed from the receiver's saved offset. Resume also passed
+in both directions with IONOS MPG fading and 3 kHz Gaussian noise at nominal
++12 dB SNR.
+The PipeWire lab also passed chat receipts, complete files, and interrupted
+file resume in both directions with simulated echoes, intermittent in-band
+tones, and frequency drift active together.
+
 ### Remaining modem work
 
-1. **Qualify VARA HF for beta 8.** Check on-air calls, PTT release on real
+1. **Qualify VARA HF on air.** Check on-air calls, PTT release on real
    rigs, and interruption and resume over the air. Document the VARA HF builds
    and settings tested.
-2. **Evaluate XARA.** The [original project](https://github.com/x0rro/xara) is
-   discontinued. Find a reproducible build, check its
-   [host interface](https://github.com/Guru-RF/OpenX6X00/blob/main/tools/xara/UPSTREAM.md),
-   and qualify connected chat and receipts with two real instances before
-   enabling an adapter.
+2. **Qualify XARA HF on air.** Check calls, file transfers, delivery receipts,
+   radio PTT and interrupted-transfer resume.
 3. **Evaluate VARA FM for VHF/UHF.** Check its separate host behavior and
    audio settings as part of the VHF/UHF work.
 

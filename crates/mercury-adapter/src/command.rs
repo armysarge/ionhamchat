@@ -76,6 +76,8 @@ impl Bandwidth {
 pub enum Command {
     Data2gOn,
     ChatOn,
+    ChatOff,
+    CompressionOff,
     MyCall(Callsign),
     Listen(bool),
     Public(bool),
@@ -128,6 +130,8 @@ impl Command {
         let s = match self {
             Command::Data2gOn => "DATA2G ON".into(),
             Command::ChatOn => "CHAT ON".into(),
+            Command::ChatOff => "CHAT OFF".into(),
+            Command::CompressionOff => "COMPRESSION OFF".into(),
             Command::MyCall(c) => format!("MYCALL {c}"),
             Command::Listen(b) => format!("LISTEN {}", on(*b)),
             Command::Public(b) => format!("PUBLIC {}", on(*b)),

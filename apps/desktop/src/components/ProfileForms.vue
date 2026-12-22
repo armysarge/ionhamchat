@@ -51,8 +51,8 @@ const builtinTitle = computed(() =>
 );
 const externalKind = ref<"existing" | PairedModemKind>("existing");
 const adjacentDataPort = computed(() => externalKind.value !== "existing");
-const externalHelp = { existing: "profile.existingBody", data2g: "profile.data2gBody", varaHf: "profile.varaHfBody" } as const;
-const externalAction = { existing: "profile.useExisting", data2g: "profile.useData2g", varaHf: "profile.useVaraHf" } as const;
+const externalHelp = { existing: "profile.existingBody", data2g: "profile.data2gBody", varaHf: "profile.varaHfBody", xara: "profile.xaraBody" } as const;
+const externalAction = { existing: "profile.useExisting", data2g: "profile.useData2g", varaHf: "profile.useVaraHf", xara: "profile.useXara" } as const;
 const ex = ref({
   callsign: known.value.callsign, host: "127.0.0.1", controlPort: 8300, dataPort: 8301,
   // Optional, prefilled with Mercury's defaults (-b 8100, -U 10000).
@@ -305,6 +305,7 @@ async function checkExisting() {
         <option value="existing">{{ t("profile.existingTitle") }}</option>
         <option value="data2g">{{ t("profile.data2g") }}</option>
         <option value="varaHf">{{ t("profile.varaHf") }}</option>
+        <option value="xara">{{ t("profile.xara") }}</option>
       </select>
       <p class="muted small">{{ t(externalHelp[externalKind]) }}</p>
       <template v-if="!given">

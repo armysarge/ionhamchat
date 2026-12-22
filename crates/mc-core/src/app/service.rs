@@ -282,6 +282,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             files: Default::default(),
             busy_detect: true,
             builtin: None,
+            external_launch: None,
             encrypt: false,
             signing: None,
         },
@@ -649,6 +650,33 @@ impl App {
             AppCommand::ValidateProfile { profile } => {
                 profile.validate().map(CommandOk::Profile).map_err(|errors| AppError::Validation { errors })
             }
+            AppCommand::GetModemLaunch { id, modem } => {
+                let Some(key) = self.modem_launch_key(&id, &modem)? else {
+                    return Ok(CommandOk::ModemLaunch { available: false, launch: None });
+                };
+                let launch = self
+                    .store
+                    .setting(&key)
+                    .map_err(storage)?
+                    .map(|json| serde_json::from_str(&json))
+                    .transpose()
+                    .map_err(|e| AppError::Storage { message: e.to_string() })?;
+                Ok(CommandOk::ModemLaunch { available: true, launch })
+            }
+            AppCommand::SetModemLaunch { id, modem, mut launch } => {
+                let key = self
+                    .modem_launch_key(&id, &modem)?
+                    .ok_or_else(|| conflict("Auto-start is available for local external modems".into()))?;
+                if let Some(config) = &mut launch {
+                    super::modem_launch::validate(config).map_err(|e| conflict(e.into()))?;
+                    let json =
+                        serde_json::to_string(config).map_err(|e| AppError::Storage { message: e.to_string() })?;
+                    self.store.set_setting(&key, &json).map_err(storage)?;
+                } else {
+                    self.store.delete_setting(&key).map_err(storage)?;
+                }
+                Ok(CommandOk::ModemLaunch { available: true, launch })
+            }
             AppCommand::SaveProfile { profile } => {
                 let p = profile.validate().map_err(|errors| AppError::Validation { errors })?;
                 // Editing the profile in use: a new callsign or modem must reach
@@ -684,6 +712,7 @@ impl App {
                 }
                 self.emit(AppEvent::ProfilesChanged);
                 self.forget_modems(&id);
+                super::modem_launch::forget(&mut self.store, &id);
                 BeaconPrefs::forget(&mut self.store, &id);
                 self.forget_encryption(&id);
                 if let Err(e) = self.store.delete_setting(&macros_seeded_key(&id)) {
@@ -2011,6 +2040,9 @@ impl App {
         }
         let mut opts = self.modem_opts.clone();
         opts.encrypt = self.encryption_on(&p.id);
+        opts.external_launch = super::modem_launch::key(&p)
+            .and_then(|key| self.store.setting(&key).ok().flatten())
+            .and_then(|json| serde_json::from_str(&json).ok());
         if let ModemTarget::BuiltIn { ports } = &p.modem {
             let (Some(bundle), Some(stations)) = (self.bundle.clone(), self.modem_opts.stations_root.clone()) else {
                 let why = "the built-in modem is not part of this build".to_string();
@@ -2038,6 +2070,14 @@ impl App {
         }
         let generation = self.log.generation();
         self.task = Some(modem::spawn(p, generation, opts, self.reports.clone()));
+    }
+
+    fn modem_launch_key(&self, id: &str, modem: &ModemTarget) -> Result<Option<String>, AppError> {
+        let p = self
+            .active_profile()
+            .filter(|p| p.id == id && &p.modem == modem)
+            .ok_or_else(|| conflict("Select the modem again before changing its startup settings".into()))?;
+        Ok(super::modem_launch::key(&p))
     }
 
     /// This build's built-in modem: versions now, every file hashed off the actor.
