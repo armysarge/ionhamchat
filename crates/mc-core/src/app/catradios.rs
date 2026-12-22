@@ -60,6 +60,9 @@ pub fn import(store: &mut Store, text: &str) -> Result<Imported, String> {
         kept.retain(|k| k.name != r.name);
     }
     kept.extend(loaded.radios.iter().cloned());
+    if kept.len() > file::MAX_RADIOS {
+        return Err(format!("Not imported: with these there would be more than {} radios", file::MAX_RADIOS));
+    }
     let text: String = kept.iter().map(Radio::to_text).collect();
     store.set_setting(IMPORTED, &text).map_err(|e| e.to_string())?;
     Ok(Imported {
@@ -88,6 +91,20 @@ mod tests {
         // Imported again: replaced, not doubled.
         import(&mut store, THEIRS).unwrap();
         assert_eq!(names(&store).len(), before + 1);
+    }
+
+    #[test]
+    fn imports_cannot_grow_the_list_without_end() {
+        let mut store = Store::open_in_memory().unwrap();
+        let one = THEIRS.split("\n\n").next().unwrap();
+        let many = |from: usize, n: usize| -> String {
+            (from..from + n).map(|i| one.replace("Test Radio 1", &format!("R{i}")) + "\n").collect()
+        };
+        import(&mut store, &many(0, file::MAX_RADIOS)).unwrap();
+        let full = names(&store);
+        assert!(import(&mut store, &many(file::MAX_RADIOS, 1)).is_err());
+        assert_eq!(names(&store), full, "a refused import changes nothing");
+        import(&mut store, &many(0, 1)).unwrap();
     }
 
     #[test]

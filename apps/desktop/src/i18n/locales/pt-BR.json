@@ -1211,6 +1211,7 @@
     "importFile": "Importar um arquivo de comandos CAT",
     "imported": "{n} rádio(s) adicionado(s).",
     "importSkipped": "{n} não puderam ser lidos.",
+    "importTooLarge": "Esse arquivo é grande demais para ser um arquivo de comandos CAT.",
     "catFileHint": "O IonHamChat fala com a porta serial do rádio usando os comandos do próprio rádio, sem precisar do Hamlib. Seu rádio não está na lista? Importe um arquivo de comandos CAT."
   },
   "freqList": {

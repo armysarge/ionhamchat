@@ -295,9 +295,14 @@ impl Tlv {
     fn decode(t: u8, v: &[u8]) -> Result<Tlv, BeaconError> {
         // Characters that could disguise a heard name or status become `_`
         // (audit 2 L46), as an away message refuses them.
+        let hidden = |c: char| {
+            crate::payload::disguising(c)
+                || matches!(c, '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{2060}'..='\u{2064}' | '\u{206a}'..='\u{206f}')
+                || matches!(c, '\u{fff9}'..='\u{fffb}' | '\u{e0001}' | '\u{e0020}'..='\u{e007f}')
+        };
         let text = || {
             std::str::from_utf8(v)
-                .map(|t| t.chars().map(|c| if crate::payload::disguising(c) { '_' } else { c }).collect::<String>())
+                .map(|t| t.chars().map(|c| if hidden(c) { '_' } else { c }).collect::<String>())
                 .map_err(|_| BeaconError::Tlv)
         };
         let tlv = match t {
@@ -542,6 +547,9 @@ mod tests {
     /// away message's check.
     #[test]
     fn tlv_text_cannot_carry_disguising_characters() {
+        for c in ['\u{ad}', '\u{61c}', '\u{2060}', '\u{206a}', '\u{feff}', '\u{e0041}'] {
+            assert_eq!(Tlv::decode(3, format!("a{c}b").as_bytes()).unwrap(), Tlv::Status("a_b".into()), "{c:?}");
+        }
         let tlv = Tlv::decode(1, "ZS6\u{202e}PEER\nX".as_bytes()).unwrap();
         assert_eq!(tlv, Tlv::Name("ZS6_PEER_X".into()));
         assert_eq!(Tlv::decode(3, "QRV\u{200b} 40m".as_bytes()).unwrap(), Tlv::Status("QRV_ 40m".into()));

@@ -22,9 +22,7 @@ pub(crate) fn callsign(s: &str) -> Option<Callsign> {
 /// One line of plain text: no control characters, and none of the invisible
 /// ones that reorder or hide what is shown.
 pub(crate) fn plain(s: &str) -> bool {
-    !s.chars().any(|c| {
-        c.is_control() || matches!(c, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
-    })
+    !s.chars().any(|c| c.is_control() || crate::files::is_format(c) || matches!(c, '\u{2028}' | '\u{2029}'))
 }
 
 /// The payload for `text` from `call` on `listen_mode`: never cut, so a
@@ -162,6 +160,12 @@ mod tests {
             "ZS6ABC: \u{202e}reversed".as_bytes(),
             "ZS6ABC: zero\u{200b}width".as_bytes(),
             "ZS6ABC: \u{2066}isolate".as_bytes(),
+            "ZS6ABC: \u{61c}mark".as_bytes(),
+            "ZS6ABC: one\u{2028}line".as_bytes(),
+            "ZS6ABC: soft\u{ad}hyphen".as_bytes(),
+            "ZS6ABC: word\u{2060}joiner".as_bytes(),
+            "ZS6ABC: \u{feff}bom".as_bytes(),
+            "ZS6ABC: tag\u{e0041}".as_bytes(),
             b"ZS6ABC: \xff\xfe",
         ] {
             assert_eq!(read(bad), None, "{bad:?}");
