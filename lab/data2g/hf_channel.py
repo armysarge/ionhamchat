@@ -53,3 +53,36 @@ class HfChannel:
         interference = 0.11 * self.strength * envelope * np.sin(math.tau * tone * t)
         self.offset += len(samples)
         return desired, interference, echo, float(drift.mean())
+
+
+class HfPath:
+    """Apply and measure one direction of the shared echo, drift and tone model."""
+
+    def __init__(self, model):
+        self.model = model
+        self.active_blocks = 0
+        self.drift_low = math.inf
+        self.drift_high = -math.inf
+        self.echo_peak = 0.0
+        self.interference_peak = 0.0
+        self.clipped_samples = 0
+
+    def apply(self, audio, active):
+        desired, interference, echo, drift = self.model.process(audio.astype(float) / 32768)
+        if active:
+            self.active_blocks += 1
+            self.drift_low = min(self.drift_low, drift)
+            self.drift_high = max(self.drift_high, drift)
+            self.echo_peak = max(self.echo_peak, np.max(np.abs(echo)))
+            self.interference_peak = max(self.interference_peak, np.max(np.abs(interference)))
+        # Shared headroom preserves the ratio of interference to wanted audio.
+        mixed = np.rint(16384 * (desired + interference))
+        self.clipped_samples += int(np.count_nonzero((mixed < -32768) | (mixed > 32767)))
+        return np.clip(mixed, -32768, 32767).astype("<i2")
+
+    def report(self):
+        return dict(active_blocks=self.active_blocks,
+                    drift_low_hz=self.drift_low if self.active_blocks else None,
+                    drift_high_hz=self.drift_high if self.active_blocks else None,
+                    echo_peak=self.echo_peak, interference_peak=self.interference_peak,
+                    clipped_samples=self.clipped_samples)

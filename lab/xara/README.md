@@ -16,7 +16,7 @@ From the repository root in PowerShell, build the image and compile the app
 test before starting the audio streams.
 
 ```powershell
-docker build -t ionhamchat-xara-pipewire:0.1.2 lab/xara
+docker build -t ionhamchat-xara-pipewire:0.1.2 -f lab/xara/Dockerfile lab
 cargo test -p mc-core --features sim --test chat --no-run
 New-Item -ItemType Directory -Force target/xara-pipewire
 ```
@@ -102,3 +102,17 @@ simulator reported zero clipped samples. For a repeat with noise and fading, use
 path. The extra latency allowance applies to the virtual audio path.
 The MPM attempts stalled during call setup or application negotiation,
 before reaching the transfer interruption.
+
+To exercise multipath, interference, and frequency drift together, use
+`-e XARA_LAB_AUDIO_LATENCY_MS=600` as a Docker option and pass
+`--hf-strength 0.1` after the output path. Run `xara_combined_audio_loopback`
+in the Cargo command. Each direction checks two chat receipts and a complete
+576-byte file before dropping the host connections during a separate
+768-byte transfer. The receiver calls back and both apps verify the resumed
+file and its receipt. The audio report records the echoes, intermittent tones,
+frequency drift, and clipping independently for each path.
+
+Both call directions passed at strength 0.1. The measured drift ranged from
++0.8 to +2.6 Hz on one path and −2.0 to −0.6 Hz on the other. All chat and file
+receipts arrived, both interrupted files resumed at byte 256, and neither the
+combined channel nor the IONOS pipe clipped samples.

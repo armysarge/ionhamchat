@@ -112,6 +112,9 @@ dropping the host connections mid-transfer on clean audio, both directions
 reconnected and resumed from the receiver's saved offset. Resume also passed
 in both directions with IONOS MPG fading and 3 kHz Gaussian noise at nominal
 +12 dB SNR.
+The PipeWire lab also passed chat receipts, complete files, and interrupted
+file resume in both directions with simulated echoes, intermittent in-band
+tones, and frequency drift active together.
 
 ### Remaining modem work
 

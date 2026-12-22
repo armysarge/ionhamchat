@@ -3,7 +3,6 @@
 import argparse
 from contextlib import ExitStack
 import json
-import math
 from pathlib import Path
 import queue
 import socket
@@ -13,6 +12,9 @@ import threading
 import time
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data2g"))
+from hf_channel import HfChannel, HfPath
 
 
 RATE = 48000
@@ -47,39 +49,6 @@ class ImpulseNoise:
                 start = rng.integers(0, len(self.period) - len(pulse) + 1)
                 self.period[start:start + len(pulse), channel] = pulse
         return self.period[offset * BLOCK:(offset + 1) * BLOCK]
-
-
-class HfPath:
-    """Apply and measure one direction of the shared echo, drift and tone model."""
-
-    def __init__(self, model):
-        self.model = model
-        self.active_blocks = 0
-        self.drift_low = math.inf
-        self.drift_high = -math.inf
-        self.echo_peak = 0.0
-        self.interference_peak = 0.0
-        self.clipped_samples = 0
-
-    def apply(self, audio, active):
-        desired, interference, echo, drift = self.model.process(audio.astype(float) / 32768)
-        if active:
-            self.active_blocks += 1
-            self.drift_low = min(self.drift_low, drift)
-            self.drift_high = max(self.drift_high, drift)
-            self.echo_peak = max(self.echo_peak, np.max(np.abs(echo)))
-            self.interference_peak = max(self.interference_peak, np.max(np.abs(interference)))
-        # Shared headroom preserves the ratio of interference to wanted audio.
-        mixed = np.rint(16384 * (desired + interference))
-        self.clipped_samples += int(np.count_nonzero((mixed < -32768) | (mixed > 32767)))
-        return np.clip(mixed, -32768, 32767).astype("<i2")
-
-    def report(self):
-        return dict(active_blocks=self.active_blocks,
-                    drift_low_hz=self.drift_low if self.active_blocks else None,
-                    drift_high_hz=self.drift_high if self.active_blocks else None,
-                    echo_peak=self.echo_peak, interference_peak=self.interference_peak,
-                    clipped_samples=self.clipped_samples)
 
 
 def endpoint(sd, prefix, direction):
@@ -124,8 +93,6 @@ def main():
         parser.error("--hf-strength must be greater than zero and at most one")
     hf_paths = []
     if args.mode == "HF":
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data2g"))
-        from hf_channel import HfChannel
         hf_paths = [HfPath(HfChannel(RATE, seed, args.hf_strength)) for seed in (2718, 3141)]
     mode = "WGN" if args.mode in ("IMPULSE", "HF") else args.mode
     impulse = ImpulseNoise(args.seed, args.snr, args.rx_gain_db) if args.mode == "IMPULSE" else None

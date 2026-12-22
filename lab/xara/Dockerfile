@@ -1,7 +1,7 @@
 FROM rust:1.100.0-trixie
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        dbus-daemon libpulse-dev pipewire pipewire-pulse pulseaudio-utils python3 wireplumber \
+        dbus-daemon libpulse-dev pipewire pipewire-pulse pulseaudio-utils python3 python3-numpy wireplumber \
     && rm -rf /var/lib/apt/lists/*
 
 RUN git clone --quiet --no-checkout https://github.com/NR5P/xara.git /src/xara \
@@ -21,5 +21,6 @@ RUN git clone --quiet --no-checkout https://github.com/jesseforkum/ion-hf.git /s
     && rustc --edition=2024 -O /tmp/ionos_pipe_48k.rs --extern ion_dsp=/tmp/libion_dsp.rlib \
         -o /usr/local/bin/ionos-pipe
 
-COPY run-pipewire.sh xara-pulse-bridge.py /lab/
-ENTRYPOINT ["dbus-run-session", "--", "bash", "/lab/run-pipewire.sh", "/usr/local/bin/xara", "/usr/local/bin/ionos-pipe"]
+COPY xara/run-pipewire.sh xara/xara-pulse-bridge.py /lab/xara/
+COPY data2g/hf_channel.py /lab/data2g/
+ENTRYPOINT ["dbus-run-session", "--", "bash", "/lab/xara/run-pipewire.sh", "/usr/local/bin/xara", "/usr/local/bin/ionos-pipe"]

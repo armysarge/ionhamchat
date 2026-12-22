@@ -90,13 +90,23 @@ async fn xara_file_audio_loopback() {
 #[tokio::test]
 #[ignore = "requires two isolated XARA HF hosts connected by virtual audio"]
 async fn xara_resume_audio_loopback() {
+    recovery_lab(false).await;
+}
+
+#[tokio::test]
+#[ignore = "requires two isolated XARA HF hosts connected by virtual audio"]
+async fn xara_combined_audio_loopback() {
+    recovery_lab(true).await;
+}
+
+async fn recovery_lab(check_chat_and_file: bool) {
     assert_eq!(std::env::var("ION_XARA_LAB").as_deref(), Ok("isolated-audio"));
     let port = base_port();
     let left = (LEFT_CALL, port);
     let right = (RIGHT_CALL, port.checked_add(100).unwrap());
     for &reverse in file_directions() {
         let (from, to) = if reverse { (right, left) } else { (left, right) };
-        file_lab::resume_after_host_loss(from, to, profile, 768, false, None).await;
+        file_lab::resume_after_host_loss(from, to, profile, 768, check_chat_and_file, None).await;
     }
 }
 
