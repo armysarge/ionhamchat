@@ -62,7 +62,7 @@ IonHamChat should feel like the chat apps people already use every day: a conver
 | **Public beta**, mid-December 2026 | Windows and Linux: chat, discovery, files, rig control and logging. The security and optimization audit is done; a clean install test on Windows comes first. |
 | **1.0**, February 2027 | Signed messages, on-air field testing (including encryption), a benchmark against VARA HF and Raspberry Pi support. |
 | **After 1.0** | An animated tour, remote station control and a mobile app, mail and relay, a GPS link for the map, other integrations, frequency slots and a user manual. |
-| **More modems** | Data2G shipped in beta 7 and VARA HF shipped in beta 8. XARA HF chat is in development for beta 9. See the [modem roadmap](ROADMAP.md#more-modems). |
+| **More modems** | Data2G shipped in beta 7, VARA HF in beta 8 and XARA HF in beta 9. See the [modem roadmap](ROADMAP.md#more-modems). |
 | **Later** | Games over the air, such as tic-tac-toe, battleships and chess. Ideas with no date yet: VHF and UHF on FM, and Winlink. |
 
 These dates are targets, not promises. See the [full roadmap](ROADMAP.md).

@@ -9,7 +9,7 @@ IonHamChat is in beta. It has not been tested on air. The dates below are target
 | Public beta (Windows and Linux) | Out: 0.5.0-beta.1 (6 December), beta.2 (9 December), beta.3 (12 December) and beta.4 (14 December 2026) |
 | Beta 7 | [Released 20 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.7) |
 | Beta 8 | [Released 21 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.8) |
-| Beta 9 | In development |
+| Beta 9 | [Released 22 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.9) |
 | 1.0 | February 2027 |
 
 ## Built so far
@@ -99,7 +99,7 @@ including the time to establish the modem link. The lab recorded one brief
 cluster of playback underruns, and all application checks passed. Earlier
 runs before the handshake change timed out at higher impairment levels.
 
-**Beta 9 in development.** XARA HF uses a pinned build of [NR5P's maintained
+**Beta 9 shipped.** XARA HF uses a pinned build of [NR5P's maintained
 fork](https://github.com/NR5P/xara). Its adapter supports connected chat and
 file transfers with delivery receipts. The [Windows audio lab](crates/mercury-adapter/README.md#build-and-test-xara-hf)
 reproduced the same executable in two builds. With two real instances over

@@ -54,6 +54,20 @@ fn wire_forms_are_extended_and_never_key() {
     assert_eq!(Level::RfPowerMeter.token(), "RFPOWER_METER");
 }
 
+/// Issue #79: the width a mode gets when none is asked for.
+#[test]
+fn caps_give_each_modes_default_passband() {
+    let Ok(RigReply::Caps(caps)) = parse_reply(&RigRequest::DumpCaps, &fixture("dump_caps")) else {
+        panic!("not caps")
+    };
+    let width = |m: &str| caps.default_passbands.iter().find(|(mode, _)| mode == m).map(|(_, hz)| *hz);
+    assert_eq!(width("USB"), Some(2400));
+    assert_eq!(width("CW"), Some(500));
+    assert_eq!(width("WFM"), Some(230_000));
+    assert_eq!(width("PKTUSB"), None, "the dummy rig lists no width for it");
+    assert_eq!(caps.default_passbands.len(), 9);
+}
+
 #[test]
 fn golden_replies_parse() {
     let ok =
