@@ -59,7 +59,7 @@ IonHamChat should feel like the chat apps people already use every day: a conver
 
 | When | What |
 | --- | --- |
-| **Public beta**, out since 6 December 2026 | Windows and Linux: chat, discovery, files, rig control, logging, signed messages and turn-based games. The latest is [0.5.0-beta.10](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.10) (22 December 2026), which keeps the radio's filter wide enough for the modem. The security and optimization audit is done; a clean install test on a fresh Windows machine is still open. |
+| **Public beta**, out since 6 December 2026 | Windows and Linux: chat, discovery, files, rig control, logging, signed messages and turn-based games. The latest is [0.5.0-beta.11](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.11) (23 December 2026), with stricter checks on imported CAT files, busy detector calibration, spell check corrections and a user manual. The security and optimization audit is done; a clean install test on a fresh Windows machine is still open. |
 | **1.0**, February 2027 | On-air field testing (including encryption and signed messages), a benchmark against VARA HF, remote station control and a mobile app, mail and relay, a GPS link for the map, other integrations, frequency slots, help inside the app, Raspberry Pi support and an SDR tuner page. |
 | **More modems** | Data2G shipped in beta 7, VARA HF in beta 8 and XARA HF in beta 9. See the [modem roadmap](ROADMAP.md#more-modems). |
 | **Later** | Ideas with no date yet: VHF and UHF on FM, and Winlink. |
