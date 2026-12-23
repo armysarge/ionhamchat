@@ -217,6 +217,9 @@ export class Mirror {
       case "txWait":
         v.snapshot.txWait = ev.wait;
         break;
+      case "busyTuning":
+        v.snapshot.busyTuning = ev.view;
+        break;
       case "ignoreBusy":
         v.snapshot.ignoreBusyUntilUtc = ev.untilUtc;
         break;

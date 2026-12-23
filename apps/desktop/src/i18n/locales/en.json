@@ -140,6 +140,44 @@
     "lbt": "Listen before transmit",
     "lbtHint": "Mercury listens and tells IonHamChat when the channel is busy. IonHamChat then holds a call, a CQ, a broadcast or Tune until it is clear, and a beacon until it has been clear for a minute. If plain noise reads as busy, set the radio's receive filter to 2.4 kHz or wider."
   },
+  "busyTuning": {
+    "title": "Busy detector",
+    "intro": "How loud a signal must be before the channel counts as busy. Measure this station's noise to get a suggestion, or set the values yourself. They are kept for this station.",
+    "measure": "Measure the channel",
+    "again": "Measure again",
+    "stop": "Stop",
+    "measuring": "Measuring the noise: {n}%. It takes a minute. Pick a frequency with no station on it, and do not transmit.",
+    "noTelemetry": "To measure, this station needs Mercury's telemetry address (its UI link).",
+    "idleOnly": "Measuring needs an idle station.",
+    "result": "The noise stays within {noise} dB of its floor. Suggested: threshold {threshold} dB, hysteresis {hysteresis} dB, hang {hang} ms.",
+    "steady": "Something steady was on the channel. If it was a station, measure again once the channel is clear.",
+    "use": "Use the suggestion",
+    "dismiss": "Dismiss",
+    "failed": {
+      "noSpectrum": "Not measured: Mercury sent no spectrum. Check that Mercury runs with its waterfall on.",
+      "noAudio": "Not measured: Mercury hears no sound at all. Check the sound input under Audio.",
+      "interrupted": "Not measured: this station transmitted, was in a call or lost its modem. Try again when it is idle."
+    },
+    "field": {
+      "thresholdDb": "Threshold: {n} dB",
+      "hysteresisDb": "Hysteresis: {n} dB",
+      "debounceMs": "Debounce: {n} ms",
+      "hangMs": "Hang: {n} ms"
+    },
+    "hint": {
+      "thresholdDb": "Busy once a signal is this far over the noise. Higher ignores more noise, and more weak stations.",
+      "hysteresisDb": "Clear again only once it has fallen this far under the threshold. Mercury keeps the two at least 6 dB apart.",
+      "debounceMs": "How long it must stay loud before the channel is busy. Longer ignores static crashes.",
+      "hangMs": "How long it must stay quiet before the channel is clear."
+    },
+    "save": "Save",
+    "defaults": "Mercury's defaults",
+    "notSaved": "Changed, not saved yet.",
+    "unset": "Nothing set for this station: Mercury uses its own settings.",
+    "waiting": "Saved. Mercury gets them once it is connected and idle.",
+    "taken": "Mercury uses these settings.",
+    "refused": "Saved, but this Mercury did not take them. It needs a version newer than 1.9.28."
+  },
   "mode": {
     "noStation": "No station",
     "notAttached": "Not attached",

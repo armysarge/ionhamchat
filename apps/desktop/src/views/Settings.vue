@@ -27,6 +27,7 @@ import ChatSettings from "../components/ChatSettings.vue";
 import Updates from "../components/Updates.vue";
 import ProfileForms from "../components/ProfileForms.vue";
 import AudioSettings from "../components/AudioSettings.vue";
+import BusyTuning from "../components/BusyTuning.vue";
 import BeaconSettings from "../components/BeaconSettings.vue";
 import PskSettings from "../components/PskSettings.vue";
 import FileSettings from "../components/FileSettings.vue";
@@ -264,6 +265,7 @@ async function chooseFinalise(on: boolean) {
         </label>
         <p v-if="lbtError" class="err small" role="alert">{{ lbtError }}</p>
       </section>
+      <BusyTuning v-if="activeProfile && modemCapabilities?.busyControl" />
     </div>
     <div v-show="tab === 'rig'" id="panel-rig" class="panel" role="tabpanel" aria-labelledby="tab-rig">
       <RigSettings />

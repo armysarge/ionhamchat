@@ -91,6 +91,8 @@ pub struct AppSnapshot {
     /// default): Mercury reports the channel Clear or Busy; IonHamChat waits
     /// for clear before it transmits.
     pub busy_detect: bool,
+    /// The busy detector's settings for the active profile, and their calibration.
+    pub busy_tuning: Box<super::busycal::BusyTuningView>,
     /// The transmission waiting for a clear channel, if any: it goes once the
     /// channel has been clear a moment, or by Send now, and gives up after
     /// two minutes.
@@ -309,6 +311,16 @@ pub enum AppCommand {
     SetBusyDetect {
         on: bool,
     },
+    /// The active profile's busy detector settings: stored, and sent to
+    /// Mercury when it is idle and after every attach.
+    SetBusySettings {
+        settings: mercury_adapter::BusySettings,
+    },
+    /// Measure the channel's noise for a minute and suggest busy detector
+    /// settings; nothing is changed. Needs an idle station and Mercury's spectrum.
+    StartBusyCalibration,
+    /// Stop measuring, or put the last result away.
+    ClearBusyCalibration,
     /// Ignore busy for 2 hours (VarAC's "Ignore DCD"), or stop: nothing waits
     /// for a clear channel meanwhile. IonHamChat's side only (Mercury's
     /// detector stays on); it ends by itself, at a profile switch and when

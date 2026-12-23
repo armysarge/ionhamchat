@@ -10,6 +10,10 @@
 - A broadcast that Mercury did not take in time, reported as not sent, can no longer go out later.
 - More invisible characters are kept out of broadcasts and out of the names and statuses of heard stations.
 
+### busy detector
+
+- **Settings → Modem → Busy detector** measures this station's noise for a minute and suggests how loud a signal must be to count as busy (threshold, hysteresis and hang). You can also set the values, and the debounce, yourself. They are kept for each station and sent to Mercury each time it connects. This needs the Mercury release after 1.9.28; an older Mercury refuses the settings, and IonHamChat says so.
+
 ### message box
 
 - **Spell check works on Linux**, in the app's language, with the dictionaries installed on the computer.

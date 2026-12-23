@@ -2,6 +2,7 @@
 import type { AwayView } from "./AwayView";
 import type { BeaconStatus } from "./BeaconStatus";
 import type { BroadcastGaps } from "./BroadcastGaps";
+import type { BusyTuningView } from "./BusyTuningView";
 import type { DiscoveryStats } from "./DiscoveryStats";
 import type { EncryptionState } from "./EncryptionState";
 import type { ModemCapabilities } from "./ModemCapabilities";
@@ -84,6 +85,10 @@ adifMode: string,
  * for clear before it transmits.
  */
 busyDetect: boolean, 
+/**
+ * The busy detector's settings for the active profile, and their calibration.
+ */
+busyTuning: BusyTuningView, 
 /**
  * The transmission waiting for a clear channel, if any: it goes once the
  * channel has been clear a moment, or by Send now, and gives up after

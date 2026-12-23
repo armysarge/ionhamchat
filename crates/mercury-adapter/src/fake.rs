@@ -6,7 +6,7 @@
 //! sees split TCP reads. Fault injection: hold bytes "in flight", drop the RF
 //! link, or kill a station's client sockets. This is NOT a waveform test.
 
-use crate::Callsign;
+use crate::{BusySettings, Callsign};
 use rand::Rng;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -47,6 +47,10 @@ struct Station {
     /// The tuning carrier's level while it is on.
     tune: Option<String>,
     busy_detect: bool,
+    /// The detector's settings; `None` is Mercury's defaults.
+    busy_settings: Option<BusySettings>,
+    /// A Mercury before the four settings commands: each is WRONG.
+    no_busy_settings: bool,
     /// `[crypto] mode = optional` (off by default, as Mercury's).
     crypto: bool,
     /// The client sent `ENCRYPT OFF`; forgotten when it leaves.
@@ -241,6 +245,22 @@ impl FakeNet {
     /// Make station `i` answer every `ENCRYPT` with WRONG.
     pub fn set_encrypt_wrong(&self, i: usize, on: bool) {
         self.shared.lock().unwrap().st[i].encrypt_wrong = on;
+    }
+
+    /// The busy detector's settings station `i` runs with.
+    pub fn busy_settings(&self, i: usize) -> BusySettings {
+        self.shared.lock().unwrap().st[i].busy_settings.unwrap_or_default()
+    }
+
+    /// Start station `i` on these, as an ini does: any pair, also one the
+    /// commands refuse.
+    pub fn set_busy_settings(&self, i: usize, b: BusySettings) {
+        self.shared.lock().unwrap().st[i].busy_settings = Some(b);
+    }
+
+    /// Station `i` is a Mercury without the four settings commands.
+    pub fn set_no_busy_settings(&self, i: usize, on: bool) {
+        self.shared.lock().unwrap().st[i].no_busy_settings = on;
     }
 
     /// Station `i` gets no link line after CONNECTED.
@@ -627,6 +647,41 @@ async fn handle_command(net: &Arc<FakeNet>, i: usize, line: &str) {
         ["BUSYDETECT"] => {
             let on = if s.st[i].busy_detect { "ON" } else { "OFF" };
             send_line(&s, i, &format!("BUSYDETECT {on}"));
+        }
+        // TNC.md BUSYTHRESHOLD and the rest: whole numbers in range, the
+        // threshold 6 dB or more over the hysteresis; bare, each reports.
+        [word @ ("BUSYTHRESHOLD" | "BUSYHYSTERESIS" | "BUSYDEBOUNCE" | "BUSYHANG"), args @ ..]
+            if !s.st[i].no_busy_settings && args.len() < 2 =>
+        {
+            let mut b = s.st[i].busy_settings.unwrap_or_default();
+            let Some(arg) = args.first() else {
+                let v = match *word {
+                    "BUSYTHRESHOLD" => b.threshold_db.into(),
+                    "BUSYHYSTERESIS" => b.hysteresis_db.into(),
+                    "BUSYDEBOUNCE" => b.debounce_ms,
+                    _ => b.hang_ms,
+                };
+                return send_line(&s, i, &format!("{word} {v}"));
+            };
+            let parsed = match *word {
+                "BUSYTHRESHOLD" => arg.parse().map(|v| b.threshold_db = v),
+                "BUSYHYSTERESIS" => arg.parse().map(|v| b.hysteresis_db = v),
+                "BUSYDEBOUNCE" => arg.parse().map(|v| b.debounce_ms = v),
+                _ => arg.parse().map(|v| b.hang_ms = v),
+            };
+            let release_ok = b.release_db() >= BusySettings::RELEASE_MIN_DB;
+            let in_range = match *word {
+                "BUSYTHRESHOLD" => BusySettings::THRESHOLD_DB.contains(&b.threshold_db) && release_ok,
+                "BUSYHYSTERESIS" => BusySettings::HYSTERESIS_DB.contains(&b.hysteresis_db) && release_ok,
+                "BUSYDEBOUNCE" => BusySettings::DEBOUNCE_MS.contains(&b.debounce_ms),
+                _ => BusySettings::HANG_MS.contains(&b.hang_ms),
+            };
+            if parsed.is_ok() && in_range {
+                s.st[i].busy_settings = Some(b);
+                send_line(&s, i, "OK");
+            } else {
+                send_line(&s, i, "WRONG");
+            }
         }
         // TNC.md SN: the last frame's SNR, one decimal (0.0 before any).
         ["SN"] => send_line(&s, i, "SN 0.0"),

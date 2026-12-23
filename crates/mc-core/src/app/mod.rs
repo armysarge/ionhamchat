@@ -6,6 +6,7 @@ mod beacon;
 mod broadcast;
 mod broadcast_text;
 pub mod builtin;
+mod busycal;
 pub mod catradios;
 mod channel;
 mod chat;
@@ -48,6 +49,7 @@ pub use beacon::{
 pub use broadcast::{
     broadcast_gate, BroadcastKind, BroadcastOutcome, GateRefusal, NotConfirmedReason, TRANSMIT_WINDOW,
 };
+pub use busycal::{BusyCalFailure, BusyCalTiming, BusyCalibration, BusyTuningView};
 pub use channel::{span, ChannelState, ChannelWatch, TxWaitView, WaitKind, WaitTiming};
 pub use chat::{ChatMessage, Conversation, MAX_TEXT_BYTES, QUEUE_BYTES, QUEUE_MESSAGES};
 pub use contract::{AppCommand, AppError, AppSnapshot, BuiltInView, CommandOk};

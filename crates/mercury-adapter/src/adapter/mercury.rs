@@ -31,6 +31,10 @@ impl ModemAdapter for Mercury {
                 | CqFrame { .. }
                 | Mode(_)
                 | BusyDetect(_)
+                | BusyThreshold(_)
+                | BusyHysteresis(_)
+                | BusyDebounce(_)
+                | BusyHang(_)
                 | Monitor(_)
                 | Tune(_)
                 | Encrypt(_)
