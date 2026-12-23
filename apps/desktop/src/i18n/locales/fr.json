@@ -328,7 +328,7 @@
       "queued": "En attente",
       "submitting": "Envoi au modem",
       "awaiting_receipt": "Accusé de réception attendu",
-      "delivered": "Remis à l'application distante",
+      "delivered": "Remis",
       "failed": "Échec",
       "uncertain": "Livraison incertaine",
       "received": "Reçu"

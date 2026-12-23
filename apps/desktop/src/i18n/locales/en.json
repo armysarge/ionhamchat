@@ -327,7 +327,7 @@
       "queued": "Queued",
       "submitting": "Sending to the modem",
       "awaiting_receipt": "Awaiting receipt",
-      "delivered": "Delivered to remote app",
+      "delivered": "Delivered",
       "failed": "Failed",
       "uncertain": "Delivery uncertain",
       "received": "Received"

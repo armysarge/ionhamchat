@@ -328,7 +328,7 @@
       "queued": "Na fila",
       "submitting": "Enviando ao modem",
       "awaiting_receipt": "Aguardando confirmação",
-      "delivered": "Entregue ao aplicativo remoto",
+      "delivered": "Entregue",
       "failed": "Falhou",
       "uncertain": "Entrega incerta",
       "received": "Recebida"
