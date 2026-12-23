@@ -8,8 +8,8 @@ import { info } from "../diag";
 // Settings (docs/04 §4), in tabs (owner request, 18 Nov): Station (its
 // information, macros and the Logbook preference), Profiles (and new ones from
 // the same forms as first use), Rig (M3b), Notifications, This computer (A1), Appearance and
-// About. The tab chosen is remembered in this window's storage. Areas built
-// after 1.0 (email, AI, GPS, EmComm) get their own tabs when they exist.
+// About. The tab chosen is remembered in this window's storage. Areas not
+// built yet (email, AI, GPS, EmComm) get their own tabs when they exist.
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { call, describeError } from "../api";
