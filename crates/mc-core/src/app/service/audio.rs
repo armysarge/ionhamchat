@@ -181,7 +181,7 @@ impl App {
                     self.audio_note(text);
                 }
             }
-            TelemetryMsg::RadioList(_) | TelemetryMsg::CommandFailed { .. } => {}
+            TelemetryMsg::RadioList(_) | TelemetryMsg::PttAnswer { .. } | TelemetryMsg::CommandFailed { .. } => {}
         }
     }
 

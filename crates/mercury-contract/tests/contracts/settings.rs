@@ -169,28 +169,23 @@ async fn set_ptt_config_methods_echoed() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn set_ptt_config_unusable_device_refused() {
-    // Mercury answers {"status":"error"} and keeps its PTT when the device
-    // does not open: a serial device that is not a serial port (/dev/null),
-    // or cm108 with no hidraw. MercuryChat reads the PTT only from
-    // radio_list, so a refusal never shows as applied.
+    // Mercury answers an error that names the command when the device does not
+    // open: a serial device that is not a serial port (/dev/null), or cm108
+    // with no hidraw. IonHamChat goes by that answer. The radio_list does not
+    // tell: up to 1.9.28 it keeps the old PTT, from 1.9.29 it lists the new
+    // one, saved for Mercury's next start.
     contract("set_ptt_config_unusable_device_refused", Tag::RealOnly, |t| async move {
         let mut ws = Ws::open(&t.a).await;
         for (method, path) in [("serial", "/dev/null"), ("cm108", "")] {
             ws.send(ptt_config(method, path, "0")).await;
-            let (raw, _) =
-                ws.next(t.reply(), "the reply to set_ptt_config", |raw, _| raw.contains(r#""status""#)).await;
-            assert!(raw.contains(r#""error""#), "an unusable {method} device was accepted: {raw}");
-            let switched = tokio::time::timeout(
-                Duration::from_secs(3),
-                // The outer 3 s ends the wait first; this one only bounds the stream.
-                ws.next(
-                    Duration::from_secs(30),
-                    "radio_list",
-                    |_, e| matches!(e, Some(Event::RadioList(r)) if r.ptt_method == method),
-                ),
-            )
+            ws.next(t.reply(), &format!("the refusal of an unusable {method} device"), |_, e| match e {
+                Some(Event::PttAnswer { ok }) => {
+                    assert!(!ok, "an unusable {method} device was accepted");
+                    true
+                }
+                _ => false,
+            })
             .await;
-            assert!(switched.is_err(), "radio_list switched to {method} after a refusal");
         }
         ws.send(ptt_config("none", "", "0")).await;
     })

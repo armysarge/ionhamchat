@@ -125,6 +125,14 @@ pub fn parse_event(frame: &str) -> Result<Option<Event>, TelemetryError> {
     }
     let v: serde_json::Value = serde_json::from_str(frame).map_err(|e| TelemetryError::Json(e.to_string()))?;
     let obj = v.as_object().ok_or(TelemetryError::NotAnEvent)?;
+    // The answer to a command has no type; it names the command it answers.
+    if obj.get("type").is_none() && obj.get("command").and_then(|c| c.as_str()) == Some("set_ptt_config") {
+        return Ok(match obj.get("status").and_then(|s| s.as_str()) {
+            Some("ok") => Some(Event::PttAnswer { ok: true }),
+            Some("error") => Some(Event::PttAnswer { ok: false }),
+            _ => None,
+        });
+    }
     match obj.get("type").and_then(|t| t.as_str()).ok_or(TelemetryError::NotAnEvent)? {
         "status" => Ok(parse_text(frame)?.map(Event::Status)),
         kind @ ("capture_dev_list" | "playback_dev_list") => {
@@ -305,6 +313,12 @@ pub enum TelemetryMsg {
     Status(Status),
     /// Mercury's PTT and rig settings (WEBSOCKET_API.md §5.5).
     RadioList(RadioList),
+    /// Mercury took (`ok`) or refused the last `set_ptt_config`. Its
+    /// `radio_list` does not say: from 1.9.29 it also lists a device that
+    /// did not open.
+    PttAnswer {
+        ok: bool,
+    },
     /// Mercury's sound devices (M3b.1 §6).
     Audio(AudioEvent),
     /// A command could not be sent.
@@ -354,6 +368,10 @@ pub enum AudioEvent {
 pub enum Event {
     Status(Status),
     RadioList(RadioList),
+    /// The answer to `set_ptt_config`: taken, or refused.
+    PttAnswer {
+        ok: bool,
+    },
     Audio(AudioEvent),
 }
 
@@ -578,6 +596,11 @@ async fn run<D, F>(
                             }
                             Ok(Some(Event::RadioList(rl))) => {
                                 if out.send(TelemetryMsg::RadioList(rl)).await.is_err() {
+                                    return;
+                                }
+                            }
+                            Ok(Some(Event::PttAnswer { ok })) => {
+                                if out.send(TelemetryMsg::PttAnswer { ok }).await.is_err() {
                                     return;
                                 }
                             }
