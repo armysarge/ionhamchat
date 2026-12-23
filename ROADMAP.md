@@ -52,9 +52,9 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 - **Modem benchmark:** Mercury against VARA HF over the same simulated channels.
 - **Busy detector calibration:** measure the channel and suggest how loud a signal must be to count as busy, with manual settings too, for noisy locations. Mercury takes these settings by command since [Rhizomatica/mercury#781](https://github.com/Rhizomatica/mercury/pull/781) (merged 14 December 2026); waits for the next Mercury release, which will carry it.
 
-## After 1.0
+### New features, in planned order
 
-In planned order. Each item needs its own protocol proposal and tests before it ships.
+These were planned for after 1.0 and moved before it (owner's decision, 23 December 2026). Each item needs its own protocol proposal and tests before it ships.
 
 1. **Animated tour** of the app for new users. *Done early: in the beta, offered once and under Settings → About.*
 2. **Network station service:** your station (the desktop app, or a Raspberry Pi with no screen) can be controlled from another device over an encrypted connection. Devices are paired with a QR code and can be revoked. The modem's own ports are never exposed.
@@ -72,7 +72,7 @@ In planned order. Each item needs its own protocol proposal and tests before it 
 10. **Help inside the app:**
     - **The full manual in the app:** read the whole user manual without leaving IonHamChat or opening the PDF.
     - **A question mark button:** click it, then click anything on the screen you need help with, and the app explains it. That click only shows the help; it does not press the button or change the setting.
-11. **Raspberry Pi (ARM64)** testing and packages. Moved from before 1.0 (owner's decision, 15 December 2026).
+11. **Raspberry Pi (ARM64)** testing and packages.
 
 ## More modems
 
