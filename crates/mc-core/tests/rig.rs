@@ -1276,7 +1276,7 @@ mod m3b1 {
 
     // ---- Task 7: Mercury's PTT set to match --------------------------------
 
-    use mercury_adapter::fake_ws::FakeWs;
+    use mercury_adapter::fake_ws::{FakeWs, PttRefusal};
 
     const STATUS: &str = r#"{"type":"status","audio_ok":true}"#;
     const MERCURY_PTT_NONE: &str = r#"{"type":"radio_list","selected":"0","device_path":"","serial_speed":0,"ptt_method":"none","ptt_line":"rts","ptt_invert":"none","cm108_gpio":3,"list":[]}"#;
@@ -1398,6 +1398,48 @@ mod m3b1 {
         tokio::time::sleep(PTT_RESEND_GAP + Duration::from_secs(1)).await;
         assert_eq!(ptt_sent(&ws).len(), 2, "no third try: {:?}", ptt_sent(&ws));
         assert_eq!(ws.accepted(), 1, "the link never dropped");
+    }
+
+    // Mercury 1.9.29 saves a PTT device it could not open and lists it as
+    // set. Its error answer counts, not the list: a second try, the note
+    // that it gave up, then nothing more, whichever of the two comes first.
+    async fn a_refused_ptt_is_said(how: PttRefusal) {
+        use mc_core::app::PTT_RESEND_GAP;
+        let dir = tempfile::tempdir().unwrap();
+        let net = FakeNet::start().await;
+        let rig = FakeRigctld::start().await;
+        let ws = fake_mercury_ws().await;
+        ws.set_ptt_refusal(Some(how));
+        let (h, _rx) = attached(dir.path(), with_ws(&net, &ws), external_cat(&rig)).await;
+        ws_until(&ws, 10, "the first set_ptt_config", |ws| ptt_sent(ws).len() == 1).await;
+        let gap = PTT_RESEND_GAP.as_secs();
+        ws_until(&ws, gap + 5, "the second try", |ws| ptt_sent(ws).len() == 2).await;
+        tokio::time::sleep(PTT_RESEND_GAP * 2 + Duration::from_secs(1)).await;
+        assert_eq!(ptt_sent(&ws).len(), 2, "no third try: {:?}", ptt_sent(&ws));
+        let CommandOk::Activity { entries } = h.call(AppCommand::Activity).await.unwrap() else { panic!() };
+        let gave_up = entries.iter().filter(|e| e.text.contains("did not take the PTT setting")).count();
+        assert_eq!(gave_up, 1, "said once: {entries:?}");
+        // The device works now, and saving the rig settings tries again.
+        ws.set_ptt_refusal(None);
+        h.call(AppCommand::SetRigConfig { config: external_cat(&rig) }).await.unwrap();
+        ws_until(&ws, 10, "a fresh try", |ws| ptt_sent(ws).len() == 3).await;
+        tokio::time::sleep(PTT_RESEND_GAP + Duration::from_secs(1)).await;
+        assert_eq!(ptt_sent(&ws).len(), 3, "taken: {:?}", ptt_sent(&ws));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_refused_ptt_is_said_when_not_listed() {
+        a_refused_ptt_is_said(PttRefusal::NotListed).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_refused_ptt_is_said_when_listed_before_the_answer() {
+        a_refused_ptt_is_said(PttRefusal::ListedBefore).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_refused_ptt_is_said_when_listed_after_the_answer() {
+        a_refused_ptt_is_said(PttRefusal::ListedAfter).await;
     }
 
     #[tokio::test(flavor = "multi_thread")]

@@ -89,3 +89,16 @@ async fn a_command_while_down_fails() {
     assert!(matches!(&m, TelemetryMsg::CommandFailed { reason } if reason.contains("not connected")), "{m:?}");
     client.abort();
 }
+
+/// Mercury names the command it answers. Only the PTT's answer is used; the
+/// others, and an answer that names nothing, are not events.
+#[test]
+fn the_answer_to_set_ptt_config_is_read() {
+    let ptt = |s: &str| parse_event(&format!(r#"{{"status":{s},"command":"set_ptt_config"}}"#));
+    assert_eq!(ptt(r#""ok""#), Ok(Some(Event::PttAnswer { ok: true })));
+    assert_eq!(ptt(r#""error","code":-1"#), Ok(Some(Event::PttAnswer { ok: false })));
+    assert_eq!(ptt("5"), Ok(None));
+    for other in [r#"{"status":"error","code":-1,"command":"set_tx_gain"}"#, r#"{"status":"error","code":-1}"#] {
+        assert!(!matches!(parse_event(other), Ok(Some(_))), "{other}");
+    }
+}

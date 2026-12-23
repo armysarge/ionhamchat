@@ -24,6 +24,17 @@ enum Out {
     Kill,
 }
 
+/// How Mercury refuses a PTT device it cannot open. It always answers with an
+/// error; 1.9.29 also saves the setting and lists it as set, before or after
+/// that answer (its radio_list comes from another thread).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PttRefusal {
+    /// Up to 1.9.28: the old setting stays.
+    NotListed,
+    ListedBefore,
+    ListedAfter,
+}
+
 struct Shared {
     status: Option<String>,
     accepted: usize,
@@ -32,6 +43,8 @@ struct Shared {
     received: Vec<String>,
     tx_gain_db: Option<f64>,
     answer_commands: bool,
+    /// Set: every PTT device is refused this way.
+    ptt_refusal: Option<PttRefusal>,
     /// Frames sent to each client after the radio_list (device lists).
     hello: Vec<String>,
     /// What `set_audio_config` brings: audio_ok and audio_error in the status.
@@ -56,6 +69,7 @@ impl Default for Shared {
             received: vec![],
             tx_gain_db: None,
             answer_commands: true,
+            ptt_refusal: None,
             hello: vec![],
             audio_result: None,
             audio_now: None,
@@ -116,8 +130,17 @@ fn answer_command(s: &mut Shared, text: &str) -> Vec<String> {
                 "list": [],
             })
             .to_string();
-            s.radio_list = Some(rl.clone());
-            vec![rl]
+            let ok = r#"{"status":"ok","command":"set_ptt_config"}"#.to_string();
+            let refused = r#"{"status":"error","code":-1,"command":"set_ptt_config"}"#.to_string();
+            if s.ptt_refusal != Some(PttRefusal::NotListed) {
+                s.radio_list = Some(rl.clone());
+            }
+            match s.ptt_refusal {
+                None => vec![ok, rl],
+                Some(PttRefusal::NotListed) => vec![refused],
+                Some(PttRefusal::ListedBefore) => vec![rl, refused],
+                Some(PttRefusal::ListedAfter) => vec![refused, rl],
+            }
         }
         Some("set_audio_config") => {
             let result = s.audio_result.clone().unwrap_or_else(|| audio_opens(s, &cmd));
@@ -271,6 +294,12 @@ impl FakeWs {
     /// Whether `set_tx_gain` is carried out and answered (default yes).
     pub fn set_answer_commands(&self, on: bool) {
         self.shared.lock().unwrap().answer_commands = on;
+    }
+
+    /// Refuse every PTT device, as Mercury does when it cannot open it
+    /// (`None`: take them).
+    pub fn set_ptt_refusal(&self, how: Option<PttRefusal>) {
+        self.shared.lock().unwrap().ptt_refusal = how;
     }
 
     /// Every text frame clients have sent, oldest first.

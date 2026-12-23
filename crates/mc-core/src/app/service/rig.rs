@@ -75,7 +75,7 @@ pub const TUNE_LIMIT: Duration = Duration::from_secs(30);
 pub const MAX_FREQ_HZ: u64 = 60_000_000;
 
 /// Mercury's PTT setting is not sent again sooner than this (its
-/// radio_list answers a successful change; a failed one is not answered).
+/// radio_list follows a change, and it answers a refused one with an error).
 pub const PTT_RESEND_GAP: Duration = Duration::from_secs(10);
 /// Tries at one PTT setting Mercury has not taken before giving up on it
 /// (owner's log, 29 Nov: each try hung Mercury and dropped the UI link, and
@@ -254,6 +254,10 @@ pub(super) struct RigSide {
     ptt_sent: Option<(TelemetryCmd, Instant)>,
     /// How often `ptt_sent` has been sent without Mercury taking it.
     ptt_tries: u8,
+    /// The PTT setting Mercury last refused, and how often in a row. Its
+    /// radio_list does not count as taken then: 1.9.29 lists a device that
+    /// did not open.
+    ptt_refused: Option<(TelemetryCmd, u8)>,
     /// Mercury's PTT should change, but the station was busy.
     ptt_deferred: bool,
 }
@@ -341,6 +345,7 @@ impl Default for RigSide {
             cat_log: VecDeque::new(),
             ptt_sent: None,
             ptt_tries: 0,
+            ptt_refused: None,
             ptt_deferred: false,
         }
     }
@@ -836,6 +841,10 @@ impl App {
         self.start_rig(Some(&id));
         self.rig.ptt_sent = None;
         self.rig.ptt_tries = 0;
+        // Still refused until Mercury says otherwise, so that it is sent again.
+        if let Some((_, times)) = &mut self.rig.ptt_refused {
+            *times = 0;
+        }
         self.push_mercury_ptt();
         Ok(CommandOk::Done)
     }
@@ -1369,9 +1378,9 @@ impl App {
     }
 
     /// When Mercury's PTT setting, sent and not yet echoed in its radio_list,
-    /// is due again: the second try, or the note that it gave up. Mercury
-    /// does not answer a change it refused, so this does not wait for a
-    /// radio_list that may never come (audit L5). `None` once it matches or
+    /// is due again: the second try, or the note that it gave up. A change
+    /// Mercury refused may bring no radio_list, so this does not wait for
+    /// one (audit L5). `None` once it matches or
     /// has been given up on.
     fn ptt_retry_at(&self) -> Option<Instant> {
         let (want, at) = self.rig.ptt_sent.as_ref()?;
@@ -1383,7 +1392,7 @@ impl App {
         if mercury_ptt_for(&self.rig.cfg, self.rig.listen()).as_ref() != Some(want) {
             return None; // the settings changed: the next push starts afresh
         }
-        if self.rig.radio_list.as_ref().is_some_and(|rl| ptt_echo_matches(rl, want)) {
+        if self.ptt_taken(want) {
             return None;
         }
         Some(*at + PTT_RESEND_GAP)
@@ -1616,6 +1625,29 @@ impl App {
         }
     }
 
+    /// Mercury has taken this PTT setting: its radio_list says so, and it did
+    /// not refuse it.
+    fn ptt_taken(&self, want: &TelemetryCmd) -> bool {
+        self.rig.ptt_refused.as_ref().is_none_or(|(c, _)| c != want)
+            && self.rig.radio_list.as_ref().is_some_and(|rl| ptt_echo_matches(rl, want))
+    }
+
+    /// Mercury's answer to the PTT setting last sent. The radio_list may come
+    /// before or after it.
+    fn ptt_answered(&mut self, ok: bool) {
+        let Some((sent, _)) = &self.rig.ptt_sent else { return };
+        if ok {
+            self.rig.ptt_refused = None;
+            self.push_mercury_ptt();
+            return;
+        }
+        let before = self.rig.ptt_refused.as_ref().filter(|(c, _)| c == sent).map_or(0, |(_, n)| *n);
+        let times = before.saturating_add(1);
+        self.rig.ptt_refused = Some((sent.clone(), times));
+        // A radio_list that came first has cleared the count.
+        self.rig.ptt_tries = self.rig.ptt_tries.max(times);
+    }
+
     /// Set Mercury's PTT to match the rig settings (M3b.1 §5.2), once its
     /// radio_list is known and differs; while the station is busy, later.
     pub(super) fn push_mercury_ptt(&mut self) {
@@ -1623,8 +1655,10 @@ impl App {
             self.rig.ptt_deferred = false;
             return;
         };
-        let Some(rl) = &self.rig.radio_list else { return };
-        if ptt_echo_matches(rl, &want) {
+        if self.rig.radio_list.is_none() {
+            return;
+        }
+        if self.ptt_taken(&want) {
             self.rig.ptt_deferred = false;
             self.rig.ptt_tries = 0;
             return;
@@ -1707,6 +1741,7 @@ impl App {
                     self.tx_level_done(TxLevelResult::NotApplied { band, reason: reason.clone() });
                 }
             }
+            TelemetryMsg::PttAnswer { ok } => self.ptt_answered(*ok),
             TelemetryMsg::Link(_) | TelemetryMsg::Audio(_) => {}
         }
     }

@@ -20,6 +20,10 @@
 - **Chat sounds:** a quiet tick when you send a message, and a chime when a message may not have arrived (Settings → Notifications → Sounds).
 - A message the other station has says just "Delivered".
 
+### radio control
+
+- IonHamChat notices when Mercury 1.9.29 cannot open the PTT device you chose: it tries once more, then says so in the activity log.
+
 ### window
 
 - **Header:** its parts no longer overlap or push the window's buttons out of view when a lot is switched on.
