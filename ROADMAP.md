@@ -69,7 +69,10 @@ In planned order. Each item needs its own protocol proposal and tests before it 
 7. **Other integrations:** logging programs, forms and an email gateway, each as a separate option with its own internet permission. A station that runs a gateway (email, AI) can advertise it in its beacon with a short abbreviation, with a switch per gateway, and only once that gateway is set up and working.
 8. **Frequency slots:** first dial-offset slots set through rig control, later audio slots inside the passband, which need a change to Mercury.
 9. **User manual:** a PDF with screenshots generated from the app. *Done early: [IonHamChat-manual.pdf](manual/IonHamChat-manual.pdf), in English.*
-10. **Raspberry Pi (ARM64)** testing and packages. Moved from before 1.0 (owner's decision, 15 December 2026).
+10. **Help inside the app:**
+    - **The full manual in the app:** read the whole user manual without leaving IonHamChat or opening the PDF.
+    - **A question mark button:** click it, then click anything on the screen you need help with, and the app explains it. That click only shows the help; it does not press the button or change the setting.
+11. **Raspberry Pi (ARM64)** testing and packages. Moved from before 1.0 (owner's decision, 15 December 2026).
 
 ## More modems
 
