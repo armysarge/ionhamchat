@@ -663,6 +663,7 @@ export async function send(text: string): Promise<boolean> {
   chat.error = "";
   try {
     await call({ type: "sendChat", peer: chat.open, text });
+    playSound("sent", transmitting.value).catch(() => {});
     return current();
   } catch (e) {
     if (current()) chat.error = describeError(e);

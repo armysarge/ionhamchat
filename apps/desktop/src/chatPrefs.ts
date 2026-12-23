@@ -1,5 +1,5 @@
 // Small chat preferences kept on this computer (not in the station's database):
-// spell check as you type (the webview's own dictionary does the work, so
+// spell check as you type (this computer's dictionaries do the work, so
 // nothing is sent anywhere), whether "is typing" goes out, and whether Call
 // and Ping ask first. All on by default.
 import { ref, watch } from "vue";

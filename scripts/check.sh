@@ -38,6 +38,8 @@ node --test apps/desktop/scripts/busyTuning.test.mjs
 # Desktop notifications: the pure decision (notify.ts).
 node --test apps/desktop/scripts/notify.test.mjs
 node --test apps/desktop/scripts/chatExtras.test.mjs
+# Spell check: the word under the pointer, and which words are underlined (spelling.ts).
+node --test apps/desktop/scripts/spelling.test.mjs
 # Turn-based games: the rules, what chat counts as a move, and the boards' theme colours (src/games).
 node --test apps/desktop/scripts/games.test.mjs
 node --test apps/desktop/scripts/gameFrame.test.mjs
@@ -88,6 +90,8 @@ node --test apps/desktop/scripts/badges.test.mjs
 # Diagnostics on the rail only for development builds and pre-releases.
 node --test apps/desktop/scripts/buildKind.test.mjs
 node --test apps/desktop/scripts/voiceMode.test.mjs
+# The window header: which parts go when it is too full (headerFit.ts).
+node --test apps/desktop/scripts/headerFit.test.mjs
 # The GitHub workflows: read-only token, actions pinned by commit.
 node --test apps/desktop/scripts/workflows.test.mjs
 # The text of a GitHub release, and the script that creates it as a draft (never published).
@@ -95,6 +99,8 @@ node --test apps/desktop/scripts/releaseNotes.test.mjs
 # The updater's latest.json, written when a release is published (U1).
 node --test apps/desktop/scripts/latestJson.test.mjs
 bash lab/release/test-publish-draft.sh
+# The user manual names only labels and pictures that exist (manual/).
+node --test apps/desktop/scripts/manual.test.mjs
 npm --prefix apps/desktop run build
 
 # The UI's TypeScript contract is generated from the Rust types by `cargo test`

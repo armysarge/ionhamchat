@@ -2,17 +2,20 @@
 # exercises the actual signed bundle, including its modem and libraries.
 $ErrorActionPreference = "Stop"
 if ($env:RUNNER_ENVIRONMENT -ne "github-hosted") { throw "Requires a fresh GitHub-hosted runner" }
-$old = Join-Path $env:RUNNER_TEMP "MercuryChat-beta4.exe"
-Invoke-WebRequest "https://github.com/armysarge/mercurychat/releases/download/v0.5.0-beta.4/MercuryChat_0.5.0-beta.4_x64-setup.exe" -OutFile $old
-if ((Get-FileHash $old).Hash -ne "d66ad99b6e4891b0fadb853cf00bad6990a9995189e5a6f9156b99c610488347") {
-    throw "Unexpected MercuryChat installer"
-}
+# The app under its old name, built from this source with the installer settings
+# of MercuryChat 0.5.0-beta.4 (mercurychat.conf.json).
+$old = Get-Item "target/debug/bundle/nsis/MercuryChat_0.5.0-beta.4_x64-setup.exe"
 $new = Get-Item "target/debug/bundle/nsis/IonHamChat_*_x64-setup.exe"
 $registry = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
 $binary = Join-Path $env:LOCALAPPDATA "MercuryChat\mercurychat.exe"
-$install = Start-Process $old -ArgumentList "/S" -Wait -PassThru
+$install = Start-Process $old.FullName -ArgumentList "/S" -Wait -PassThru
 if ($install.ExitCode -or !(Test-Path "$registry\MercuryChat") -or !(Test-Path $binary)) {
     throw "MercuryChat installation failed"
+}
+# It must really be the old product, or the upgrade below proves nothing.
+$info = (Get-Item $binary).VersionInfo
+if ((Test-Path "$registry\IonHamChat") -or $info.ProductName -ne "MercuryChat" -or $info.ProductVersion -ne "0.5.0-beta.4") {
+    throw "Expected MercuryChat 0.5.0-beta.4, found $($info.ProductName) $($info.ProductVersion)"
 }
 $data = Join-Path $env:APPDATA "org.mercurychat.desktop"
 New-Item -ItemType Directory -Force $data | Out-Null

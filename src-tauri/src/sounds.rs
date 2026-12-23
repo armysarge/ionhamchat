@@ -1,4 +1,5 @@
-//! App sounds (owner, 1 Dec): short chimes for a message received, a station
+//! App sounds (owner, 1 Dec): short chimes for a message received, sent,
+//! delivered or not delivered, a station
 //! or a broadcast heard, a file received, a session connected or a call
 //! failed. On by default, each with its own switch, at a volume the operator
 //! sets, on a speaker the operator picks.
@@ -28,7 +29,8 @@ const MAX_NAME: usize = 200;
 const MAX_RADIO: usize = 8;
 
 /// What a sound is for.
-pub const KINDS: [&str; 7] = ["message", "delivered", "heard", "broadcast", "file", "connected", "failed"];
+pub const KINDS: [&str; 9] =
+    ["message", "sent", "delivered", "undelivered", "heard", "broadcast", "file", "connected", "failed"];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -39,8 +41,12 @@ pub struct SoundPrefs {
     /// 0–100.
     pub volume: u8,
     pub message: bool,
+    /// You sent a message from the message box.
+    pub sent: bool,
     /// Your message was acknowledged by the other station.
     pub delivered: bool,
+    /// Your message failed, or may not have arrived.
+    pub undelivered: bool,
     pub heard: bool,
     pub broadcast: bool,
     pub file: bool,
@@ -57,7 +63,9 @@ impl Default for SoundPrefs {
             speaker: None,
             volume: 60,
             message: true,
+            sent: true,
             delivered: true,
+            undelivered: true,
             heard: true,
             broadcast: true,
             file: true,
@@ -72,7 +80,9 @@ impl SoundPrefs {
     fn wants(&self, kind: &str) -> bool {
         match kind {
             "message" => self.message,
+            "sent" => self.sent,
             "delivered" => self.delivered,
+            "undelivered" => self.undelivered,
             "heard" => self.heard,
             "broadcast" => self.broadcast,
             "file" => self.file,
@@ -220,7 +230,9 @@ type Note = (f32, u32, u32, f32);
 fn notes(kind: &str) -> &'static [Note] {
     match kind {
         "message" => &[(1318.5, 0, 140, 0.8), (1760.0, 110, 220, 0.8)],
+        "sent" => &[(1174.7, 0, 80, 0.3)],
         "delivered" => &[(988.0, 0, 90, 0.4), (1318.5, 80, 140, 0.4)],
+        "undelivered" => &[(587.3, 0, 140, 0.6), (493.9, 120, 220, 0.6)],
         "heard" => &[(880.0, 0, 120, 0.5)],
         "broadcast" => &[(1046.5, 0, 110, 0.6), (1046.5, 150, 130, 0.6)],
         "file" => &[(784.0, 0, 150, 0.7), (987.8, 100, 150, 0.7), (1174.7, 200, 260, 0.7)],
@@ -498,6 +510,10 @@ mod tests {
         save(dir.path(), &p).unwrap();
         assert_eq!(load(dir.path()), p);
         assert!(save(dir.path(), &SoundPrefs { volume: 101, ..Default::default() }).is_err());
+        // A file from before a sound existed: its other choices stay, the new sound is on.
+        std::fs::write(dir.path().join(FILE), r#"{"enabled":true,"volume":30,"delivered":false}"#).unwrap();
+        let old = load(dir.path());
+        assert!(old.volume == 30 && !old.delivered && old.sent && old.undelivered);
         std::fs::write(dir.path().join(FILE), "{not json").unwrap();
         assert_eq!(load(dir.path()), SoundPrefs::default());
     }

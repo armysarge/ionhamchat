@@ -44,6 +44,9 @@ jobs:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           npm ci
+          # The old MercuryChat to upgrade from, then the app as it is now.
+          npm run tauri -- build --debug --bundles nsis --config lab/windows/mercurychat.conf.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cargo build -p mercurychat --features tauri/custom-protocol
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm run tauri -- bundle --debug --bundles nsis

@@ -32,6 +32,17 @@ test("a changelog with nothing unreleased is refused: a release with no news is 
   assert.throws(() => unreleasedSections("# Planning changes\n\n## 0.11 — old\n\n- x\n"), /Unreleased/);
 });
 
+test("a plain Unreleased heading is taken too, with its own subheadings", () => {
+  const changelog = "# Planning changes\n\n## Unreleased\n\n### checks\n\n- News.\n\n## 0.11 — old\n\n- Old news.\n";
+  const text = notes({ changelog, build: buildInfo(BUILD), version: "0.5.0-beta.1" });
+  assert.match(text, /## What is new\n\n### checks\n\n- News\.\n\n## Known limits/);
+  assert.doesNotMatch(text, /Old news/);
+});
+
+test("a plain Unreleased heading with nothing under it is refused", () => {
+  assert.throws(() => unreleasedSections("# Planning changes\n\n## Unreleased\n\n## 0.11 — old\n\n- x\n"), /Unreleased/);
+});
+
 test("the build file's key=value lines are read, comments and blanks ignored", () => {
   const b = buildInfo("# a comment\n\ntarget=windows-x64\nhamlib_version=4.7.2\nmercury_commit=abc\n");
   assert.equal(b.hamlib_version, "4.7.2");

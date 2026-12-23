@@ -33,5 +33,7 @@ const keys = computed(() => confirmKeys(callAsk.kind));
 .call-confirm { display: grid; gap: calc(var(--space) * 1.5); min-width: min(340px, calc(100vw - 64px)); }
 .call-confirm p { margin: 0; }
 .row { display: flex; align-items: center; gap: var(--space); }
+/* Beside its words: a label is a column unless it says otherwise (ui.css). */
+.dont-ask { flex-direction: row; }
 .buttons .grow { flex: 1; }
 </style>

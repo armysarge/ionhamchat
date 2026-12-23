@@ -366,7 +366,7 @@
       "queued": "Na fila",
       "submitting": "Enviando ao modem",
       "awaiting_receipt": "Aguardando confirmação",
-      "delivered": "Entregue ao aplicativo remoto",
+      "delivered": "Entregue",
       "failed": "Falhou",
       "uncertain": "Entrega incerta",
       "received": "Recebida"
@@ -676,6 +676,7 @@
     "timedOut": "A inicialização está demorando demais. Feche esta janela e tente novamente."
   },
   "menu": {
+    "noCorrections": "Nenhuma correção encontrada",
     "cut": "Recortar",
     "copy": "Copiar",
     "paste": "Colar",
@@ -739,7 +740,7 @@
     "prompt": "Os beacons estavam ligados da última vez; ligar de novo?",
     "interval": "A cada",
     "minutes": "{n} min",
-    "jitter": "variação de ±15 %",
+    "jitter": "mais até 15 %, ao acaso",
     "includeGrid": "Incluir meu locator",
     "noGrid": "Esta estação não tem locator, então os beacons não o levam.",
     "next": "Próximo beacon",
@@ -1249,6 +1250,7 @@
     "importFile": "Importar um arquivo de comandos CAT",
     "imported": "{n} rádio(s) adicionado(s).",
     "importSkipped": "{n} não puderam ser lidos.",
+    "importTooLarge": "Esse arquivo é grande demais para ser um arquivo de comandos CAT.",
     "catFileHint": "O IonHamChat fala com a porta serial do rádio usando os comandos do próprio rádio, sem precisar do Hamlib. Seu rádio não está na lista? Importe um arquivo de comandos CAT."
   },
   "freqList": {
@@ -1815,7 +1817,9 @@
       "file": "Um arquivo é recebido",
       "connected": "Uma sessão conecta",
       "failed": "Uma chamada falha",
-      "delivered": "Mensagem entregue"
+      "delivered": "Mensagem entregue",
+      "sent": "Você envia uma mensagem",
+      "undelivered": "Uma mensagem pode não ter chegado"
     },
     "test": "Tocar um som de teste",
     "refresh": "Atualizar alto-falantes",
@@ -1998,7 +2002,9 @@
   "chatSettings": {
     "title": "Escrever mensagens",
     "spellcheck": "Verificar a ortografia enquanto escrevo",
-    "spellcheckHint": "Usa o dicionário deste computador; nada é enviado. Palavras erradas ficam sublinhadas na caixa da mensagem."
+    "spellcheckHint": "Usa o dicionário deste computador; nada é enviado. Palavras erradas ficam sublinhadas na caixa da mensagem.",
+    "spellcheckAddWindows": "Este computador não tem dicionário para o idioma do aplicativo, então nada é sublinhado. Adicione o idioma em Configurações do Windows → Hora e idioma → Idioma, com a digitação básica, e reinicie o IonHamChat.",
+    "spellcheckAddLinux": "Este computador não tem dicionário para o idioma do aplicativo, então nada é sublinhado. Instale um (por exemplo, o pacote hunspell-pt-br) e reinicie o IonHamChat."
   },
   "emoji": {
     "open": "Inserir um emoji",

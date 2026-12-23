@@ -1390,7 +1390,14 @@ async fn serve(
                 };
                 match sent {
                     Ok(()) => r.send(ReportKind::BroadcastSubmitted(kind)).await,
-                    Err(reason) => r.send(ReportKind::BroadcastRefused { kind, reason }).await,
+                    Err(reason) => {
+                        r.send(ReportKind::BroadcastRefused { kind, reason }).await;
+                        // A write Mercury never took closes its connection:
+                        // without a new one nothing would be heard either.
+                        if broadcast.port.is_some() && broadcast.port().is_none() {
+                            broadcast.open(true).await;
+                        }
+                    }
                 }
                 continue;
             }

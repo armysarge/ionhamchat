@@ -5,6 +5,7 @@
 import { onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { askBeforeCall, sendTyping, spellcheck } from "../chatPrefs";
+import { spell } from "../spellState";
 import { extrasUi, loadAwaySettings, saveAwaySettings } from "../chatExtrasState";
 import Switch from "./Switch.vue";
 
@@ -44,6 +45,7 @@ async function save() {
       <Switch input-class="chat-spellcheck" :checked="spellcheck" @change="spellcheck = ($event.target as HTMLInputElement).checked" />
     </label>
     <p class="muted small">{{ t("chatSettings.spellcheckHint") }}</p>
+    <p v-if="spellcheck && !spell.available" class="warn small spell-missing">{{ t(spell.own ? "chatSettings.spellcheckAddWindows" : "chatSettings.spellcheckAddLinux") }}</p>
     <label class="switch-row">
       <span>{{ t("extras.typingSetting") }}</span>
       <Switch input-class="chat-send-typing" :checked="sendTyping" @change="sendTyping = ($event.target as HTMLInputElement).checked" />

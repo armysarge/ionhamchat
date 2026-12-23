@@ -366,7 +366,7 @@
       "queued": "En cola",
       "submitting": "Enviando al módem",
       "awaiting_receipt": "Esperando acuse de recibo",
-      "delivered": "Entregado a la aplicación remota",
+      "delivered": "Entregado",
       "failed": "Falló",
       "uncertain": "Entrega incierta",
       "received": "Recibido"
@@ -676,6 +676,7 @@
     "timedOut": "El inicio tarda demasiado. Cierra esta ventana e inténtalo de nuevo."
   },
   "menu": {
+    "noCorrections": "No hay correcciones",
     "cut": "Cortar",
     "copy": "Copiar",
     "paste": "Pegar",
@@ -739,7 +740,7 @@
     "prompt": "Las balizas estaban activas la última vez; ¿activarlas de nuevo?",
     "interval": "Cada",
     "minutes": "{n} min",
-    "jitter": "variación ±15 %",
+    "jitter": "más hasta un 15 %, al azar",
     "includeGrid": "Incluir mi locator",
     "noGrid": "Esta estación no tiene locator, así que las balizas no lo llevan.",
     "next": "Próxima baliza",
@@ -1249,6 +1250,7 @@
     "importFile": "Importar un archivo de comandos CAT",
     "imported": "Se añadieron {n} radio(s).",
     "importSkipped": "No se pudieron leer {n}.",
+    "importTooLarge": "Ese archivo es demasiado grande para ser un archivo de comandos CAT.",
     "catFileHint": "IonHamChat habla con el puerto serie de la radio con los comandos propios de la radio, así que no necesita Hamlib. ¿No está tu radio? Importa un archivo de comandos CAT."
   },
   "freqList": {
@@ -1815,7 +1817,9 @@
       "file": "Se recibe un archivo",
       "connected": "Se conecta una sesión",
       "failed": "Falla una llamada",
-      "delivered": "Mensaje entregado"
+      "delivered": "Mensaje entregado",
+      "sent": "Envías un mensaje",
+      "undelivered": "Puede que un mensaje no haya llegado"
     },
     "test": "Probar sonido",
     "refresh": "Actualizar altavoces",
@@ -1998,7 +2002,9 @@
   "chatSettings": {
     "title": "Escribir mensajes",
     "spellcheck": "Revisar la ortografía al escribir",
-    "spellcheckHint": "Usa el diccionario de este equipo; no se envía nada. Las palabras mal escritas se subrayan en el cuadro del mensaje."
+    "spellcheckHint": "Usa el diccionario de este equipo; no se envía nada. Las palabras mal escritas se subrayan en el cuadro del mensaje.",
+    "spellcheckAddWindows": "Este equipo no tiene diccionario para el idioma de la aplicación, así que no se subraya nada. Añade el idioma en Configuración de Windows → Hora e idioma → Idioma, con la escritura básica, y reinicia IonHamChat.",
+    "spellcheckAddLinux": "Este equipo no tiene diccionario para el idioma de la aplicación, así que no se subraya nada. Instala uno (por ejemplo, el paquete hunspell-es) y reinicia IonHamChat."
   },
   "emoji": {
     "open": "Insertar un emoji",

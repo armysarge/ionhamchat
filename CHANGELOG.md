@@ -1,8 +1,37 @@
 # Planning changes
 
-## Unreleased: busy detector calibration
+## Unreleased
+
+### safety checks
+
+- **Imported CAT commands files are checked more strictly.** Only the transmit entry may hold a transmit command, every command must be complete and of a sensible length, and a radio's name must be plain text. A radio that does not pass is skipped, with the reason. If a radio you imported earlier is no longer listed, import a corrected file. The radios that ship with IonHamChat are unchanged.
+- The radio gets its stop command last when IonHamChat lets go of it, after any exit commands from the file.
+- A CAT command that contains a comma stays one command after importing.
+- A broadcast that Mercury did not take in time, reported as not sent, can no longer go out later.
+- More invisible characters are kept out of broadcasts and out of the names and statuses of heard stations.
+
+### busy detector
 
 - **Settings → Modem → Busy detector** measures this station's noise for a minute and suggests how loud a signal must be to count as busy (threshold, hysteresis and hang). You can also set the values, and the debounce, yourself. They are kept for each station and sent to Mercury each time it connects. This needs the Mercury release after 1.9.28; an older Mercury refuses the settings, and IonHamChat says so.
+
+### message box
+
+- **Spell check works on Linux**, in the app's language, with the dictionaries installed on the computer.
+- **Spell check:** right-click a misspelled word to correct it. On Windows the message box is now checked in the app's language, if that language is installed in Windows.
+
+### chat
+
+- **Chat sounds:** a quiet tick when you send a message, and a chime when a message may not have arrived (Settings → Notifications → Sounds).
+- A message the other station has says just "Delivered".
+
+### window
+
+- **Header:** its parts no longer overlap or push the window's buttons out of view when a lot is switched on.
+- "Don't ask again" sits beside its box, and the beacon interval now says that up to 15 % is added at random.
+
+### user manual
+
+- **User manual:** a PDF with pictures of the app, from installing to troubleshooting, in English.
 
 ## 0.5.0-beta.10 — 22 December 2026
 

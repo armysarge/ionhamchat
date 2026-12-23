@@ -366,7 +366,7 @@
       "queued": "En attente",
       "submitting": "Envoi au modem",
       "awaiting_receipt": "Accusé de réception attendu",
-      "delivered": "Remis à l'application distante",
+      "delivered": "Remis",
       "failed": "Échec",
       "uncertain": "Livraison incertaine",
       "received": "Reçu"
@@ -676,6 +676,7 @@
     "timedOut": "Le démarrage prend trop de temps. Fermez cette fenêtre et réessayez."
   },
   "menu": {
+    "noCorrections": "Aucune correction trouvée",
     "cut": "Couper",
     "copy": "Copier",
     "paste": "Coller",
@@ -739,7 +740,7 @@
     "prompt": "Les balises étaient actives la dernière fois ; les réactiver ?",
     "interval": "Toutes les",
     "minutes": "{n} min",
-    "jitter": "variation ±15 %",
+    "jitter": "plus jusqu'à 15 %, au hasard",
     "includeGrid": "Inclure mon locator",
     "noGrid": "Cette station n'a pas de locator, les balises n'en portent donc pas.",
     "next": "Prochaine balise",
@@ -1249,6 +1250,7 @@
     "importFile": "Importer un fichier de commandes CAT",
     "imported": "{n} radio(s) ajoutée(s).",
     "importSkipped": "{n} n'ont pas pu être lues.",
+    "importTooLarge": "Ce fichier est trop volumineux pour être un fichier de commandes CAT.",
     "catFileHint": "IonHamChat parle lui-même au port série de la radio avec les commandes propres à la radio, sans Hamlib. Votre radio manque ? Importez un fichier de commandes CAT."
   },
   "freqList": {
@@ -1815,7 +1817,9 @@
       "file": "Un fichier est reçu",
       "connected": "Une session se connecte",
       "failed": "Un appel échoue",
-      "delivered": "Message remis"
+      "delivered": "Message remis",
+      "sent": "Vous envoyez un message",
+      "undelivered": "Un message n'est peut-être pas arrivé"
     },
     "test": "Jouer un son d'essai",
     "refresh": "Actualiser les haut-parleurs",
@@ -1998,7 +2002,9 @@
   "chatSettings": {
     "title": "Rédaction des messages",
     "spellcheck": "Vérifier l’orthographe pendant la saisie",
-    "spellcheckHint": "Utilise le dictionnaire de cet ordinateur ; rien n’est envoyé. Les mots mal orthographiés sont soulignés dans la zone du message."
+    "spellcheckHint": "Utilise le dictionnaire de cet ordinateur ; rien n’est envoyé. Les mots mal orthographiés sont soulignés dans la zone du message.",
+    "spellcheckAddWindows": "Cet ordinateur n’a pas de dictionnaire pour la langue de l’application : rien n’est souligné. Ajoutez la langue dans Paramètres Windows → Heure et langue → Langue, avec la saisie de base, puis redémarrez IonHamChat.",
+    "spellcheckAddLinux": "Cet ordinateur n’a pas de dictionnaire pour la langue de l’application : rien n’est souligné. Installez-en un (par exemple le paquet hunspell-fr), puis redémarrez IonHamChat."
   },
   "emoji": {
     "open": "Insérer un émoji",

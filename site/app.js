@@ -270,7 +270,7 @@
     const finalState = () => {
       steps.forEach((s) => s.classList.add("on", "done"));
       bubbles.forEach((b) => b.classList.add("show"));
-      receipts.forEach((r) => { r.textContent = "✓✓ Delivered to remote app"; r.classList.add("ok"); });
+      receipts.forEach((r) => { r.textContent = "✓✓ Delivered"; r.classList.add("ok"); });
       lightPath(nodes.length - 1);
     };
     const typeInto = (text, start, per) => {
@@ -281,7 +281,7 @@
       at(start, () => { caret.textContent = "Message to SIM1"; bubbles[b].classList.add("show"); lightPath(0); });
       at(start + 600, () => lightPath(1));
       at(start + 1300, () => { lightPath(2); receipts[r].textContent = "Sent"; });
-      at(start + 2100, () => { lightPath(3); receipts[r].textContent = "✓✓ Delivered to remote app"; receipts[r].classList.add("ok"); });
+      at(start + 2100, () => { lightPath(3); receipts[r].textContent = "✓✓ Delivered"; receipts[r].classList.add("ok"); });
       return start + 2100;
     };
     const run = () => {
@@ -404,7 +404,7 @@
     return null;
   };
   const OS_NAME = { windows: "Windows", debian: "Linux (.deb)", arch: "Arch Linux" };
-  const PLATFORMS = "Windows and Linux · Mac and Android after 1.0";
+  const PLATFORMS = "Windows and Linux · Android with 1.0, Mac later";
 
   gh("/releases?per_page=10").then((list) => {
     // GitHub does not always list the newest release first, so sort by publish date.

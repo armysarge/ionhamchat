@@ -1,0 +1,486 @@
+<!--
+  The user manual's text. scripts/manual.mjs turns it into manual/IonHamChat-manual.pdf.
+  {{key}}               a label exactly as the app shows it, from apps/desktop/src/i18n/locales/en.json
+  {{key|peer=SIM1}}     the same, with its placeholders filled in
+  {{=name}}             a value from the source (render.mjs): version, mercury, hamlib, radios, radioCount, frequencies
+  <shot name="..." alt="...">caption</shot>   a picture from manual/shots.mjs; class="wide|half|small"
+  Every label and picture is checked by apps/desktop/scripts/manual.test.mjs.
+-->
+<h1>Before you start</h1>
+<p>IonHamChat is keyboard chat and file transfer between amateur radio stations over HF. You type a message, a modem turns it into sound, and your radio sends it. The other station's IonHamChat sends back a receipt, so you know the message arrived. No internet is needed for any of that.</p>
+<p>The modem is <b>Mercury</b>, a free and open HF modem from the Rhizomatica project. It comes inside IonHamChat, together with <b>Hamlib</b> for radio control. You can also use a modem you run yourself.</p>
+
+<h2>What you need</h2>
+<ul>
+  <li>An amateur radio licence that covers the band and mode you will transmit on.</li>
+  <li>An HF radio with an SSB or data mode.</li>
+  <li>A sound connection between the radio and the computer: an audio interface, or a radio with USB audio.</li>
+  <li>A way to key the radio: a CAT cable, a serial line, a USB sound interface with PTT, or VOX.</li>
+  <li>A 64-bit Windows or Linux computer.</li>
+</ul>
+<p>The other station needs IonHamChat too, with the same kind of modem.</p>
+
+<div class="note warn"><b>This is a beta.</b> IonHamChat has been tried on the air with one radio only, an Icom IC-7300. Field testing between two stations is still to be done. Start with low power, preferably into a dummy load, and stay at the radio.</div>
+
+<h2>On the air</h2>
+<p>You are responsible for everything your station sends. A few things to know before you connect the radio:</p>
+<ul>
+  <li><b>IonHamChat can transmit by itself.</b> While it is set to {{mode.answering}} it answers stations that call you. Periodic beacons, once you switch them on, also go out by themselves. Turn on {{mode.receiveOnly}} to stop it answering calls.</li>
+  <li><b>Use your radio's own transmit time-out</b> if it has one. When it keys the radio over CAT, IonHamChat sends the stop command after 60 seconds of transmitting. It cannot check that the radio obeyed, and it can do nothing if the computer freezes or sleeps.</li>
+  <li><b>Messages go out in the clear</b> unless you set up encryption. Encrypting on amateur bands is illegal in most countries.</li>
+</ul>
+
+<h2>About the pictures</h2>
+<p>The pictures come from the app itself, running on a practice station with no radio. N0CALL and SIM1 to SIM6 are made-up callsigns. Your own screens will show your callsign, your radio and a live spectrum. The words <b class="ui">in this style</b> are labels you will find on the screen.</p>
+
+<h1>Installing</h1>
+<p>Download IonHamChat from its releases page: <a href="https://github.com/armysarge/ionhamchat/releases">github.com/armysarge/ionhamchat/releases</a>. Everything is in one file, the modem and Hamlib included.</p>
+
+<h2>Windows</h2>
+<ol>
+  <li>Download the file ending in <code>_x64-setup.exe</code>.</li>
+  <li>Run it. It installs for your own Windows account, so it does not need an administrator.</li>
+  <li>The installer is not code-signed yet, so Windows may warn about an unknown publisher. Check the download first (see below), then choose <b>More info</b> and <b>Run anyway</b>.</li>
+</ol>
+
+<h2>Debian and Ubuntu</h2>
+<p>The package is made for Ubuntu 22.04 and 24.04 and Debian 12, on 64-bit Intel and AMD computers. Download the <code>.deb</code> file, open a terminal in that folder and install it with its full name:</p>
+<pre>sudo apt install ./IonHamChat_VERSION_amd64.deb</pre>
+
+<h2>Arch Linux</h2>
+<p>Download the file ending in <code>.pkg.tar.zst</code> and install it. It still carries the app's old name, MercuryChat:</p>
+<pre>sudo pacman -U mercurychat-VERSION-1-x86_64.pkg.tar.zst</pre>
+
+<h2>Checking the download</h2>
+<p>Each release has a file called <code>SHA256SUMS</code> with a fingerprint of every other file. Compare it with the fingerprint of what you downloaded.</p>
+<p>On Windows, in a Command Prompt or PowerShell window, compare the result with the line for that file:</p>
+<pre>certutil -hashfile IonHamChat_VERSION_x64-setup.exe SHA256</pre>
+<p>On Linux, with the files in one folder:</p>
+<pre>sha256sum -c SHA256SUMS --ignore-missing</pre>
+
+<h2>Updating</h2>
+<p>Once a day IonHamChat asks GitHub whether a newer version is out. The request carries nothing about you or your station.</p>
+<ul>
+  <li><b>On Windows</b> it downloads the new version and tells you when it is ready. Press {{updates.installNow}}, or leave it: it installs when you quit, as long as the station is idle.</li>
+  <li><b>On Linux</b> it only tells you. Install the new package over the old one.</li>
+</ul>
+<p>To check by hand, or to switch the daily check off, go to {{nav.settings}} → {{settings.tabs.updates}}. Your stations, chats, logbook and settings are kept when you update.</p>
+
+<h2>Where your data is kept</h2>
+<table class="compact">
+  <tr><th>Windows</th><td><code>%APPDATA%\org.mercurychat.desktop</code></td></tr>
+  <tr><th>Linux</th><td><code>~/.local/share/org.mercurychat.desktop</code></td></tr>
+</table>
+<p>The folder keeps the app's old name so that nothing is lost on an update. To make a backup, quit IonHamChat and copy the whole folder. It holds your messages and, if you made one, your private key, so keep the copy somewhere safe.</p>
+
+<h1>First setup</h1>
+<p>The first start opens a guide with eight short steps. {{wizard.next}} and {{wizard.back}} move between them, and {{wizard.skip}} leaves one for later. If you close the app halfway, the guide carries on where you stopped. You can run it again from {{nav.settings}} → {{settings.tabs.profiles}} → {{settings.setup.run}}; your stations and history are kept.</p>
+
+<h2>1. Welcome</h2>
+<shot name="guide-welcome" alt="The first page of the setup guide, with the list of steps on the left and the language choice">The first page. Choose the language here and the rest of the guide follows it.</shot>
+<p>IonHamChat speaks English, Spanish, French and Brazilian Portuguese. {{wizard.leave}} skips the guide and shows a single plain setup page instead.</p>
+
+<h2>2. Your station</h2>
+<p>Type your callsign. Your name and locator (grid square) are optional, but the map, the propagation page and PSK Reporter need the locator.</p>
+<shot name="guide-station" alt="The station step: callsign, name, locator and the PSK Reporter switch">Your callsign, name and locator, and the PSK Reporter switch.</shot>
+<p><b>PSK Reporter</b> is a public map of who hears whom. It is <b>on by default</b>: IonHamChat sends the callsigns it hears, and your own callsign and locator, to pskreporter.info over the internet. Your messages, files and email are never sent. Switch it off here if you do not want that, or later under {{nav.settings}} → {{settings.tabs.station}}.</p>
+<div class="note"><b>Callsigns with a slash.</b> With a callsign such as N0CALL/P, Mercury can answer calls but cannot place calls or send a CQ. The app warns you as you type it.</div>
+
+<h2>3. Modem</h2>
+<p>Choose {{profile.useBuiltIn}} unless you already run a modem of your own. IonHamChat then starts and stops Mercury for you.</p>
+<shot name="guide-modem" alt="The modem step: built-in Mercury on the left and external modems on the right">The built-in modem is the recommended choice.</shot>
+<p>If another program already uses one of the ports, the app says so and offers a free set. <a href="#modems">Choosing a modem</a> explains the external ones. If you pick an external modem, the guide leaves out the sound card and radio steps, because you set those up in that modem.</p>
+
+<h2>4. Sound card</h2>
+<p>Pick the sound card that is connected to the <i>radio</i>, not your computer's own speakers and microphone. A radio with USB audio often shows up as "USB Audio CODEC". Then press {{audioSettings.apply}}.</p>
+<shot name="guide-audio" alt="The sound card step: input from the radio, output to the radio, and the receive check">Choose the radio's sound card for both directions, then Apply.</shot>
+<p>Under {{wizard.audio.rxTitle}}, press {{waterfall.show}} if the spectrum is hidden. With the radio on and receiving, you should see band noise. A flat, dark band means no sound is reaching the modem.</p>
+
+<h2>5. Rig and PTT</h2>
+<p>This step tells IonHamChat how to read the radio's frequency and how the modem keys the radio.</p>
+<shot name="guide-rig" alt="The rig step: PTT method, frequency control, the CAT settings and a passed test">Choose the radio, its serial port and speed, then test. The test only reads from the radio.</shot>
+<ol>
+  <li>Under {{rigSettings.freqControl}}, choose how to reach the radio. {{rigSettings.freqControlOpt.managedRigctld}} suits most radios.</li>
+  <li>Type part of your radio's name in {{rigSettings.model}} and pick it from the list.</li>
+  <li>Choose the serial port and the same speed ({{rigSettings.baud}}) as in the radio's own menu.</li>
+  <li>Choose the {{rigSettings.pttMethod}}. With a CAT cable that is usually {{rigSettings.pttOpt.cat}}.</li>
+  <li>Press {{rigSettings.testOwn}}. A tick marks each part that works. A dash means that part could not be checked.</li>
+</ol>
+<p>If your interface keys the radio by itself, as a SignaLink does, set the frequency control to {{rigSettings.freqControlOpt.none}} and the PTT method to {{rigSettings.pttOpt.noPtt}}. <a href="#radio">Radio control and PTT</a> covers every choice.</p>
+<div class="note warn"><b>{{wizard.audio.key}}</b> transmits: it sends a test tone for three seconds. Connect an antenna or dummy load, choose a clear frequency you may use and set low power first. No other step in the guide transmits, apart from the {{rigSettings.pttTest}} button on this page.</div>
+
+<h2>6. How you operate</h2>
+<shot name="guide-operate" alt="The choice between Answering calls and Receive only">Until you choose here, the station does not answer calls.</shot>
+<ul>
+  <li>{{mode.answering}}: other stations can call you and IonHamChat answers by itself, which means it transmits.</li>
+  <li>{{mode.receiveOnly}}: it listens and never answers. You can still call others.</li>
+</ul>
+<p>You can switch between the two at any time from the top of the window.</p>
+
+<h2>7. This computer</h2>
+<p>Here you choose whether IonHamChat starts when you sign in, what closing the window does, the daily check for updates, and the app's sounds.</p>
+<shot name="guide-computer" class="half" alt="The This computer card: start at sign-in, start in the background, and what closing the window does">Closing the window quits the app, unless you choose the tray.</shot>
+<p>If you keep it running in the tray, the station keeps listening, answering calls and sending its scheduled beacons with no window open. Use {{tray.quit}} in the tray icon's menu to stop it.</p>
+
+<h2>8. Done</h2>
+<p>Press {{wizard.finish}}. The app then offers a short tour that points out the main controls. Nothing is sent during the tour, and you can take it again from {{nav.settings}} → {{settings.tabs.about}}.</p>
+
+<h1>Finding your way around</h1>
+<shot name="home" class="wide" alt="The Operate page: heard stations on the left, the CQ, Broadcast and Beacons buttons, the spectrum and the On air list">The {{nav.operate}} page. This practice station has no spectrum; yours shows the band.</shot>
+<h2>The left side</h2>
+<table>
+  <tr><th>{{nav.operate}}</th><td>The station's home: call CQ, broadcast, beacons, the spectrum and what is happening on the air.</td></tr>
+  <tr><th>{{nav.chats}}</th><td>Your conversations.</td></tr>
+  <tr><th>{{nav.files}}</th><td>Files you have received.</td></tr>
+  <tr><th>{{nav.broadcasts}}</th><td>Broadcasts you have sent, and messages other stations broadcast.</td></tr>
+  <tr><th>{{nav.logbook}}</th><td>A record of every contact.</td></tr>
+  <tr><th>{{nav.games}}</th><td>Turn-based games with another station.</td></tr>
+  <tr><th>{{nav.map}}</th><td>The stations you have heard or worked, on a world map.</td></tr>
+  <tr><th>{{nav.propagation}}</th><td>An estimate of which bands are open.</td></tr>
+  <tr><th>{{nav.diagnostics}}</th><td>Technical details, shown in beta versions.</td></tr>
+  <tr><th>{{nav.settings}}</th><td>Everything you can set.</td></tr>
+</table>
+<p>Next to it is a list of stations: the ones you have heard, or your chats when {{nav.chats}} is selected. In a narrow window that list is behind the {{sidebar.toggle}} button.</p>
+
+<h2>The top of the window</h2>
+<shot name="header" class="wide" alt="The top bar: callsign and frequency, the Receive only switch, Broadcast, and the modem's state">From left to right: callsign and frequency, the {{mode.receiveOnly}} switch, {{broadcast.button}}, and the modem's state.</shot>
+<ul>
+  <li><b>Callsign and frequency.</b> Click it to open the station panel.</li>
+  <li><b>The modem's name</b>, such as Mercury, when a real modem is in use. Click it to see what the modem supports or to switch modems.</li>
+  <li><b>The switch.</b> While it is off, the words beside it say {{mode.answering}}. Turn it on for {{mode.receiveOnly}}.</li>
+  <li><b>{{broadcast.button}}</b> sends a CQ, a beacon or a short message to everyone, from any page.</li>
+  <li><b>The modem's state</b>: {{modem.listening}} when it is waiting for calls, {{modem.ready}} when it is idle and not answering, then {{modem.calling}}, {{modem.connected}} and so on. If something is wrong, it says so here.</li>
+</ul>
+<p>A second small switch for encryption appears here once you have set that up.</p>
+
+<h2>The station panel</h2>
+<shot name="strip" class="wide" alt="The station panel with the frequency, band, mode, frequency list, Call CQ, Beacon now, Tune, away and rig buttons">The station panel, opened from the callsign.</shot>
+<ul>
+  <li><b>Changing frequency.</b> Point at a digit and turn the mouse wheel, or press the up and down arrows. You can also type a frequency: 7.105 (MHz), 7105 (kHz) or 7105000 (Hz), then Enter.</li>
+  <li><b>Band and mode</b> are buttons when the radio is linked. The band button lists your saved frequencies on that band.</li>
+  <li><b>{{strip.freqListPick}}</b> picks from your frequency list.</li>
+  <li><b>{{strip.tune}}</b> transmits a steady carrier for an antenna tuner. It asks first, and stops by itself after 30 seconds.</li>
+  <li><b>{{strip.rig}}</b> opens the VFO, split, power, transmit level and meters, as far as your radio supports them.</li>
+  <li>The list with your callsign switches between your stations, if you have more than one.</li>
+</ul>
+<p>The frequency cannot be changed during a call or while transmitting. Press Escape to close the panel.</p>
+
+<h1>Sound, radio and modem</h1>
+<h2>Sound levels</h2>
+<p>Change the sound card under {{nav.settings}} → {{settings.tabs.audio}}. IonHamChat keeps the new choice only if the modem can open it.</p>
+<p>The transmit level is set per band under {{nav.settings}} → {{settings.tabs.rig}} → {{bandLevels.title}}, or with {{strip.rig}} in the station panel. Watch the ALC meter on your radio while you press {{strip.tune}} into a dummy load, and lower the level if ALC goes beyond what your radio's manual allows for data. Too much drive makes the signal wide and hard to decode.</p>
+
+<h2 id="radio">Radio control and PTT</h2>
+<p>Everything is under {{nav.settings}} → {{settings.tabs.rig}}. Two choices matter most: how IonHamChat reads and sets the frequency, and how the modem keys the radio.</p>
+<table>
+  <tr><th colspan="2">{{rigSettings.freqControl}}</th></tr>
+  <tr><th>{{rigSettings.freqControlOpt.managedRigctld}}</th><td>The usual choice. Hamlib is built in and knows hundreds of radios. Pick your model, serial port and speed.</td></tr>
+  <tr><th>{{rigSettings.freqControlOpt.catFile}}</th><td>IonHamChat sends the radio's own commands itself, without Hamlib. {{=radioCount}} radios are included.</td></tr>
+  <tr><th>{{rigSettings.freqControlOpt.externalRigctld}}</th><td>Connects to a <code>rigctld</code> you start yourself, on this computer or another. The usual port is 4532.</td></tr>
+  <tr><th>{{rigSettings.freqControlOpt.flrig}}</th><td>Uses FLRig for frequency and mode only. Choose a separate PTT method. The usual port is 12345.</td></tr>
+  <tr><th>{{rigSettings.freqControlOpt.none}}</th><td>No link to the radio. You tune by hand, and contacts are logged without a frequency unless you type it.</td></tr>
+</table>
+<table>
+  <tr><th colspan="2">{{rigSettings.pttMethod}}</th></tr>
+  <tr><th>{{rigSettings.pttOpt.cat}}</th><td>Keys the radio with a command over the same CAT link. Not available with FLRig or without a radio link.</td></tr>
+  <tr><th>{{rigSettings.pttOpt.serialLine}}</th><td>Keys through the RTS or DTR line of a serial port.</td></tr>
+  <tr><th>{{rigSettings.pttOpt.cm108}}</th><td>Keys through a pin of a USB sound interface.</td></tr>
+  <tr><th>{{rigSettings.pttOpt.noPtt}}</th><td>The radio or the interface keys itself when it hears sound.</td></tr>
+  <tr><th>{{rigSettings.pttOpt.leaveMercury}}</th><td>IonHamChat does not touch the modem's own PTT setting. For a Mercury you set up yourself.</td></tr>
+</table>
+<shot name="rig-hamlib" alt="Settings, Rig: PTT, CAT and frequency control">Radio settings with Hamlib. {{rigSettings.catLog}} at the bottom shows what was sent and received.</shot>
+<p>{{rigSettings.pttTest}} keys the radio for a short tune, so check your antenna and power first. {{rigSettings.pttStop}} ends it.</p>
+<p>Set the radio to its <b>data mode</b> (USB-D, DATA-U, PKTUSB). In plain USB many radios send the microphone instead of the computer's sound, and the app warns you when it sees a voice mode. With a radio linked through Hamlib, IonHamChat switches to the data mode itself before it calls or broadcasts, but not when it answers a call.</p>
+
+<h3>Built-in radio control</h3>
+<shot name="rig-builtin" class="half" alt="Built-in radio control with the Icom IC-7300 selected">Pick the radio, its port and its speed.</shot>
+<p>The list of radios is in the <a href="#radios">appendix</a>. They were written from the makers' manuals; only the Icom IC-7300 has been tried on a real radio. Icom radios must use their factory CI-V address.</p>
+<p>If your radio is missing, {{rigSettings.importFile}} adds radios from a text file. The file is checked when you import it, and a radio that does not pass is skipped, with the reason. Such a file decides what is sent to your radio, so import only files from people you trust.</p>
+
+<h3>Which one should I use?</h3>
+<p>Start with Hamlib. If your radio is on the built-in list, that works too and has one more protection: it turns away commands sent by web pages, which Hamlib's <code>rigctld</code> does not do yet. If you use <code>rigctld</code>, close web pages you do not trust while you transmit.</p>
+
+<h2>Your frequency list</h2>
+<shot name="frequency-list" alt="The frequency list with suggested data frequencies">Suggested frequencies for IARU Region 1.</shot>
+<p>Set your {{rigSettings.region}} first. The suggestions are a starting point drawn from the IARU band plans, <b>not official calling frequencies</b>. Check them against your own band plan, and edit, delete or add your own. {{freqList.restore}} brings back the ones you deleted.</p>
+<p>{{schedule.title}} moves the radio to an entry of this list at set times (UTC). It only does so while the station is idle.</p>
+
+<h2 id="modems">Choosing a modem</h2>
+<table>
+  <tr><th></th><th>Built-in or external Mercury</th><th>Data2G, VARA HF, XARA HF (beta)</th></tr>
+  <tr><th>Chat with receipts</th><td>Yes</td><td>Yes</td></tr>
+  <tr><th>File transfers</th><td>Yes</td><td>Yes</td></tr>
+  <tr><th>CQ, beacons, broadcasts</th><td>Yes</td><td>No: call a station directly</td></tr>
+  <tr><th>Tune and busy detection</th><td>Yes</td><td>No</td></tr>
+  <tr><th>Encryption</th><td>Yes</td><td>No</td></tr>
+</table>
+<p>Both stations need the same modem. To add one, go to {{nav.settings}} → {{settings.tabs.profiles}}, choose it under {{profile.externalModem}} and fill in its ports.</p>
+<ul>
+  <li><b>{{profile.existingTitle}}.</b> Needs Mercury 1.9.27 or newer. {{profile.check}} tries each port and sends nothing. Keep it off any network you do not control.</li>
+  <li><b>Data2G, VARA HF and XARA HF.</b> Start the modem yourself and set up its sound and PTT there. Keep both of its ports free for IonHamChat.</li>
+</ul>
+<p>IonHamChat can start an external modem on this computer for you: {{nav.settings}} → {{settings.tabs.modem}} → {{modemLaunch.title}}.</p>
+<shot name="modem-menu" class="small" alt="The modem menu listing what the modem supports">Click the modem's name at the top to see what it supports.</shot>
+<p>If you tick the box to keep the station's callsign and history when you add a modem, you can switch between its modems from this menu. Finish any call first. Messages still waiting go out over the next connection.</p>
+
+<h2>More than one station</h2>
+<p>A <i>profile</i> is one station: a callsign with its modem, radio settings, chats and logbook. Add another under {{nav.settings}} → {{settings.tabs.profiles}}, for example for a club callsign. Only one is in use at a time.</p>
+
+<h1>Listening</h1>
+<h2>Heard stations</h2>
+<shot name="heard" class="small" alt="The list of heard stations with badges, locators and frequencies">Stations heard since the app started.</shot>
+<p>Each station shows how it was heard ({{heard.source.cq}}, {{heard.source.beacon}}, {{heard.source.session}} or {{heard.source.id}}), how long ago, and its locator, signal-to-noise ratio and frequency when they are known. The list covers this run of the app; the map remembers further back.</p>
+<p>Click a station to open its chat. That sends nothing. The star marks a favourite, and you get a notification when one is heard.</p>
+<p>Right-click a station, or press the three dots beside it, for more:</p>
+<shot name="station-menu" class="small" alt="The menu of one station: open chat, call, ping, suggest a QSY, star and export">What you can do with one station.</shot>
+<p><b>Ping</b> makes a short call to ask how the other station hears you, shows the report for both directions, and hangs up. It transmits, so it asks first.</p>
+<div class="note">Heard is not the same as reachable. A station you hear may not hear you, or may be in {{mode.receiveOnly}}.</div>
+
+<h2>The spectrum and the On air list</h2>
+<p>The spectrum shows the sound coming from the radio, from 0 to 3 kHz, with a waterfall beside it. The button with the sliders changes its speed, colours, brightness and contrast.</p>
+<shot name="on-air" alt="The On air list with five live fields and the sent and heard items">What this station sent and heard since the app started.</shot>
+<p>The row at the top shows what is happening now, the transmit and receive modes, the signal-to-noise ratio, whether the channel is busy, and how much is waiting in the modem. {{onAir.pause}} holds the list still while you read.</p>
+
+<h2>The map</h2>
+<shot name="map" class="wide" alt="A world map with the stations heard as pins, joined to your station by lines">Dashed lines join stations you heard, solid lines stations you worked.</shot>
+<p>Each pin is at the centre of the grid square the station gave. Turn the mouse wheel to zoom and drag to move. Choose a day, or the 7 or 30 days up to it. Click a pin, then {{map.open}}, to go to that station's chat. The map is built in and works without internet.</p>
+
+<h2>Propagation</h2>
+<shot name="propagation" class="wide" alt="The Propagation page: sunrise and sunset, the path to a station and the band table">Which bands are likely open, hour by hour.</shot>
+<p>This page needs your locator. It shows your sunrise and sunset, the distance and bearing to a heard station or a grid square you type, and an estimate for each band and hour in UTC. A square is outlined where you really heard a station in the last 24 hours.</p>
+<p>It is an estimate from the time of day, the season and a typical solar cycle. It uses no live data and is not a forecast.</p>
+<p>{{propagation.lookup}} shows who received a station in the last 24 hours. It is off until you switch on {{psk.lookupSwitch}} under {{nav.settings}} → {{settings.tabs.station}}, and it sends only the callsign you ask about.</p>
+
+<h1>Making yourself heard</h1>
+<p>The three buttons on the {{nav.operate}} page reach everyone who is listening. No station confirms them, so the app never says that a broadcast was received. They need Mercury, and they go out only while the modem is idle.</p>
+<h2>Calling CQ</h2>
+<p>Press {{home.cqTitle}}. It goes out at once, or as soon as the channel is clear. You can send one CQ a minute. If you want stations to reach you, make sure the top of the window says {{mode.answering}}.</p>
+<h2>Broadcasting a message</h2>
+<shot name="broadcast" class="half" alt="The broadcast window with a short message and the count of bytes used">Up to 40 bytes, one a minute.</shot>
+<p>A broadcast carries your callsign and a short message. Plain letters take one byte each; accented letters and emoji take more. The {{nav.broadcasts}} page lists what you sent, with {{broadcasts.resend}}, and what others broadcast.</p>
+<h2>Beacons</h2>
+<shot name="beacons" class="half" alt="The beacons window: periodic beacons, the interval, the locator and the next beacon">Beacons repeat until you switch them off or close the app.</shot>
+<p>A beacon tells others that you are there. Choose an interval of 15 to 60 minutes; the app adds a little random time, up to 15 percent, so that stations do not keep colliding. Beacons are always off when the app starts, so you decide each time.</p>
+<p>A beacon carries your callsign and, if you like, your locator. Under {{nav.settings}} → {{settings.tabs.beacon}} you can add your name, QTH and a status line. The page shows how much room is left.</p>
+
+<h2>When the channel is busy</h2>
+<p>Mercury listens before it transmits. If the channel is busy, your call, CQ, broadcast or tune waits, and a line at the top says so with two buttons: {{wait.sendNow}} and {{wait.cancel}}. After two minutes the app gives up. A beacon waits until the channel has been clear for a minute.</p>
+<p>If noise alone keeps the channel busy, first set the radio's receive filter to 2.4 kHz or wider. {{wait.ignore}} stops the waiting for a while: use it only when you have listened and know that nobody is there. The setting itself is {{nav.settings}} → {{settings.tabs.modem}} → {{modem.lbt}}.</p>
+
+<h1>Chatting</h1>
+<h2>Calling a station</h2>
+<ol>
+  <li>Click a heard station, or go to {{nav.chats}}, type a callsign and press Enter.</li>
+  <li>Press {{operate.call}}. The app asks first, because a call transmits.</li>
+  <li>Wait while it goes through {{operate.steps.calling}}, {{operate.steps.negotiating}} and {{operate.steps.connected}}. A call that is not answered ends after two minutes at most.</li>
+</ol>
+<shot name="call" class="half" alt="The question before a call: This transmits and starts a link">To stop being asked, tick the box or change {{callConfirm.setting}} in the settings.</shot>
+<p>When another station calls you while {{mode.answering}} is showing, the link comes up by itself and you get a notification.</p>
+
+<h2>Sending messages</h2>
+<shot name="chat" class="wide" alt="A chat with SIM1: sent messages marked Delivered, and replies">A connected chat. Type at the bottom and press Ctrl+Enter.</shot>
+<p>Enter starts a new line; <b>Ctrl+Enter</b> or {{composer.send}} sends. A message can be up to 4096 bytes, but short ones suit HF better. You can write while you are not connected: the message waits and goes out the next time you are linked with that station.</p>
+<table>
+  <tr><th>{{transcript.status.queued}}</th><td>Waiting for a link with that station.</td></tr>
+  <tr><th>{{transcript.status.submitting}}</th><td>Being handed to the modem.</td></tr>
+  <tr><th>{{transcript.status.awaiting_receipt}}</th><td>With the modem; the other station has not confirmed it yet.</td></tr>
+  <tr><th>{{transcript.status.delivered}}</th><td>The other station's IonHamChat has it. That does not mean somebody has read it.</td></tr>
+  <tr><th>{{transcript.status.uncertain}}</th><td>The link ended before the receipt came. It may or may not have arrived.</td></tr>
+  <tr><th>{{transcript.status.failed}}</th><td>It was not delivered.</td></tr>
+</table>
+<p>{{transcript.retry}} appears on uncertain and failed messages. It is safe to use: if the message did arrive the first time, the other station keeps one copy. Nothing uncertain is sent again by itself.</p>
+
+<h2>Writing faster</h2>
+<shot name="macros" alt="The macros menu open above the message box">Macros, emoji and files are beside the message box.</shot>
+<ul>
+  <li><b>Macros</b> (the lightning bolt) put ready-made text into your message, where you can still change it. Edit them under {{nav.settings}} → {{settings.tabs.station}}. Tags such as <code>&lt;CALL&gt;</code>, <code>&lt;MYCALL&gt;</code>, <code>&lt;NAME&gt;</code>, <code>&lt;QTH&gt;</code>, <code>&lt;LOC&gt;</code>, <code>&lt;RIG&gt;</code>, <code>&lt;PWR&gt;</code>, <code>&lt;ANT&gt;</code> and <code>&lt;UTC&gt;</code> are filled in for you.</li>
+  <li><b>Emoji</b> cost four or more bytes each.</li>
+  <li><b>Spelling</b> is checked as you type, in the language of the app, with this computer's own dictionary. Right-click an underlined word for corrections. If nothing is underlined, look under {{nav.settings}} → {{settings.tabs.chat}}: it says when the computer has no dictionary for that language and how to add one.</li>
+  <li><b>Reactions.</b> During a link, point at a message and press the smiley to add one of five reactions.</li>
+</ul>
+
+<h2>During a link</h2>
+<p>{{operate.qsoRecord}} opens a panel with two tabs. The second, {{session.tabSession}}, shows the link and what you can ask of the other station.</p>
+<shot name="session" class="small" alt="The session panel: propose a QSY, request SNR and station information, send email and send a file">Questions the other station's app answers.</shot>
+<ul>
+  <li>{{info.requestSnr}} asks how strong your signal is there.</li>
+  <li>{{info.requestStation}} asks for the station details the other operator chose to share. You choose yours under {{nav.settings}} → {{settings.tabs.station}}; name, QTH and locator are shared by default.</li>
+  <li>{{info.sendEmail}} sends your email address, once, after asking you.</li>
+</ul>
+
+<h2>Changing frequency together</h2>
+<p>{{qsy.propose}} offers the other station up to three frequencies from your list. The other operator has a minute to accept. Both stations then end the link and retune, and the station that called calls again on the new frequency. If they do not find each other within about two minutes, both go back. Without radio control, the app tells you what to tune to by hand.</p>
+<p>To a station you are not linked with, you can only <i>suggest</i> a frequency, from its menu. Nothing is agreed until you are linked.</p>
+
+<h2>Ending the link</h2>
+<p>Press {{operate.disconnect}}. IonHamChat sends what is still waiting first. If that hangs, {{operate.abort}} appears and stops at once; messages without a receipt are then marked uncertain.</p>
+<p><b>Station identification.</b> Mercury does not send your callsign during a link. IonHamChat broadcasts it once the link ends. After nine minutes in a link a notice reminds you, with a button: {{stationId.end}}. Check how often your licence asks you to identify, and type your callsign in the chat or end the link in time.</p>
+
+<h2>Away from the radio</h2>
+<p>Press {{extras.away.go}} in the station panel. A station that links with you gets your away message once. Calls are still answered as before. Write the message, and set a time for going away automatically, under {{nav.settings}} → {{settings.tabs.chat}}.</p>
+
+<h2>Finding and saving old chats</h2>
+<p>The search box above your chats looks through callsigns and messages. To search one conversation, open it, press the three dots at the top and choose {{stationMenu.search}}. {{stationMenu.export}} saves the conversation as a text file.</p>
+
+<h1>Sending and receiving files</h1>
+<p>Files need a link with the other station. HF is slow: at about 100 bytes a second, 100 KB takes around 17 minutes.</p>
+<h2>Sending</h2>
+<p>Press the paper clip beside the message box, or drop a file on the window. The app shows how large the file is on the air and how long it should take, before anything is sent.</p>
+<shot name="file-send" class="half" alt="The send window with the photo size, the size on the air and the airtime">Photos are made smaller first.</shot>
+<p>Photos are shrunk to the size you choose, and location and camera details are removed. If you choose {{files.photo.original}} those details go along, and the app says so. The other operator must accept before the file is sent.</p>
+<h2>Receiving</h2>
+<shot name="file-offer" class="half" alt="An offered file with Accept, Decline and More time">You have two minutes to answer.</shot>
+<p>{{files.card.accept}} starts the transfer. {{files.card.extend}} gives you two more minutes, once. When the file is complete it is checked, and a file that arrived damaged is not saved. IonHamChat never opens a received file. Treat it as you would any file from someone else.</p>
+<shot name="files" class="wide" alt="The Files page with two received files">Received files. {{files.card.showInFolder}} opens the folder they are in.</shot>
+<p>Files larger than 64 KiB are declined automatically until you raise the limit under {{nav.settings}} → {{settings.tabs.files}}. You can choose the receive folder there too.</p>
+<h2>If the link drops</h2>
+<p>Disconnecting while a file is on its way cancels it. If the link is lost, some transfers can be continued. The file then says <i>{{files.card.resume}}</i> Do that, and it picks up where it stopped. This works with Data2G, VARA HF and XARA HF when both stations support it. With Mercury, send the file again.</p>
+
+<h1>Logging contacts</h1>
+<h2>The QSO record</h2>
+<shot name="qso" class="small" alt="The QSO record beside a chat, with reports, name, QTH, frequency and notes">Filled in while you chat.</shot>
+<p>A record starts by itself when a link comes up. The start time, station, band and frequency are filled in for you, as far as the radio reports them. Add the reports, name and notes. {{qso.save}} keeps it open for changes. {{qso.finalise}} closes it, and a closed record can no longer be changed.</p>
+<p>To close every record when its link ends, switch on {{logbook.finaliseOnDisconnect}} under {{nav.settings}} → {{settings.tabs.station}}.</p>
+<h2>The logbook and export</h2>
+<shot name="logbook" class="wide" alt="The logbook with one contact and its record open">Click a contact to open its record. Click a column's title to sort.</shot>
+<p>{{logbook.export.button}} saves the logbook as ADIF for your logging program, or as CSV for a spreadsheet. ADIF has no name for Mercury yet, so contacts are exported with the mode DYNAMIC. Some programs, Log4OM among them, need that mode added to their list first, or you can type another in {{logbook.export.mode}}.</p>
+<p>Many loggers skip contacts with no band or frequency. The app warns you when there are any: type the frequency in the record before you export.</p>
+
+<h1>Games</h1>
+<shot name="games" class="wide" alt="A chess game against SIM1 on a 3D board">Chess against the practice station.</shot>
+<p>You can play {{games.C}}, {{games.T}}, {{games.B}} and {{games.F}} with another station that has IonHamChat 0.5.0-beta.4 or newer. Type a callsign on the {{nav.games}} page, choose a game and press {{games.invite}}, or use the game button at the top of a chat.</p>
+<p>Moves travel as ordinary chat lines. They wait until you are linked with that station, so a game can last days. The app never calls a station by itself to deliver a move. <b class="ui">2D</b> shows a flat board.</p>
+
+<h1>Encryption and signing</h1>
+<p>Both are off by default, both use the same key, and they do different things.</p>
+<table>
+  <tr><th></th><th>Signing</th><th>Encryption</th></tr>
+  <tr><th>What it does</th><td>Proves that a link or broadcast came from you</td><td>Hides chats and files from everyone else</td></tr>
+  <tr><th>Can others read it?</th><td>Yes, everything stays readable</td><td>No</td></tr>
+  <tr><th>Covers</th><td>The start of each link, and broadcasts</td><td>Connected chats and files; never CQ, beacons or broadcasts</td></tr>
+  <tr><th>Tried on the air?</th><td colspan="2">Not yet</td></tr>
+</table>
+<shot name="encryption" alt="Settings, Encryption and signing: the station key, trusted stations and the legal notice">{{nav.settings}} → {{settings.tabs.encryption}}.</shot>
+<h2>Making and exchanging keys</h2>
+<ol>
+  <li>Press {{encryption.key.create}}. The private half stays on this computer.</li>
+  <li>{{encryption.key.share}} saves your <i>public</i> key as a file. Give it to the other operator, by email for example.</li>
+  <li>When you get theirs, press {{encryption.trusted.add}} and choose the file.</li>
+  <li><b>Compare the fingerprint.</b> Ask the other operator to read theirs to you, over the phone or in person. Press {{encryption.trusted.save}} only if it matches.</li>
+</ol>
+<p>A callsign with a slash cannot use encryption.</p>
+<h2>Signing</h2>
+<p>With a key made, switch on {{signing.title}}. A link costs 64 bytes more at its start, and a broadcast is followed by a second one of about 14 seconds. Signatures you receive are always checked, even with your own signing off. A chat then shows whether it is signed by a station you trust, signed with a key you do not have, or signed with a key that does not match, which may mean it is somebody else.</p>
+<p>A signed broadcast proves who wrote the words, not when. Anyone can send a broadcast they heard again.</p>
+<h2>Encryption</h2>
+<div class="note warn"><b>In most countries, amateur radio rules forbid encrypting what you transmit.</b> Turn it on only where your licence allows it. You alone are responsible for using it lawfully.</div>
+<p>Read the notice and press {{encryption.acknowledge}}. A switch then appears at the top of the window. It cannot be changed during a call. Both stations need each other's key and the switch on.</p>
+<p>If a link comes up without encryption while your switch is on, nothing of yours is sent. You then choose {{encryption.hold.send}} or {{operate.disconnect}}.</p>
+<p>If you run your own Mercury, set up its encryption keys in Mercury itself.</p>
+
+<h1>Settings at a glance</h1>
+<table>
+  <tr><th>{{settings.tabs.station}}</th><td>Your name, locator, radio and antenna; what you share; PSK Reporter; closing records automatically; macros.</td></tr>
+  <tr><th>{{settings.tabs.profiles}}</th><td>Your stations, adding one, and running the setup guide again.</td></tr>
+  <tr><th>{{settings.tabs.modem}}</th><td>What the modem supports, starting an external one, and {{modem.lbt}}.</td></tr>
+  <tr><th>{{settings.tabs.rig}}</th><td>Radio control, PTT, levels per band, the frequency list and the schedule.</td></tr>
+  <tr><th>{{settings.tabs.audio}}</th><td>The sound card to and from the radio.</td></tr>
+  <tr><th>{{settings.tabs.beacon}}</th><td>What your beacon carries.</td></tr>
+  <tr><th>{{settings.tabs.chat}}</th><td>Spelling, "is typing", asking before a call, and your away message.</td></tr>
+  <tr><th>{{settings.tabs.files}}</th><td>The largest file to accept, the receive folder and the photo size.</td></tr>
+  <tr><th>{{settings.tabs.notifications}}</th><td>Desktop notifications, quiet hours and the app's own sounds.</td></tr>
+  <tr><th>{{settings.tabs.encryption}}</th><td>Your key, trusted stations, signing and encryption.</td></tr>
+  <tr><th>{{settings.tabs.computer}}</th><td>Starting at sign-in, and what closing the window does.</td></tr>
+  <tr><th>{{settings.tabs.updates}}</th><td>The daily check, and checking now.</td></tr>
+  <tr><th>{{settings.tabs.appearance}}</th><td>Language, theme, density and text size.</td></tr>
+  <tr><th>{{settings.tabs.about}}</th><td>Links, the tour, licences and the diagnostics file.</td></tr>
+</table>
+<shot name="settings-station" class="wide" alt="The settings window with its pages as tabs along the top and the Station page open">The pages are the tabs along the top.</shot>
+<h2>Notifications and sounds</h2>
+<shot name="settings-notifications" alt="The notification settings with a switch for each kind">Choose what you want to be told about.</shot>
+<p>IonHamChat also plays short sounds, for example when a message arrives, when you send one, and when one may not have arrived. Each has its own switch lower on the same page. They are never played on the radio's sound card and never while transmitting. If you hear nothing, pick a speaker by name: until the app knows which sound card is the radio's, it does not use the system default.</p>
+<h2>How it looks</h2>
+<shot name="settings-appearance" class="half" alt="The theme choices, density and text size">Night Red keeps your eyes used to the dark; the High Contrast themes are the easiest to read.</shot>
+<p>{{theme.custom.create}} lets you change the colours and tells you if a pair is hard to read. Text can be from 90 to 130 percent.</p>
+
+<h1>When something goes wrong</h1>
+<h2>Nothing is received</h2>
+<table>
+  <tr><th>The spectrum is flat and dark</th><td>No sound is reaching the modem. Check the {{audioSettings.input}} under {{settings.tabs.audio}}, the cable, and the radio's data or USB output level. On Windows, check that apps may use the microphone.</td></tr>
+  <tr><th>{{strip.chooseSoundCard}}</th><td>The modem has no sound card yet. Click the message, choose one and press {{audioSettings.apply}}.</td></tr>
+  <tr><th>Noise, but no stations</th><td>Check that the frequency and the sideband (upper) are the same as the other station's. A signal you see but cannot decode may be another mode.</td></tr>
+</table>
+<h2>The radio does not transmit</h2>
+<table>
+  <tr><th>It does not key</th><td>Check the {{rigSettings.pttMethod}}, port and speed under {{settings.tabs.rig}}. Another program using the same serial port keeps IonHamChat out: close it.</td></tr>
+  <tr><th>It keys, but with no power</th><td>Choose the radio's sound card as {{audioSettings.output}}, and set the radio to its data mode. In a voice mode it sends the microphone.</td></tr>
+  <tr><th>{{strip.pttFault}}</th><td>The modem and the radio disagree about transmitting. Look at the radio at once. If it is transmitting, unkey it by hand.</td></tr>
+  <tr><th>{{strip.pttCheckOff}}</th><td>The radio does not report whether it is transmitting, so the app cannot check it. It still works, but watch the radio yourself.</td></tr>
+  <tr><th>It stays keyed</th><td>Switch the radio off or unkey it by hand first. Then check for sound feeding a VOX, and turn on the radio's own transmit time-out.</td></tr>
+</table>
+<h2>The radio link</h2>
+<table>
+  <tr><th>The frequency shows dashes</th><td>The radio is not linked. Press {{rigSettings.testOwn}} and look at the first line without a tick.</td></tr>
+  <tr><th>{{rigSettings.step.connect}} fails</th><td>Check that the port exists and the radio is on. On Linux your user usually needs to be in the group that owns the serial ports, <code>dialout</code> on Debian and Ubuntu and <code>uucp</code> on Arch. Sign out and in again after adding it.</td></tr>
+  <tr><th>It connects, but reads nothing</th><td>The speed or the model is wrong, or an Icom's CI-V address was changed. {{rigSettings.catLog}} shows what was exchanged.</td></tr>
+</table>
+<h2>Calls and messages</h2>
+<table>
+  <tr><th>A call is not answered</th><td>The other station may not hear you, may be in {{mode.receiveOnly}}, or may use another modem. Try <b>Ping</b> or another band.</td></tr>
+  <tr><th>Nobody can call you</th><td>The top of the window must say {{mode.answering}}.</td></tr>
+  <tr><th>CQ and beacons are greyed out</th><td>They work only while the modem is idle, and a CQ once a minute. Data2G, VARA HF and XARA HF do not have them.</td></tr>
+  <tr><th>Always waiting for a clear channel</th><td>Widen the radio's receive filter to 2.4 kHz or more. See <i>When the channel is busy</i>.</td></tr>
+  <tr><th>{{transcript.status.uncertain}}</th><td>The link ended before the receipt came. Connect again and press {{transcript.retry}}.</td></tr>
+</table>
+<h2>The modem and the app</h2>
+<table>
+  <tr><th>A port is already in use</th><td>Another modem or a second program has it. Close that, or accept the free set of ports the app offers.</td></tr>
+  <tr><th>The modem stopped or lost its connection</th><td>The app tries to reconnect. Press {{banner.retry}} if it does not. Nothing is sent again by itself.</td></tr>
+  <tr><th>The window is gone</th><td>It may be in the tray. Start IonHamChat again to bring it back.</td></tr>
+  <tr><th>An imported radio is no longer listed</th><td>Imported files are checked more strictly in newer versions. Import a corrected file from a source you trust.</td></tr>
+</table>
+<h2>Asking for help</h2>
+<p>Go to {{nav.settings}} → {{settings.tabs.about}} → {{diagnostics.file.prepare}} The app lists what the file will hold before you save it: logs, versions and this station's settings, with your callsign. It never holds your messages, your files, your email or the database. The logs can hold other callsigns, so look through it before you share it in public.</p>
+<p>Report a problem at <a href="https://github.com/armysarge/ionhamchat/issues">github.com/armysarge/ionhamchat/issues</a>. Say which version, which radio and what you were doing, and attach the file. Reports from the air, good or bad, are very welcome.</p>
+
+<h1>Appendix</h1>
+<h2>Keyboard</h2>
+<table class="compact">
+  <tr><th>Ctrl+Enter</th><td>Send the message</td></tr>
+  <tr><th>Enter</th><td>A new line in the message</td></tr>
+  <tr><th>Escape</th><td>Close the open panel, menu or window; it never ends a link</td></tr>
+  <tr><th>Up and Down on a frequency digit</th><td>Tune</td></tr>
+  <tr><th>Ctrl+F on the {{conversations.title}} page</th><td>Search the conversation</td></tr>
+</table>
+<h2>Limits and timings</h2>
+<table class="compact">
+  <tr><th>Chat message</th><td>4096 bytes; up to 100 waiting for each station</td></tr>
+  <tr><th>Broadcast message</th><td>40 bytes, one a minute</td></tr>
+  <tr><th>Beacon interval</th><td>15 to 60 minutes, 30 to start with</td></tr>
+  <tr><th>Unanswered call</th><td>Ends after two minutes at most</td></tr>
+  <tr><th>Incoming file</th><td>64 KiB to start with, up to 256 MiB</td></tr>
+  <tr><th>Tune</th><td>Stops after 30 seconds</td></tr>
+  <tr><th>Transmitting without a break</th><td>When keyed over CAT, the radio gets its stop command after 60 seconds</td></tr>
+  <tr><th>Heard stations on the map</th><td>Kept for 30 days</td></tr>
+</table>
+<h2>Suggested frequencies</h2>
+<p>Dial frequencies in MHz for upper sideband data. These are suggestions from the IARU band plans, not official calling frequencies. Your licence and national band plan come first.</p>
+{{=frequencies}}
+<h2 id="radios">Radios with built-in control</h2>
+<p>Only the Icom IC-7300 has been tried on a real radio. Hamlib supports many more.</p>
+{{=radios}}
+<h2>Words used in this manual</h2>
+<table class="compact">
+  <tr><th>ALC</th><td>Automatic level control: the radio holding back its power because the sound going in is too loud</td></tr>
+  <tr><th>CAT</th><td>Control of the radio by the computer, over a serial or USB cable</td></tr>
+  <tr><th>Link, session</th><td>A connection between two stations, from the answered call until one hangs up</td></tr>
+  <tr><th>Locator</th><td>Your grid square, such as FN31pr</td></tr>
+  <tr><th>PTT</th><td>Push to talk: switching the radio to transmit</td></tr>
+  <tr><th>QSO</th><td>A contact between two stations</td></tr>
+  <tr><th>QSY</th><td>Changing to another frequency</td></tr>
+  <tr><th>rigctld</th><td>Hamlib's program that talks to the radio</td></tr>
+  <tr><th>SNR, S/N</th><td>Signal-to-noise ratio in dB; higher is better</td></tr>
+  <tr><th>UTC</th><td>The world time used in logs</td></tr>
+</table>
+<h2>Licence and thanks</h2>
+<p>IonHamChat was founded by ZS6SHZ. It is free software under the GNU General Public License, version 3 or later. It is built on Mercury by Rhizomatica and on Hamlib. The full list of components is under {{nav.settings}} → {{settings.tabs.about}}.</p>

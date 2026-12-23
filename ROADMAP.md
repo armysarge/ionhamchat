@@ -7,9 +7,9 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 | Release | Target |
 | --- | --- |
 | Public beta (Windows and Linux) | Out: 0.5.0-beta.1 (6 December), beta.2 (9 December), beta.3 (12 December) and beta.4 (14 December 2026) |
-| Beta 6 | [Released 19 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.6) |
-| Beta 7 | [Released 20 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.7) |
-| Beta 8 | [Released 21 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.8) |
+| Beta 6 | Released 19 December 2026 |
+| Beta 7 | Released 20 December 2026 |
+| Beta 8 | Released 21 December 2026 |
 | Beta 9 | [Released 22 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.9) |
 | Beta 10 | [Released 22 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.10) |
 | 1.0 | February 2027 |
@@ -52,9 +52,9 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 - **Modem benchmark:** Mercury against VARA HF over the same simulated channels.
 - **Busy detector calibration:** measure the channel and suggest how loud a signal must be to count as busy, with manual settings too, for noisy locations. Mercury takes these settings by command since [Rhizomatica/mercury#781](https://github.com/Rhizomatica/mercury/pull/781) (merged 14 December 2026). Built (Settings → Modem → Busy detector); waits for the next Mercury release, which will carry the commands.
 
-## After 1.0
+### New features, in planned order
 
-In planned order. Each item needs its own protocol proposal and tests before it ships.
+These were planned for after 1.0 and moved before it (owner's decision, 23 December 2026). Each item needs its own protocol proposal and tests before it ships.
 
 1. **Animated tour** of the app for new users. *Done early: in the beta, offered once and under Settings → About.*
 2. **Network station service:** your station (the desktop app, or a Raspberry Pi with no screen) can be controlled from another device over an encrypted connection. Devices are paired with a QR code and can be revoked. The modem's own ports are never exposed.
@@ -68,8 +68,11 @@ In planned order. Each item needs its own protocol proposal and tests before it 
    - **PSK Reporter:** report the stations you hear to PSK Reporter. This sends data over the internet, so the setup guide says so and Settings has the switch. *In the beta: on by default (owner's decision, 2 Dec 2026).*
 7. **Other integrations:** logging programs, forms and an email gateway, each as a separate option with its own internet permission. A station that runs a gateway (email, AI) can advertise it in its beacon with a short abbreviation, with a switch per gateway, and only once that gateway is set up and working.
 8. **Frequency slots:** first dial-offset slots set through rig control, later audio slots inside the passband, which need a change to Mercury.
-9. **User manual:** a PDF with screenshots generated from the app.
-10. **Raspberry Pi (ARM64)** testing and packages. Moved from before 1.0 (owner's decision, 15 December 2026).
+9. **User manual:** a PDF with screenshots generated from the app. *Done early: [IonHamChat-manual.pdf](manual/IonHamChat-manual.pdf), in English.*
+10. **Help inside the app:**
+    - **The full manual in the app:** read the whole user manual without leaving IonHamChat or opening the PDF.
+    - **A question mark button:** click it, then click anything on the screen you need help with, and the app explains it. That click only shows the help; it does not press the button or change the setting.
+11. **Raspberry Pi (ARM64)** testing and packages.
 
 ## More modems
 
@@ -137,9 +140,7 @@ tones, and frequency drift active together.
 - **Interface modes:** Simple, Advanced and later EmComm layouts. Held until most features are in.
 Each would need a place in the order above before work starts.
 
-- **Chat sounds:** short sounds in chat.
 - **Bandwidth choice:** pick a narrow (about 500 Hz) or wide (about 2300 Hz) QSO. This depends on what the Mercury modem supports.
-- **Spell check** as you type.
 - **UI modes:** Simple, Advanced and EmComm layouts.
 - **More languages:** at least 10 in total.
 - **VHF and UHF, including FM:** use IonHamChat on the VHF and UHF bands with FM radios, handhelds and repeaters, and not only on HF. Mercury's modes are made for HF single sideband, so this needs a modem that works over an FM channel, plus the frequency lists, band limits, rig control and PTT handling that go with it. Not scheduled until that modem is chosen.

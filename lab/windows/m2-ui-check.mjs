@@ -3,8 +3,8 @@
 //   1. first use: callsign + "Use simulator"; header says Receive-only
 //   2. listen on/off: the header mode follows, and says so in words
 //   3. call SIM1 -> "Connected to SIM1"; IonHamChat shown for the peer
-//   4. Unicode message with line breaks, Ctrl+Enter -> "Delivered to remote
-//      app" in text, and SIM1's echo arrives verbatim
+//   4. Unicode message with line breaks, Ctrl+Enter -> "Delivered"
+//      in text, and SIM1's echo arrives verbatim
 //   5. 30 more messages -> the transcript pages; "Load older messages" works
 //   6. 1200 px: the session pane is a drawer; Escape closes it, the session stays
 //   7. 800x480: peer, mode, composer, Disconnect and Abort visible and on top
@@ -105,7 +105,7 @@ try {
     "delivered and echoed",
     20000,
   );
-  if (!delivered.status.includes("Delivered to remote app")) throw new Error(`status text "${delivered.status}"`);
+  if (!delivered.status.includes("Delivered")) throw new Error(`status text "${delivered.status}"`);
   if ((await s.eval("document.querySelector('textarea.composer').value")) !== "") throw new Error("composer not cleared");
   results.push(`PASS chat: ${new TextEncoder().encode(sent).length}-byte Unicode message, status "${delivered.status}", echo verbatim`);
 

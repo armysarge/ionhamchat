@@ -7,22 +7,25 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-/** The "## Unreleased: <title>" sections, in order, each with its body. */
+/** The "## Unreleased" and "## Unreleased: <title>" sections, in order, each with its body. */
 export function unreleasedSections(changelog) {
   const sections = [];
   let current = null;
   for (const line of changelog.replace(/\r/g, "").split("\n")) {
     const heading = line.match(/^## (.*)$/);
     if (heading) {
-      const title = heading[1].match(/^Unreleased:\s*(.+)$/);
-      current = title ? { title: title[1].trim(), lines: [] } : null;
+      const title = heading[1].match(/^Unreleased(?::\s*(.+))?\s*$/);
+      current = title ? { title: (title[1] ?? "").trim(), lines: [] } : null;
       if (current) sections.push(current);
     } else if (current) {
       current.lines.push(line);
     }
   }
-  if (sections.length === 0) throw new Error("the CHANGELOG has no 'Unreleased' section: a release needs its news written first");
-  return sections.map((s) => ({ title: s.title, body: s.lines.join("\n").trim() }));
+  const news = sections
+    .map((s) => ({ title: s.title, body: s.lines.join("\n").trim() }))
+    .filter((s) => s.title || s.body);
+  if (news.length === 0) throw new Error("the CHANGELOG has no 'Unreleased' section: a release needs its news written first");
+  return news;
 }
 
 /** A BUILD-*.txt file: key=value lines, `#` comments and blank lines ignored. */
@@ -40,7 +43,7 @@ export function notes({ changelog, build, version }) {
     if (!build[key]) throw new Error(`the build file has no ${key}: the notes must not guess the modem versions`);
   }
   const news = unreleasedSections(changelog)
-    .map((s) => `### ${s.title}\n\n${s.body}`)
+    .map((s) => (s.title ? `### ${s.title}\n\n${s.body}` : s.body))
     .join("\n\n");
   return `# IonHamChat ${version} (beta)
 
