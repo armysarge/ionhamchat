@@ -103,13 +103,23 @@ async fn a_broadcast_that_timed_out_is_never_finished() {
     let (mut bp, _rx) = BroadcastPort::connect("127.0.0.1", port, T).await.unwrap();
     bp.set_send_timeout(Duration::from_millis(300));
     let (mut sock, _) = l.accept().await.unwrap();
-    // More than the sockets hold, so the write waits for the reader.
+    // Until the sockets hold no more, so a write waits for the reader. Windows
+    // takes a whole write of any size while its buffer has room, so one is not
+    // enough there.
     let payload = vec![b'x'; 32 * 1024 * 1024];
-    assert_eq!(bp.send(&payload).await.unwrap_err().kind(), ErrorKind::TimedOut);
+    let mut taken = 0;
+    let failed = loop {
+        match bp.send(&payload).await {
+            Ok(()) => taken += 1,
+            Err(e) => break e,
+        }
+        assert!(taken < 8, "no write ever waited for the reader");
+    };
+    assert_eq!(failed.kind(), ErrorKind::TimedOut);
     assert!(bp.is_closed());
     let (mut got, mut buf) = (0, vec![0u8; 1 << 20]);
     while let Ok(Ok(n @ 1..)) = tokio::time::timeout(T, sock.read(&mut buf)).await {
         got += n;
     }
-    assert!(got < payload.len(), "the whole broadcast arrived after it was reported as not sent");
+    assert!(got < (taken + 1) * payload.len(), "the whole broadcast arrived after it was reported as not sent");
 }
