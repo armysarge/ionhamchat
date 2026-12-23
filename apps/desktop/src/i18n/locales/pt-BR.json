@@ -638,6 +638,7 @@
     "timedOut": "A inicialização está demorando demais. Feche esta janela e tente novamente."
   },
   "menu": {
+    "noCorrections": "Nenhuma correção encontrada",
     "cut": "Recortar",
     "copy": "Copiar",
     "paste": "Colar",
@@ -1961,7 +1962,9 @@
   "chatSettings": {
     "title": "Escrever mensagens",
     "spellcheck": "Verificar a ortografia enquanto escrevo",
-    "spellcheckHint": "Usa o dicionário deste computador; nada é enviado. Palavras erradas ficam sublinhadas na caixa da mensagem."
+    "spellcheckHint": "Usa o dicionário deste computador; nada é enviado. Palavras erradas ficam sublinhadas na caixa da mensagem.",
+    "spellcheckAddWindows": "Este computador não tem dicionário para o idioma do aplicativo, então nada é sublinhado. Adicione o idioma em Configurações do Windows → Hora e idioma → Idioma, com a digitação básica, e reinicie o IonHamChat.",
+    "spellcheckAddLinux": "Este computador não tem dicionário para o idioma do aplicativo, então nada é sublinhado. Instale um (por exemplo, o pacote hunspell-pt-br) e reinicie o IonHamChat."
   },
   "emoji": {
     "open": "Inserir um emoji",

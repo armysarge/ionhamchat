@@ -637,6 +637,7 @@
     "timedOut": "Start-up is taking too long. Close this window and try again."
   },
   "menu": {
+    "noCorrections": "No corrections found",
     "cut": "Cut",
     "copy": "Copy",
     "paste": "Paste",
@@ -1960,7 +1961,9 @@
   "chatSettings": {
     "title": "Writing messages",
     "spellcheck": "Check spelling as I type",
-    "spellcheckHint": "Uses this computer’s dictionary; nothing is sent anywhere. Misspelled words are underlined in the message box."
+    "spellcheckHint": "Uses this computer’s dictionary; nothing is sent anywhere. Misspelled words are underlined in the message box.",
+    "spellcheckAddWindows": "This computer has no dictionary for the app's language, so nothing is underlined. Add the language in Windows Settings → Time & language → Language, with its basic typing feature, then restart IonHamChat.",
+    "spellcheckAddLinux": "This computer has no dictionary for the app's language, so nothing is underlined. Install one (for example the package hunspell-en-us), then restart IonHamChat."
   },
   "emoji": {
     "open": "Insert an emoji",

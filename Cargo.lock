@@ -2710,6 +2710,7 @@ version = "0.5.0-beta.10"
 dependencies = [
  "chrono",
  "cpal",
+ "libloading",
  "mc-core",
  "mc-storage",
  "mch-protocol",
@@ -2730,6 +2731,7 @@ dependencies = [
  "tokio",
  "tracing",
  "webkit2gtk",
+ "windows",
 ]
 
 [[package]]

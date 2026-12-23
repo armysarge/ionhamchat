@@ -36,6 +36,8 @@ node --test apps/desktop/scripts/unsavedForms.test.mjs
 # Desktop notifications: the pure decision (notify.ts).
 node --test apps/desktop/scripts/notify.test.mjs
 node --test apps/desktop/scripts/chatExtras.test.mjs
+# Spell check: the word under the pointer, and which words are underlined (spelling.ts).
+node --test apps/desktop/scripts/spelling.test.mjs
 # Turn-based games: the rules, what chat counts as a move, and the boards' theme colours (src/games).
 node --test apps/desktop/scripts/games.test.mjs
 node --test apps/desktop/scripts/gameFrame.test.mjs
