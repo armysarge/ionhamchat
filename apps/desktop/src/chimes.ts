@@ -1,12 +1,14 @@
-// Which core events chime (owner, 1 Dec): a message received, one of ours delivered, a station heard
+// Which core events chime (owner, 1 Dec): a message received, one of ours delivered or not, a station heard
 // (a CQ or beacon, not the same hearing again), a broadcast heard, a file
 // received, a session connected, a call failed. Each once: a later update of
-// the same thing (its S/N, its state) is not news. The shell decides whether
+// the same thing (its S/N, its state) is not news. "sent" is not an event: the
+// composer's own send plays it (store.ts), so a game move or a message that
+// waited for a link stays quiet. The shell decides whether
 // and where it plays (sounds.rs: never on the radio, never while
 // transmitting). No Vue here: the rules are tested on their own.
 import type { AppEvent } from "./bindings/AppEvent";
 
-export const CHIME_KINDS = ["message", "delivered", "heard", "broadcast", "file", "connected", "failed"] as const;
+export const CHIME_KINDS = ["message", "sent", "delivered", "undelivered", "heard", "broadcast", "file", "connected", "failed"] as const;
 export type ChimeKind = (typeof CHIME_KINDS)[number];
 
 /** Things already chimed for, remembered this long. */
@@ -22,7 +24,13 @@ export class Chimes {
     switch (e.type) {
       case "messageChanged": {
         const m = e.message;
-        if (m.direction === "out") return m.state === "delivered" && this.first(`d:${m.peer}/${m.id}`) ? "delivered" : null;
+        if (m.direction === "out") {
+          const failed = `u:${m.peer}/${m.id}`;
+          if (m.state === "delivered") return this.first(`d:${m.peer}/${m.id}`) ? "delivered" : null;
+          if (m.state === "failed" || m.state === "uncertain") return this.first(failed) ? "undelivered" : null;
+          this.seen.delete(failed); // Sent again: a second failure is news.
+          return null;
+        }
         return m.direction === "in" && m.state === "received" && this.first(`m:${m.peer}/${m.id}`) ? "message" : null;
       }
       case "heard":

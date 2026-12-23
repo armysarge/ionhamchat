@@ -1776,7 +1776,9 @@
       "file": "A file is received",
       "connected": "A session connects",
       "failed": "A call fails",
-      "delivered": "Message delivered"
+      "delivered": "Message delivered",
+      "sent": "You send a message",
+      "undelivered": "A message may not have arrived"
     },
     "test": "Play a test sound",
     "refresh": "Refresh speakers",

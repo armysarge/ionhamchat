@@ -137,7 +137,6 @@ tones, and frequency drift active together.
 - **Interface modes:** Simple, Advanced and later EmComm layouts. Held until most features are in.
 Each would need a place in the order above before work starts.
 
-- **Chat sounds:** short sounds in chat.
 - **Bandwidth choice:** pick a narrow (about 500 Hz) or wide (about 2300 Hz) QSO. This depends on what the Mercury modem supports.
 - **Spell check** as you type.
 - **UI modes:** Simple, Advanced and EmComm layouts.
