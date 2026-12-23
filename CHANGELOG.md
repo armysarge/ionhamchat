@@ -13,6 +13,21 @@
 ### message box
 
 - **Spell check works on Linux**, in the app's language, with the dictionaries installed on the computer.
+- **Spell check:** right-click a misspelled word to correct it. On Windows the message box is now checked in the app's language, if that language is installed in Windows.
+
+### chat
+
+- **Chat sounds:** a quiet tick when you send a message, and a chime when a message may not have arrived (Settings → Notifications → Sounds).
+- A message the other station has says just "Delivered".
+
+### window
+
+- **Header:** its parts no longer overlap or push the window's buttons out of view when a lot is switched on.
+- "Don't ask again" sits beside its box, and the beacon interval now says that up to 15 % is added at random.
+
+### user manual
+
+- **User manual:** a PDF with pictures of the app, from installing to troubleshooting, in English.
 
 ## 0.5.0-beta.10 — 22 December 2026
 
