@@ -22,12 +22,17 @@
 //   ready  a JS condition to wait for once the view is showing
 //   click  a CSS selector to click once the view is showing (the map's "Fit stations")
 //   game   a game kind (games/rules.ts titles): select that match on the Games page
-// Each PNG must be at most MAX_BYTES; a larger one fails the run.
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+//   do     scripted steps once the view is showing (capture.mjs), such as opening a menu
+//   after  scripted steps once the picture is taken, such as closing it again
+// A list may also be { width, height, scale, maxKB, shots }: the window's size, the
+// pixel density and the size limit (the user manual, manual/shots.mjs).
+// Each PNG must be at most MAX_BYTES (or maxKB); a larger one fails the run.
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { connect, firstUse, kill, launch, pages, sleep, until } from "../lab/windows/cdp.mjs";
 import { click, compose, pill, setInput } from "../lab/windows/m2-dom.mjs";
+import { act, capture } from "./capture.mjs";
 
 // More than SIM1 beacons, so the map has pins to show (the simulator's MC_SIM_CROWD).
 process.env.MC_SIM_CROWD = "1";
@@ -70,11 +75,14 @@ if (!exe || !outArg) {
 }
 const out = resolve(outArg);
 mkdirSync(out, { recursive: true });
-const shots = (listArg ? JSON.parse(readFileSync(listArg, "utf8")) : SHOTS).filter((s) => !only || only.includes(s.name));
+const given = listArg ? JSON.parse(readFileSync(listArg, "utf8")) : SHOTS;
+const list = Array.isArray(given) ? { shots: given } : given;
+const shots = list.shots.filter((s) => !only || only.includes(s.name));
+const maxBytes = list.maxKB ? list.maxKB * 1024 : MAX_BYTES;
 
 // The rail by its ids, not its labels (Operate is "Chats" there).
 const rail = (id) => `document.querySelector('.rail [data-rail=${id}]')`;
-const VIEW_RAIL = { home: "operate", operate: "chats", logbook: "logbook", settings: "settings", map: "map", games: "games" };
+const VIEW_RAIL = { home: "operate", operate: "chats", logbook: "logbook", settings: "settings", map: "map", games: "games", files: "files", broadcasts: "broadcasts", propagation: "propagation" };
 // The sidebar has no tabs (owner, 1 Dec): the rail's Chats shows the chats, any
 // other item the heard stations; Operate is the one that stays on this view.
 const sideTab = (id) =>
@@ -224,7 +232,10 @@ async function setTheme(s, id) {
 
 const data = join(tmpdir(), `mc-shots-${process.pid}`);
 rmSync(data, { recursive: true, force: true });
-const port = "9371";
+// No check for updates: its notice would be in the pictures.
+mkdirSync(data, { recursive: true });
+writeFileSync(join(data, "desktop.json"), JSON.stringify({ checkUpdates: false }));
+const port = String(list.port ?? 9371);
 const app = launch(exe, data, port);
 const done = new Set();
 const results = [];
@@ -233,7 +244,7 @@ try {
   const s = await firstUse(port, "Use simulator", 90000);
   // No shot shows the app tour's one-time offer (app-tour design).
   await s.eval("localStorage.setItem('mc.tourOffered', '1')");
-  await s.send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+  await s.send("Emulation.setDeviceMetricsOverride", { width: list.width ?? WIDTH, height: list.height ?? HEIGHT, deviceScaleFactor: list.scale ?? 1, mobile: false });
   for (const step of ["station"]) {
     await STEPS[step](s);
     done.add(step);
@@ -258,18 +269,12 @@ try {
     await sleep(600);
     if (shot.scroll) await s.eval(`document.querySelector(${JSON.stringify(shot.scroll)})?.scrollIntoView({ block: 'start' })`);
     await sleep(300);
-    let clip;
-    if (shot.clip) {
-      const r = await s.eval(`(() => { const e = document.querySelector(${JSON.stringify(shot.clip)}); e?.scrollIntoView({ block: 'nearest' }); const b = e?.getBoundingClientRect(); return b && { x: b.x, y: b.y, width: b.width, height: b.height }; })()`);
-      if (!r) throw new Error(`${shot.name}: nothing matches ${shot.clip}`);
-      const m = 12;
-      clip = { x: Math.max(0, r.x - m), y: Math.max(0, r.y - m), width: r.width + 2 * m, height: r.height + 2 * m, scale: 1 };
+    if (shot.do) {
+      await act(s, shot.do);
+      await sleep(400);
     }
-    const { data: png } = await s.send("Page.captureScreenshot", { format: "png", ...(clip ? { clip } : {}) });
-    const file = join(out, `${shot.name}.png`);
-    writeFileSync(file, Buffer.from(png, "base64"));
-    const size = statSync(file).size;
-    if (size > MAX_BYTES) throw new Error(`${shot.name}.png is ${Math.round(size / 1024)} KB, over ${MAX_BYTES / 1024} KB`);
+    const size = await capture(s, out, shot.name, { clip: shot.clip, margin: shot.margin, maxBytes });
+    await act(s, shot.after);
     results.push(`OK ${shot.name}.png ${Math.round(size / 1024)} KB (${shot.view}, ${shot.theme})`);
   }
   s.close();

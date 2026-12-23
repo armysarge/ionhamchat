@@ -95,6 +95,8 @@ node --test apps/desktop/scripts/releaseNotes.test.mjs
 # The updater's latest.json, written when a release is published (U1).
 node --test apps/desktop/scripts/latestJson.test.mjs
 bash lab/release/test-publish-draft.sh
+# The user manual names only labels and pictures that exist (manual/).
+node --test apps/desktop/scripts/manual.test.mjs
 npm --prefix apps/desktop run build
 
 # The UI's TypeScript contract is generated from the Rust types by `cargo test`

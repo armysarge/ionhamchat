@@ -61,6 +61,7 @@ It runs `cargo fmt --check` (120 columns), `cargo clippy` with warnings as error
 | `apps/desktop` | The user interface (Vue 3 and TypeScript) |
 | `lab` | Docker and Windows labs for modem, radio and simulated-channel tests |
 | `packaging` | Linux package definitions |
+| `manual` | The user manual: its text, its pictures and the PDF |
 
 ## How we work
 
@@ -79,6 +80,21 @@ All screen text lives in `apps/desktop/src/i18n/locales/`: `en.json` (the source
 - **To fix or improve a language:** edit its JSON file and keep the `{placeholders}` exactly as they are. Run `node apps/desktop/scripts/check-i18n.mjs`, which checks that every key and placeholder matches English.
 - **To add a language:** copy `en.json` to the new language tag (for example `de.json`), translate it, and add the language to `LANGUAGE_SETTINGS`, `LOCALES`, `NATIVE_NAMES` and `closest()` in `apps/desktop/src/i18n/locale.ts` and to the imports in `apps/desktop/src/i18n/index.ts`. Add it to `DRAFT_LOCALES` until a second native speaker has read it. The core keeps its own list too: add the tag to `UI_LANGUAGES` in `crates/mc-core/src/app/service.rs` and to the lists in `crates/mc-core/tests/ui_language.rs`.
 - Radio and ham terms (QSO, CQ, QSY, SNR, callsign, grid) are usually kept as they are used on the air in your language.
+
+## The user manual
+
+`manual/IonHamChat-manual.pdf` is built from `manual/manual.html`. Buttons and settings are written there by their translation key, so they always read as they do in the app, and `manual.test.mjs` in the check gate fails when one no longer exists. The pictures are taken from the real app on its simulator: no radio is keyed.
+
+Build it again when a screen it shows or a feature it describes changes, and for each release. On Windows, with Microsoft Edge:
+
+```bash
+npm --prefix apps/desktop ci && npm --prefix apps/desktop run build
+cargo build -p mercury-adapter --bins
+cargo build -p mercurychat --features tauri/custom-protocol
+node scripts/manual.mjs target/debug/mercurychat.exe
+```
+
+For a change to the text only, add `--no-shots` to use the pictures of the last run. Look through the pages before you commit the PDF.
 
 ## Radios
 
