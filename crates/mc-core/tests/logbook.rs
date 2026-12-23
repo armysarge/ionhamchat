@@ -74,11 +74,19 @@ async fn until_state(rx: &mut Receiver<EventEnvelope>, want: ModemState, secs: u
     wait_for(rx, secs, |e| matches!(e, AppEvent::ModemState { state, .. } if *state == want).then_some(())).await
 }
 
+/// The telemetry view once `want` accepts it. The snapshot is read first: a
+/// steady status makes one event only, and that one may have come before
+/// `Listening`, where `start` has already read past it.
 async fn telemetry(
+    h: &AppHandle,
     rx: &mut Receiver<EventEnvelope>,
     secs: u64,
     want: impl Fn(&TelemetryView) -> bool,
 ) -> TelemetryView {
+    let now = *snapshot(h).await.telemetry;
+    if want(&now) {
+        return now;
+    }
     wait_for(rx, secs, |e| match e {
         AppEvent::Telemetry { telemetry } if want(telemetry) => Some(telemetry.clone()),
         _ => None,
@@ -197,7 +205,7 @@ async fn draft_takes_frequency_with_provenance_when_telemetry_has_it() {
     ws.set_status(Some(LIVE));
     let _peer = spawn_peer(&net, &dir.path().join("peer"));
     let (h, mut rx) = start(dir.path(), existing(&net, Some(ws.url.clone()))).await;
-    telemetry(&mut rx, 10, |t| t.link == TelemetryLinkView::Up && t.frequency.is_some()).await;
+    telemetry(&h, &mut rx, 10, |t| t.link == TelemetryLinkView::Up && t.frequency.is_some()).await;
 
     let q = call(&h, &mut rx).await;
     let f = q.freq.as_ref().expect("a fresh frequency is recorded");
@@ -225,7 +233,7 @@ async fn draft_without_telemetry_has_no_frequency_not_zero() {
     ws.set_status(Some(&stale));
     let _peer2 = spawn_peer(&net2, &dir2.path().join("peer"));
     let (h2, mut rx2) = start(dir2.path(), existing(&net2, Some(ws.url.clone()))).await;
-    telemetry(&mut rx2, 10, |t| t.link == TelemetryLinkView::Up && t.frequency.is_some()).await;
+    telemetry(&h2, &mut rx2, 10, |t| t.link == TelemetryLinkView::Up && t.frequency.is_some()).await;
     let q2 = call(&h2, &mut rx2).await;
     assert_eq!((q2.freq, q2.band), (None, None));
 }
@@ -238,7 +246,7 @@ async fn observed_modes_accumulate_without_duplicates() {
     ws.set_status(Some(LIVE));
     let _peer = spawn_peer(&net, &dir.path().join("peer"));
     let (h, mut rx) = start(dir.path(), existing(&net, Some(ws.url.clone()))).await;
-    telemetry(&mut rx, 10, |t| t.link == TelemetryLinkView::Up && t.frequency.is_some()).await;
+    telemetry(&h, &mut rx, 10, |t| t.link == TelemetryLinkView::Up && t.frequency.is_some()).await;
     let q = call(&h, &mut rx).await;
     assert_eq!((q.tx_modes.as_deref(), q.rx_modes.as_deref()), (Some("DATAC3"), Some("DATAC1")));
 
@@ -298,7 +306,7 @@ async fn operator_frequency_is_marked_operator() {
     ws.set_status(Some(LIVE));
     let _peer = spawn_peer(&net, &dir.path().join("peer"));
     let (h, mut rx) = start(dir.path(), existing(&net, Some(ws.url.clone()))).await;
-    telemetry(&mut rx, 10, |t| t.link == TelemetryLinkView::Up && t.frequency.is_some()).await;
+    telemetry(&h, &mut rx, 10, |t| t.link == TelemetryLinkView::Up && t.frequency.is_some()).await;
     let q = call(&h, &mut rx).await;
     assert_eq!(q.freq.as_ref().map(|f| f.source.as_str()), Some(TELEMETRY));
 
