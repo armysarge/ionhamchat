@@ -139,7 +139,6 @@ Each would need a place in the order above before work starts.
 
 - **Chat sounds:** short sounds in chat.
 - **Bandwidth choice:** pick a narrow (about 500 Hz) or wide (about 2300 Hz) QSO. This depends on what the Mercury modem supports.
-- **Spell check** as you type.
 - **UI modes:** Simple, Advanced and EmComm layouts.
 - **More languages:** at least 10 in total.
 - **VHF and UHF, including FM:** use IonHamChat on the VHF and UHF bands with FM radios, handhelds and repeaters, and not only on HF. Mercury's modes are made for HF single sideband, so this needs a modem that works over an FM channel, plus the frequency lists, band limits, rig control and PTT handling that go with it. Not scheduled until that modem is chosen.

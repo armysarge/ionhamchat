@@ -10,6 +10,7 @@ mod links;
 mod probe;
 mod sounds;
 mod spectrum;
+mod spelling;
 mod startup;
 mod updates;
 mod window_state;
@@ -900,6 +901,7 @@ pub fn run() {
             desktop_prefs_load,
             desktop_prefs_save,
             tray_text,
+            spelling::spell_language,
             update_status,
             update_check,
             update_set_enabled,

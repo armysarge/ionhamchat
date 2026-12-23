@@ -8,7 +8,7 @@ import { defineAsyncComponent, computed, nextTick, onMounted, onUnmounted, ref, 
 import { call, describeError } from "./api";
 import { info, measureIpc } from "./diag";
 import { onEvent as notifyOn, startNotifier, stopNotifier } from "./notifier";
-import { t } from "./i18n";
+import { currentLocale, t } from "./i18n";
 import {
   activeProfile, app, gameRevision, badges, canAbort, chat, detail, selectProfile, forgetStation, discovery, linkPeer, mirror, modemLabel, modemState, modeWord, offerFile, onAppEvent, openPeer, reloadChat, reloadDiscovery,
   reloadTransfers, session, snapshot, stopTimers, txWait, type ViewName,
@@ -287,6 +287,11 @@ watch(
   },
   { immediate: true },
 );
+
+/** Spell check follows the window's language (Linux; elsewhere the web view checks by itself). */
+watch(currentLocale, (locale) => {
+  invoke("spell_language", { locale }).catch((e) => console.warn("spell check:", e));
+}, { immediate: true });
 
 /** The header's station pill (the design canvas): the dial frequency as the strip shows it. */
 const pillFreq = computed(() => formatDigits(shownFreq.value?.hz));
