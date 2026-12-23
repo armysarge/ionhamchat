@@ -702,7 +702,7 @@
     "prompt": "Os beacons estavam ligados da última vez; ligar de novo?",
     "interval": "A cada",
     "minutes": "{n} min",
-    "jitter": "variação de ±15 %",
+    "jitter": "mais até 15 %, ao acaso",
     "includeGrid": "Incluir meu locator",
     "noGrid": "Esta estação não tem locator, então os beacons não o levam.",
     "next": "Próximo beacon",

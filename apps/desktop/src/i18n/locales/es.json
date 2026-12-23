@@ -702,7 +702,7 @@
     "prompt": "Las balizas estaban activas la última vez; ¿activarlas de nuevo?",
     "interval": "Cada",
     "minutes": "{n} min",
-    "jitter": "variación ±15 %",
+    "jitter": "más hasta un 15 %, al azar",
     "includeGrid": "Incluir mi locator",
     "noGrid": "Esta estación no tiene locator, así que las balizas no lo llevan.",
     "next": "Próxima baliza",
