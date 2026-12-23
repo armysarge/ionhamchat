@@ -13,12 +13,40 @@
 //! - `--unanswered-calls`: a call nobody answers stays pending, as Mercury
 //!   keeps retrying.
 //!
+//! With `MC_FAKE_NOISE` set it also sends the spectrum of a noisy channel, for
+//! the user manual's pictures (scripts/manual-setup-shots.mjs). The noise is
+//! made up: it is not a recording.
+//!
 //! The UI WebSocket greets with device lists and a healthy status, as Mercury.
 
 use mercury_adapter::fake::FakeNet;
 use mercury_adapter::fake_ws::FakeWs;
+use mercury_adapter::telemetry::Spectrum;
+use rand::rngs::StdRng;
+use rand::{Rng, SeedableRng};
 use std::io::Write;
 use std::path::PathBuf;
+
+/// Noise in 150 Hz bands around -90 dB, with a static crash about every two seconds.
+async fn send_noise(ws: &FakeWs) {
+    let mut rng = StdRng::seed_from_u64(1);
+    let mut tick = tokio::time::interval(std::time::Duration::from_millis(50));
+    let mut crash = 0u32;
+    loop {
+        tick.tick().await;
+        if crash == 0 && rng.random_bool(0.025) {
+            crash = rng.random_range(4..12);
+        }
+        let hot = if crash > 0 { rng.random_range(2..18) } else { usize::MAX };
+        crash = crash.saturating_sub(1);
+        let mut bins = vec![0.0f32; 512];
+        for (band, chunk) in bins.chunks_mut(19).enumerate() {
+            let level = -90.0 + rng.random_range(-3.0..3.0) + if band == hot { 11.0 } else { 0.0 };
+            chunk.iter_mut().for_each(|b| *b = level + rng.random_range(-2.0..2.0));
+        }
+        ws.send_binary(Spectrum { fft_size: 512, sample_rate: 8000, bins }.encode());
+    }
+}
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
@@ -107,6 +135,9 @@ async fn main() {
         tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
         say("fake-mercury: dying");
         std::process::exit(3);
+    }
+    if std::env::var_os("MC_FAKE_NOISE").is_some() {
+        send_noise(&ws).await;
     }
     std::future::pending::<()>().await;
 }

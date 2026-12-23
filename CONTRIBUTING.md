@@ -71,6 +71,7 @@ It runs `cargo fmt --check` (120 columns), `cargo clippy` with warnings as error
 - **Keep changes small and focused.** One topic per pull request. Do not mix a reformat with a fix.
 - **No new dependency without a reason** in the pull request text. We prefer few, well-known crates, and every dependency is audited (`cargo audit`).
 - **Commit messages** say what changed for the user in one clear first line, in the present tense, followed by the reason if it is not obvious.
+- **The user manual is part of the change.** A pull request that changes what users see or do also updates `manual/manual.html` and the PDF. See [The user manual](#the-user-manual).
 - **The user interface** follows the existing design: calm, readable at a glance, friendly to newcomers. New screens need all four languages for any new text (English is the source; see below).
 
 ## Translations
@@ -85,7 +86,17 @@ All screen text lives in `apps/desktop/src/i18n/locales/`: `en.json` (the source
 
 `manual/IonHamChat-manual.pdf` is built from `manual/manual.html`. Buttons and settings are written there by their translation key, so they always read as they do in the app, and `manual.test.mjs` in the check gate fails when one no longer exists. The pictures are taken from the real app on its simulator: no radio is keyed.
 
-Build it again when a screen it shows or a feature it describes changes, and for each release. On Windows, with Microsoft Edge:
+The manual must always match the app. Update it in the same pull request as the change, not later:
+
+1. **For every change that users see** (a new feature, setting, message, limit or default, or a changed screen), add or correct the text in `manual/manual.html`. Look for every place that mentions it: the chapter, *Settings at a glance*, *When something goes wrong* and the appendix.
+2. **Say only what is true.** If something was tested on simulated signals only, or on one radio, the manual says so.
+3. **Add a picture for a new screen** in `manual/shots.mjs`.
+4. **Build the PDF again** and commit it with the text. If you cannot build it (it needs Windows), say so in the pull request, so that it is built before the merge.
+5. **Before each release,** compare the manual with every line of that version's changelog, then build it with the release's version number on the cover.
+
+The README links to the PDF on `main`, so a merged update reaches readers at once.
+
+To build it on Windows, with Microsoft Edge:
 
 ```bash
 npm --prefix apps/desktop ci && npm --prefix apps/desktop run build
@@ -109,7 +120,7 @@ To add a radio:
 ## Pull requests
 
 1. Fork, then create a branch from `main`.
-2. Make the change with its tests, and run `bash scripts/check.sh`.
+2. Make the change with its tests, update [the user manual](#the-user-manual) if users will notice it, and run `bash scripts/check.sh`.
 3. Open the pull request and fill in the template. CI must pass.
 4. Review is by conversation: expect questions and requests for changes. Nobody is graded.
 
