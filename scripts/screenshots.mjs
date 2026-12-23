@@ -241,9 +241,15 @@ const done = new Set();
 const results = [];
 try {
   // A new install opens the setup wizard; this leaves it for the plain setup screen.
-  const s = await firstUse(port, "Use simulator", 90000);
-  // No shot shows the app tour's one-time offer (app-tour design).
-  await s.eval("localStorage.setItem('mc.tourOffered', '1')");
+  let s = await firstUse(port, "Use simulator", 90000);
+  // No shot shows the app tour's one-time offer (app-tour design). The page reads
+  // this as it loads, so a new WebView profile needs a reload.
+  if ((await s.eval("localStorage.getItem('mc.tourOffered')")) !== "1") {
+    await s.eval("localStorage.setItem('mc.tourOffered', '1'); location.reload()");
+    s.close();
+    await sleep(500);
+    s = await firstUse(port, "Use simulator", 90000);
+  }
   await s.send("Emulation.setDeviceMetricsOverride", { width: list.width ?? WIDTH, height: list.height ?? HEIGHT, deviceScaleFactor: list.scale ?? 1, mobile: false });
   for (const step of ["station"]) {
     await STEPS[step](s);
