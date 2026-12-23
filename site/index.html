@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>IonHamChat · Message other hams over the air</title>
-  <meta name="description" content="IonHamChat is free, open-source radio messaging for Windows and Linux, powered by the Mercury HF modem. Chat with delivery receipts, discovery, files, rig control and QSO logging.">
+  <meta name="description" content="IonHamChat is free, open-source radio messaging for Windows and Linux, with support for several HF modems. Chat with delivery receipts, discovery, files, rig control and QSO logging.">
   <meta name="theme-color" content="#0b1018" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#eef2f7" media="(prefers-color-scheme: light)">
   <link rel="canonical" href="https://armysarge.github.io/ionhamchat/">
@@ -12,7 +12,7 @@
 
   <meta property="og:type" content="website">
   <meta property="og:title" content="IonHamChat · Message other hams over the air">
-  <meta property="og:description" content="Free, open-source radio messaging for Windows and Linux, powered by the Mercury HF modem.">
+  <meta property="og:description" content="Free, open-source radio messaging for Windows and Linux, with support for several HF modems.">
   <meta property="og:url" content="https://armysarge.github.io/ionhamchat/">
   <meta property="og:image" content="https://raw.githubusercontent.com/armysarge/ionhamchat/main/design/screenshots/operate-dark.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=10">
+  <link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -79,7 +79,7 @@
         <p class="lead reveal">Free keyboard-to-keyboard messaging for amateur radio. Chat with other stations by radio, as easily as any chat app on your phone.</p>
         <ul class="checks hero-checks reveal">
           <li>Free and open source</li>
-          <li>Powered by Mercury, the open HF modem</li>
+          <li>Works with several HF modems, one built in</li>
           <li>Radio to radio, no internet needed</li>
           <li>Everything included in one install</li>
         </ul>
@@ -123,13 +123,13 @@
       <div class="section-head center">
         <p class="kicker reveal">How it works</p>
         <h2 id="how-title" class="reveal">From your keyboard to the other side of the band.</h2>
-        <p class="sub reveal">IonHamChat hands your message to the Mercury modem, your radio puts it on the air, and the other station's IonHamChat confirms it arrived.</p>
+        <p class="sub reveal">IonHamChat hands your message to the modem, your radio puts it on the air, and the other station's IonHamChat confirms it arrived.</p>
       </div>
 
       <div class="how-grid">
         <ol class="path reveal" id="signal-path">
           <li><span class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4Z"/></svg></span><div><h3>You type</h3><p>Write a message like in any chat app. It waits in your outbox until you're connected.</p></div></li>
-          <li><span class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h3l2-6 4 12 3-9 2 3h6"/></svg></span><div><h3>It becomes sound</h3><p>The free Mercury HF modem, built in, turns your message into audio for the radio.</p></div></li>
+          <li><span class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h3l2-6 4 12 3-9 2 3h6"/></svg></span><div><h3>It becomes sound</h3><p>The modem turns your message into audio for the radio. One is built in, or you can use another.</p></div></li>
           <li><span class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13v8M8 21h8M5 8a8 8 0 0 1 14 0M8 10.5a4.5 4.5 0 0 1 8 0"/><circle cx="12" cy="13" r="1.4"/></svg></span><div><h3>Your radio sends it</h3><p>IonHamChat keys your radio and sets the frequency for you.</p></div></li>
           <li><span class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg></span><div><h3>They confirm</h3><p>The other station sends back a receipt, so you know your message arrived.</p></div></li>
         </ol>
@@ -166,13 +166,13 @@
       </div>
     </section>
 
-    <!-- MERCURY MODEM -->
-    <section class="mercury" id="mercury" aria-labelledby="mercury-title">
-      <div class="mercury-grid">
-        <div class="mercury-head">
-          <p class="kicker reveal">The modem</p>
-          <h2 id="mercury-title" class="reveal">Powered by Mercury. <em>Open to every ham.</em></h2>
-          <p class="sub reveal">Mercury is a free, open-source HF modem from the Rhizomatica project, and it's the open modem many hams have been waiting for. IonHamChat builds it in, so it works from the first run.</p>
+    <!-- MODEMS -->
+    <section class="modems" id="modems" aria-labelledby="modems-title">
+      <div class="modems-grid">
+        <div class="modems-head">
+          <p class="kicker reveal">Modems</p>
+          <h2 id="modems-title" class="reveal">More than one modem. <em>Pick yours.</em></h2>
+          <p class="sub reveal">IonHamChat comes with the Mercury modem built in, so it works from the first run. You can also use Data2G, VARA HF or XARA HF. Both stations need IonHamChat and the same modem.</p>
           <div class="wave reveal" aria-hidden="true">
             <svg viewBox="0 0 600 80" preserveAspectRatio="none">
               <path class="w1" d="M0 40 Q 25 10 50 40 T 100 40 T 150 40 T 200 40 T 250 40 T 300 40 T 350 40 T 400 40 T 450 40 T 500 40 T 550 40 T 600 40"/>
@@ -184,18 +184,18 @@
             Mercury on GitHub
           </a>
         </div>
-        <div class="mercury-points">
-          <article class="mpoint reveal">
-            <span class="mpoint-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12v8H4v-8M2 7h20v5H2ZM12 21V7M12 7H8a2.5 2.5 0 1 1 0-5c3 0 4 5 4 5ZM12 7h4a2.5 2.5 0 1 0 0-5c-3 0-4 5-4 5Z"/></svg></span>
-            <div><h3>Free, for everyone</h3><p>No licence keys to buy and no paid upgrades. Every ham gets the same modem.</p></div>
-          </article>
-          <article class="mpoint reveal">
-            <span class="mpoint-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg></span>
-            <div><h3>Open source</h3><p>Anyone can read the code, see how it works and help make it better. It belongs to the amateur radio community.</p></div>
-          </article>
+        <div class="modems-points">
           <article class="mpoint reveal">
             <span class="mpoint-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
-            <div><h3>Built right in</h3><p>IonHamChat comes with Mercury installed and set up for you. Already run your own Mercury? Use that instead.</p></div>
+            <div><h3>Mercury <span class="mpoint-tag">Built in</span></h3><p>A free, open-source modem from the Rhizomatica project, set up for you. It does everything IonHamChat offers, including calling CQ, beacons and messages to everyone. You can also use your own copy of Mercury.</p></div>
+          </article>
+          <article class="mpoint reveal">
+            <span class="mpoint-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h3l2-6 4 12 3-9 2 3h6"/></svg></span>
+            <div><h3>Data2G, VARA HF and XARA HF <span class="mpoint-tag">Beta</span></h3><p>Chat with delivery receipts and send files. You install these modems yourself. Calling CQ, beacons, messages to everyone and encryption need Mercury.</p></div>
+          </article>
+          <article class="mpoint reveal">
+            <span class="mpoint-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg></span>
+            <div><h3>Switch between them</h3><p>Change modem from the main window when you're not in a call. Your chats and logbook stay where they are.</p></div>
           </article>
         </div>
       </div>
@@ -364,7 +364,7 @@
         <div class="box-col reveal"><h3>Files &amp; pictures</h3><ul><li>Send pictures and files</li><li>The other station accepts first</li><li>Photos made smaller for you</li><li>Damaged files are never saved</li></ul></div>
         <div class="box-col reveal"><h3>Your radio</h3><ul><li>CAT control</li><li>Hamlib</li><li>FLRig</li><li>Dozens of radios ready to go</li><li>Icom, Yaesu, Kenwood, Elecraft, FlexRadio, Lab599, Xiegu</li><li>Radio link test</li></ul></div>
         <div class="box-col reveal"><h3>Logging</h3><ul><li>QSO record</li><li>Logbook</li><li>ADIF and CSV export</li><li>Frequency change suggestions</li><li>Signal reports on request</li><li>Macros and search</li></ul></div>
-        <div class="box-col reveal"><h3>Setup</h3><ul><li>Mercury modem included</li><li>Setup wizard</li><li>Works with your own Mercury modem too</li><li>Support file for problem reports</li></ul></div>
+        <div class="box-col reveal"><h3>Setup</h3><ul><li>Mercury modem built in, or use your own</li><li>Also works with Data2G, VARA HF and XARA HF (beta)</li><li>Setup wizard</li><li>Support file for problem reports</li></ul></div>
         <div class="box-col reveal"><h3>Look &amp; feel</h3><ul><li>Dark and light themes</li><li>Make your own theme</li><li>Bigger text</li><li>Compact layout</li></ul></div>
         <div class="box-col reveal"><h3>Languages</h3><ul><li lang="en">English</li><li lang="es">Español</li><li lang="fr">Français</li><li lang="pt-BR">Português (BR)</li></ul></div>
       </div>
@@ -410,7 +410,7 @@
           <ul>
             <li>The public beta is out for Windows and Linux</li>
             <li>Tested against a built-in practice station</li>
-            <li>Tested with the real Mercury modem</li>
+            <li>Tested with real Mercury, Data2G, VARA HF and XARA HF modems, connected by simulated audio</li>
           </ul>
         </div>
         <div class="status-card wait reveal">
