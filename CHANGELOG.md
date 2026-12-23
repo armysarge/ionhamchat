@@ -10,6 +10,10 @@
 - A broadcast that Mercury did not take in time, reported as not sent, can no longer go out later.
 - More invisible characters are kept out of broadcasts and out of the names and statuses of heard stations.
 
+### message box
+
+- **Spell check works on Linux**, in the app's language, with the dictionaries installed on the computer.
+
 ## 0.5.0-beta.10 — 22 December 2026
 
 ### filter width for data
