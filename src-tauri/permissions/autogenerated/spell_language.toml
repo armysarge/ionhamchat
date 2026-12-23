@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-spell-language"
+description = "Enables the spell_language command without any pre-configured scope."
+commands.allow = ["spell_language"]
+
+[[permission]]
+identifier = "deny-spell-language"
+description = "Denies the spell_language command without any pre-configured scope."
+commands.deny = ["spell_language"]

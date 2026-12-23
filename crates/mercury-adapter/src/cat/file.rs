@@ -42,10 +42,23 @@ fn bad<T>(s: impl Into<String>) -> Result<T, FileError> {
     Err(FileError(s.into()))
 }
 
-/// The rig modes a file can set, as rigctld names them.
 /// The longest reply a file may describe, in characters.
 const MAX_REPLY_CHARS: usize = 256;
+/// The longest one command may be, in bytes, and the most commands one entry
+/// may hold. A stop command waits for the one being sent, so none may keep a
+/// slow serial line busy for long.
+const MAX_COMMAND_BYTES: usize = 64;
+const MAX_COMMANDS: usize = 16;
+/// The largest frequency unit: radios count in 1, 10, 100 or 1000 Hz.
+const MAX_STEP_HZ: u64 = 10_000;
+/// The longest radio name, in characters.
+const MAX_NAME_CHARS: usize = 64;
+/// The most of one reason shown for a radio that did not read, in characters.
+const MAX_REASON_CHARS: usize = 200;
+/// The most radios one file may hold.
+pub const MAX_RADIOS: usize = 1000;
 
+/// The rig modes a file can set, as rigctld names them.
 pub const MODES: [(&str, &str); 8] = [
     ("USB", "mode_usb"),
     ("PKTUSB", "mode_usb_data"),
@@ -122,10 +135,17 @@ impl Radio {
     /// The radio in this file's own form.
     pub fn to_text(&self) -> String {
         let show = |cmds: &[Vec<u8>]| -> String {
-            cmds.iter()
+            let joined = cmds
+                .iter()
                 .map(|c| if self.text { String::from_utf8_lossy(c).into_owned() } else { bytes_to_hex(c) })
                 .collect::<Vec<_>>()
-                .join(",")
+                .join(",");
+            // One command holding a comma must not be read back as two.
+            if cmds.len() == 1 && joined.contains(',') {
+                format!("{ALLOW_COMMA}{joined}")
+            } else {
+                joined
+            }
         };
         let mut o = format!("[{}]\nencoding = {}\n", self.name, if self.text { "text" } else { "hex" });
         let mut kv = |k: &str, v: String| {
@@ -171,10 +191,13 @@ pub struct Loaded {
     pub skipped: Vec<(String, String)>,
 }
 
+/// A section's name and its entries.
+type Section = (String, Vec<(String, String)>);
+
 /// `[section]` blocks of `key = value`, in order. A `#` at the start of a
 /// line is a comment; `;` is not (text commands end in it).
-fn sections(text: &str) -> Vec<(String, Vec<(String, String)>)> {
-    let mut out: Vec<(String, Vec<(String, String)>)> = Vec::new();
+fn sections(text: &str) -> Vec<Section> {
+    let mut out: Vec<Section> = Vec::new();
     for line in text.lines() {
         let line = line.trim_end_matches('\r');
         let t = line.trim();
@@ -192,31 +215,105 @@ fn sections(text: &str) -> Vec<(String, Vec<(String, String)>)> {
     out
 }
 
+const ALLOW_COMMA: &str = "[ALLOW_COMMA]";
+
 /// Commands from a value: comma-separated, unless it starts `[ALLOW_COMMA]`.
 fn commands(value: &str, text: bool) -> Result<Vec<Vec<u8>>, FileError> {
     let value = value.trim();
     if value.is_empty() {
         return Ok(vec![]);
     }
-    let (value, split) = match value.strip_prefix("[ALLOW_COMMA]") {
+    let (value, split) = match value.strip_prefix(ALLOW_COMMA) {
         Some(rest) => (rest.trim(), false),
         None => (value, true),
     };
     let parts: Vec<&str> = if split { value.split(',').collect() } else { vec![value] };
+    if parts.len() > MAX_COMMANDS {
+        return bad(format!("more than {MAX_COMMANDS} commands in one entry"));
+    }
     parts
         .into_iter()
         .map(|p| {
             let p = p.trim();
-            if text {
-                Ok(p.as_bytes().to_vec())
-            } else {
-                hex_to_bytes(p).map_err(|e| FileError(e.0))
-            }
+            sendable(if text { p.as_bytes().to_vec() } else { hex_to_bytes(p).map_err(|e| FileError(e.0))? })
         })
         .collect()
 }
 
+/// `c`, if it is a command at all. An empty one would count as sent (an empty
+/// PTT off as a radio that stopped) with nothing having reached the radio.
+fn sendable(c: Vec<u8>) -> Result<Vec<u8>, FileError> {
+    if c.is_empty() {
+        return bad("an empty command");
+    }
+    if c.len() > MAX_COMMAND_BYTES {
+        return bad(format!("a command longer than {MAX_COMMAND_BYTES} bytes"));
+    }
+    Ok(c)
+}
+
+/// A character that shows as nothing, or changes how the text around it reads
+/// (a control, a bidirectional mark, a zero-width one).
+fn unprintable(c: char) -> bool {
+    !matches!(c, '"' | '\'' | '\\') && c.escape_debug().count() > 1
+}
+
+/// The commands in `cmd`: a text entry can hold several, each ending in `;`.
+fn text_parts(cmd: &[u8]) -> impl Iterator<Item = &[u8]> {
+    cmd.split(|b| *b == b';').map(<[u8]>::trim_ascii).filter(|t| !t.is_empty())
+}
+
+/// Whether `cmd` holds a transmit command of a common family: CI-V's 1C 00
+/// with a value other than 00, or a text command starting `TX` that is not
+/// one of this radio's own stop commands (`TX0;` on a Yaesu).
+fn known_keying(cmd: &[u8], ptt_off: &[Vec<u8>]) -> bool {
+    let civ = |w: &[u8]| w[..2] == [0xFE, 0xFE] && w[4..6] == [0x1C, 0x00] && !matches!(w[6], 0x00 | 0xFD);
+    let stops = |t: &[u8]| ptt_off.iter().flat_map(|o| text_parts(o)).any(|o| o.eq_ignore_ascii_case(t));
+    cmd.windows(7).any(civ) || text_parts(cmd).any(|t| t.len() >= 2 && t[..2].eq_ignore_ascii_case(b"TX") && !stops(t))
+}
+
+/// Only `ptt_on` may key the radio: the limit on a transmission, and the
+/// unkeying when a program leaves, follow PTT and nothing else. This finds the
+/// file's own transmit command, and the common ones, anywhere else; it cannot
+/// know every command of every radio.
+fn only_ptt_on_keys(r: &Radio) -> Result<(), FileError> {
+    // Text commands are taken in either case.
+    let same = |a: &[u8], b: &[u8]| if r.text { a.eq_ignore_ascii_case(b) } else { a == b };
+    // The last command is the one that keys: those before it prepare the radio.
+    let on = r.ptt_on.last();
+    let holds_on = |c: &[u8]| on.is_some_and(|on| c.windows(on.len()).any(|w| same(w, on)));
+    let stops_by_keying = r.ptt_off.last().is_some_and(|off| r.ptt_on.iter().any(|c| same(c, off)));
+    if stops_by_keying || r.ptt_off.iter().any(|c| holds_on(c) || known_keying(c, &r.ptt_off)) {
+        return bad("ptt_off holds a command that transmits");
+    }
+    // As sent for a frequency, and with a digit pair that would key.
+    let set_freq = [r.set_freq_bytes(14_074_000)?, r.command_bytes(&r.set_freq.replacen("{}", "01", 1))?];
+    let named = |entry: &'static str, cmds: &[Vec<u8>]| cmds.iter().map(|c| (entry, c.clone())).collect::<Vec<_>>();
+    let mut others = [named("start", &r.start), named("exit", &r.exit), named("set_freq", &set_freq)].concat();
+    others.push(("read_freq", r.read_freq.clone()));
+    for (mode, entry) in MODES {
+        others.extend(r.modes.get(mode).map(|c| named(entry, c)).unwrap_or_default());
+    }
+    match others.iter().find(|(_, c)| holds_on(c) || known_keying(c, &r.ptt_off)) {
+        Some((entry, _)) => bad(format!("{entry} holds a command that transmits: only ptt_on may")),
+        None => Ok(()),
+    }
+}
+
+/// A radio from its entries, if it is also the same radio once written in this
+/// format and read again: what was checked is what will be used.
 fn build(name: &str, kv: &[(String, String)]) -> Result<Radio, FileError> {
+    let radio = read_radio(name, kv)?;
+    match sections(&radio.to_text()).as_slice() {
+        [(n, again)] if read_radio(n, again).as_ref() == Ok(&radio) => Ok(radio),
+        _ => bad("a command holds text this app cannot keep unchanged"),
+    }
+}
+
+fn read_radio(name: &str, kv: &[(String, String)]) -> Result<Radio, FileError> {
+    if name.is_empty() || name.chars().count() > MAX_NAME_CHARS || name.chars().any(unprintable) {
+        return bad(format!("a radio's name is 1 to {MAX_NAME_CHARS} plain characters"));
+    }
     let get = |k: &str| kv.iter().find(|(key, _)| key == k).map(|(_, v)| v.as_str());
     let num = |k: &str, default: Option<usize>| -> Result<usize, FileError> {
         match (get(k), default) {
@@ -247,13 +344,12 @@ fn build(name: &str, kv: &[(String, String)]) -> Result<Radio, FileError> {
     if !set_freq.contains("{}") {
         return bad("set_freq has no {} for the frequency");
     }
+    if set_freq.len() > 2 * MAX_COMMAND_BYTES {
+        return bad(format!("a command longer than {MAX_COMMAND_BYTES} bytes"));
+    }
     let read_freq = {
         let v = get("read_freq").ok_or_else(|| FileError("read_freq is missing".into()))?;
-        if text {
-            v.as_bytes().to_vec()
-        } else {
-            hex_to_bytes(v).map_err(|e| FileError(e.0))?
-        }
+        sendable(if text { v.as_bytes().to_vec() } else { hex_to_bytes(v).map_err(|e| FileError(e.0))? })?
     };
     let radio = Radio {
         name: name.to_string(),
@@ -294,18 +390,48 @@ fn build(name: &str, kv: &[(String, String)]) -> Result<Radio, FileError> {
     if radio.read_step_hz == 0 {
         return bad("read_step_hz must be at least 1");
     }
-    // A radio that cannot set a frequency is no radio: try one.
-    radio.set_freq_bytes(14_074_000)?;
+    if radio.freq_step_hz > MAX_STEP_HZ || radio.read_step_hz > MAX_STEP_HZ {
+        return bad(format!("freq_step_hz and read_step_hz are at most {MAX_STEP_HZ}"));
+    }
+    // A radio that cannot set a frequency is no radio: this tries one.
+    only_ptt_on_keys(&radio)?;
     Ok(radio)
+}
+
+/// A radio that did not read, and why, fit to show: a file can hold anything.
+fn skipped(name: &str, why: &str) -> (String, String) {
+    let fit = |s: &str, max: usize| -> String {
+        let cut: String = s.chars().take(max).map(|c| if unprintable(c) { '_' } else { c }).collect();
+        if s.chars().nth(max).is_some() {
+            cut + "…"
+        } else {
+            cut
+        }
+    };
+    (fit(name, MAX_NAME_CHARS), fit(why, MAX_REASON_CHARS))
+}
+
+/// The file's sections, or what to answer for a file with too many of them.
+fn radios_in(text: &str) -> Result<Vec<Section>, Loaded> {
+    let s = sections(text);
+    if s.len() > MAX_RADIOS {
+        let why = format!("the file holds more than {MAX_RADIOS} radios");
+        return Err(Loaded { radios: vec![], skipped: vec![("The file".into(), why)] });
+    }
+    Ok(s)
 }
 
 /// Read a file in this format.
 pub fn parse(text: &str) -> Loaded {
     let mut out = Loaded::default();
-    for (name, kv) in sections(text) {
+    let found = match radios_in(text) {
+        Ok(f) => f,
+        Err(refused) => return refused,
+    };
+    for (name, kv) in found {
         match build(&name, &kv) {
             Ok(r) => out.radios.push(r),
-            Err(e) => out.skipped.push((name, e.0)),
+            Err(e) => out.skipped.push(skipped(&name, &e.0)),
         }
     }
     out
@@ -316,7 +442,11 @@ pub fn parse(text: &str) -> Loaded {
 /// format. Positions there count from 1; here from 0.
 pub fn import(text: &str) -> Loaded {
     let mut out = Loaded::default();
-    for (name, kv) in sections(text) {
+    let found = match radios_in(text) {
+        Ok(f) => f,
+        Err(refused) => return refused,
+    };
+    for (name, kv) in found {
         let get = |k: &str| kv.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone());
         let mut m: Vec<(String, String)> = Vec::new();
         let mut put = |k: &str, v: Option<String>| {
@@ -351,7 +481,7 @@ pub fn import(text: &str) -> Loaded {
         put("exit", get("VarACExitCmd"));
         match build(&name, &m) {
             Ok(r) => out.radios.push(r),
-            Err(e) => out.skipped.push((name, e.0)),
+            Err(e) => out.skipped.push(skipped(&name, &e.0)),
         }
     }
     out
@@ -527,6 +657,104 @@ PTTOn=FEF
         let table = ICOM.replace("PTTOff=FEFE94E01C0000FD\n", "");
         assert!(table.len() < ICOM.len(), "the sample has a PTTOff line");
         assert!(import(&table).skipped.iter().any(|(n, _)| n == "Icom IC-7300"));
+    }
+
+    /// The built-in radio `name` with `entry` set to `value`, and why it was refused.
+    fn refusal(name: &str, entry: &str, value: &str) -> Option<String> {
+        let ours = builtin().into_iter().find(|r| r.name == name).unwrap().to_text();
+        let kept: String =
+            ours.lines().filter(|l| l.split(" = ").next() != Some(entry)).map(|l| format!("{l}\n")).collect();
+        let l = parse(&format!("{}\n{entry} = {value}\n", kept.trim_end()));
+        assert_eq!(l.radios.len() + l.skipped.len(), 1);
+        l.skipped.into_iter().next().map(|(_, why)| why)
+    }
+
+    #[test]
+    fn only_ptt_on_may_hold_a_command_that_transmits() {
+        let (icom, yaesu) = ("Icom IC-7300", "Yaesu FT-991A");
+        for (name, entry, value) in [
+            (icom, "start", "FEFE94E01C0001FD"),
+            (icom, "exit", "FEFE94E01C0001FD"),
+            (icom, "exit", "FEFE94E01C0002FD"),
+            (icom, "mode_usb_data", "FEFE94E02600010101FD,FEFE94E01C0001FD"),
+            (icom, "read_freq", "FEFE94E003FDFEFE94E01C0001FD"),
+            (icom, "set_freq", "FEFE94E005{}FDFEFE94E01C0001FD"),
+            (icom, "set_freq", "FEFE94E01C00{}FD"),
+            (yaesu, "start", "TX1;"),
+            (yaesu, "exit", "tx1;"),
+            (yaesu, "exit", "MD02;TX2;"),
+            (yaesu, "mode_cw", "MD03; TX1;"),
+            (yaesu, "set_freq", "FA{};TX1;"),
+            ("Yaesu FT-817/818", "exit", "0000000008"),
+        ] {
+            let why = refusal(name, entry, value).unwrap_or_else(|| panic!("{name}: {entry} = {value} was accepted"));
+            assert!(why.contains(entry) && why.contains("transmits"), "{entry} = {value}: {why}");
+        }
+        // With no CAT PTT there is not even a stop command to end it with.
+        let l = parse("[VOX]\nencoding = text\nstart = TX;\nset_freq = FA{};\nfreq_coding = text\nfreq_digits = 9\nread_freq = FA;\nread_len = 12\nread_start = 2\nread_digits = 9\n");
+        assert!(l.radios.is_empty() && l.skipped[0].1.contains("start"), "{:?}", l.skipped);
+        // The stop command, and ordinary commands, are fine there.
+        assert_eq!(refusal(yaesu, "exit", "TX0;,MD02;"), None);
+        assert_eq!(refusal(icom, "start", "FEFE94E01C0000FD,FEFE94E02600010101FD"), None);
+    }
+
+    #[test]
+    fn a_stop_command_that_transmits_or_sends_nothing_is_refused() {
+        for (value, why) in [
+            (",", "empty"),
+            ("FEFE94E01C0000FD,", "empty"),
+            ("FEFE94E01C0001FD", "transmits"),
+            ("FEFE94E01C0000FD,FEFE94E01C0001FD", "transmits"),
+        ] {
+            let got = refusal("Icom IC-7300", "ptt_off", value).unwrap_or_default();
+            assert!(got.contains(why), "ptt_off = {value}: {got:?}");
+        }
+        assert!(refusal("Yaesu FT-991A", "ptt_off", "TX1;").unwrap().contains("transmits"));
+    }
+
+    #[test]
+    fn a_command_with_a_comma_is_kept_as_one() {
+        let text = ICOM.replace("PTTOff=TX0;", "PTTOff=[ALLOW_COMMA]TX0,0;");
+        let first = import(&text).radios.into_iter().find(|r| r.name == "Yaesu FT-991A").unwrap();
+        assert_eq!(first.ptt_off, vec![b"TX0,0;".to_vec()]);
+        assert_eq!(parse(&first.to_text()).radios, vec![first]);
+    }
+
+    #[test]
+    fn a_command_that_would_not_read_back_the_same_is_refused() {
+        // `#` after a space starts a comment in the stored form.
+        let l = import(&ICOM.replace("PTTOff=TX0;", "PTTOff=#0;"));
+        assert!(l.skipped.iter().any(|(n, why)| n == "Yaesu FT-991A" && why.contains("unchanged")), "{:?}", l.skipped);
+    }
+
+    #[test]
+    fn oversized_entries_are_refused() {
+        let icom = "Icom IC-7300";
+        let (long, at_most) = ("00".repeat(MAX_COMMAND_BYTES + 1), "00".repeat(MAX_COMMAND_BYTES));
+        assert_eq!(refusal(icom, "start", &at_most), None);
+        for (entry, value) in [
+            ("start", long.clone()),
+            ("read_freq", long.clone()),
+            ("set_freq", format!("{long}{{}}")),
+            ("exit", vec!["00"; MAX_COMMANDS + 1].join(",")),
+            ("freq_step_hz", "14074000".into()),
+        ] {
+            assert!(refusal(icom, entry, &value).is_some(), "an oversized {entry} was accepted");
+        }
+        assert!(load(&"[a]\n".repeat(MAX_RADIOS + 1)).skipped.len() == 1, "one answer for the whole file");
+    }
+
+    #[test]
+    fn names_and_reasons_from_a_file_are_fit_to_show() {
+        let ours = builtin().into_iter().find(|r| r.name == "Icom IC-7300").unwrap().to_text();
+        for name in ["", "Icom\u{202e}0037-CI", "Icom\u{200b} IC-7300", &"x".repeat(MAX_NAME_CHARS + 1)] {
+            let l = parse(&ours.replace("[Icom IC-7300]", &format!("[{name}]")));
+            assert!(l.radios.is_empty(), "{name:?} was accepted");
+            let shown = &l.skipped[0].0;
+            assert!(!shown.chars().any(unprintable) && shown.chars().count() <= MAX_NAME_CHARS + 1, "{shown:?}");
+        }
+        let l = parse(&format!("[Long]\nencoding = {}\n", "y".repeat(100_000)));
+        assert!(l.skipped[0].1.chars().count() <= MAX_REASON_CHARS + 1);
     }
 
     /// The radios that ship with the app all read, and each one sets 14.074 MHz.

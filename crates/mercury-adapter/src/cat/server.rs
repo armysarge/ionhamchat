@@ -340,6 +340,11 @@ impl Engine {
             let _ = self.send_all(&off);
         }
         let _ = self.send_all(&exit);
+        // Exit commands come from the file too: nothing follows them that could
+        // end a transmission, so the stop command does.
+        if !exit.is_empty() {
+            let _ = self.send_all(&off);
+        }
         self.port = Box::new(Closed);
         self.limit_tx = None;
     }
@@ -774,6 +779,19 @@ mod tests {
         e.answer("T 1");
         drop(e);
         assert!(!log.lock().unwrap().keyed);
+    }
+
+    /// Nothing follows the exit commands, so the stop command ends whatever
+    /// they may have started.
+    #[test]
+    fn the_stop_command_is_the_last_thing_sent_when_there_are_exit_commands() {
+        let mut r = radio("Icom IC-7300");
+        r.exit = vec![hex_bytes("FEFE94E01A05FD")];
+        let (fake, log) = FakeRadio::new(r.clone(), "FEFEE09403", "FD", true);
+        let mut e = Engine::new(r.clone(), Box::new(fake));
+        log.lock().unwrap().sent.clear();
+        e.release();
+        assert_eq!(log.lock().unwrap().sent, [r.exit, r.ptt_off].concat());
     }
 
     #[test]
