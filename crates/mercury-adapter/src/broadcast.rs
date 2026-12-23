@@ -17,7 +17,7 @@ use tokio::task::AbortHandle;
 
 const CHANNEL_DEPTH: usize = 64;
 /// The longest a broadcast write may wait for Mercury to take it.
-const SEND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 
 type Write = (Vec<u8>, oneshot::Sender<io::Result<()>>);
 
@@ -39,6 +39,7 @@ pub struct BroadcastPort {
     writer: mpsc::Sender<Write>,
     abort: BroadcastAbort,
     dropped: Arc<AtomicU64>,
+    send_timeout: Duration,
 }
 
 impl Drop for BroadcastPort {
@@ -92,7 +93,13 @@ impl BroadcastPort {
             }
         });
         let abort = BroadcastAbort { task: task.abort_handle(), stop: Arc::default() };
-        Ok((BroadcastPort { writer, abort, dropped }, rx))
+        Ok((BroadcastPort { writer, abort, dropped, send_timeout: SEND_TIMEOUT }, rx))
+    }
+
+    /// Tests shorten how long a write may wait.
+    #[doc(hidden)]
+    pub fn set_send_timeout(&mut self, t: Duration) {
+        self.send_timeout = t;
     }
 
     pub fn abort_handle(&self) -> BroadcastAbort {
@@ -116,9 +123,15 @@ impl BroadcastPort {
             self.writer.send((kiss::encode(CMD_DATA_STD, payload), reply)).await.map_err(|_| closed())?;
             outcome.await.map_err(|_| closed())?
         };
-        tokio::time::timeout(SEND_TIMEOUT, write)
-            .await
-            .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "Mercury did not take the broadcast in time"))?
+        match tokio::time::timeout(self.send_timeout, write).await {
+            Ok(sent) => sent,
+            Err(_) => {
+                // Reported as not sent, so it must not go out later, when
+                // Mercury reads again: the connection goes, and it with it.
+                self.abort.abort();
+                Err(io::Error::new(io::ErrorKind::TimedOut, "Mercury did not take the broadcast in time"))
+            }
+        }
     }
 
     pub fn is_closed(&self) -> bool {

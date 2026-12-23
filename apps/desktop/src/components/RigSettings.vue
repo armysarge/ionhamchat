@@ -87,12 +87,18 @@ async function loadCatRadios() {
     // The list stays as it was.
   }
 }
+/** As the core's limit: a larger file is not even read. */
+const CAT_FILE_MAX_BYTES = 2 * 1024 * 1024;
 async function importCatFile(e: Event) {
   const input = e.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = "";
   if (!file) return;
   importNote.value = "";
+  if (file.size > CAT_FILE_MAX_BYTES) {
+    importNote.value = t("rigSettings.importTooLarge");
+    return;
+  }
   try {
     const r = await call({ type: "importCatFile", text: await file.text() });
     if (r.type === "catImported") {

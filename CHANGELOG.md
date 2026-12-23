@@ -1,5 +1,15 @@
 # Planning changes
 
+## Unreleased
+
+### safety checks
+
+- **Imported CAT commands files are checked more strictly.** Only the transmit entry may hold a transmit command, every command must be complete and of a sensible length, and a radio's name must be plain text. A radio that does not pass is skipped, with the reason. If a radio you imported earlier is no longer listed, import a corrected file. The radios that ship with IonHamChat are unchanged.
+- The radio gets its stop command last when IonHamChat lets go of it, after any exit commands from the file.
+- A CAT command that contains a comma stays one command after importing.
+- A broadcast that Mercury did not take in time, reported as not sent, can no longer go out later.
+- More invisible characters are kept out of broadcasts and out of the names and statuses of heard stations.
+
 ## 0.5.0-beta.10 — 22 December 2026
 
 ### filter width for data

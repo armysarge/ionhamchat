@@ -70,7 +70,7 @@ pub fn display_name(offered: &str) -> String {
 
 /// Unicode format characters (category Cf): bidi controls, zero-width
 /// characters, the BOM and tag characters.
-fn is_format(c: char) -> bool {
+pub(crate) fn is_format(c: char) -> bool {
     matches!(
         c,
         '\u{00AD}'
