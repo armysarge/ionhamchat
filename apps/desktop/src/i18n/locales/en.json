@@ -701,7 +701,7 @@
     "prompt": "Beacons were on last time; turn on again?",
     "interval": "Every",
     "minutes": "{n} min",
-    "jitter": "±15 % jitter",
+    "jitter": "plus up to 15 %, at random",
     "includeGrid": "Include my locator",
     "noGrid": "This station has no locator set, so beacons carry none.",
     "next": "Next beacon",
