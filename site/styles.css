@@ -326,25 +326,25 @@ h1 em {
 @keyframes blink { 50% { opacity: 0; } }
 .demo-note { padding: 0 20px 16px; font-size: 12px; color: var(--text-2); font-family: var(--font-mono); }
 
-/* ---------- MERCURY MODEM ---------- */
-.mercury { overflow: hidden; }
-.mercury::before {
+/* ---------- MODEMS ---------- */
+.modems { overflow: hidden; }
+.modems::before {
   content: ""; position: absolute; inset: 8% -10%; z-index: -1; pointer-events: none;
   background: radial-gradient(50% 60% at 25% 50%, var(--glow), transparent 70%);
 }
-.mercury-grid { max-width: var(--max); margin: 0 auto; display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(32px, 6vw, 88px); align-items: center; }
-.mercury-head h2 em {
+.modems-grid { max-width: var(--max); margin: 0 auto; display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(32px, 6vw, 88px); align-items: center; }
+.modems-head h2 em {
   font-style: normal; background: linear-gradient(100deg, var(--accent), var(--badge-session));
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.mercury-head .btn { margin-top: 8px; }
+.modems-head .btn { margin-top: 8px; }
 .wave { margin: 28px 0 20px; height: 64px; }
 .wave svg { width: 100%; height: 100%; overflow: visible; }
 .wave path { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 12 10; animation: wave-run 3s linear infinite; }
 .wave .w1 { stroke: var(--accent); }
 .wave .w2 { stroke: var(--badge-session); opacity: .6; animation-duration: 4.5s; animation-direction: reverse; }
 @keyframes wave-run { to { stroke-dashoffset: -88; } }
-.mercury-points { display: grid; gap: 14px; }
+.modems-points { display: grid; gap: 14px; }
 .mpoint {
   display: flex; gap: 18px; align-items: flex-start; padding: 22px 24px; border-radius: var(--radius);
   border: 1px solid var(--border); background: var(--surface); transition: border-color .3s, transform .5s var(--ease), opacity .9s var(--ease);
@@ -354,6 +354,7 @@ h1 em {
 .mpoint-icon { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 14px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 .mpoint-icon svg { width: 22px; height: 22px; }
 .mpoint h3 { font-size: 1.2rem; }
+.mpoint-tag { margin-left: 6px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--text-2); font-family: var(--font-mono); font-size: 12px; font-weight: 500; letter-spacing: 0; vertical-align: 2px; }
 .mpoint p { margin-top: 6px; color: var(--text-2); font-size: 16px; }
 
 /* ---------- FEATURE ROWS (zig-zag) ---------- */
@@ -573,7 +574,7 @@ h1 em {
   .f2 { right: 0; }
 }
 @media (max-width: 880px) {
-  .how-grid, .new-grid, .mercury-grid { grid-template-columns: 1fr; }
+  .how-grid, .new-grid, .modems-grid { grid-template-columns: 1fr; }
   .chat-demo, .new-head { position: relative; top: 0; }
   .row, .row.flip { grid-template-columns: 1fr; gap: 28px; }
   .row.flip .row-shot { order: 0; }
