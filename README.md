@@ -2,7 +2,7 @@
 
 **IonHamChat was formerly MercuryChat.** [Visit the website](https://armysarge.github.io/ionhamchat/).
 
-Open-source radio messaging for Windows and Linux, powered by the Mercury HF modem.
+Open-source radio messaging for Windows and Linux, with support for several HF modems. [Mercury](https://github.com/Rhizomatica/mercury), a free, open-source modem from the Rhizomatica project, is built in; Data2G, VARA HF and XARA HF also work (beta).
 
 Founded by ZS6SHZ. Updates: [releases](https://github.com/armysarge/ionhamchat/releases).
 
