@@ -41,6 +41,11 @@ tauri-plugin-updater = "=2.14.1"
 semver = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 
+# Spell check on Linux is off in WebKitGTK until it is switched on (spelling.rs).
+# The version Tauri itself uses, so nothing new is built.
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "=2.0.2"
+
 [features]
 # The simulator (fake Mercury pair, SIM1) for development, tests, the window
 # checks and screenshots. Release and installer builds leave it out

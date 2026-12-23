@@ -50,6 +50,7 @@ fn main() {
         "desktop_prefs_load",
         "desktop_prefs_save",
         "tray_text",
+        "spell_language",
         "update_status",
         "update_check",
         "update_set_enabled",
