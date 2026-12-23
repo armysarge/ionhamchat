@@ -31,7 +31,17 @@ test("our message chimes once when it is delivered, not when it is queued or fai
   assert.equal(c.fromEvent(m("awaiting_receipt")), null);
   assert.equal(c.fromEvent(m("delivered")), "delivered");
   assert.equal(c.fromEvent(m("delivered")), null, "the same one again");
-  assert.equal(c.fromEvent(m("failed")), null);
+});
+
+test("our message that fails or may not have arrived chimes once per try", () => {
+  const c = new Chimes();
+  const m = (state, id = 5) => ({ type: "messageChanged", message: { id, peer: "ZS6XYZ", direction: "out", state, text: "hi", atUtc: T } });
+  assert.equal(c.fromEvent(m("awaiting_receipt")), null);
+  assert.equal(c.fromEvent(m("uncertain")), "undelivered");
+  assert.equal(c.fromEvent(m("uncertain")), null, "the same one again");
+  assert.equal(c.fromEvent(m("queued")), null, "sent again: no sound of its own here");
+  assert.equal(c.fromEvent(m("failed")), "undelivered", "the second try failed too");
+  assert.equal(c.fromEvent(m("failed", 6)), "undelivered", "another message");
 });
 
 test("a broadcast heard chimes once, a received file once when complete", () => {

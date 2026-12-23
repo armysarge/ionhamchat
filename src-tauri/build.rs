@@ -51,6 +51,8 @@ fn main() {
         "desktop_prefs_save",
         "tray_text",
         "spell_language",
+        "spell_check",
+        "spell_suggest",
         "update_status",
         "update_check",
         "update_set_enabled",

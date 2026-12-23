@@ -388,7 +388,7 @@ try {
     options: document.querySelectorAll('.sounds select.sounds-speaker option').length,
     note: document.querySelector('.sounds .radio-note')?.textContent.trim() ?? '',
   })`);
-  if (!snd.on || snd.kinds !== "true,true,true,true,true,true") throw new Error(`O20: sounds are not all on by default: ${JSON.stringify(snd)}`);
+  if (!snd.on || snd.kinds.split(",").length !== 9 || snd.kinds.includes("false")) throw new Error(`O20: sounds are not all on by default: ${JSON.stringify(snd)}`);
   if (snd.speaker !== "" || snd.options < 1) throw new Error(`O20: the speaker is not the system default: ${JSON.stringify(snd)}`);
   await s.eval("document.querySelector('.sounds button.sounds-test').click()");
   await until(s, "!!document.querySelector('.sounds .sounds-result')", "the test's answer", 10000);

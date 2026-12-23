@@ -8,7 +8,8 @@ import { dirname, join } from "node:path";
 export const MERCURY = "1.9.25";
 export const HAMLIB = "4.7.2";
 
-export function fakeBundle(exe, dataDir) {
+/** `mercury`: the version the app is to show for it. */
+export function fakeBundle(exe, dataDir, mercury = MERCURY) {
   const bin = dirname(exe);
   const dir = `${dataDir}-bundle`;
   rmSync(dir, { recursive: true, force: true });
@@ -20,6 +21,6 @@ export function fakeBundle(exe, dataDir) {
     manifest += `${createHash("sha256").update(readFileSync(join(dir, to))).digest("hex")}  ${to}\n`;
   }
   writeFileSync(join(dir, "MANIFEST.sha256"), manifest);
-  writeFileSync(join(dir, "BUILD.txt"), `target=windows-x64\nhamlib_version=${HAMLIB}\nmercury_version=v${MERCURY}\n`);
+  writeFileSync(join(dir, "BUILD.txt"), `target=windows-x64\nhamlib_version=${HAMLIB}\nmercury_version=v${mercury}\n`);
   return dir;
 }

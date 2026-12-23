@@ -9,6 +9,7 @@ import { call, describeError } from "./api";
 import { info, measureIpc } from "./diag";
 import { onEvent as notifyOn, startNotifier, stopNotifier } from "./notifier";
 import { currentLocale, t } from "./i18n";
+import { setSpellLanguage } from "./spellState";
 import {
   activeProfile, app, gameRevision, badges, canAbort, chat, detail, selectProfile, forgetStation, discovery, linkPeer, mirror, modemLabel, modemState, modeWord, offerFile, onAppEvent, openPeer, reloadChat, reloadDiscovery,
   reloadTransfers, session, snapshot, stopTimers, txWait, type ViewName,
@@ -52,6 +53,7 @@ import { isVoiceMode } from "./voiceMode";
 import { builtin, loadBuiltin } from "./builtin";
 import { formatDigits } from "./components/freqStep";
 import { stripOpen } from "./stripState";
+import { keepFitted } from "./headerFit";
 import { badgeText, type BadgeItem } from "./badges";
 import { away, noteInput, setAway, startExtras, stopExtras } from "./chatExtrasState";
 import { showDiagnostics } from "./buildKind";
@@ -242,6 +244,12 @@ const narrowQuery = window.matchMedia("(max-width: 960px)");
 const onNarrow = (e: MediaQueryListEvent) => (narrow.value = e.matches);
 onMounted(() => narrowQuery.addEventListener("change", onNarrow));
 onUnmounted(() => narrowQuery.removeEventListener("change", onNarrow));
+
+/** The header drops what it can spare until the rest fits (headerFit.ts). */
+const headerEl = ref<HTMLElement | null>(null);
+watch(headerEl, (el, _, onCleanup) => {
+  if (el) onCleanup(keepFitted(el));
+}, { flush: "post", immediate: true });
 watch(
   () => {
     const listShown = !!snapshot.value && !setup.value && (!narrow.value || app.drawer === "peers");
@@ -288,10 +296,8 @@ watch(
   { immediate: true },
 );
 
-/** Spell check follows the window's language (Linux; elsewhere the web view checks by itself). */
-watch(currentLocale, (locale) => {
-  invoke("spell_language", { locale }).catch((e) => console.warn("spell check:", e));
-}, { immediate: true });
+/** Spell check follows the window's language. */
+watch(currentLocale, setSpellLanguage, { immediate: true });
 
 /** The header's station pill (the design canvas): the dial frequency as the strip shows it. */
 const pillFreq = computed(() => formatDigits(shownFreq.value?.hz));
@@ -462,7 +468,7 @@ onUnmounted(() => {
   <div v-else class="shell">
     <!-- This header is the frameless window's title bar. The drag attributes
          handle dragging on platforms without WebView2's native drag region. -->
-    <header data-tauri-drag-region>
+    <header ref="headerEl" data-tauri-drag-region>
       <div class="brand" data-tauri-drag-region>
         <AppLogo class="mark" :size="28" data-tauri-drag-region />
         <b>IonHamChat</b><span class="alpha small">{{ t("app.alpha") }}</span>
@@ -625,7 +631,10 @@ header > * { flex: none; }
 /* With the whole header a native drag region, every control in it must opt out or it stops taking clicks. */
 header button, header input, header label, header select, header a { app-region: no-drag; }
 header > .grow { flex: 1; align-self: stretch; }
-header > .state { flex: 0 1 auto; min-width: 0; }
+/* Only a detail gives way (its ellipsis); the state itself keeps its room. */
+header > .state { flex: none; }
+header > .state:has(> .detail) { flex: 0 1 auto; min-width: 0; }
+header[data-fit~="1"] > .state { flex: none; }
 .utc { margin-right: var(--space); }
 .brand { display: flex; align-items: center; gap: var(--space); font-weight: 650; }
 .mark { display: block; -webkit-user-drag: none; }
@@ -662,12 +671,12 @@ header > .state { flex: 0 1 auto; min-width: 0; }
 .state[data-tone="ok"] { background: color-mix(in srgb, var(--success) 12%, var(--surface)); border-color: color-mix(in srgb, var(--success) 35%, var(--border)); }
 .state[data-tone="warn"] { background: color-mix(in srgb, var(--warning) 12%, var(--surface)); border-color: color-mix(in srgb, var(--warning) 35%, var(--border)); }
 .state[data-tone="danger"] { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); border-color: color-mix(in srgb, var(--danger) 35%, var(--border)); }
-.state .pill { border: 0; padding: 0; }
+.state .pill { border: 0; padding: 0; flex: none; }
 .beacon-in { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); white-space: nowrap; }
 .beacon-in b { color: var(--text); font-weight: 600; }
 .beacon-in svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .away-badge { min-height: 0; padding: 2px 10px; border-radius: 999px; border-color: var(--warning); color: var(--warning); white-space: nowrap; }
-.detail { min-width: 0; max-width: 36ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.detail { min-width: 6ch; max-width: 36ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .banner {
   flex: none; margin: 0; padding: 6px calc(var(--space) * 2); border-bottom: 1px solid var(--border);
   background: var(--raised); display: flex; gap: var(--space); align-items: center; flex-wrap: wrap;
@@ -701,6 +710,24 @@ header > .state { flex: 0 1 auto; min-width: 0; }
 }
 .view { min-height: 0; min-width: 0; overflow: hidden; }
 .loading { padding: calc(var(--space) * 3); }
+/* What still does not fit goes, least needed first (headerFit.ts sets the steps):
+   the widths below suit a plain header, and a full one needs more room. The
+   window's buttons, the switches and the modem's state always stay. */
+header[data-fit~="1"] .detail,
+header[data-fit~="2"] :is(.utc, .alpha),
+header[data-fit~="3"] .station-pill .chips,
+header[data-fit~="5"] :deep(.encryption-switch .word),
+header[data-fit~="5"] :deep(.broadcast-toggle .label),
+header[data-fit~="6"] :is(.station-pill .divider, .pill-freq),
+header[data-fit~="7"] .beacon-in,
+header[data-fit~="8"] .mode-word,
+header[data-fit~="9"] .brand b,
+header[data-fit~="10"] .mark { display: none; }
+/* The countdown keeps its icon and its time; the words are in its tooltip. */
+header[data-fit~="4"] .beacon-in > span { font-size: 0; }
+header[data-fit~="4"] .beacon-in b { font-size: calc(12px * var(--font-scale)); }
+header[data-fit~="4"] { gap: var(--space); }
+header[data-fit~="10"] { gap: 4px; }
 @media (max-width: 1279px) {
   .station-pill .chips { display: none; }
 }

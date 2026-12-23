@@ -3,6 +3,8 @@
 // is left alone. The shell also builds without the webview's devtools feature
 // (src-tauri/Cargo.toml); these guards cover the keys and the menu.
 import { reactive } from "vue";
+import { correctionsAt, isChecked } from "./spellState";
+import type { Word } from "./spelling";
 
 /** The small edit menu offered on editable fields and selected text. */
 export const editMenu = reactive({
@@ -13,6 +15,8 @@ export const editMenu = reactive({
   canCopy: false,
   canPaste: false,
   target: null as HTMLElement | null,
+  /** The misspelled word it was opened on, and what it could be. */
+  misspelled: null as { word: Word; suggestions: string[] } | null,
 });
 
 const TEXT_INPUTS = new Set(["text", "search", "email", "url", "tel", "password", "number", ""]);
@@ -48,7 +52,18 @@ function onContextMenu(e: MouseEvent) {
     canCopy: !!selected,
     canPaste: writable,
     target: field,
+    misspelled: null,
   });
+  if (writable && isChecked(field)) void offerCorrections(field, e.clientX, e.clientY);
+}
+
+/** The corrections join the menu when they are known, if it still is the same menu. */
+let opened = 0;
+async function offerCorrections(field: HTMLInputElement | HTMLTextAreaElement, x: number, y: number) {
+  const mine = ++opened;
+  const value = field.value;
+  const found = await correctionsAt(field, x, y);
+  if (found && mine === opened && editMenu.open && editMenu.target === field && field.value === value) editMenu.misspelled = found;
 }
 
 function onKey(e: KeyboardEvent) {
