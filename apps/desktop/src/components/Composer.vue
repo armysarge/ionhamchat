@@ -8,7 +8,9 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import EmojiPicker from "./EmojiPicker.vue";
 import MacroPicker from "./MacroPicker.vue";
+import SpellMarks from "./SpellMarks.vue";
 import { spellcheck } from "../chatPrefs";
+import { spell } from "../spellState";
 import { draftChanged, messageSent } from "../chatExtrasState";
 import { currentLocale } from "../i18n";
 import { chat, MAX_BYTES, pickFile, saveDraft, send, sendFileBlock, session } from "../store";
@@ -120,18 +122,22 @@ async function submit(e?: Event) {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12.5 12.6 20a5 5 0 0 1-7.1-7.1l8-8a3.4 3.4 0 0 1 4.8 4.8l-8 8a1.8 1.8 0 0 1-2.5-2.5l7.2-7.2" /></svg>
       </button>
     </div>
-    <textarea
-      ref="box"
-      v-model="chat.draft"
-      class="composer"
-      rows="1"
-      :spellcheck="spellcheck"
-      :lang="currentLocale()"
-      :disabled="!chat.open"
-      :placeholder="chat.open ? t('composer.placeholder', { peer: chat.open }) : t('composer.openFirst')"
-      :aria-label="chat.open ? t('composer.placeholder', { peer: chat.open }) : t('composer.aria')"
-      @keydown.enter.ctrl.prevent="submit"
-    ></textarea>
+    <div class="box">
+      <textarea
+        ref="box"
+        v-model="chat.draft"
+        class="composer"
+        rows="1"
+        :spellcheck="spellcheck && !spell.own"
+        :data-spell="spellcheck ? 'on' : 'off'"
+        :lang="currentLocale()"
+        :disabled="!chat.open"
+        :placeholder="chat.open ? t('composer.placeholder', { peer: chat.open }) : t('composer.openFirst')"
+        :aria-label="chat.open ? t('composer.placeholder', { peer: chat.open }) : t('composer.aria')"
+        @keydown.enter.ctrl.prevent="submit"
+      ></textarea>
+      <SpellMarks v-if="box && spellcheck && spell.own" class="marks" :text="chat.draft" :box="box" />
+    </div>
     <button type="submit" class="primary send" :disabled="!sendable || sending">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-4 16-4.5-6.5L4 12Zm7.5 1.5L20 4" /></svg>
       {{ t("composer.send") }}
@@ -157,7 +163,10 @@ async function submit(e?: Event) {
   border: 1px solid var(--border-strong); border-radius: 18px; background: var(--surface); display: grid; gap: 6px;
 }
 .composer-box:focus-within { border-color: color-mix(in srgb, var(--accent) 60%, var(--border-strong)); }
-.composer { flex: 1; min-width: 0; border: 0; background: transparent; resize: none; padding: 8px 4px; line-height: 1.4; overflow-y: hidden; }
+.box { flex: 1; min-width: 0; position: relative; display: grid; }
+.composer { min-width: 0; border: 0; background: transparent; resize: none; overflow-y: hidden; }
+/* The spelling marks lie on the text: the same font, padding and lines. */
+.composer, .marks { padding: 8px 4px; line-height: 1.4; }
 .compose-row { display: flex; align-items: flex-end; gap: 8px; }
 .tools { display: flex; align-items: center; gap: 2px; padding-bottom: 2px; }
 .icon-btn { min-height: 0; padding: 8px; border-color: transparent; }

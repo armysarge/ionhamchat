@@ -638,6 +638,7 @@
     "timedOut": "El inicio tarda demasiado. Cierra esta ventana e inténtalo de nuevo."
   },
   "menu": {
+    "noCorrections": "No hay correcciones",
     "cut": "Cortar",
     "copy": "Copiar",
     "paste": "Pegar",
@@ -1963,7 +1964,9 @@
   "chatSettings": {
     "title": "Escribir mensajes",
     "spellcheck": "Revisar la ortografía al escribir",
-    "spellcheckHint": "Usa el diccionario de este equipo; no se envía nada. Las palabras mal escritas se subrayan en el cuadro del mensaje."
+    "spellcheckHint": "Usa el diccionario de este equipo; no se envía nada. Las palabras mal escritas se subrayan en el cuadro del mensaje.",
+    "spellcheckAddWindows": "Este equipo no tiene diccionario para el idioma de la aplicación, así que no se subraya nada. Añade el idioma en Configuración de Windows → Hora e idioma → Idioma, con la escritura básica, y reinicia IonHamChat.",
+    "spellcheckAddLinux": "Este equipo no tiene diccionario para el idioma de la aplicación, así que no se subraya nada. Instala uno (por ejemplo, el paquete hunspell-es) y reinicia IonHamChat."
   },
   "emoji": {
     "open": "Insertar un emoji",

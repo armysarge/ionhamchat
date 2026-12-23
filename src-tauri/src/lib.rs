@@ -902,6 +902,8 @@ pub fn run() {
             desktop_prefs_save,
             tray_text,
             spelling::spell_language,
+            spelling::spell_check,
+            spelling::spell_suggest,
             update_status,
             update_check,
             update_set_enabled,
