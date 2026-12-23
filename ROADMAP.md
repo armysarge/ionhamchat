@@ -73,6 +73,12 @@ These were planned for after 1.0 and moved before it (owner's decision, 23 Decem
     - **The full manual in the app:** read the whole user manual without leaving IonHamChat or opening the PDF.
     - **A question mark button:** click it, then click anything on the screen you need help with, and the app explains it. That click only shows the help; it does not press the button or change the setting.
 11. **Raspberry Pi (ARM64)** testing and packages.
+12. **SDR tuner page:** a live spectrum and waterfall of a whole stretch of band from a receive-only SDR (software-defined radio), next to the radio you already use. Today's spectrum shows only the 3 kHz of audio the modem hears.
+    - **Click to tune:** click a signal and your radio goes to that frequency, set so the signal lands in the middle of the modem's passband. The page can also follow the radio's dial. As now, the radio is not retuned during a call.
+    - **Find a clear spot:** the page marks quiet gaps wide enough for the modem, to use before calling CQ or as a QSY proposal.
+    - **Listen on a second frequency:** the SDR feeds a second, receive-only Mercury, so CQs and beacons on your usual calling frequency still reach the heard list while the radio is somewhere else.
+    - **Hardware:** RTL-SDR and Airspy HF+ first, on Windows and Linux, through open-source drivers. SDRplay receivers need SDRplay's own driver, installed by the operator. Radios that send their own scope over CAT, such as the Icom IC-7300, could show the spectrum with no SDR at all.
+    - **Safety:** an SDR that shares the transmitting antenna can be destroyed by the radio's own signal. It needs its own antenna or an automatic transmit/receive switch, and the setup guide will say so first.
 
 ## More modems
 
