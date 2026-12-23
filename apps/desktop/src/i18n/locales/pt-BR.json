@@ -1778,7 +1778,9 @@
       "file": "Um arquivo é recebido",
       "connected": "Uma sessão conecta",
       "failed": "Uma chamada falha",
-      "delivered": "Mensagem entregue"
+      "delivered": "Mensagem entregue",
+      "sent": "Você envia uma mensagem",
+      "undelivered": "Uma mensagem pode não ter chegado"
     },
     "test": "Tocar um som de teste",
     "refresh": "Atualizar alto-falantes",
