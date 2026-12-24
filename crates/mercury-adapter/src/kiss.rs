@@ -14,6 +14,8 @@ pub const TFESC: u8 = 0xDD;
 
 /// Wrapped message: Mercury adds its 1-byte header and 2-byte length.
 pub const CMD_DATA_STD: u8 = 0x00;
+/// VARA's "generic" data: any bytes, where its 0x00 and 0x01 take AX.25 only.
+pub const CMD_GENERIC: u8 = 0x02;
 /// Raw modem frame, transmitted untouched (station messages, RaptorQ).
 pub const CMD_MODEM_FRAME: u8 = 0x03;
 
@@ -47,6 +49,9 @@ pub fn listen_mode_frame(index: u8) -> Option<(&'static str, usize)> {
 /// slowest, most easily heard): half its frames still arrive at -11 dB SNR,
 /// where DATAC3, the mode before, fails below about 0 dB.
 pub const BROADCAST_MODE: u8 = 11;
+
+/// The longest payload to everyone on [`BROADCAST_MODE`].
+pub const WRAPPED_CAPACITY: usize = 95;
 
 /// Largest wrapped-message payload that survives intact on a listen mode.
 /// Mercury silently truncates anything longer (lab finding, 15 Nov 2026).
@@ -210,6 +215,7 @@ mod tests {
     fn capacities_match_pinned_build() {
         assert_eq!(wrapped_capacity(1), Some(123)); // DATAC3, lab-verified 15 Nov 2026
         assert_eq!(wrapped_capacity(11), Some(95));
+        assert_eq!(wrapped_capacity(BROADCAST_MODE), Some(WRAPPED_CAPACITY));
         assert_eq!(wrapped_capacity(8), None); // DATAC16 is the control mode, not a listen mode
     }
 }

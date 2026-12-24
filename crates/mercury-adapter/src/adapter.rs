@@ -1,6 +1,7 @@
 //! IonHamChat adapters for paired TCP modems. The transport owns sockets,
 //! timeouts and ack ordering. An adapter owns the dialect and feature policy.
 use crate::control::parse_event;
+use crate::kiss::{CMD_DATA_STD, WRAPPED_CAPACITY};
 use crate::{Command, ControlEvent};
 mod data2g;
 mod mercury;
@@ -18,11 +19,22 @@ use ts_rs::TS;
 pub struct ModemCapabilities {
     pub connected_chat: bool,
     pub files: bool,
+    /// CQ, beacons and messages to everyone, sent and heard.
     pub broadcast: bool,
     pub tune: bool,
     pub telemetry: bool,
     pub encryption: bool,
     pub busy_control: bool,
+}
+
+/// What on the control port shows that a CQ this station sent went on the air.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CqEvidence {
+    /// PENDING, then CANCELPENDING.
+    #[default]
+    Pending,
+    /// PTT ON, then PTT OFF.
+    Ptt,
 }
 
 pub trait ModemAdapter: Sync {
@@ -52,6 +64,31 @@ pub trait ModemAdapter: Sync {
     }
     fn optional_setup(&self, _busy: bool) -> Vec<Command> {
         Vec::new()
+    }
+    /// The KISS command, port included, that carries a payload to everyone.
+    /// `None`: the modem names a port of ours in answer to
+    /// [`Command::BroadcastOpen`], which `optional_setup` then sends.
+    fn kiss_command(&self) -> Option<u8> {
+        Some(CMD_DATA_STD)
+    }
+    /// The longest payload a broadcast carries. Only Mercury's depends on its
+    /// listen mode; the others split a payload over frames themselves, and
+    /// take what Mercury's default mode does, so that a message that fits on
+    /// one modem fits on all.
+    fn broadcast_capacity(&self, _listen_mode: Option<u8>) -> Option<usize> {
+        Some(WRAPPED_CAPACITY)
+    }
+    fn cq_evidence(&self) -> CqEvidence {
+        CqEvidence::Pending
+    }
+    /// How long a broadcast may take to be seen on the air and done, if the
+    /// app's own limit does not suit this modem.
+    fn transmit_window(&self) -> Option<Duration> {
+        None
+    }
+    /// Whether the SN line just before a CQFRAME line is that CQ's S/N.
+    fn sn_before_cq(&self) -> bool {
+        false
     }
     /// None means refused locally, before the transport creates an ack waiter.
     fn encode(&self, command: &Command) -> Option<String>;
@@ -85,6 +122,48 @@ impl ModemDriver {
             Self::Data2g => &data2g::Data2g,
             Self::VaraHf => &vara_hf::VaraHf,
             Self::Xara => &xara::Xara,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Bandwidth, Callsign};
+
+    const ALL: [ModemDriver; 4] = [ModemDriver::Mercury, ModemDriver::Data2g, ModemDriver::VaraHf, ModemDriver::Xara];
+
+    /// A feature for everyone on the air works with every modem.
+    #[test]
+    fn every_modem_calls_cq_and_broadcasts() {
+        let cq = Command::CqFrame { source: Callsign::parse("ZS6ABC").unwrap(), bw: Bandwidth::Bw2300 };
+        for driver in ALL {
+            let a = driver.adapter();
+            assert!(a.capabilities().broadcast, "{driver:?}");
+            assert_eq!(a.encode(&cq).as_deref(), Some("CQFRAME ZS6ABC 2300\r"), "{driver:?}");
+            let mode = Some(crate::kiss::BROADCAST_MODE);
+            assert_eq!(a.broadcast_capacity(mode), Some(WRAPPED_CAPACITY), "{driver:?}");
+            let opens = a.optional_setup(true).iter().any(|c| matches!(c, Command::BroadcastOpen(_)));
+            assert_eq!(a.kiss_command().is_none(), opens, "{driver:?}: a port is asked for exactly when it needs one");
+        }
+    }
+
+    #[test]
+    fn data2g_reports_our_group_only() {
+        let a = ModemDriver::Data2g.adapter();
+        assert_eq!(a.event("BCAST PORT 3"), ControlEvent::BroadcastPort(3));
+        assert_eq!(a.event("BCAST 1 HEARD 7.5"), ControlEvent::BroadcastHeard { snr_db: 7.5 });
+        assert_eq!(a.event("BCAST 1 HEARD W1AW -3.0"), ControlEvent::BroadcastHeard { snr_db: -3.0 });
+        // Port 0 is open to every program; 16 and up do not exist in KISS.
+        for other in [
+            "BCAST 0 HEARD 7.5",
+            "BCAST 1 HEARD nan",
+            "BCAST 1 HEARD",
+            "BCAST 1 LOST 2",
+            "BCAST PORT 0",
+            "BCAST PORT 16",
+        ] {
+            assert!(matches!(a.event(other), ControlEvent::Unknown(_)), "{other}");
         }
     }
 }

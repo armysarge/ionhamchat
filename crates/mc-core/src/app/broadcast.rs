@@ -1,6 +1,6 @@
 //! The broadcast gate (DSC-02, docs/03 §6): a CQ or a beacon goes out only
-//! while the modem is idle, a beacon never above the listen mode's wrapped
-//! capacity, and what the operator is told is the truth: *transmitted* on the
+//! while the modem is idle, a beacon never above what the modem's broadcast
+//! carries, and what the operator is told is the truth: *transmitted* on the
 //! sender's own evidence, never *delivered*.
 //!
 //! The actor refuses from its own state first ([`broadcast_gate`]); the modem
@@ -9,7 +9,7 @@
 
 use super::events::ModemState;
 use crate::station::Observation;
-use mercury_adapter::kiss::wrapped_capacity;
+use mercury_adapter::{CqEvidence, ModemAdapter};
 use serde::Serialize;
 use std::time::Duration;
 use tokio::time::Instant;
@@ -17,14 +17,15 @@ use ts_rs::TS;
 
 /// How long after submission the sender's evidence (PENDING…CANCELPENDING for
 /// a CQ, PTT ON then OFF for a beacon) may take before the broadcast is
-/// reported as not confirmed.
+/// reported as not confirmed, on a modem that sets no time of its own
+/// ([`ModemAdapter::transmit_window`]).
 pub const TRANSMIT_WINDOW: Duration = Duration::from_secs(15);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum BroadcastKind {
-    /// Mercury's own `CQFRAME`.
+    /// The modem's own `CQFRAME`.
     Cq,
     /// An MCB/1 beacon on the broadcast port.
     Beacon,
@@ -62,9 +63,9 @@ impl BroadcastKind {
 pub enum BroadcastOutcome {
     /// The modem took it.
     Submitted,
-    /// The sender's evidence followed within 15 s while idle.
+    /// The sender's evidence followed in time while idle.
     Transmitted,
-    /// No such evidence within 15 s, or the modem left idle first.
+    /// No such evidence in time, or the modem left idle first.
     /// `reason`, when there is more to say than that.
     NotConfirmed { reason: Option<NotConfirmedReason> },
     /// Not sent, and not queued: `reason` says why, for the operator.
@@ -82,7 +83,8 @@ impl BroadcastOutcome {
 #[ts(export)]
 pub enum NotConfirmedReason {
     /// The broadcast port took a beacon but the modem never keyed (no PTT
-    /// at all in the window, while idle). Mercury serves one broadcast
+    /// at all in the window, while idle): the port may be another program's,
+    /// or another program may hold it. Mercury serves one broadcast
     /// client: a second one connects into the OS backlog and its writes go
     /// nowhere (lab Q5), so another program may hold the port. This cannot
     /// be seen at connect time, only from the outcome.
@@ -101,7 +103,7 @@ impl NotConfirmedReason {
     pub fn text(self) -> &'static str {
         match self {
             NotConfirmedReason::BroadcastPortSilent => {
-                "the modem did not transmit; another program may be using Mercury's broadcast port"
+                "the modem did not transmit; check its broadcast port: the number may be wrong, or another program may be using it"
             }
         }
     }
@@ -154,12 +156,13 @@ impl std::fmt::Display for GateRefusal {
 }
 
 /// May a broadcast go now? `len` is a beacon's payload length (`None` for a
-/// CQ, which needs neither a listen mode nor the broadcast port).
+/// CQ, which needs neither a listen mode nor the broadcast port); `capacity`
+/// what the modem's broadcast carries, `None` while its listen mode is unknown.
 pub fn broadcast_gate(
     state: ModemState,
     call_requested: bool,
     len: Option<usize>,
-    listen_mode: Option<u8>,
+    capacity: Option<usize>,
 ) -> Result<(), GateRefusal> {
     if call_requested || state == ModemState::Calling {
         return Err(GateRefusal::Calling);
@@ -168,7 +171,7 @@ pub fn broadcast_gate(
         return Err(GateRefusal::NotIdle(state));
     }
     let Some(len) = len else { return Ok(()) };
-    let capacity = listen_mode.and_then(wrapped_capacity).ok_or(GateRefusal::UnknownListenMode)?;
+    let capacity = capacity.ok_or(GateRefusal::UnknownListenMode)?;
     if len > capacity {
         return Err(GateRefusal::OverCapacity { len, capacity });
     }
@@ -221,6 +224,10 @@ struct InFlight {
 /// Each method returns the outcomes to publish, in order.
 #[derive(Debug, Default)]
 pub struct Tracker {
+    /// What this modem shows of a CQ it sent, and how long it may take
+    /// (`None`: [`TRANSMIT_WINDOW`]).
+    cq_evidence: CqEvidence,
+    window: Option<Duration>,
     in_flight: Option<InFlight>,
     /// A broadcast written to the broadcast connection ended not confirmed
     /// with the modem never seen to key it.
@@ -230,6 +237,12 @@ pub struct Tracker {
 type Outcomes = Vec<(BroadcastKind, BroadcastOutcome)>;
 
 impl Tracker {
+    /// The modem whose broadcasts are followed from here on.
+    pub fn set_modem(&mut self, adapter: &dyn ModemAdapter) {
+        self.cq_evidence = adapter.cq_evidence();
+        self.window = adapter.transmit_window();
+    }
+
     /// A broadcast is still awaiting its outcome.
     pub fn busy(&self) -> bool {
         self.in_flight.is_some()
@@ -243,7 +256,7 @@ impl Tracker {
     pub fn start(&mut self, kind: BroadcastKind, now: Instant) {
         self.in_flight = Some(InFlight {
             kind,
-            deadline: now + TRANSMIT_WINDOW,
+            deadline: now + self.window.unwrap_or(TRANSMIT_WINDOW),
             submitted: false,
             started: false,
             left_idle: false,
@@ -317,13 +330,12 @@ impl Tracker {
         if matches!(o, Observation::Busy(true) | Observation::Pending) {
             f.held = true;
         }
-        let (begin, end) = match f.kind {
-            BroadcastKind::Cq => (matches!(o, Observation::Pending), matches!(o, Observation::CancelPending)),
-            BroadcastKind::Beacon
-            | BroadcastKind::Qsy
-            | BroadcastKind::Message
-            | BroadcastKind::Id
-            | BroadcastKind::Signature => (matches!(o, Observation::Ptt(true)), matches!(o, Observation::Ptt(false))),
+        // Everything but a CQ goes through the broadcast port, where only the
+        // PTT shows it.
+        let evidence = if f.kind == BroadcastKind::Cq { self.cq_evidence } else { CqEvidence::Ptt };
+        let (begin, end) = match evidence {
+            CqEvidence::Pending => (matches!(o, Observation::Pending), matches!(o, Observation::CancelPending)),
+            CqEvidence::Ptt => (matches!(o, Observation::Ptt(true)), matches!(o, Observation::Ptt(false))),
         };
         if begin {
             f.started = true;
@@ -374,7 +386,7 @@ pub fn activity_text(kind: BroadcastKind, outcome: &BroadcastOutcome) -> String 
         BroadcastOutcome::Submitted => format!("{what} submitted to the modem"),
         BroadcastOutcome::Transmitted => format!("{what} transmitted (no receipt: nobody acknowledges a broadcast)"),
         BroadcastOutcome::NotConfirmed { reason: None } => {
-            format!("{what} not confirmed: no transmission seen while idle within {} s", TRANSMIT_WINDOW.as_secs())
+            format!("{what} not confirmed: no transmission seen while idle in the time allowed")
         }
         BroadcastOutcome::NotConfirmed { reason: Some(r) } => format!("{what} not confirmed: {}", r.text()),
         BroadcastOutcome::Refused { reason } => format!("{what} {reason}"),
@@ -402,6 +414,26 @@ mod tests {
         assert!(t.observe(&Observation::Pending).is_empty());
         assert_eq!(kinds(&t.observe(&Observation::CancelPending)), [BroadcastOutcome::Transmitted]);
         assert!(!t.busy());
+    }
+
+    /// Data2G's PENDING is about a call coming in, so its CQ shows by the PTT,
+    /// and it may hold a broadcast far longer than Mercury does.
+    #[test]
+    fn each_modem_sets_its_evidence_and_window() {
+        let mut t = Tracker::default();
+        t.set_modem(mercury_adapter::ModemDriver::Data2g.adapter());
+        let t0 = Instant::now();
+        t.start(BroadcastKind::Cq, t0);
+        t.submitted(BroadcastKind::Cq);
+        assert!(t.expired(t0 + TRANSMIT_WINDOW).is_empty(), "it may still wait for a clear channel");
+        assert!(t.observe(&Observation::Pending).is_empty());
+        assert!(t.observe(&Observation::CancelPending).is_empty());
+        assert!(t.observe(&Observation::Ptt(true)).is_empty());
+        assert_eq!(kinds(&t.observe(&Observation::Ptt(false))), [BroadcastOutcome::Transmitted]);
+        t.set_modem(mercury_adapter::ModemDriver::Mercury.adapter());
+        t.start(BroadcastKind::Cq, t0);
+        t.submitted(BroadcastKind::Cq);
+        assert_eq!(kinds(&t.expired(t0 + TRANSMIT_WINDOW)), [BroadcastOutcome::NOT_CONFIRMED]);
     }
 
     #[test]
@@ -616,7 +648,7 @@ mod tests {
         t.submitted(BroadcastKind::Beacon);
         assert_eq!(kinds(&t.expired(t0 + TRANSMIT_WINDOW)), [SILENT]);
         let line = activity_text(BroadcastKind::Beacon, &SILENT);
-        assert!(line.contains("another program may be using Mercury's broadcast port"), "{line}");
+        assert!(line.contains("check its broadcast port"), "{line}");
         assert_eq!(NotConfirmedReason::BroadcastPortSilent.key(), "broadcast.notConfirmed.broadcastPortSilent");
     }
 

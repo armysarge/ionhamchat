@@ -57,6 +57,8 @@ const ex = ref({
   callsign: known.value.callsign, host: "127.0.0.1", controlPort: 8300, dataPort: 8301,
   // Optional, prefilled with Mercury's defaults (-b 8100, -U 10000).
   broadcastPort: 8100 as number | "", telemetryUrl: "ws://127.0.0.1:10000/websocket",
+  // The paired modems' broadcasts go through their KISS port, 8100 in all three.
+  kissPort: 8100,
 });
 // A callsign Mercury cannot place calls (or send a CQ) from: said as it is typed.
 const biLimit = computed(() => callsignLimit(bi.value.callsign));
@@ -197,7 +199,7 @@ function useFreeSet() {
 
 function existingModem(): StationProfile["modem"] {
   const v = ex.value;
-  if (externalKind.value !== "existing") return { kind: externalKind.value, host: v.host, controlPort: Number(v.controlPort) };
+  if (externalKind.value !== "existing") return { kind: externalKind.value, host: v.host, controlPort: Number(v.controlPort), kissPort: Number(v.kissPort) };
   return {
     kind: "existing",
     host: v.host,
@@ -322,8 +324,11 @@ async function checkExisting() {
         <label class="bport">{{ t("profile.broadcastPort") }} <input v-model.number="ex.broadcastPort" name="broadcastPort" class="mono" type="number" min="1" max="65535" /></label>
         <label class="turl">{{ t("profile.telemetryUrl") }} <input v-model="ex.telemetryUrl" name="telemetryUrl" class="mono" autocomplete="off" spellcheck="false" @input="markTelemetryEdited" /></label>
       </div>
-      <p v-if="!adjacentDataPort" class="muted small">{{ t("profile.optionalHint") }}</p>
-      <template v-for="f in ['host', 'controlPort', 'dataPort', 'broadcastPort', 'telemetryUrl', 'modemKind', 'name', 'grid']" :key="f">
+      <div v-else class="row">
+        <label class="kport">{{ t("profile.kissPort") }} <input v-model.number="ex.kissPort" name="kissPort" class="mono" type="number" min="1" max="65535" /></label>
+      </div>
+      <p class="muted small">{{ t(adjacentDataPort ? "profile.kissHint" : "profile.optionalHint") }}</p>
+      <template v-for="f in ['host', 'controlPort', 'dataPort', 'broadcastPort', 'kissPort', 'telemetryUrl', 'modemKind', 'name', 'grid']" :key="f">
         <span v-if="errors['ex.' + f]" class="field-error">{{ errors["ex." + f] }}</span>
       </template>
       <ul v-if="!adjacentDataPort && checks" class="endpoint-results small" role="status">

@@ -519,13 +519,8 @@ impl App {
         }
         let s = QsySuggestion::new(self.qsy.suggest_seq, &me.callsign, &to, candidates)
             .map_err(|e| AppError::Validation { errors: crate::app::chat::field("to", format!("not sent: {e}")) })?;
-        let payload = match self.listen_mode.current() {
-            Some(mode) => {
-                s.encode_for(mode).map_err(|e| self.refuse_broadcast(BroadcastKind::Qsy, format!("not sent: {e}")))?
-            }
-            None => s.encode(), // the gate refuses it without a listen mode
-        };
-        self.send_broadcast(BroadcastKind::Qsy, payload)?;
+        // Too long, or the listen mode unknown: the gate refuses it.
+        self.send_broadcast(BroadcastKind::Qsy, s.encode())?;
         self.qsy.suggest_seq = self.qsy.suggest_seq.wrapping_add(1);
         Ok(CommandOk::Done)
     }

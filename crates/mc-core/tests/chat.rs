@@ -597,6 +597,8 @@ async fn draft_survives_restart_and_is_never_sent() {
 
 #[path = "chat/data2g.rs"]
 mod data2g;
+#[path = "chat/everyone.rs"]
+mod everyone;
 #[path = "chat/file_lab.rs"]
 mod file_lab;
 use file_lab::audio_file;

@@ -1,4 +1,4 @@
-//! Client for Mercury's KISS broadcast port (docs/03 §6).
+//! Client for a modem's KISS port, where broadcasts go (docs/03 §6).
 //!
 //! A socket task decodes incoming bytes with [`kiss::Decoder`] into a bounded
 //! channel. A full channel drops the frame and counts it: a slow consumer
@@ -39,6 +39,8 @@ pub struct BroadcastPort {
     writer: mpsc::Sender<Write>,
     abort: BroadcastAbort,
     dropped: Arc<AtomicU64>,
+    /// The KISS command that carries our payloads, port in the high nibble.
+    command: u8,
     send_timeout: Duration,
 }
 
@@ -55,6 +57,19 @@ impl BroadcastPort {
         host: &str,
         port: u16,
         t: Duration,
+    ) -> Result<(BroadcastPort, mpsc::Receiver<KissFrame>), AttachError> {
+        Self::connect_as(host, port, t, CMD_DATA_STD).await
+    }
+
+    /// As [`Self::connect`], for a modem that carries payloads to everyone
+    /// under another KISS command. Such a frame is received as
+    /// [`CMD_DATA_STD`], whatever the modem; frames for other KISS ports are
+    /// other programs' and are dropped.
+    pub async fn connect_as(
+        host: &str,
+        port: u16,
+        t: Duration,
+        command: u8,
     ) -> Result<(BroadcastPort, mpsc::Receiver<KissFrame>), AttachError> {
         let mut sock = match tokio::time::timeout(t, TcpStream::connect((host, port))).await {
             Err(_) => return Err(AttachError::ConnectTimeout { plane: "broadcast", port }),
@@ -83,7 +98,13 @@ impl BroadcastPort {
                     }
                     read = sock.read(&mut buf) => {
                         let Ok(n @ 1..) = read else { break };
-                        for frame in dec.push(&buf[..n]) {
+                        for mut frame in dec.push(&buf[..n]) {
+                            if frame.cmd >> 4 != command >> 4 {
+                                continue;
+                            }
+                            if frame.cmd == command {
+                                frame.cmd = CMD_DATA_STD;
+                            }
                             if let Err(mpsc::error::TrySendError::Full(_)) = tx.try_send(frame) {
                                 dropped_frames.fetch_add(1, Ordering::Relaxed);
                             }
@@ -93,7 +114,7 @@ impl BroadcastPort {
             }
         });
         let abort = BroadcastAbort { task: task.abort_handle(), stop: Arc::default() };
-        Ok((BroadcastPort { writer, abort, dropped, send_timeout: SEND_TIMEOUT }, rx))
+        Ok((BroadcastPort { writer, abort, dropped, command, send_timeout: SEND_TIMEOUT }, rx))
     }
 
     /// Tests shorten how long a write may wait.
@@ -120,7 +141,7 @@ impl BroadcastPort {
         // for ever (audit L23).
         let write = async {
             let (reply, outcome) = oneshot::channel();
-            self.writer.send((kiss::encode(CMD_DATA_STD, payload), reply)).await.map_err(|_| closed())?;
+            self.writer.send((kiss::encode(self.command, payload), reply)).await.map_err(|_| closed())?;
             outcome.await.map_err(|_| closed())?
         };
         match tokio::time::timeout(self.send_timeout, write).await {
@@ -129,7 +150,7 @@ impl BroadcastPort {
                 // Reported as not sent, so it must not go out later, when
                 // Mercury reads again: the connection goes, and it with it.
                 self.abort.abort();
-                Err(io::Error::new(io::ErrorKind::TimedOut, "Mercury did not take the broadcast in time"))
+                Err(io::Error::new(io::ErrorKind::TimedOut, "the modem did not take the broadcast in time"))
             }
         }
     }

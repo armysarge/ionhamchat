@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### CQ, beacons and broadcasts with every modem
+
+- **Data2G, VARA HF and XARA HF can now call CQ, send beacons and broadcasts, and list the stations they hear**, as Mercury does. Your station also identifies itself after a link with these modems.
+- Beacons and broadcasts go through the modem's **KISS port** (8100 unless you changed it). Turn KISS on in the modem, and enter its number under Settings → Stations if it is not 8100. CQ, chat and files work without it.
+- With Data2G, IonHamChat stations share a broadcast group of their own, so other programs' traffic stays out of your list.
+- When a broadcast is not seen to go out, the message now names the port to check, whichever modem you use.
+- **User manual:** the KISS port, and what to check when beacons are not heard.
+
 ### busy detection with Data2G, VARA HF and XARA HF
 
 - **Switching "Listen before transmit" off for Mercury no longer affects the other modems.** It stayed off after you switched to Data2G, VARA HF or XARA HF, so IonHamChat ignored their busy signal and could transmit over another station, with no switch on screen to turn it back on. IonHamChat now always waits when these modems say that the channel is busy.
