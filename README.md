@@ -18,8 +18,6 @@ Founded by ZS6SHZ. Updates: [releases](https://github.com/armysarge/ionhamchat/r
 
 [User manual (PDF)](manual/IonHamChat-manual.pdf) · [Roadmap](#roadmap) · [Changelog](CHANGELOG.md) · [Modem lab](lab/README.md) · [CI workflow](.github/workflows/ci.yml) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/armysarge/ionhamchat/issues)
 
-> **Beta: under active development.** IonHamChat has not been tested on air beyond one radio (an Icom IC-7300) and is not ready for on-air use. Interfaces and stored data may change without notice.
-
 **Status:** the beta features are built and tested against a built-in simulator, real Mercury modems over virtual audio and Hamlib dummy rigs. Only one radio, an Icom IC-7300, has been tried on air so far, and field testing between two stations is still to be done. Raspberry Pi testing is still to be done.
 
 ## Features
