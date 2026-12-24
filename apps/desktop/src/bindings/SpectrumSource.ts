@@ -4,4 +4,4 @@
  * Where the spectrum and waterfall come from with Data2G, VARA HF or XARA.
  * Mercury sends its own with its telemetry.
  */
-export type SpectrumSource = { "from": "off" } | { "from": "modem", port: number, } | { "from": "input", name: string, };
+export type SpectrumSource = { "from": "auto" } | { "from": "off" } | { "from": "modem", port: number, } | { "from": "input", name: string, };

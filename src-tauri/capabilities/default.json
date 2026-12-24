@@ -29,6 +29,7 @@
     "allow-sound-prefs-save",
     "allow-sound-speakers",
     "allow-sound-inputs",
+    "allow-modem-sound-input",
     "allow-play-sound",
     "allow-desktop-prefs-load",
     "allow-desktop-prefs-save",

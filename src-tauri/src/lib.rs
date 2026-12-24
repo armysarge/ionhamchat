@@ -7,6 +7,7 @@ mod appearance;
 mod desktop;
 mod devserver;
 mod links;
+mod modem_input;
 mod portable;
 mod probe;
 mod sound_input;
@@ -523,6 +524,14 @@ async fn sound_inputs() -> Result<Vec<String>, String> {
     tauri::async_runtime::spawn_blocking(sound_input::names).await.map_err(|e| e.to_string())?
 }
 
+/// The sound input that the modem with this address is using, for Settings →
+/// Audio to name; an error says why it is not known.
+#[tauri::command]
+async fn modem_sound_input(host: String, control_port: u16) -> Result<String, String> {
+    let find = move || sound_input::inputs().of_modem(&host, control_port);
+    tauri::async_runtime::spawn_blocking(find).await.map_err(|e| e.to_string())?
+}
+
 /// The speakers to choose from, each marked when it is the radio's.
 #[tauri::command]
 async fn sound_speakers(app: tauri::AppHandle, shell: tauri::State<'_, Shell>) -> Result<Speakers, String> {
@@ -929,6 +938,7 @@ pub fn run() {
             sound_prefs_save,
             sound_speakers,
             sound_inputs,
+            modem_sound_input,
             play_sound,
             desktop_prefs_load,
             desktop_prefs_save,

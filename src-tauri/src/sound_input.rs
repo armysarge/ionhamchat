@@ -1,7 +1,7 @@
 //! The radio's sound, listened to beside the modem for a spectrum and
 //! waterfall when the modem sends none (VARA HF, Data2G, XARA HF without its
-//! web page). The operator picks the input; it is opened only while a station
-//! with that choice is connected, nothing is recorded, and nothing is played.
+//! web page). It is the input the modem itself uses (modem_input.rs), or the
+//! one the operator picks; it is opened only while such a station is connected, nothing is recorded, and nothing is played.
 //!
 //! The input is shared with the modem: Windows shares it in WASAPI's shared
 //! mode, Linux through PulseAudio or PipeWire. ALSA alone cannot, so on a
@@ -50,9 +50,17 @@ pub fn names() -> Result<Vec<String>, String> {
     Ok(devices()?.into_iter().map(|(name, _)| name).collect())
 }
 
-/// What the core opens an input with.
+/// What the core opens an input with, and finds the modem's own with.
 pub fn inputs() -> SoundInputs {
-    SoundInputs(Arc::new(open))
+    SoundInputs { open: Arc::new(open), used_by: Arc::new(used_by) }
+}
+
+/// The name of the input that the modem behind TCP `port` is using.
+fn used_by(port: u16) -> Result<String, String> {
+    let id = crate::modem_input::used_by(port)?;
+    let is_it = |d: &cpal::Device| d.id().is_ok_and(|i| i.id() == id);
+    let found = devices()?.into_iter().find(|(_, d)| is_it(d));
+    found.map(|(name, _)| name).ok_or_else(|| "the modem uses a sound input that this app cannot open".into())
 }
 
 /// Every channel mixed into one, as the system does for a modem that asks
@@ -181,6 +189,18 @@ mod tests {
     #[test]
     fn an_input_that_is_not_there_says_so() {
         assert!(open("No such radio").is_err());
+    }
+
+    /// Needs a modem that uses a sound input: run with its control port in
+    /// `ION_MODEM_PORT` and that input's name in `ION_SOUND_INPUT`.
+    #[test]
+    #[ignore = "needs a modem"]
+    fn a_real_modems_input_is_found() {
+        let port = std::env::var("ION_MODEM_PORT").expect("ION_MODEM_PORT").parse().unwrap();
+        let started = std::time::Instant::now();
+        let found = inputs().of_modem("127.0.0.1", port);
+        println!("{found:?} in {:?}", started.elapsed());
+        assert_eq!(found.unwrap(), std::env::var("ION_SOUND_INPUT").expect("ION_SOUND_INPUT"));
     }
 
     /// Needs a sound system: run with an input's name in `ION_SOUND_INPUT`,

@@ -51,13 +51,20 @@ webkit2gtk = "=2.0.2"
 # Corrections come from Enchant, WebKitGTK's own spelling library, loaded when
 # needed. The version Tauri's tray icon already uses.
 libloading = "=0.7.4"
+# Asks PulseAudio or PipeWire which sound input a modem uses (modem_input.rs).
+# The version cpal already uses.
+pulseaudio = "=0.3.2"
 
-# Windows' own spelling service (spelling.rs) and the portable copy's checks
-# before the first window (portable.rs). The version Tauri itself uses.
+# Windows' own spelling service (spelling.rs), the portable copy's checks
+# before the first window (portable.rs), and which sound input a modem uses
+# (modem_input.rs). The version Tauri itself uses.
 [target.'cfg(windows)'.dependencies]
 windows = { version = "=0.62.2", features = [
   "Win32_Foundation",
   "Win32_Globalization",
+  "Win32_Media_Audio",
+  "Win32_NetworkManagement_IpHelper",
+  "Win32_Networking_WinSock",
   "Win32_System_Com",
   "Win32_System_Registry",
   "Win32_System_Threading",

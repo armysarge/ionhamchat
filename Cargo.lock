@@ -2729,6 +2729,7 @@ dependencies = [
  "mc-storage",
  "mch-protocol",
  "mercury-adapter",
+ "pulseaudio",
  "semver",
  "serde",
  "serde_json",

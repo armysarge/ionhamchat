@@ -57,8 +57,11 @@ fn kiss_port() -> u16 {
 #[ts(export)]
 #[serde(tag = "from", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum SpectrumSource {
-    /// None is shown.
+    /// Made from the sound input that the modem itself is using, found while
+    /// it runs on this computer.
     #[default]
+    Auto,
+    /// None is shown.
     Off,
     /// The modem's own, from its web page on this port (XARA only).
     Modem { port: u16 },
@@ -77,6 +80,7 @@ impl SpectrumSource {
     /// other use for.
     fn to_column(&self) -> String {
         match self {
+            SpectrumSource::Auto => "auto".into(),
             SpectrumSource::Off => "off".into(),
             SpectrumSource::Modem { port } => format!("modem:{port}"),
             SpectrumSource::Input { name } => format!("input:{name}"),
@@ -86,6 +90,7 @@ impl SpectrumSource {
     /// `None` when nothing (or nothing known) is kept: the modem's default.
     fn from_column(text: Option<&str>) -> Option<SpectrumSource> {
         match text?.split_once(':') {
+            None if text == Some("auto") => Some(SpectrumSource::Auto),
             None => (text == Some("off")).then_some(SpectrumSource::Off),
             Some(("modem", port)) => port.parse().ok().map(|port| SpectrumSource::Modem { port }),
             Some(("input", name)) => Some(SpectrumSource::Input { name: name.into() }),
@@ -245,7 +250,7 @@ fn telemetry_url_error(url: &str) -> Option<&'static str> {
 /// is. `taken`: the modem's other ports.
 fn spectrum_error(source: &mut SpectrumSource, xara: bool, taken: [u16; 3]) -> Option<&'static str> {
     match source {
-        SpectrumSource::Off => None,
+        SpectrumSource::Auto | SpectrumSource::Off => None,
         SpectrumSource::Modem { .. } if !xara => Some("This modem has no spectrum of its own"),
         SpectrumSource::Modem { port: 0 } => Some("Port must be 1–65535"),
         SpectrumSource::Modem { port } => {

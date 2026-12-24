@@ -86,6 +86,7 @@ const how = computed(() => {
   const modem = pairedModemNames[m.kind];
   if (m.spectrum.from === "off") return t("spectrumSource.howOff", { modem });
   if (link.value === "connecting") return t("spectrumSource.connecting");
+  if (m.spectrum.from === "auto") return t("spectrumSource.howAuto", { modem });
   return m.spectrum.from === "modem" ? t("spectrumSource.howPage", { modem }) : t("spectrumSource.howInput", { name: m.spectrum.name });
 });
 function chooseSource() {

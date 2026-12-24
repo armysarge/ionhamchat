@@ -420,9 +420,9 @@ fn paired_modems_keep_where_their_spectrum_comes_from() {
     let input = |name: &str| SpectrumSource::Input { name: name.into() };
     let page = |port| SpectrumSource::Modem { port };
     let mut p = StationProfile::new_existing("ZS6ABC");
-    for (kind, own) in [("data2g", SpectrumSource::Off), ("varaHf", SpectrumSource::Off), ("xara", page(8080))] {
+    for (kind, own) in [("data2g", SpectrumSource::Auto), ("varaHf", SpectrumSource::Auto), ("xara", page(8080))] {
         // A name may hold the mark that divides the kept text.
-        for kept in [SpectrumSource::Off, input("Line: USB Codec"), input("off"), own.clone()] {
+        for kept in [SpectrumSource::Auto, SpectrumSource::Off, input("Line: USB Codec"), input("off"), own.clone()] {
             p.modem = modem(kind, kept);
             let mut row = to_row(&p.validate().unwrap());
             assert_eq!(from_row(&row).unwrap().modem, p.modem);

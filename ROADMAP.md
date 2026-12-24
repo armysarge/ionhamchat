@@ -143,8 +143,8 @@ not with the program itself.
 
 The spectrum and waterfall work with all three as well. XARA HF gives its own.
 For VARA HF and Data2G, IonHamChat makes one from the sound input the modem
-uses, opened beside the modem. A real XARA 0.1.2 program and IonHamChat shared
-one input on Linux with PipeWire.
+uses, which it finds by itself and opens beside the modem. On Linux with PipeWire it
+found the input of a real XARA 0.1.2 and a real Data2G 0.6.2 program.
 
 ### Remaining modem work
 
