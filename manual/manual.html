@@ -243,6 +243,15 @@
 <p>The spectrum shows the sound coming from the radio, from 0 to 3 kHz, with a waterfall beside it. The button with the sliders changes its speed, colours, brightness and contrast.</p>
 <shot name="on-air" alt="The On air list with five live fields and the sent and heard items">What this station sent and heard since the app started.</shot>
 <p>The row at the top shows what is happening now, the transmit and receive modes, the signal-to-noise ratio, whether the channel is busy, and how much is waiting in the modem. {{onAir.pause}} holds the list still while you read.</p>
+<p>The channel field shows one of these:</p>
+<table>
+  <tr><th>{{onAir.channel.quiet}}</th><td>Since the modem connected, nothing has been loud enough to count as busy. The modem reports only changes, so a quiet channel can stay like this for hours. Your calls and CQs go out normally.</td></tr>
+  <tr><th>{{onAir.channel.busy}}</th><td>The modem hears something loud enough to count. What you send <a href="#channel-busy">waits</a>.</td></tr>
+  <tr><th>{{onAir.channel.clear}}</th><td>The channel was busy earlier and is clear again.</td></tr>
+  <tr><th>{{onAir.channel.noAudio}}</th><td>Mercury has heard no sound at all for 10 seconds, not even noise, so it cannot tell when the channel is busy. Nothing is held back: check the {{audioSettings.input}} before you transmit.</td></tr>
+  <tr><th>{{onAir.channel.off}}</th><td>{{modem.lbt}} is switched off. Only Mercury has this switch.</td></tr>
+  <tr><th>{{onAir.channel.unknown}}</th><td>No modem is connected.</td></tr>
+</table>
 
 <h2>The map</h2>
 <shot name="map" class="wide" alt="A world map with the stations heard as pins, joined to your station by lines">Dashed lines join stations you heard, solid lines stations you worked.</shot>
@@ -266,7 +275,7 @@
 <p>A beacon tells others that you are there. Choose an interval of 15 to 60 minutes; the app adds a little random time, up to 15 percent, so that stations do not keep colliding. Beacons are always off when the app starts, so you decide each time.</p>
 <p>A beacon carries your callsign and, if you like, your locator. Under {{nav.settings}} → {{settings.tabs.beacon}} you can add your name, QTH and a status line. The page shows how much room is left.</p>
 
-<h2>When the channel is busy</h2>
+<h2 id="channel-busy">When the channel is busy</h2>
 <p>The modem listens to the channel and tells IonHamChat when it is busy. Your call, CQ, broadcast or tune then waits until the channel has been clear for 3 seconds, and a line at the top says so with two buttons: {{wait.sendNow}} and {{wait.cancel}}. After two minutes the app gives up. A beacon waits until the channel has been clear for a minute.</p>
 <p>If noise alone keeps the channel busy, first set the radio's receive filter to 2.4 kHz or wider. {{wait.ignore}} stops the waiting for a while: use it only when you have listened and know that nobody is there. It ends after 2 hours, or when you switch to another station or modem. With Mercury, if it keeps happening, <a href="#busy-detector">measure your noise</a>.</p>
 <p>To switch listening on or off altogether with Mercury, go to {{nav.settings}} → {{settings.tabs.modem}} → {{modem.lbt}}. The other modems do not have this switch: IonHamChat always waits when they say that the channel is busy, whatever you chose for Mercury.</p>
@@ -448,7 +457,7 @@
 <h1>When something goes wrong</h1>
 <h2>Nothing is received</h2>
 <table>
-  <tr><th>The spectrum is flat and dark</th><td>No sound is reaching the modem. Check the {{audioSettings.input}} under {{settings.tabs.audio}}, the cable, and the radio's data or USB output level. On Windows, check that apps may use the microphone.</td></tr>
+  <tr><th>The spectrum is flat and dark, or the channel says {{onAir.channel.noAudio}}</th><td>No sound is reaching the modem. Check the {{audioSettings.input}} under {{settings.tabs.audio}}, the cable, and the radio's data or USB output level. On Windows, check that apps may use the microphone.</td></tr>
   <tr><th>{{strip.chooseSoundCard}}</th><td>The modem has no sound card yet. Click the message, choose one and press {{audioSettings.apply}}.</td></tr>
   <tr><th>Noise, but no stations</th><td>Check that the frequency and the sideband (upper) are the same as the other station's. A signal you see but cannot decode may be another mode.</td></tr>
 </table>

@@ -750,7 +750,9 @@
     "suppressed": "em espera: {reason}",
     "channelLabel": "Canal",
     "channel": {
-      "unknown": "Ocupação do canal desconhecida",
+      "unknown": "Modem não conectado",
+      "quiet": "Livre até agora",
+      "noAudio": "Sem som",
       "clear": "Livre",
       "busy": "Ocupado",
       "off": "Desligado"
@@ -1740,11 +1742,14 @@
       "waiting": "Aguardando um canal livre: {what}"
     },
     "channel": {
+      "quiet": "Livre até agora",
+      "noAudio": "Sem som",
       "clear": "Livre",
       "busy": "Ocupado",
-      "unknown": "Desconhecido",
+      "unknown": "Modem não conectado",
       "off": "Desligado"
     },
+    "noAudio": "O Mercury não ouve nenhum som, então não consegue saber quando o canal está ocupado. Confira a entrada de som em Configurações → Áudio.",
     "queueEmpty": "Vazia",
     "none": "—",
     "col": {

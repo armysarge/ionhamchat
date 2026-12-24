@@ -5,7 +5,7 @@ mod common;
 
 use mc_core::app::{
     spawn_app, AppCommand, AppError, AppEvent, AppHandle, AppOptions, BusyCalFailure, BusyCalTiming, BusyCalibration,
-    BusyTuningView, CommandOk, EventEnvelope, ModemState,
+    BusyTuningView, ChannelState, CommandOk, EventEnvelope, ModemState,
 };
 use mc_core::profile::{ModemTarget, StationProfile};
 use mc_storage::Store;
@@ -236,4 +236,23 @@ async fn a_calibration_fails_without_a_spectrum_and_when_we_transmit() {
     net.send_control(0, "PTT ON");
     view(&mut rx, |v| v.calibration == failed(BusyCalFailure::Interrupted)).await;
     feed.abort();
+}
+
+/// A sound input that gives nothing: the channel says so instead of clear.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_silent_input_is_said_on_the_channel() {
+    let (dir, net) = (tempfile::tempdir().unwrap(), FakeNet::start().await);
+    let ws = std::sync::Arc::new(FakeWs::start().await);
+    ws.set_status(Some(STATUS));
+    let h = start(dir.path());
+    let (mut rx, _) = select(&h, profile(&net, Some(ws.url.clone()))).await;
+    let silent = publish(&ws, -300.0);
+    let channel = |want: ChannelState| {
+        move |e: &AppEvent| matches!(e, AppEvent::Beacon { status } if status.channel == want).then_some(())
+    };
+    wait_for(&mut rx, channel(ChannelState::NoAudio)).await;
+    silent.abort();
+    let noise = publish(&ws, -110.0);
+    wait_for(&mut rx, channel(ChannelState::Quiet)).await;
+    noise.abort();
 }

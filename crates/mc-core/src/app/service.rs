@@ -330,6 +330,8 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
     app.modem_opts.busy_detect = app.busy_detect();
     app.channel.restart(app.modem_opts.busy_detect, tokio::time::Instant::now());
     let spectrum = app.modem_opts.spectrum.0.subscribe();
+    let (silence_tx, mut silence) = tokio::sync::watch::channel(false);
+    tokio::spawn(super::channel::watch_silence(spectrum.clone(), silence_tx));
     tokio::spawn(async move {
         // A station the wizard is still setting up stays in Receive only,
         // even if the app stopped between saving it and the wizard's progress.
@@ -448,6 +450,10 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                     Some(msg) => app.on_rig(msg),
                     None => rig_rx = None, // the client ended
                 },
+                Ok(()) = silence.changed() => {
+                    let silent = *silence.borrow_and_update();
+                    app.channel.on_silence(silent, tokio::time::Instant::now());
+                }
                 Some(said) = app.busy.next() => app.busy_calibration(said),
                 // A throttled rig event or a held call is due: handled just below.
                 _ = tokio::time::sleep_until(rig_wake.unwrap_or_else(tokio::time::Instant::now)), if rig_wake.is_some() => {}
@@ -1535,7 +1541,7 @@ impl App {
             return Err(self.refuse_broadcast(kind, GateRefusal::Detached.message()));
         }
         self.broadcasts.start(kind, tokio::time::Instant::now());
-        if matches!(self.channel.view(), super::channel::ChannelState::Busy { .. }) {
+        if matches!(self.channel.view(tokio::time::Instant::now()), super::channel::ChannelState::Busy { .. }) {
             self.broadcasts.held();
         }
         Ok(())
@@ -1659,7 +1665,7 @@ impl App {
     fn sync_beacon(&mut self) {
         let now = tokio::time::Instant::now();
         self.beacon.sched.set_channel(self.channel.beacon_at(now), now);
-        if let Some(status) = self.beacon.changed(now, self.channel.view()) {
+        if let Some(status) = self.beacon.changed(now, self.channel.view(tokio::time::Instant::now())) {
             self.emit(AppEvent::Beacon { status });
         }
     }
@@ -1936,14 +1942,13 @@ impl App {
     fn set_modem(&mut self, state: ModemState, detail: Option<String>) {
         let before = std::mem::replace(&mut self.modem, state);
         self.modem_detail = detail.clone();
-        // Attached (again): Mercury's detector starts over, and starts clear.
-        if matches!(state, ModemState::Ready | ModemState::Listening)
-            && matches!(
-                before,
-                ModemState::Unavailable | ModemState::Attaching | ModemState::Recovering | ModemState::Faulted
-            )
-        {
-            self.channel.restart(self.modem_opts.busy_detect, tokio::time::Instant::now());
+        let detached = |s| {
+            matches!(s, ModemState::Unavailable | ModemState::Attaching | ModemState::Recovering | ModemState::Faulted)
+        };
+        match (detached(before), detached(state)) {
+            (true, false) => self.channel.on_attached(tokio::time::Instant::now()),
+            (false, true) => self.channel.on_detached(tokio::time::Instant::now()),
+            _ => {}
         }
         // A re-call that is still dialing has found nobody yet: its failure must
         // leave the window open to call again, so only a connection counts for it.
@@ -2194,6 +2199,8 @@ impl App {
             ReportKind::Observation(o) => {
                 let now = tokio::time::Instant::now();
                 match &o {
+                    // Mercury's detector starts over, and starts clear.
+                    Observation::DetectorStarted => self.channel.restart(self.modem_opts.busy_detect, now),
                     Observation::Busy(on) => self.channel.on_busy(*on, now),
                     Observation::Snr(snr) => self.telemetry.on_control_snr(*snr),
                     Observation::Buffer(n) => {
@@ -2205,6 +2212,7 @@ impl App {
                     Observation::Ptt(on) => {
                         if *on {
                             self.interrupt_busy_calibration();
+                            self.channel.on_own_tx_start();
                         } else {
                             self.channel.on_own_tx_end(now);
                         }
@@ -2516,7 +2524,9 @@ impl App {
             receive_only,
             receive_only_pending: self.receive_only_pending(receive_only),
             listening: self.modem == ModemState::Listening,
-            beacon: Box::new(self.beacon.status(tokio::time::Instant::now(), self.channel.view())),
+            beacon: Box::new(
+                self.beacon.status(tokio::time::Instant::now(), self.channel.view(tokio::time::Instant::now())),
+            ),
             session: self.session.clone(),
             active_profile_id: active,
             discovery: self.discovery.stats(),

@@ -174,6 +174,9 @@ pub enum Observation {
     /// A broadcast heard through MONITOR, with its S/N; it names no sender.
     MonitorBroadcast(MonitorBroadcast),
     Ptt(bool),
+    /// The busy detector was started (or switched off) while attaching: the
+    /// BUSY lines after this are its own, those before it are not.
+    DetectorStarted,
     Busy(bool),
     Snr(f32),
     Buffer(u64),
@@ -508,10 +511,14 @@ impl Station {
         self.broadcast_command = adapter.kiss_command();
         for cmd in adapter.optional_setup(self.cfg.busy_detect) {
             let mode = if let Command::Mode(mode) = &cmd { Some(*mode) } else { None };
+            let detector = matches!(cmd, Command::BusyDetect(_));
             match self.cmd(cmd).await {
                 Ok(()) => {
                     if mode.is_some() {
                         self.listen_mode = mode;
+                    }
+                    if detector {
+                        self.detector_started();
                     }
                 }
                 Err(StationError::Wrong(_)) => {}
@@ -523,6 +530,16 @@ impl Station {
         }
         self.store.log_event("modem", &format!("attached gen {}", self.generation()))?;
         Ok(())
+    }
+
+    /// Say that the detector starts over, in order with its BUSY lines.
+    fn detector_started(&mut self) {
+        self.observations_owed.busy = None;
+        if let Some(tx) = &self.observer {
+            if tx.try_send(Observation::DetectorStarted).is_err() {
+                self.observations_dropped += 1;
+            }
+        }
     }
 
     /// Mercury keeps bytes written to its data port while no session is up
