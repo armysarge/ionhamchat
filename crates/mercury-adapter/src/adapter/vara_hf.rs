@@ -14,7 +14,7 @@ impl ModemAdapter for VaraHf {
             connected_chat: true,
             // VARA sends BUFFER updates as the transmit queue drains.
             files: true,
-            broadcast: false,
+            broadcast: true,
             tune: false,
             telemetry: false,
             encryption: false,
@@ -50,8 +50,23 @@ impl ModemAdapter for VaraHf {
         vec![Command::ChatOn, Command::Listen(false), Command::Bw(bw)]
     }
 
+    fn kiss_command(&self) -> Option<u8> {
+        // 0x00 and 0x01 are for AX.25 packets only.
+        Some(crate::kiss::CMD_GENERIC)
+    }
+
+    fn transmit_window(&self) -> Option<Duration> {
+        // Up to three frames of about 5 s, and it may wait for a clear channel.
+        Some(Duration::from_secs(45))
+    }
+
+    fn sn_before_cq(&self) -> bool {
+        true
+    }
+
     fn encode(&self, cmd: &Command) -> Option<String> {
         use Command::*;
-        matches!(cmd, ChatOn | MyCall(_) | Listen(_) | Bw(_) | Connect { .. } | Disconnect | Abort).then(|| cmd.wire())
+        matches!(cmd, ChatOn | CqFrame { .. } | MyCall(_) | Listen(_) | Bw(_) | Connect { .. } | Disconnect | Abort)
+            .then(|| cmd.wire())
     }
 }

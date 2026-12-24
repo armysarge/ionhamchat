@@ -49,6 +49,9 @@ impl ModemAdapter for Mercury {
     fn optional_setup(&self, busy: bool) -> Vec<Command> {
         vec![Command::Mode(crate::kiss::BROADCAST_MODE), Command::Monitor(true), Command::BusyDetect(busy)]
     }
+    fn broadcast_capacity(&self, listen_mode: Option<u8>) -> Option<usize> {
+        listen_mode.and_then(crate::kiss::wrapped_capacity)
+    }
     fn poll_buffer(&self) -> bool {
         true
     }

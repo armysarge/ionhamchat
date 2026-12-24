@@ -2,7 +2,6 @@
 //! reads a sender from. Composing it for the Broadcast button, and reading
 //! other stations' (untrusted text from the air).
 
-use mercury_adapter::kiss::wrapped_capacity;
 use mercury_adapter::Callsign;
 
 /// The longest message the Broadcast button sends, in bytes.
@@ -25,9 +24,10 @@ pub(crate) fn plain(s: &str) -> bool {
     !s.chars().any(|c| c.is_control() || crate::files::is_format(c) || matches!(c, '\u{2028}' | '\u{2029}'))
 }
 
-/// The payload for `text` from `call` on `listen_mode`: never cut, so a
+/// The payload for `text` from `call`, on a modem whose broadcast carries
+/// `capacity` bytes (`None`: its listen mode is unknown): never cut, so a
 /// message that does not fit is refused with the reason.
-pub fn compose(call: &str, text: &str, listen_mode: u8) -> Result<Vec<u8>, String> {
+pub fn compose(call: &str, text: &str, capacity: Option<usize>) -> Result<Vec<u8>, String> {
     let text = text.trim();
     if text.is_empty() {
         return Err("not sent: type a message first".into());
@@ -41,13 +41,13 @@ pub fn compose(call: &str, text: &str, listen_mode: u8) -> Result<Vec<u8>, Strin
     if callsign(call).is_none() {
         return Err("not sent: other stations list a broadcast only from a callsign with a letter and a digit".into());
     }
-    let Some(capacity) = wrapped_capacity(listen_mode) else {
+    let Some(capacity) = capacity else {
         return Err("not sent: listen mode unknown".into());
     };
     let payload = format!("{call}{SEPARATOR}{text}").into_bytes();
     if payload.len() > capacity {
         return Err(format!(
-            "not sent: with your callsign it is {} bytes, over the {capacity}-byte limit of this listen mode",
+            "not sent: with your callsign it is {} bytes, over the modem's {capacity}-byte limit",
             payload.len()
         ));
     }
@@ -76,8 +76,8 @@ pub fn parse(payload: &[u8]) -> Option<(String, String)> {
 mod tests {
     use super::*;
 
-    const DATAC3: u8 = 1;
-    const DATAC15: u8 = 7;
+    const DATAC3: Option<usize> = Some(123);
+    const DATAC15: Option<usize> = Some(27);
 
     #[test]
     fn composes_call_colon_message() {
@@ -99,7 +99,7 @@ mod tests {
         assert!(compose("ZS6ABC", &"x".repeat(19), DATAC15).is_ok());
         let why = compose("ZS6ABC", &"x".repeat(20), DATAC15).unwrap_err();
         assert!(why.starts_with("not sent: ") && why.contains("27"), "{why}");
-        let unknown = compose("ZS6ABC", "hi", 200).unwrap_err();
+        let unknown = compose("ZS6ABC", "hi", None).unwrap_err();
         assert!(unknown.contains("listen mode"), "{unknown}");
     }
 

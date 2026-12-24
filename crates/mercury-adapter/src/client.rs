@@ -80,6 +80,8 @@ pub enum Ack {
     Wrong,
     /// `BUSY`: refused because a session is up (MODE, TNC.md).
     Busy,
+    /// `BCAST PORT <n>`: the KISS port opened for broadcasts.
+    BroadcastPort(u8),
 }
 
 /// Events delivered by the control reader.
@@ -181,6 +183,7 @@ impl TncClient {
                             ControlEvent::Ok => Some(Ack::Ok),
                             ControlEvent::Wrong => Some(Ack::Wrong),
                             ControlEvent::SessionBusy => Some(Ack::Busy),
+                            ControlEvent::BroadcastPort(n) => Some(Ack::BroadcastPort(n)),
                             // `TUNE ?` is answered with its level, not OK.
                             ControlEvent::Tune(_) => Some(Ack::Ok),
                             _ => None,

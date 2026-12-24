@@ -559,9 +559,10 @@ try {
   const summary = await s.eval("document.querySelector('.transcript li.sys[data-kind=session-end]').textContent.replace(/\\s+/g, ' ').trim()");
   if (!/Frequency unavailable|MHz/.test(summary) || !/\d+ s|\d+ min/.test(summary) || !/9 bytes|\d+ bytes/.test(summary)) throw new Error(`summary row: ${summary}`);
   if (!(await s.eval("!!document.querySelector('section.qso-card') && document.querySelector('section.qso-card .qso-state').textContent.trim() === 'Draft'"))) throw new Error("the last session's card is gone before it was finalised");
-  const cqRow = await s.eval("document.querySelector('.transcript li.sys[data-kind=cq]')?.textContent.trim() ?? ''");
-  if (!/CQ transmitted/.test(cqRow)) throw new Error(`no CQ row in the transcript: "${cqRow}"`);
-  results.push(`PASS QSO card: Call opened it for SIM1 (${bw}); RST 59 and notes saved and kept across a window reload; after Disconnect the card stays as a draft and the transcript has "${summary}" and "${cqRow}"`);
+  // The CQ sent earlier went to everyone: it has no row in a station's chat.
+  const others = await s.eval("[...document.querySelectorAll('.transcript li.sys:not([data-kind=session-end])')].map(e => e.textContent.trim())");
+  if (others.length) throw new Error(`rows in the transcript that are not this chat's: ${JSON.stringify(others)}`);
+  results.push(`PASS QSO card: Call opened it for SIM1 (${bw}); RST 59 and notes saved and kept across a window reload; after Disconnect the card stays as a draft and the transcript has "${summary}" and no CQ row`);
 
   // ---- T11e. the Logbook keeps the draft; Finalise locks it
   await s.eval(`${rail("Logbook")}.click()`);

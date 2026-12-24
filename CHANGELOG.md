@@ -2,10 +2,19 @@
 
 ## Unreleased
 
+### CQ, beacons and broadcasts with every modem
+
+- **Data2G, VARA HF and XARA HF can now call CQ, send beacons and broadcasts, and list the stations they hear**, as Mercury does. Your station also identifies itself after a link with these modems.
+- Beacons and broadcasts go through the modem's **KISS port** (8100 unless you changed it). Turn KISS on in the modem, and enter its number under Settings → Stations if it is not 8100. CQ, chat and files work without it.
+- With Data2G, IonHamChat stations share a broadcast group of their own, so other programs' traffic stays out of your list.
+- When a broadcast is not seen to go out, the message now names the port to check, whichever modem you use.
+- **User manual:** the KISS port, and what to check when beacons are not heard.
+
 ### chat
 
+- **A station's chat shows only what passed between you and that station.** Your CQs, beacons and station IDs went to everyone, and are no longer listed in every chat. CQs and beacons are under Broadcasts, and all of them are in the activity log.
 - **A chat says when its messages are only queued.** While you are not connected to a station, a line above the message box says that what you send now waits until you connect, and how many messages are waiting.
-- **Connect when a station is next heard.** Switch it on in a chat and IonHamChat calls that station by itself when its CQ, beacon or station ID is heard, sends the queued messages, and hangs up once they are sent and the link has been quiet for two minutes. It is off until you turn it on, and off again after a restart. It makes at most three calls, at least ten minutes apart, and none while Receive only is on. It works with every modem that reports heard stations; with the others the chat tells you to press Call.
+- **Connect when a station is next heard.** Switch it on in a chat and IonHamChat calls that station by itself when its CQ, beacon or station ID is heard, sends the queued messages, and hangs up once they are sent and the link has been quiet for two minutes. It is off until you turn it on, and off again after a restart. It makes at most three calls, at least ten minutes apart, and none while Receive only is on. It works with every modem.
 - Queued messages show in the On air list only when they are sent, with the time they were sent.
 
 ### channel

@@ -202,6 +202,10 @@ fn observation_of(ev: &AdapterEvent) -> Option<Observation> {
                 None => Observation::Unknown(format!("MONITOR {rest}")),
             },
         },
+        // Only Data2G names a broadcast's S/N this way.
+        ControlEvent::BroadcastHeard { snr_db } => {
+            Observation::MonitorBroadcast(MonitorBroadcast { mode: "Data2G".into(), snr_db: *snr_db })
+        }
         ControlEvent::Ptt(b) => Observation::Ptt(*b),
         ControlEvent::Busy(b) => Observation::Busy(*b),
         ControlEvent::Sn(v) => match v.trim().parse::<f32>() {
@@ -223,11 +227,22 @@ fn observation_of(ev: &AdapterEvent) -> Option<Observation> {
 pub struct Owed {
     ptt: Option<bool>,
     busy: Option<bool>,
+    /// The S/N line just read, if a CQ may follow it.
+    sn: Option<f32>,
 }
 
 /// Forward `ev` to the observer without ever waiting: a full or closed
 /// channel counts a drop, except a PTT or BUSY reading, which is owed.
-fn forward(observer: &Option<mpsc::Sender<Observation>>, dropped: &mut u64, owed: &mut Owed, ev: &AdapterEvent) {
+///
+/// `sn_before_cq`: the modem gives a CQ's S/N in the line before it. The S/N
+/// then follows the CQ as the monitor's second line would.
+fn forward(
+    observer: &Option<mpsc::Sender<Observation>>,
+    dropped: &mut u64,
+    owed: &mut Owed,
+    sn_before_cq: bool,
+    ev: &AdapterEvent,
+) {
     let Some(tx) = observer else { return };
     if let Some(on) = owed.ptt {
         if tx.try_send(Observation::Ptt(on)).is_ok() {
@@ -259,6 +274,18 @@ fn forward(observer: &Option<mpsc::Sender<Observation>>, dropped: &mut u64, owed
             }
         }
     }
+    let AdapterEvent::Control(c) = ev else { return };
+    let sn = owed.sn.take();
+    match (c, sn) {
+        (ControlEvent::Sn(v), _) if sn_before_cq => owed.sn = v.trim().parse().ok().filter(|v: &f32| v.is_finite()),
+        (ControlEvent::CqFrame { source, bandwidth }, Some(snr_db)) => {
+            let cq = MonitorCq { from: source.clone(), bw: bandwidth.clone(), snr_db };
+            if tx.try_send(Observation::MonitorCq(cq)).is_err() {
+                *dropped += 1;
+            }
+        }
+        _ => {}
+    }
 }
 
 pub struct Station {
@@ -274,6 +301,8 @@ pub struct Station {
     observations_owed: Owed,
     observer: Option<mpsc::Sender<Observation>>,
     listen_mode: Option<u8>,
+    /// The KISS command broadcasts go under; `None` until the modem names one.
+    broadcast_command: Option<u8>,
     /// The encryption switch last sent with `ENCRYPT` (`None`: never sent).
     encrypt: Option<bool>,
     /// With the switch on: false once Mercury said it cannot encrypt.
@@ -315,6 +344,7 @@ impl Station {
             observations_owed: Owed::default(),
             observer: None,
             listen_mode: None,
+            broadcast_command: None,
             stale_bytes_discarded: 0,
             stale_tx_purged: 0,
             _lock: lock,
@@ -355,8 +385,20 @@ impl Station {
         self.listen_mode
     }
 
+    /// The KISS command that carries a broadcast on this attachment. `None`:
+    /// the modem gave us no port to broadcast on.
+    pub fn broadcast_command(&self) -> Option<u8> {
+        self.broadcast_command
+    }
+
+    /// The most a broadcast may carry now (`None`: listen mode unknown).
+    pub fn broadcast_capacity(&self) -> Option<usize> {
+        self.driver.adapter().broadcast_capacity(self.listen_mode)
+    }
+
     fn note(&mut self, ev: &AdapterEvent) {
-        forward(&self.observer, &mut self.observations_dropped, &mut self.observations_owed, ev);
+        let sn_before_cq = self.driver.adapter().sn_before_cq();
+        forward(&self.observer, &mut self.observations_dropped, &mut self.observations_owed, sn_before_cq, ev);
         if let AdapterEvent::RawLine(l) = ev {
             let generation = self.generation();
             self.transcript.push(TranscriptLine {
@@ -383,6 +425,11 @@ impl Station {
         });
         match att.client.command(&c).await? {
             Ack::Ok => Ok(()),
+            Ack::BroadcastPort(port) => {
+                // KISS: the port goes in the high half of the command byte.
+                self.broadcast_command = Some(port << 4);
+                Ok(())
+            }
             Ack::Wrong => Err(StationError::Wrong(wire.trim_end().into())),
             Ack::Busy => Err(StationError::Wrong(format!("{} (a session is up)", wire.trim_end()))),
         }
@@ -463,6 +510,7 @@ impl Station {
             self.cmd(cmd).await?;
         }
         self.listen_mode = None;
+        self.broadcast_command = adapter.kiss_command();
         for cmd in adapter.optional_setup(self.cfg.busy_detect) {
             let mode = if let Command::Mode(mode) = &cmd { Some(*mode) } else { None };
             let detector = matches!(cmd, Command::BusyDetect(_));
@@ -914,7 +962,7 @@ impl Station {
                 tokio::select! {
                     ev = events_rx.recv() => {
                         let Some(ev) = ev else { let _ = sig_tx.send(ModemSignal::ControlLost).await; break };
-                        forward(observer, dropped, owed, &ev);
+                        forward(observer, dropped, owed, adapter.sn_before_cq(), &ev);
                         match &ev {
                             AdapterEvent::RawLine(l) => {
                                 transcript.push(TranscriptLine { t_ms: started.elapsed().as_millis(), generation, line: l.clone() });
@@ -989,12 +1037,39 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(1);
         let observer = Some(tx);
         let (mut dropped, mut owed) = (0u64, Owed::default());
-        forward(&observer, &mut dropped, &mut owed, &ptt(true));
-        forward(&observer, &mut dropped, &mut owed, &ptt(false)); // the channel is full
+        forward(&observer, &mut dropped, &mut owed, false, &ptt(true));
+        forward(&observer, &mut dropped, &mut owed, false, &ptt(false)); // the channel is full
         assert!(matches!(rx.try_recv(), Ok(Observation::Ptt(true))));
         // Anything next, even a line that is not an observation, lets it through.
-        forward(&observer, &mut dropped, &mut owed, &AdapterEvent::RawLine("BUFFER 0".into()));
+        forward(&observer, &mut dropped, &mut owed, false, &AdapterEvent::RawLine("BUFFER 0".into()));
         assert!(matches!(rx.try_recv(), Ok(Observation::Ptt(false))), "the PTT OFF was lost");
         assert_eq!(dropped, 0);
+    }
+
+    /// VARA HF and XARA give a CQ's S/N in the line before it; an S/N from
+    /// anything else is not the CQ's.
+    #[test]
+    fn the_sn_line_just_before_a_cq_is_its_snr() {
+        let (tx, mut rx) = mpsc::channel(16);
+        let observer = Some(tx);
+        let (mut dropped, mut owed) = (0u64, Owed::default());
+        let sn = AdapterEvent::Control(ControlEvent::Sn("7.5".into()));
+        let cq = AdapterEvent::Control(ControlEvent::CqFrame { source: "W1AW".into(), bandwidth: "2300".into() });
+        let mut snr_of = |sn_before_cq: bool, events: &[&AdapterEvent]| {
+            for ev in events {
+                forward(&observer, &mut dropped, &mut owed, sn_before_cq, ev);
+            }
+            let mut found = None;
+            while let Ok(o) = rx.try_recv() {
+                if let Observation::MonitorCq(m) = o {
+                    found = Some((m.from, m.snr_db));
+                }
+            }
+            found
+        };
+        assert_eq!(snr_of(true, &[&sn, &AdapterEvent::RawLine("CQFRAME".into()), &cq]), Some(("W1AW".into(), 7.5)));
+        assert_eq!(snr_of(true, &[&cq]), None, "used once");
+        assert_eq!(snr_of(true, &[&sn, &ptt(true), &cq]), None, "something came between");
+        assert_eq!(snr_of(false, &[&sn, &cq]), None, "Mercury's MONITOR line has it");
     }
 }

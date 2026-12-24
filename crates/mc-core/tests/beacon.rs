@@ -1335,9 +1335,9 @@ mod refused {
 mod extended {
     use mc_core::app::{beacon_payload, bytes_left, BeaconPrefs};
     use mc_core::profile::StationProfile;
-    use mch_protocol::beacon::{self as mcb, listen_capacity, Received, Tlv};
+    use mch_protocol::beacon::{self as mcb, Received, Tlv};
 
-    const DATAC3: u8 = 1;
+    const DATAC3: Option<usize> = Some(123);
 
     fn station() -> StationProfile {
         let mut p = StationProfile::new_existing("ZS6ABC");
@@ -1361,9 +1361,9 @@ mod extended {
     fn bytes_left_matches_encoded_len() {
         for prefs in [ticked(false, false, None), ticked(true, false, None), ticked(true, true, Some("QRV 40m"))] {
             let len = beacon_payload(&prefs, &station(), 1, DATAC3).unwrap().len() as i32;
-            assert_eq!(bytes_left(&prefs, &station(), DATAC3), listen_capacity(DATAC3).unwrap() as i32 - len);
+            assert_eq!(bytes_left(&prefs, &station(), DATAC3), 123 - len);
         }
-        assert!(bytes_left(&ticked(true, true, Some("QRV 40m")), &station(), 7) < 0, "over DATAC15's 27 bytes");
+        assert!(bytes_left(&ticked(true, true, Some("QRV 40m")), &station(), Some(27)) < 0, "over DATAC15's 27 bytes");
     }
 
     #[test]
@@ -1506,10 +1506,7 @@ mod extended {
             // "ZS6ABC: " is 8 bytes, so 19 more fit and 20 do not.
             let e = h.call(AppCommand::SendBroadcastMessage { text: "x".repeat(20) }).await.unwrap_err();
             let AppError::Conflict { message } = e else { panic!("{e:?}") };
-            assert_eq!(
-                message,
-                "not sent: with your callsign it is 28 bytes, over the 27-byte limit of this listen mode"
-            );
+            assert_eq!(message, "not sent: with your callsign it is 28 bytes, over the modem's 27-byte limit");
             assert!(net.broadcast_log().is_empty());
         }
 
