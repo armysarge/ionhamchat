@@ -238,7 +238,10 @@ impl BeaconScheduler {
     pub fn set_channel(&mut self, at: Option<Instant>, now: Instant) {
         self.gate = at.map_or(Gate::Busy, Gate::From);
         if self.active && self.channel_wait {
-            self.next_due = at.map(|t| t.max(now));
+            // One already due stays due: moved to `now` on every look, it could
+            // be put off by each thing the app does in between.
+            let due = self.next_due.filter(|d| *d <= now);
+            self.next_due = at.map(|t| if t <= now { due.unwrap_or(now) } else { t });
         }
     }
 

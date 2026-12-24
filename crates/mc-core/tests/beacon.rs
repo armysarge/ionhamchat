@@ -153,6 +153,22 @@ mod scheduler {
         assert_eq!(s.suppressed(ok), None);
     }
 
+    /// The actor says how the channel stands after everything it does: that
+    /// must not move a beacon that is already due, or it is put off each time.
+    #[test]
+    fn a_beacon_already_due_is_not_put_off_by_another_look() {
+        let t0 = Instant::now();
+        let mut s = armed(0.0, t0);
+        s.set_channel(None, t0 + 9 * MIN);
+        assert_eq!(s.tick(t0 + 10 * MIN), Tick::Nothing);
+        let clear = t0 + 12 * MIN;
+        s.set_channel(Some(clear), clear);
+        let later = clear + Duration::from_secs(1);
+        s.set_channel(Some(later), later);
+        assert_eq!(s.deadline(), Some(clear));
+        assert_eq!(s.tick(later), Tick::Send);
+    }
+
     #[test]
     fn busy_again_before_the_minute_waits_again() {
         let t0 = Instant::now();
