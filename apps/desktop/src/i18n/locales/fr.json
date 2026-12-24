@@ -288,7 +288,7 @@
     "unknownApp": "Application inconnue",
     "subtitle": "{app} · MCH/1 · {direction}",
     "settingUp": "Établissement de la liaison",
-    "historyOnly": "Hors liaison · historique seulement",
+    "historyOnly": "Non connecté · les messages sont en file d'attente",
     "peers": "Contacts",
     "call": "Appeler",
     "cancel": "Annuler",
@@ -318,6 +318,16 @@
     "send": "Envoyer",
     "tooLong": "Un message ne peut pas dépasser {max} octets.",
     "attach": "Joindre un fichier"
+  },
+  "queueNotice": {
+    "waiting": "Non connecté à {peer}. Les messages envoyés maintenant restent en file d'attente jusqu'à la connexion.",
+    "connecting": "Connexion à {peer}. Les messages envoyés maintenant partiront dès que la liaison sera établie.",
+    "count": "{n} message en file d'attente. | {n} messages en file d'attente.",
+    "auto": "Se connecter dès que {peer} est de nouveau entendu et envoyer la file d'attente",
+    "autoOn": "Votre radio émettra d'elle-même dès qu'un CQ, une balise ou l'identification de {peer} sera entendu. Reste actif jusqu'à l'envoi des messages ou la fermeture de l'application.",
+    "receiveOnly": "En pause : Réception seule est activé, rien n'est appelé automatiquement.",
+    "gaveUp": "{peer} a été appelé {n} fois et les messages sont toujours en file d'attente : cette option est de nouveau désactivée.",
+    "cannotHear": "Ce modem ne signale pas les stations qu'il entend : appuyez sur Appeler pour vous connecter. Les messages partent aussi si {peer} vous appelle."
   },
   "conversations": {
     "title": "Historique",
@@ -350,7 +360,8 @@
     "footBusy": "Disponible quand {peer} raccroche",
     "footCq": "Appeler CQ",
     "footBeacon": "Balise maintenant",
-    "heardTimes": "entendue {n}× | entendue {n}×"
+    "heardTimes": "entendue {n}× | entendue {n}×",
+    "autoConnect": "appel dès réception"
   },
   "transcript": {
     "loadOlder": "Charger les messages plus anciens",
@@ -744,7 +755,9 @@
     "suppressed": "suspendues : {reason}",
     "channelLabel": "Canal",
     "channel": {
-      "unknown": "Occupation du canal inconnue",
+      "unknown": "Modem non connecté",
+      "quiet": "Libre jusqu'ici",
+      "noAudio": "Aucun son",
       "clear": "Libre",
       "busy": "Occupé",
       "off": "Désactivé"
@@ -1734,11 +1747,14 @@
       "waiting": "En attente d'un canal libre : {what}"
     },
     "channel": {
+      "quiet": "Libre jusqu'ici",
+      "noAudio": "Aucun son",
       "clear": "Libre",
       "busy": "Occupé",
-      "unknown": "Inconnu",
+      "unknown": "Modem non connecté",
       "off": "Désactivé"
     },
+    "noAudio": "Mercury n'entend aucun son et ne peut donc pas savoir quand le canal est occupé. Vérifiez l'entrée son sous Réglages → Audio.",
     "queueEmpty": "Vide",
     "none": "—",
     "col": {

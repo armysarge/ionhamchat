@@ -12,11 +12,12 @@ import type { ChatMessage } from "../bindings/ChatMessage";
 import type { Conversation } from "../bindings/Conversation";
 import type { HeardSource } from "../bindings/HeardSource";
 import {
-  activeProfile, chat, discovery, linkPeer, openPeer, searchHistory, session,
+  activeProfile, chat, discovery, linkPeer, openPeer, searchHistory, session, snapshot,
 } from "../store";
 import { openAt, openFrom } from "../stationMenu";
 import { isGameMove } from "../games/frame.ts";
 import { isCallsign } from "../callsignLimit";
+import { autoState } from "../queueNote";
 
 const { t } = useI18n();
 const emit = defineEmits<{ opened: [peer: string] }>();
@@ -165,6 +166,7 @@ function openEntry() {
             <span class="meta small muted">
               <span>{{ t("conversations.messageCount", c.messages) }}</span>
               <span v-if="c.uncertain" class="warn">{{ t("conversations.uncertain", c.uncertain) }}</span>
+              <span v-if="autoState(snapshot?.autoConnect, c.peer) === 'on'" class="accent auto-connect">{{ t("conversations.autoConnect") }}</span>
               <span v-if="c.draft && c.lastBody">{{ t("conversations.draft") }}</span>
               <template v-if="heardOf(c.peer)">
                 <span v-if="heardOf(c.peer)?.snr" class="mono snr" :title="t('heard.snrTitle')">{{ t("heard.snr", { db: signed(heardOf(c.peer)?.snr?.value ?? 0) }) }}</span>

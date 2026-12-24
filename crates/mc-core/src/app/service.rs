@@ -32,6 +32,7 @@ use crate::macros::{self, MacroDef};
 use crate::profile::{from_row, to_row, ModemTarget, StationProfile};
 use crate::station::Observation;
 use mc_storage::{MacroRow, OutState, QsoEdit as RowEdit, QsoRow, StorageError, Store};
+use mch_protocol::beacon::Received;
 use mch_protocol::ObjectId;
 use mercury_adapter::broadcast::BroadcastAbort;
 use mercury_adapter::telemetry::Spectrum;
@@ -41,6 +42,7 @@ use std::sync::Arc;
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
 mod audio;
+mod autoconnect;
 mod busy;
 mod encryption;
 mod extras;
@@ -112,6 +114,8 @@ pub struct AppOptions {
     pub qsy_windows: Option<super::qsy::QsyWindows>,
     /// The ping windows (tests shorten them).
     pub ping_windows: Option<super::extras::PingWindows>,
+    /// The waits of calling a station when it is heard (tests shorten them).
+    pub auto_connect_timing: Option<super::autoconnect::AutoConnectTiming>,
     /// The built-in modem's programs (M5): the release build's bundle, or a
     /// lab bundle in development; `None`: no built-in modem in this build.
     pub bundle: Option<crate::bundle::Bundle>,
@@ -160,6 +164,7 @@ impl Default for AppOptions {
             schedule_tick: None,
             qsy_windows: None,
             ping_windows: None,
+            auto_connect_timing: None,
             bundle: None,
             logs_dir: None,
             purge_every: None,
@@ -320,6 +325,8 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         info: info::InfoSide::default(),
         qsy: qsy::QsySide::new(opts.qsy_windows.unwrap_or_default()),
         extras: extras::ExtrasSide::new(opts.ping_windows.unwrap_or_default()),
+        auto: super::autoconnect::AutoConnect::new(opts.auto_connect_timing.unwrap_or_default()),
+        auto_shown: Vec::new(),
         files: files::FilesSide::default(),
         psk: opts.psk_endpoint.map(super::psk_reporter::spawn),
         psk_lookup: super::psk_lookup::Lookup::new(opts.psk_query_base),
@@ -328,10 +335,12 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         app.discovery.set_psk(p.spot_sender());
     }
     app.discovery.set_trusted_keys(crate::signing::TrustedKeys::new(app.modem_opts.stations_root.as_deref()));
-    // The stored "Listen before transmit" choice, also with no profile selected.
+    // "Listen before transmit", also with no profile selected.
     app.modem_opts.busy_detect = app.busy_detect();
     app.channel.restart(app.modem_opts.busy_detect, tokio::time::Instant::now());
     let spectrum = app.modem_opts.spectrum.0.subscribe();
+    let (silence_tx, mut silence) = tokio::sync::watch::channel(false);
+    tokio::spawn(super::channel::watch_silence(spectrum.clone(), silence_tx));
     tokio::spawn(async move {
         // A station the wizard is still setting up stays in Receive only,
         // even if the app stopped between saving it and the wizard's progress.
@@ -356,6 +365,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             let telemetry_wake = app.telemetry.wake();
             let qsy_wake = app.qsy_wake();
             let extras_wake = app.extras_wake();
+            let auto_wake = app.auto.wake();
             let snr_wake = app.discovery.snr_wake();
             let purge_wake = app.purge_next;
             tokio::select! {
@@ -450,6 +460,10 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                     Some(msg) => app.on_rig(msg),
                     None => rig_rx = None, // the client ended
                 },
+                Ok(()) = silence.changed() => {
+                    let silent = *silence.borrow_and_update();
+                    app.channel.on_silence(silent, tokio::time::Instant::now());
+                }
                 Some(said) = app.busy.next() => app.busy_calibration(said),
                 // A throttled rig event or a held call is due: handled just below.
                 _ = tokio::time::sleep_until(rig_wake.unwrap_or_else(tokio::time::Instant::now)), if rig_wake.is_some() => {}
@@ -476,6 +490,8 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                 _ = tokio::time::sleep_until(qsy_wake.unwrap_or_else(tokio::time::Instant::now)), if qsy_wake.is_some() => {}
                 // A ping window ends: handled just below.
                 _ = tokio::time::sleep_until(extras_wake.unwrap_or_else(tokio::time::Instant::now)), if extras_wake.is_some() => {}
+                // A station heard is to be called, or a link has gone quiet: handled just below.
+                _ = tokio::time::sleep_until(auto_wake.unwrap_or_else(tokio::time::Instant::now)), if auto_wake.is_some() => {}
             }
             app.sync_wait();
             app.sync_station_id();
@@ -486,6 +502,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             app.sync_audio();
             app.sync_qsy();
             app.sync_extras();
+            app.sync_auto();
         }
     });
     AppHandle { tx, events, spectrum }
@@ -576,6 +593,9 @@ struct App {
     qsy: qsy::QsySide,
     files: files::FilesSide,
     extras: extras::ExtrasSide,
+    /// The stations to call when next heard, and what was last published of them.
+    auto: super::autoconnect::AutoConnect,
+    auto_shown: Vec<super::autoconnect::AutoConnectStation>,
 }
 
 fn parse_peer(peer: &str) -> Result<String, AppError> {
@@ -646,9 +666,14 @@ impl App {
                 message: "An update is being installed".into(),
             });
         }
+        self.auto_command(&cmd);
+        let by_itself = self.auto.calling().map(String::from).filter(|_| stops_call);
         let r = self.handle_command(cmd);
         if stops_call && r.is_ok() {
             self.extras_call_stopped();
+            if let Some(peer) = by_itself {
+                self.auto_call_stopped(&peer);
+            }
         }
         r
     }
@@ -762,6 +787,7 @@ impl App {
                 Ok(CommandOk::Done)
             }
             AppCommand::Call { peer } => self.place_call(peer),
+            AppCommand::SetAutoConnect { peer, on } => self.set_auto_connect(&peer, on),
             AppCommand::Ping { peer } => self.ping(peer),
             AppCommand::Typing { peer } => self.typing(&peer),
             AppCommand::React { message_id, emoji } => self.react(&message_id, emoji),
@@ -1530,7 +1556,7 @@ impl App {
             return Err(self.refuse_broadcast(kind, GateRefusal::Detached.message()));
         }
         self.broadcasts.start(kind, tokio::time::Instant::now());
-        if matches!(self.channel.view(), super::channel::ChannelState::Busy { .. }) {
+        if matches!(self.channel.view(tokio::time::Instant::now()), super::channel::ChannelState::Busy { .. }) {
             self.broadcasts.held();
         }
         Ok(())
@@ -1657,7 +1683,7 @@ impl App {
     fn sync_beacon(&mut self) {
         let now = tokio::time::Instant::now();
         self.beacon.sched.set_channel(self.channel.beacon_at(now), now);
-        if let Some(status) = self.beacon.changed(now, self.channel.view()) {
+        if let Some(status) = self.beacon.changed(now, self.channel.view(tokio::time::Instant::now())) {
             self.emit(AppEvent::Beacon { status });
         }
     }
@@ -1934,14 +1960,13 @@ impl App {
     fn set_modem(&mut self, state: ModemState, detail: Option<String>) {
         let before = std::mem::replace(&mut self.modem, state);
         self.modem_detail = detail.clone();
-        // Attached (again): Mercury's detector starts over, and starts clear.
-        if matches!(state, ModemState::Ready | ModemState::Listening)
-            && matches!(
-                before,
-                ModemState::Unavailable | ModemState::Attaching | ModemState::Recovering | ModemState::Faulted
-            )
-        {
-            self.channel.restart(self.modem_opts.busy_detect, tokio::time::Instant::now());
+        let detached = |s| {
+            matches!(s, ModemState::Unavailable | ModemState::Attaching | ModemState::Recovering | ModemState::Faulted)
+        };
+        match (detached(before), detached(state)) {
+            (true, false) => self.channel.on_attached(tokio::time::Instant::now()),
+            (false, true) => self.channel.on_detached(tokio::time::Instant::now()),
+            _ => {}
         }
         // A re-call that is still dialing has found nobody yet: its failure must
         // leave the window open to call again, so only a connection counts for it.
@@ -1965,6 +1990,7 @@ impl App {
         self.emit(line);
         self.station_id_link(before, state);
         self.wait_state_changed(state);
+        self.auto_state(state);
         self.beacon.sched.on_state(state, tokio::time::Instant::now());
         let out = self.broadcasts.state(state);
         self.publish_broadcasts(out);
@@ -2005,6 +2031,7 @@ impl App {
         self.call_unseen = false;
         self.drop_wait("the station changed");
         self.extras_station_changed();
+        self.auto.clear();
         self.station_id_reset();
         self.end_ignore();
         self.modem_opts.busy_detect = self.busy_detect();
@@ -2147,7 +2174,10 @@ impl App {
         }
         match report.kind {
             ReportKind::State { state, detail } => self.reported_state(state, detail),
-            ReportKind::CallTaken => self.call_unseen = false,
+            ReportKind::CallTaken => {
+                self.call_unseen = false;
+                self.auto.call_taken();
+            }
             ReportKind::Session(session) => {
                 let now = tokio::time::Instant::now();
                 // A new session id is a new session: one draft each.
@@ -2173,10 +2203,12 @@ impl App {
                     self.qsy_session_ended();
                     self.files_session_ended();
                     self.extras_session_ended();
+                    self.auto_session_ended();
                 }
                 self.set_session(session);
                 if let Some(s) = started {
                     self.extras_session_started(&s);
+                    self.auto_session_started(&s);
                 }
             }
             ReportKind::CallFailed { peer, reason } => {
@@ -2186,11 +2218,14 @@ impl App {
             }
             ReportKind::Message(message) => {
                 self.telemetry.on_message(&message);
+                self.auto.traffic(tokio::time::Instant::now());
                 self.emit(AppEvent::MessageChanged { message })
             }
             ReportKind::Observation(o) => {
                 let now = tokio::time::Instant::now();
                 match &o {
+                    // Mercury's detector starts over, and starts clear.
+                    Observation::DetectorStarted => self.channel.restart(self.modem_opts.busy_detect, now),
                     Observation::Busy(on) => self.channel.on_busy(*on, now),
                     Observation::Snr(snr) => self.telemetry.on_control_snr(*snr),
                     Observation::Buffer(n) => {
@@ -2202,6 +2237,7 @@ impl App {
                     Observation::Ptt(on) => {
                         if *on {
                             self.interrupt_busy_calibration();
+                            self.channel.on_own_tx_start();
                         } else {
                             self.channel.on_own_tx_end(now);
                         }
@@ -2213,19 +2249,28 @@ impl App {
                 self.publish_broadcasts(out);
                 let tuning = self.tuning(now);
                 let events = self.discovery.observation(self.chat.as_mut(), o, &tuning);
+                self.auto_heard(&events);
                 self.emit_all(events);
             }
             ReportKind::Frame(f) => {
                 self.qsy_frame(&f.payload);
+                // A station suggesting a QSY is about to leave this frequency.
+                let leaving = matches!(mch_protocol::beacon::classify(&f.payload), Received::Qsy(_));
                 let tuning = self.tuning(tokio::time::Instant::now());
                 let events = self.discovery.frame(self.chat.as_mut(), f, &tuning);
+                if !leaving {
+                    self.auto_heard(&events);
+                }
                 self.emit_all(events);
             }
             ReportKind::TelemetryCmds(tx) => self.rig_telemetry(tx),
             ReportKind::BuiltIn(detail) => self.set_builtin(detail),
             ReportKind::BusySettings { settings, taken } => self.busy_settings_answered(settings, taken),
             ReportKind::Tune(result) => self.tune_report(result),
-            ReportKind::Peer(m) => self.on_peer(m),
+            ReportKind::Peer(m) => {
+                self.auto.traffic(tokio::time::Instant::now());
+                self.on_peer(m)
+            }
             ReportKind::Security(security) => {
                 if let Some(mut s) = self.session.clone() {
                     s.security = security;
@@ -2237,7 +2282,10 @@ impl App {
                 let note = self.discovery.note("signing", text);
                 self.emit_all(vec![note]);
             }
-            ReportKind::File(ev) => self.on_file(ev),
+            ReportKind::File(ev) => {
+                self.auto.traffic(tokio::time::Instant::now());
+                self.on_file(ev)
+            }
             ReportKind::SimRig(addr) => self.rig_sim(addr),
             ReportKind::Telemetry(msg) => {
                 self.rig_telemetry_msg(&msg);
@@ -2454,8 +2502,13 @@ impl App {
         v
     }
 
-    /// "Listen before transmit": on unless the operator turned it off.
+    /// "Listen before transmit": on unless the operator turned it off. The
+    /// switch is Mercury's: a modem that manages its own busy detection does
+    /// not show it, so its BUSY lines always count.
     fn busy_detect(&self) -> bool {
+        if self.active_profile().is_some_and(|p| !p.modem.capabilities().busy_control) {
+            return true;
+        }
         self.store.setting(BUSY_DETECT_SETTING).ok().flatten().is_none_or(|v| v != "false")
     }
 
@@ -2500,6 +2553,7 @@ impl App {
             generation: self.log.generation(),
             modem: self.modem,
             away: self.away_view(),
+            auto_connect: self.auto.view().into(),
             modem_detail: self.modem_detail.clone(),
             builtin_detail: self.builtin_detail.clone(),
             station_modems: self.station_modems(&profiles, active.as_deref())?.into_boxed_slice(),
@@ -2508,7 +2562,9 @@ impl App {
             receive_only,
             receive_only_pending: self.receive_only_pending(receive_only),
             listening: self.modem == ModemState::Listening,
-            beacon: Box::new(self.beacon.status(tokio::time::Instant::now(), self.channel.view())),
+            beacon: Box::new(
+                self.beacon.status(tokio::time::Instant::now(), self.channel.view(tokio::time::Instant::now())),
+            ),
             session: self.session.clone(),
             active_profile_id: active,
             discovery: self.discovery.stats(),
@@ -2528,7 +2584,7 @@ impl App {
             psk: Box::new(self.psk_view()),
             rig: Box::new(self.rig.policy.view(tokio::time::Instant::now())),
             tune: self.rig.tune.view(),
-            schedule_next: self.schedule_next(),
+            schedule_next: self.schedule_next().map(Box::new),
             qsy: self.qsy_view(tokio::time::Instant::now()),
         })
     }

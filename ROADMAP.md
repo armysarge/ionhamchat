@@ -61,7 +61,13 @@ These were planned for after 1.0 and moved before it (owner's decision, 23 Decem
 2. **Network station service:** your station (the desktop app, or a Raspberry Pi with no screen) can be controlled from another device over an encrypted connection. Devices are paired with a QR code and can be revoked. The modem's own ports are never exposed.
 3. **IonHamChat Mobile:** an Android app first, then iOS, working as a remote screen for your station. The radio, modem and audio stay with the station.
 4. **MercuryMail:** addressed mail that is delivered later, with mailbox limits, expiry and delivery states, kept separate from chat.
-5. **Relay:** opt-in passing of messages through other stations, with a hop limit, expiry and receipts.
+5. **Relay:** reach a station you cannot hear by passing a message through one that hears you both.
+    - **Off by default:** a station passes on messages for others only when its operator turns that on.
+    - **Limits:** a message travels through only a few stations and expires if it cannot be delivered in time.
+    - **Receipts:** the sender sees whether a message is still on its way, has reached the other station or has expired.
+    - **Who it came from:** the message shows who wrote it and which stations passed it on.
+    - **On the air:** a relaying station follows the same rules as any other. It waits for a clear channel and identifies itself. Passing on messages for others is restricted in some countries, so the setup guide will say so.
+    - MercuryMail holds mail until it is collected; relay passes a chat message on while the stations are on the air. The design is being worked on now.
 6. **GPS, world map and spotting:**
    - **GPS device:** connect a GPS receiver for your own station's position.
    - **World map:** the stations you have contacted and heard, with a date picker that starts on today. *In the beta: pins from grid locators, with the Maidenhead grid; GPS positions and gateway pins come later.*
@@ -138,6 +144,15 @@ tones, and frequency drift active together.
    radio PTT and interrupted-transfer resume.
 3. **Evaluate VARA FM for VHF/UHF.** Check its separate host behavior and
    audio settings as part of the VHF/UHF work.
+4. **Add JS8Call for weak-signal text chat.** [JS8Call](https://js8call.com/) is
+   based on FT8 but made for typed messages, and gets through when conditions
+   are too poor for Mercury or VARA HF. IonHamChat would connect to a JS8Call
+   that the operator installs separately, and could then also reach people who
+   use JS8Call without IonHamChat. It is slow, about 8 to 40 words per minute
+   depending on the speed chosen, and carries text only, with no files. Today's
+   modems all work over a connected link and JS8Call does not, so this needs a
+   new "slow text" kind of chat first. JS8Call has its own relaying and stored
+   messages; how they fit with IonHamChat's relay is not decided. No date yet.
 
 ## After everything above
 

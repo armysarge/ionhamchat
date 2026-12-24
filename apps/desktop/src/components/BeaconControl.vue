@@ -3,8 +3,7 @@
 // for this run, the interval, whether the locator is included, the countdown
 // to the next one, and why it is held when it is. The stored preference is
 // shown but never applied by itself: after a restart or a recovery the
-// operator turns beacons on again. The channel is always shown, and Unknown
-// says so in words.
+// operator turns beacons on again. The channel is always shown, in words.
 import { computed, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { activeProfile, discoveryError, modemState, setBeacon, setBeaconContent, setBeaconInterval, snapshot } from "../store";
@@ -77,8 +76,8 @@ function onToggle(e: Event) {
 <style scoped>
 .inline { flex-direction: row; align-items: center; gap: 6px; }
 .stat { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-top: 1px solid var(--border); padding-top: 6px; font-size: calc(13px * var(--font-scale)); }
-.channel.busy { color: var(--warning); }
-.channel.clear { color: var(--success); }
+.channel.busy, .channel.noAudio { color: var(--warning); }
+.channel.clear, .channel.quiet { color: var(--success); }
 .channel.unknown, .channel.off { color: var(--text-2); }
 .channel-side { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 8px; min-width: 0; }
 </style>

@@ -25,7 +25,7 @@
 <h2>On the air</h2>
 <p>You are responsible for everything your station sends. A few things to know before you connect the radio:</p>
 <ul>
-  <li><b>IonHamChat can transmit by itself.</b> While it is set to {{mode.answering}} it answers stations that call you. Periodic beacons, once you switch them on, also go out by themselves. Turn on {{mode.receiveOnly}} to stop it answering calls.</li>
+  <li><b>IonHamChat can transmit by itself.</b> While it is set to {{mode.answering}} it answers stations that call you. Periodic beacons, once you switch them on, also go out by themselves, and so do calls to a station you asked it to <a href="#when-heard">connect to when heard</a>. Turn on {{mode.receiveOnly}} to stop it answering calls and calling stations when heard.</li>
   <li><b>Use your radio's own transmit time-out</b> if it has one. When it keys the radio over CAT, IonHamChat sends the stop command after 60 seconds of transmitting. It cannot check that the radio obeyed, and it can do nothing if the computer freezes or sleeps.</li>
   <li><b>Messages go out in the clear</b> unless you set up encryption. Encrypting on amateur bands is illegal in most countries.</li>
 </ul>
@@ -211,7 +211,8 @@
   <tr><th>Chat with receipts</th><td>Yes</td><td>Yes</td></tr>
   <tr><th>File transfers</th><td>Yes</td><td>Yes</td></tr>
   <tr><th>CQ, beacons, broadcasts</th><td>Yes</td><td>No: call a station directly</td></tr>
-  <tr><th>Tune and busy detection</th><td>Yes</td><td>No</td></tr>
+  <tr><th>Tune</th><td>Yes</td><td>No</td></tr>
+  <tr><th><a href="#busy-modems">Busy detection</a></th><td>Yes, and you can adjust it</td><td>Yes, but only the modem itself controls it</td></tr>
   <tr><th>Encryption</th><td>Yes</td><td>No</td></tr>
 </table>
 <p>Both stations need the same modem. To add one, go to {{nav.settings}} → {{settings.tabs.profiles}}, choose it under {{profile.externalModem}} and fill in its ports.</p>
@@ -239,7 +240,16 @@
 <h2>The spectrum and the On air list</h2>
 <p>The spectrum shows the sound coming from the radio, from 0 to 3 kHz, with a waterfall beside it. The button with the sliders changes its speed, colours, brightness and contrast.</p>
 <shot name="on-air" alt="The On air list with five live fields and the sent and heard items">What this station sent and heard since the app started.</shot>
-<p>The row at the top shows what is happening now, the transmit and receive modes, the signal-to-noise ratio, whether the channel is busy, and how much is waiting in the modem. {{onAir.pause}} holds the list still while you read.</p>
+<p>The row at the top shows what is happening now, the transmit and receive modes, the signal-to-noise ratio, whether the channel is busy, and how much is waiting in the modem. A message you queue for later appears in the list only when it is sent. {{onAir.pause}} holds the list still while you read.</p>
+<p>The channel field shows one of these:</p>
+<table>
+  <tr><th>{{onAir.channel.quiet}}</th><td>Since the modem connected, nothing has been loud enough to count as busy. The modem reports only changes, so a quiet channel can stay like this for hours. Your calls and CQs go out normally.</td></tr>
+  <tr><th>{{onAir.channel.busy}}</th><td>The modem hears something loud enough to count. What you send <a href="#channel-busy">waits</a>.</td></tr>
+  <tr><th>{{onAir.channel.clear}}</th><td>The channel was busy earlier and is clear again.</td></tr>
+  <tr><th>{{onAir.channel.noAudio}}</th><td>Mercury has heard no sound at all for 10 seconds, not even noise, so it cannot tell when the channel is busy. Nothing is held back: check the {{audioSettings.input}} before you transmit.</td></tr>
+  <tr><th>{{onAir.channel.off}}</th><td>{{modem.lbt}} is switched off. Only Mercury has this switch.</td></tr>
+  <tr><th>{{onAir.channel.unknown}}</th><td>No modem is connected.</td></tr>
+</table>
 
 <h2>The map</h2>
 <shot name="map" class="wide" alt="A world map with the stations heard as pins, joined to your station by lines">Dashed lines join stations you heard, solid lines stations you worked.</shot>
@@ -263,11 +273,23 @@
 <p>A beacon tells others that you are there. Choose an interval of 15 to 60 minutes; the app adds a little random time, up to 15 percent, so that stations do not keep colliding. Beacons are always off when the app starts, so you decide each time.</p>
 <p>A beacon carries your callsign and, if you like, your locator. Under {{nav.settings}} → {{settings.tabs.beacon}} you can add your name, QTH and a status line. The page shows how much room is left.</p>
 
-<h2>When the channel is busy</h2>
-<p>Mercury listens before it transmits. If the channel is busy, your call, CQ, broadcast or tune waits, and a line at the top says so with two buttons: {{wait.sendNow}} and {{wait.cancel}}. After two minutes the app gives up. A beacon waits until the channel has been clear for a minute.</p>
-<p>If noise alone keeps the channel busy, first set the radio's receive filter to 2.4 kHz or wider. {{wait.ignore}} stops the waiting for a while: use it only when you have listened and know that nobody is there. If it keeps happening, <a href="#busy-detector">measure your noise</a>. To switch listening on or off altogether, go to {{nav.settings}} → {{settings.tabs.modem}} → {{modem.lbt}}.</p>
+<h2 id="channel-busy">When the channel is busy</h2>
+<p>The modem listens to the channel and tells IonHamChat when it is busy. Your call, CQ, broadcast or tune then waits until the channel has been clear for 3 seconds, and a line at the top says so with two buttons: {{wait.sendNow}} and {{wait.cancel}}. After two minutes the app gives up. A beacon waits until the channel has been clear for a minute.</p>
+<p>If noise alone keeps the channel busy, first set the radio's receive filter to 2.4 kHz or wider. {{wait.ignore}} stops the waiting for a while: use it only when you have listened and know that nobody is there. It ends after 2 hours, or when you switch to another station or modem. With Mercury, if it keeps happening, <a href="#busy-detector">measure your noise</a>.</p>
+<p>To switch listening on or off altogether with Mercury, go to {{nav.settings}} → {{settings.tabs.modem}} → {{modem.lbt}}. The other modems do not have this switch: IonHamChat always waits when they say that the channel is busy, whatever you chose for Mercury.</p>
+
+<h2 id="busy-modems">How each modem hears a busy channel</h2>
+<p>Each modem decides for itself what counts as busy, so two modems can disagree about the same channel. With all of them, listen on the frequency and look at the waterfall, if your modem or radio has one, before you call.</p>
+<table>
+  <tr><th>Mercury</th><td>Compares the loudest part of the audio, in slices 150 Hz wide, with the noise level. Any signal that is strong enough counts, whatever its mode. Uneven noise can count too. It is the only modem whose detector you can adjust from IonHamChat.</td></tr>
+  <tr><th>XARA HF</th><td>Looks for a narrow peak that stands out from the rest, or for the tone pattern of a VARA-type signal. It learns the shape of your radio's noise by itself while the channel is clear. The channel stays busy for about 1.5 seconds after the last signal.</td></tr>
+  <tr><th>Data2G</th><td>Listens for other Data2G signals and for Morse station IDs. Noise rarely makes it busy, but it can miss other modes, such as voice, FT8 or VARA. Check the frequency yourself before every call.</td></tr>
+  <tr><th>VARA HF</th><td>Tells IonHamChat only whether the channel is busy or clear. Its makers do not publish how it decides.</td></tr>
+</table>
+<p class="small">From the source code of Mercury {{=mercury}}, XARA 0.1.2 and Data2G 0.6.2. Other versions may differ.</p>
 
 <h2 id="busy-detector">Busy detector calibration</h2>
+<p>This is for Mercury only, built in or external. Data2G, VARA HF and XARA HF do not let IonHamChat change their detectors, so the card is not shown for them.</p>
 <p>The busy detector is the part of Mercury that decides whether the channel is in use. At a noisy location plain noise can look like a station, and then every call and CQ waits. IonHamChat can measure your noise for a minute and suggest settings that suit it.</p>
 <p><b>Use it when</b> the channel often reads {{onAir.channel.busy}} on the {{nav.operate}} page although you hear nobody, and a receive filter of 2.4 kHz or wider has not helped. If your calls and CQs go out normally, you do not need it: Mercury's own values are fine.</p>
 <p>This needs Mercury 1.9.29 or newer. The built-in one is new enough. If you run an older Mercury yourself, the values are saved but not used, and the app says so.</p>
@@ -306,7 +328,7 @@
 
 <h2>Sending messages</h2>
 <shot name="chat" class="wide" alt="A chat with SIM1: sent messages marked Delivered, and replies">A connected chat. Type at the bottom and press Ctrl+Enter.</shot>
-<p>Enter starts a new line; <b>Ctrl+Enter</b> or {{composer.send}} sends. A message can be up to 4096 bytes, but short ones suit HF better. You can write while you are not connected: the message waits and goes out the next time you are linked with that station.</p>
+<p>Enter starts a new line; <b>Ctrl+Enter</b> or {{composer.send}} sends. A message can be up to 4096 bytes, but short ones suit HF better. You can write while you are not connected: a line above the message box says so, and the message waits until the next time you are linked with that station.</p>
 <table>
   <tr><th>{{transcript.status.queued}}</th><td>Waiting for a link with that station.</td></tr>
   <tr><th>{{transcript.status.submitting}}</th><td>Being handed to the modem.</td></tr>
@@ -316,6 +338,17 @@
   <tr><th>{{transcript.status.failed}}</th><td>It was not delivered.</td></tr>
 </table>
 <p>{{transcript.retry}} appears on uncertain and failed messages. It is safe to use: if the message did arrive the first time, the other station keeps one copy. Nothing uncertain is sent again by itself.</p>
+
+<h2 id="when-heard">Connecting when a station is heard</h2>
+<shot name="queued" alt="The line above the message box: not connected, messages are queued, and the switch to connect when the station is heard">A chat that is not connected, with a message waiting.</shot>
+<p>Turn on the switch above the message box to have the app call that station for you. When its CQ, beacon or station ID is next heard and messages are waiting, the app calls a few seconds later, as soon as the channel is clear, and sends them. <b>Your radio transmits by itself</b>, without asking first, so leave it on only where that is allowed and safe.</p>
+<ul>
+  <li>It is off until you turn it on, for each station separately, and off again when you close the app or change station or modem.</li>
+  <li>It calls at most three times, at least ten minutes apart, then turns itself off and says so in the chat. Stopping such a call yourself also turns it off.</li>
+  <li>It does not call while {{mode.receiveOnly}} is on or another link is up.</li>
+  <li>When the messages are sent and nothing has passed for two minutes, it hangs up. If you write something during that link, it stays up until you hang up.</li>
+</ul>
+<p>The modem must be able to report the stations it hears. With one that cannot, the chat says so instead of showing the switch: press {{operate.call}} yourself. Messages also go out if that station calls you.</p>
 
 <h2>Writing faster</h2>
 <shot name="macros" alt="The macros menu open above the message box">Macros, emoji and files are beside the message box.</shot>
@@ -409,7 +442,7 @@
 <table>
   <tr><th>{{settings.tabs.station}}</th><td>Your name, locator, radio and antenna; what you share; PSK Reporter; closing records automatically; macros.</td></tr>
   <tr><th>{{settings.tabs.profiles}}</th><td>Your stations, adding one, and running the setup guide again.</td></tr>
-  <tr><th>{{settings.tabs.modem}}</th><td>What the modem supports, starting an external one, {{modem.lbt}} and the <a href="#busy-detector">busy detector</a>.</td></tr>
+  <tr><th>{{settings.tabs.modem}}</th><td>What the modem supports, starting an external one, and for Mercury {{modem.lbt}} and the <a href="#busy-detector">busy detector</a>.</td></tr>
   <tr><th>{{settings.tabs.rig}}</th><td>Radio control, PTT, levels per band, the frequency list and the schedule.</td></tr>
   <tr><th>{{settings.tabs.audio}}</th><td>The sound card to and from the radio.</td></tr>
   <tr><th>{{settings.tabs.beacon}}</th><td>What your beacon carries.</td></tr>
@@ -433,7 +466,7 @@
 <h1>When something goes wrong</h1>
 <h2>Nothing is received</h2>
 <table>
-  <tr><th>The spectrum is flat and dark</th><td>No sound is reaching the modem. Check the {{audioSettings.input}} under {{settings.tabs.audio}}, the cable, and the radio's data or USB output level. On Windows, check that apps may use the microphone.</td></tr>
+  <tr><th>The spectrum is flat and dark, or the channel says {{onAir.channel.noAudio}}</th><td>No sound is reaching the modem. Check the {{audioSettings.input}} under {{settings.tabs.audio}}, the cable, and the radio's data or USB output level. On Windows, check that apps may use the microphone.</td></tr>
   <tr><th>{{strip.chooseSoundCard}}</th><td>The modem has no sound card yet. Click the message, choose one and press {{audioSettings.apply}}.</td></tr>
   <tr><th>Noise, but no stations</th><td>Check that the frequency and the sideband (upper) are the same as the other station's. A signal you see but cannot decode may be another mode.</td></tr>
 </table>
@@ -455,9 +488,10 @@
 <h2>Calls and messages</h2>
 <table>
   <tr><th>A call is not answered</th><td>The other station may not hear you, may be in {{mode.receiveOnly}}, or may use another modem. Try <b>Ping</b> or another band.</td></tr>
+  <tr><th>Messages stay {{transcript.status.queued}}</th><td>You are not connected to that station. Press {{operate.call}}, or let the app <a href="#when-heard">connect when it is heard</a>.</td></tr>
   <tr><th>Nobody can call you</th><td>The top of the window must say {{mode.answering}}.</td></tr>
   <tr><th>CQ and beacons are greyed out</th><td>They work only while the modem is idle, and a CQ once a minute. Data2G, VARA HF and XARA HF do not have them.</td></tr>
-  <tr><th>Always waiting for a clear channel</th><td>Widen the radio's receive filter to 2.4 kHz or more. If noise still holds the channel busy, use the <a href="#busy-detector">busy detector calibration</a>.</td></tr>
+  <tr><th>Always waiting for a clear channel</th><td>Widen the radio's receive filter to 2.4 kHz or more. If noise still holds the channel busy, use the <a href="#busy-detector">busy detector calibration</a> with Mercury, or {{wait.ignore}} with another modem once you have listened.</td></tr>
   <tr><th>{{transcript.status.uncertain}}</th><td>The link ended before the receipt came. Connect again and press {{transcript.retry}}.</td></tr>
 </table>
 <h2>The modem and the app</h2>
@@ -486,6 +520,7 @@
   <tr><th>Broadcast message</th><td>40 bytes, one a minute</td></tr>
   <tr><th>Beacon interval</th><td>15 to 60 minutes, 30 to start with</td></tr>
   <tr><th>Unanswered call</th><td>Ends after two minutes at most</td></tr>
+  <tr><th>Calls to a station when heard</th><td>At most three, ten minutes apart or more</td></tr>
   <tr><th>Incoming file</th><td>64 KiB to start with, up to 256 MiB</td></tr>
   <tr><th>Tune</th><td>Stops after 30 seconds</td></tr>
   <tr><th>Transmitting without a break</th><td>When keyed over CAT, the radio gets its stop command after 60 seconds</td></tr>

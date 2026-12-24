@@ -13,6 +13,7 @@ import IdNotice from "../components/IdNotice.vue";
 import LinkSecurity from "../components/LinkSecurity.vue";
 import LinkSignature from "../components/LinkSignature.vue";
 import { openFrom } from "../stationMenu";
+import QueueNotice from "../components/QueueNotice.vue";
 import SessionPanel from "../components/SessionPanel.vue";
 import StationHome from "../components/StationHome.vue";
 import ChatGameButton from "../games/ChatGameButton.vue";
@@ -126,6 +127,7 @@ const subtitle = computed(() => {
       <Transcript v-if="chat.open" class="grow-area" />
       <StationHome v-else />
       <p v-if="chat.error" class="err small errline" role="alert">{{ chat.error }}</p>
+      <QueueNotice v-if="chat.open" />
       <Composer v-if="chat.open" />
     </section>
 

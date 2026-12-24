@@ -25,7 +25,7 @@
 //        the Heard tab counts new stations while Contacts is open and clears on open
 //   T10b a star persists across a restart (checked in T10e)
 //   T10c Call CQ shows "transmitted"; telemetry reads "unavailable"; the strip's
-//        frequency is dashes in the seven-segment font; channel occupancy unknown
+//        frequency is dashes in the seven-segment font; the channel clear so far
 //   T10d turning beacons on shows a countdown; the activity drawer lists PTT lines
 //   T10e after a restart beacons are off and the prompt asks to turn them on
 // M3a Task 12: the spectrum and waterfall are collapsed by default and, on the
@@ -225,7 +225,7 @@ try {
   const freq = await s.eval("({ text: document.querySelector('.strip .freq-digits').textContent.trim(), aria: document.querySelector('.strip .freq-digits').getAttribute('aria-label'), font: getComputedStyle(document.querySelector('.strip .freq-digits')).fontFamily })");
   if (!/^\d{1,2}\.\d{3}\.\d{3}$/.test(freq.text) || !/ MHz$/.test(freq.aria ?? "") || !/DSEG7/.test(freq.font)) throw new Error(`strip frequency: ${JSON.stringify(freq)}`);
   const channel = await s.eval("document.querySelector('.beacon .channel').textContent.trim()");
-  if (channel !== "Channel occupancy unknown") throw new Error(`channel: ${channel}`);
+  if (channel !== "Clear so far") throw new Error(`channel: ${channel}`);
 
   // ---- T12. the spectrum and waterfall are collapsed by default and, with no telemetry, draw nothing
   const wf = await s.eval("({ expanded: document.querySelector('.strip .wf-toggle')?.getAttribute('aria-expanded'), text: document.querySelector('.strip .waterfall')?.innerText ?? '' })");
