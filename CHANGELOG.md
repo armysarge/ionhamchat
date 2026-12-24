@@ -67,6 +67,11 @@
 - It works with Mercury, VARA HF, XARA HF and Data2G. Both other stations need a version with relaying.
 - A relayed message is up to 1000 bytes and is never encrypted, because the station in between reads it. With "Sign my messages" on, the other operator can check who wrote it.
 
+### lists
+
+- **Heard Stations:** the hint in the search box is no longer cut off. The filter is now under the search box.
+- The lines between the rows in the frequency list and in Files are straight again.
+
 ## 0.5.0-beta.11 — 23 December 2026
 
 ### safety checks

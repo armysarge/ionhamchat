@@ -174,7 +174,8 @@ const mhz = (hz: number) => t("freqList.mhz", { mhz: (hz / 1e6).toFixed(4) });
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 td.notes { white-space: normal; max-width: 16em; }
-.actions { display: flex; gap: 2px; }
+/* Still a table cell (not flex), so its line meets the rest of the row. */
+.actions button + button { margin-left: 2px; }
 .badge { font-size: 0.85em; padding: 0 5px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--text-2); }
 .entry-form { display: flex; flex-wrap: wrap; gap: var(--space); align-items: end; }
 .entry-form .wide { flex: 1 1 14em; }

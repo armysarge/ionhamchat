@@ -710,7 +710,7 @@
   },
   "heard": {
     "searchAria": "Rechercher les stations entendues",
-    "searchPlaceholder": "Rechercher indicatif ou locator",
+    "searchPlaceholder": "Chercher indicatif ou locator",
     "filterAria": "Afficher les stations entendues par",
     "filter": {
       "all": "Toutes",
