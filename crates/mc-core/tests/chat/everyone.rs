@@ -226,6 +226,28 @@ async fn a_cq_goes_out_and_is_seen_to_go_out() {
     }
 }
 
+/// Connecting when a station is next heard, on every modem: its CQ starts the
+/// call that delivers what is queued for it.
+#[tokio::test]
+async fn a_cq_heard_calls_the_station_waited_for() {
+    for driver in MODEMS {
+        let mut m = modem(driver).await;
+        send(&m.app.h, "W1AW", "hello").await.unwrap();
+        m.app.h.call(AppCommand::SetAutoConnect { peer: "W1AW".into(), on: true }).await.unwrap();
+        m.say("CQFRAME W1AW 500\r").await;
+        let call = async {
+            loop {
+                let c = m.commands.recv().await.unwrap();
+                if c.starts_with("CONNECT ") {
+                    return c;
+                }
+            }
+        };
+        let call = tokio::time::timeout(common::secs(15), call).await;
+        assert_eq!(call.as_deref(), Ok("CONNECT ZS6ABC W1AW"), "{driver:?}");
+    }
+}
+
 #[tokio::test]
 async fn a_cq_heard_lists_its_station() {
     for driver in MODEMS {
