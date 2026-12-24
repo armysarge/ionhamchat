@@ -108,7 +108,9 @@ try {
   // chosen, no sound input of this computer is listed.
   await act(s, [...tab("profiles"), ["wait", "!!document.querySelector('#panel-profiles select[name=externalModem]')"],
     ["pick", "#panel-profiles select[name=externalModem]", "xara"], ["set", "#panel-profiles form.existing input[name=controlPort]", "18660"], ["set", "#panel-profiles form.existing input[name=kissPort]", "18670"],
-    ["click", "#panel-profiles form.existing button[type=submit]"], ["wait", "document.querySelector('.modem-picker')?.textContent.includes('XARA HF')", "the station with XARA HF"],
+    ["click", "#panel-profiles form.existing button[type=submit]"],
+    // The CAT form filled in for rig-builtin was never saved: the app asks before it drops it.
+    ["wait", "!!document.querySelector('.switch-go')", "the question about unsaved changes"], ["click", ".switch-go"], ["wait", "document.querySelector('.modem-picker')?.textContent.includes('XARA HF')", "the station with XARA HF"],
     ...tab("audio"), ["wait", "!!document.querySelector('.spectrum-settings .spectrum-port')", "where the spectrum comes from"]]);
   await shot("spectrum-source", { clip: ".spectrum-settings" });
 
