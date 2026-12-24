@@ -260,7 +260,7 @@
   },
   "broadcast": {
     "notConfirmed": {
-      "broadcastPortSilent": "El módem no transmitió; puede que otro programa esté usando el puerto de difusión de Mercury."
+      "broadcastPortSilent": "El módem no transmitió. Comprueba su puerto de difusión: puede que el número no sea correcto o que otro programa lo esté usando."
     },
     "button": "Difundir",
     "title": "Difundir a todos",
@@ -392,11 +392,7 @@
       "freq": "{mhz} MHz ({source})",
       "freqNone": "Frecuencia no disponible",
       "bytes": "{n} byte | {n} bytes",
-      "sessionEnd": "Sesión terminada · {freq} · {duration} · {bytes}",
-      "cq": "CQ transmitido {time} UTC",
-      "beacon": "Baliza transmitida {time} UTC",
-      "qsy": "Sugerencia de QSY transmitida {time} UTC",
-      "id": "Identificación transmitida {time} UTC"
+      "sessionEnd": "Sesión terminada · {freq} · {duration} · {bytes}"
     }
   },
   "session": {
@@ -477,8 +473,8 @@
     "xaraBody": "Inicia XARA en modo HF y configura allí el audio y el PTT. Reserva ambos puertos para IonHamChat. Ambas estaciones necesitan IonHamChat y XARA HF para el chat, las transferencias de archivos y las confirmaciones de entrega.",
     "varaHf": "VARA HF (beta)",
     "useVaraHf": "Usar VARA HF",
-    "varaHfBody": "Inicia VARA HF por separado y configura allí el audio y el PTT. Reserva ambos puertos para IonHamChat. Ambas estaciones necesitan IonHamChat y VARA HF. Este adaptador admite chat de texto en conexión, confirmaciones de entrega y transferencias de archivos.",
-    "data2gBody": "Inicia Data2G por separado y configura allí el audio y el PTT. Usa puertos exclusivos. La conexión sustituye a cualquier otro cliente. Ambas estaciones necesitan IonHamChat. No hay difusión, sintonización ni cifrado de Mercury.",
+    "varaHfBody": "Inicia VARA HF por separado y configura allí el audio y el PTT. Reserva ambos puertos para IonHamChat. Ambas estaciones necesitan IonHamChat y VARA HF. Funcionan el chat, las confirmaciones de entrega, las transferencias de archivos, el CQ, las balizas y la difusión.",
+    "data2gBody": "Inicia Data2G por separado y configura allí el audio y el PTT. Usa puertos exclusivos. La conexión sustituye a cualquier otro cliente. Ambas estaciones necesitan IonHamChat. No hay sintonización ni cifrado de Mercury.",
     "existingTitle": "Mercury externo",
     "existingBody": "Un módem Mercury que ya está en marcha, en este ordenador o en otro que indiques. IonHamChat se conecta a sus puertos de control y de datos; responde a las llamadas entrantes salvo que actives Solo recepción.",
     "host": "Host",
@@ -486,6 +482,8 @@
     "dataPort": "Puerto de datos",
     "broadcastPort": "Puerto de difusión",
     "telemetryUrl": "Espectro (enlace UI de Mercury)",
+    "kissPort": "Puerto KISS",
+    "kissHint": "El CQ sale por el puerto de control. Las balizas y la difusión pasan por el puerto KISS del módem (8100 si no lo has cambiado): activa KISS en el módem y pon aquí el mismo número. El chat funciona sin él.",
     "optionalHint": "El puerto de difusión lleva CQ, balizas y estaciones escuchadas (Mercury -b, por defecto 8100). El espectro llega por el enlace UI de Mercury, apagado salvo que Mercury se ejecute con -G (o ui_enabled = true en mercury.ini). Deja un campo vacío para prescindir de él.",
     "useExisting": "Usar este Mercury",
     "unexpectedReply": "Respuesta inesperada: {type}",

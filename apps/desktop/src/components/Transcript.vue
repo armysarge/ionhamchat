@@ -4,7 +4,8 @@
 // (docs/04 §3 Chat); there are no read ticks. System events are muted,
 // non-bubble rows between the messages (docs/04 §8.1): a QSO summary when a
 // session with this peer ended (frequency with its source, duration, bytes
-// exchanged), and each CQ or beacon transmitted (from the activity log).
+// exchanged). CQs, beacons and station IDs go to everyone, so they are not
+// listed here: On air, Broadcasts and the activity log have them.
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { ChatMessage } from "../bindings/ChatMessage";
@@ -14,7 +15,7 @@ import TransferCard from "./TransferCard.vue";
 import { REACTIONS } from "../chatExtras";
 import { extrasUi, peerTyping, react, reactRefusal } from "../chatExtrasState";
 import { relayDetail, relayLine } from "../relay";
-import { app, cancelRelay, chat, files, loadOlder, logbook, retry, snapshot, transmitted } from "../store";
+import { app, cancelRelay, chat, files, loadOlder, logbook, retry, snapshot } from "../store";
 import { isGameMove } from "../games/frame.ts";
 
 const props = defineProps<{ filter?: string }>();
@@ -77,7 +78,7 @@ function summary(q: Qso): string {
   return t("transcript.sys.sessionEnd", { freq, duration: duration(q.startUtc, end), bytes: t("transcript.sys.bytes", bytes) });
 }
 
-type Sys = { kind: "session-end" | "cq" | "beacon" | "qsy" | "id"; utc: string; key: string; text: string };
+type Sys = { kind: "session-end"; utc: string; key: string; text: string };
 /** System rows for the open conversation, oldest first; none while filtering. */
 const sysRows = computed<Sys[]>(() => {
   if (!chat.open || props.filter?.trim()) return [];
@@ -88,9 +89,6 @@ const sysRows = computed<Sys[]>(() => {
   for (const q of records.values()) {
     if (q.peer === chat.open && q.endUtc) rows.push({ kind: "session-end", utc: q.endUtc, key: `q${q.id}`, text: summary(q) });
   }
-  transmitted.value.forEach((b, i) => {
-    rows.push({ kind: b.kind, utc: b.utc, key: `b${i}`, text: t(`transcript.sys.${b.kind}`, { time: b.utc.slice(11, 16) }) });
-  });
   // Older history is not loaded yet: its rows wait until it is.
   const first = chat.messages[0];
   const shownRows = chat.hasOlder && first ? rows.filter((r) => r.utc >= at(first)) : rows;

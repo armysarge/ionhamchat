@@ -47,6 +47,11 @@ fn opts(root: &Path) -> AppOptions {
     AppOptions {
         sim_root: Some(root.to_path_buf()),
         stations_root: Some(root.join("stations")),
+        auto_connect_timing: Some(mc_core::app::AutoConnectTiming {
+            delay: Duration::from_millis(200),
+            spread: Duration::ZERO,
+            ..Default::default()
+        }),
         ..AppOptions::default()
     }
 }
@@ -597,6 +602,8 @@ async fn draft_survives_restart_and_is_never_sent() {
 
 #[path = "chat/data2g.rs"]
 mod data2g;
+#[path = "chat/everyone.rs"]
+mod everyone;
 #[path = "chat/file_lab.rs"]
 mod file_lab;
 use file_lab::audio_file;

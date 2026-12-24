@@ -102,6 +102,12 @@ pub enum ControlEvent {
     Encryption {
         ready: bool,
     },
+    /// Data2G opened a KISS port for our broadcasts.
+    BroadcastPort(u8),
+    /// Data2G heard a broadcast for us, whose frame comes on the KISS port.
+    BroadcastHeard {
+        snr_db: f32,
+    },
     Unknown(String),
 }
 

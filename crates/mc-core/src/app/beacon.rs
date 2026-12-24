@@ -25,7 +25,7 @@ use super::channel::ChannelState;
 use super::events::ModemState;
 use crate::profile::StationProfile;
 use mc_storage::{now_utc, StorageError, Store};
-use mch_protocol::beacon::{listen_capacity, Beacon, ExtendedBeacon, Tlv, CAP_CHAT};
+use mch_protocol::beacon::{Beacon, ExtendedBeacon, Tlv, CAP_CHAT};
 use serde::Serialize;
 use std::time::Duration;
 use tokio::time::Instant;
@@ -412,21 +412,25 @@ fn encoded(prefs: &BeaconPrefs, p: &StationProfile, seq: u32) -> Result<Vec<u8>,
 }
 
 /// The next beacon's MCB/1 payload: kind 1 when no field is ticked, else
-/// kind 2, refused over the listen mode's capacity (B7). A mode with no
-/// known capacity is left to the broadcast gate, which refuses it.
-pub fn beacon_payload(prefs: &BeaconPrefs, p: &StationProfile, seq: u32, listen_mode: u8) -> Result<Vec<u8>, String> {
+/// kind 2, refused over what the modem's broadcast carries (B7). An unknown
+/// capacity is left to the broadcast gate, which refuses it.
+pub fn beacon_payload(
+    prefs: &BeaconPrefs,
+    p: &StationProfile,
+    seq: u32,
+    capacity: Option<usize>,
+) -> Result<Vec<u8>, String> {
     let bytes = encoded(prefs, p, seq)?;
-    if let Some(cap) = listen_capacity(listen_mode).filter(|cap| bytes.len() > *cap) {
-        return Err(format!("not sent: the beacon is {} bytes, over the listen mode's {cap}", bytes.len()));
+    if let Some(cap) = capacity.filter(|cap| bytes.len() > *cap) {
+        return Err(format!("not sent: the beacon is {} bytes, over the modem's {cap}", bytes.len()));
     }
     Ok(bytes)
 }
 
-/// The listen mode's capacity less this beacon's length (negative: it does
-/// not fit). A mode with no known capacity counts as MFSK, the one set at attach.
-pub fn bytes_left(prefs: &BeaconPrefs, p: &StationProfile, listen_mode: u8) -> i32 {
-    let attach = mercury_adapter::kiss::BROADCAST_MODE;
-    let cap = listen_capacity(listen_mode).or_else(|| listen_capacity(attach)).unwrap_or(0) as i32;
+/// The capacity less this beacon's length (negative: it does not fit). An
+/// unknown one counts as what every modem carries as it is set at attach.
+pub fn bytes_left(prefs: &BeaconPrefs, p: &StationProfile, capacity: Option<usize>) -> i32 {
+    let cap = capacity.unwrap_or(mercury_adapter::kiss::WRAPPED_CAPACITY) as i32;
     cap - encoded(prefs, p, 0).map_or(i32::MAX / 2, |b| b.len() as i32)
 }
 
@@ -539,8 +543,8 @@ impl BeaconState {
 
     /// The MCB/1 payload for the next beacon. The sequence number moves only
     /// when [`submitted`](Self::submitted) says one was actually sent.
-    pub fn payload(&self, p: &StationProfile, listen_mode: u8) -> Result<Vec<u8>, String> {
-        beacon_payload(&self.prefs, p, self.seq, listen_mode)
+    pub fn payload(&self, p: &StationProfile, capacity: Option<usize>) -> Result<Vec<u8>, String> {
+        beacon_payload(&self.prefs, p, self.seq, capacity)
     }
 
     /// A beacon was handed to the modem.

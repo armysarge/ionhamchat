@@ -2,7 +2,7 @@
 //! paired control/data attachment. No UI dependency (docs/05 §2 WP2).
 
 pub mod adapter;
-pub use adapter::{ModemAdapter, ModemCapabilities, ModemDriver};
+pub use adapter::{CqEvidence, ModemAdapter, ModemCapabilities, ModemDriver};
 pub mod broadcast;
 pub mod busy;
 pub mod cat;

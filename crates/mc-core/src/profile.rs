@@ -44,16 +44,39 @@ pub struct StationProfile {
     pub about: Option<String>,
 }
 
+/// The KISS port Data2G, VARA HF and XARA open unless told otherwise.
+pub const KISS_PORT: u16 = 8100;
+
+fn kiss_port() -> u16 {
+    KISS_PORT
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum ModemTarget {
-    /// External Data2G uses the port immediately after control for data.
-    Data2g { host: String, control_port: u16 },
+    /// External Data2G uses the port immediately after control for data, and
+    /// its KISS port for beacons and broadcasts, as do the next two.
+    Data2g {
+        host: String,
+        control_port: u16,
+        #[serde(default = "kiss_port")]
+        kiss_port: u16,
+    },
     /// External VARA HF also uses the port immediately after control for data.
-    VaraHf { host: String, control_port: u16 },
+    VaraHf {
+        host: String,
+        control_port: u16,
+        #[serde(default = "kiss_port")]
+        kiss_port: u16,
+    },
     /// External XARA in HF mode. Data uses the port immediately after control.
-    Xara { host: String, control_port: u16 },
+    Xara {
+        host: String,
+        control_port: u16,
+        #[serde(default = "kiss_port")]
+        kiss_port: u16,
+    },
     /// A Mercury the operator runs (SET-03).
     Existing {
         host: String,
@@ -257,12 +280,17 @@ impl StationProfile {
             None => None,
         };
 
-        if let ModemTarget::Data2g { control_port, .. }
-        | ModemTarget::VaraHf { control_port, .. }
-        | ModemTarget::Xara { control_port, .. } = &p.modem
+        if let ModemTarget::Data2g { control_port, kiss_port, .. }
+        | ModemTarget::VaraHf { control_port, kiss_port, .. }
+        | ModemTarget::Xara { control_port, kiss_port, .. } = &p.modem
         {
             if matches!(*control_port, 0 | u16::MAX) {
                 errors.push(err("controlPort", "Use a control port from 1 to 65534"));
+            }
+            if *kiss_port == 0 {
+                errors.push(err("kissPort", "Port must be 1–65535"));
+            } else if kiss_port == control_port || Some(*kiss_port) == control_port.checked_add(1) {
+                errors.push(err("kissPort", "Must differ from the control and data ports"));
             }
         }
         if let ModemTarget::Data2g { host, .. }
@@ -341,14 +369,14 @@ fn builtin_port_errors(ports: &BuiltInPorts, errors: &mut Vec<FieldError>) {
 
 pub fn to_row(p: &StationProfile) -> ProfileRow {
     let (kind, host, control_port, data_port, broadcast_port, telemetry_url) = match &p.modem {
-        ModemTarget::Data2g { host, control_port } => {
-            ("data2g", Some(host.clone()), Some(*control_port), control_port.checked_add(1), None, None)
+        ModemTarget::Data2g { host, control_port, kiss_port } => {
+            ("data2g", Some(host.clone()), Some(*control_port), control_port.checked_add(1), Some(*kiss_port), None)
         }
-        ModemTarget::Xara { host, control_port } => {
-            ("xara", Some(host.clone()), Some(*control_port), control_port.checked_add(1), None, None)
+        ModemTarget::Xara { host, control_port, kiss_port } => {
+            ("xara", Some(host.clone()), Some(*control_port), control_port.checked_add(1), Some(*kiss_port), None)
         }
-        ModemTarget::VaraHf { host, control_port } => {
-            ("vara_hf", Some(host.clone()), Some(*control_port), control_port.checked_add(1), None, None)
+        ModemTarget::VaraHf { host, control_port, kiss_port } => {
+            ("vara_hf", Some(host.clone()), Some(*control_port), control_port.checked_add(1), Some(*kiss_port), None)
         }
         ModemTarget::Existing { host, control_port, data_port, broadcast_port, telemetry_url } => (
             "existing",
@@ -413,6 +441,7 @@ pub fn from_row(r: &ProfileRow) -> Result<StationProfile, FieldError> {
                 .control_port
                 .filter(|port| (1..u16::MAX).contains(port))
                 .ok_or_else(|| err("controlPort", "Invalid XARA port"))?,
+            kiss_port: r.broadcast_port.unwrap_or(KISS_PORT),
         },
         "vara_hf" => ModemTarget::VaraHf {
             host: r.host.clone().unwrap_or_default(),
@@ -420,6 +449,7 @@ pub fn from_row(r: &ProfileRow) -> Result<StationProfile, FieldError> {
                 .control_port
                 .filter(|port| (1..u16::MAX).contains(port))
                 .ok_or_else(|| err("controlPort", "Invalid VARA HF port"))?,
+            kiss_port: r.broadcast_port.unwrap_or(KISS_PORT),
         },
         "data2g" => ModemTarget::Data2g {
             host: r.host.clone().unwrap_or_default(),
@@ -427,6 +457,7 @@ pub fn from_row(r: &ProfileRow) -> Result<StationProfile, FieldError> {
                 .control_port
                 .filter(|port| (1..u16::MAX).contains(port))
                 .ok_or_else(|| err("controlPort", "Invalid Data2G port"))?,
+            kiss_port: r.broadcast_port.unwrap_or(KISS_PORT),
         },
         "simulator" => ModemTarget::Simulator,
         "builtin" => {
@@ -462,9 +493,9 @@ pub fn from_row(r: &ProfileRow) -> Result<StationProfile, FieldError> {
 impl ModemTarget {
     /// Paired external modems can evict their current client if probed.
     pub fn probe_would_disrupt(&self, host: &str, port: u16) -> bool {
-        let (Self::Data2g { host: saved, control_port }
-        | Self::VaraHf { host: saved, control_port }
-        | Self::Xara { host: saved, control_port }) = self
+        let (Self::Data2g { host: saved, control_port, .. }
+        | Self::VaraHf { host: saved, control_port, .. }
+        | Self::Xara { host: saved, control_port, .. }) = self
         else {
             return false;
         };

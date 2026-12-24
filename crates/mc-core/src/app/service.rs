@@ -36,7 +36,7 @@ use mch_protocol::beacon::Received;
 use mch_protocol::ObjectId;
 use mercury_adapter::broadcast::BroadcastAbort;
 use mercury_adapter::telemetry::Spectrum;
-use mercury_adapter::Callsign;
+use mercury_adapter::{Callsign, ModemDriver};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
@@ -61,8 +61,6 @@ use rig::RigSide;
 pub use rig::PTT_RESEND_GAP;
 
 const ACTIVE_PROFILE: &str = "activeProfileId";
-/// The listen mode set at attach (MFSK).
-const LISTEN_MODE: u8 = mercury_adapter::kiss::BROADCAST_MODE;
 /// The setting holding the interface language (`system` when absent).
 pub const UI_LANGUAGE_SETTING: &str = "ui.language";
 /// The values `ui.language` may hold. The UI maps `system` to the OS language.
@@ -997,7 +995,7 @@ impl App {
                 let Some(p) = self.active_profile() else { return Err(conflict("no station is selected".into())) };
                 let status = status.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
                 let prefs = BeaconPrefs { name, qth, status, ..self.beacon.prefs.clone() };
-                let left = bytes_left(&prefs, &p, self.listen_mode.current().unwrap_or(LISTEN_MODE));
+                let left = bytes_left(&prefs, &p, self.broadcast_capacity());
                 Ok(CommandOk::BeaconContent(BeaconContentView {
                     include_grid: prefs.include_grid,
                     name,
@@ -1526,13 +1524,20 @@ impl App {
         self.send_when_clear(wait::Waiting::Broadcast { kind, payload })
     }
 
+    /// The most a broadcast may carry on the active station's modem; `None`
+    /// while the listen mode it depends on is unknown.
+    fn broadcast_capacity(&self) -> Option<usize> {
+        let driver = self.active_profile().map_or(ModemDriver::Mercury, |p| p.modem.driver());
+        driver.adapter().broadcast_capacity(self.listen_mode.current())
+    }
+
     /// What stops a broadcast of `len` bytes (none for a CQ) now, if anything.
     fn broadcast_checks(&self, len: Option<usize>) -> Result<(), String> {
         if self.rig.tune.active {
             return Err("not sent: Tune is on".into());
         }
         let calling = self.modem == ModemState::Calling;
-        broadcast_gate(self.modem, calling, len, self.listen_mode.current()).map_err(|g| g.message())?;
+        broadcast_gate(self.modem, calling, len, self.broadcast_capacity()).map_err(|g| g.message())?;
         if self.broadcasts.busy() || self.tx_held() {
             return Err("not sent: a broadcast is still being sent".into());
         }
@@ -1577,12 +1582,12 @@ impl App {
         Ok(())
     }
 
-    /// The beacon these settings make, checked against the listen mode (B7).
+    /// The beacon these settings make, checked against what the modem carries (B7).
     fn beacon_fits(&self, prefs: &BeaconPrefs) -> Result<(), AppError> {
         let Some(p) = self.active_profile() else { return Err(conflict("no station is selected".into())) };
-        let left = bytes_left(prefs, &p, self.listen_mode.current().unwrap_or(LISTEN_MODE));
+        let left = bytes_left(prefs, &p, self.broadcast_capacity());
         if left < 0 {
-            let why = format!("That beacon does not fit the listen mode: {} bytes over", -left);
+            let why = format!("That beacon is too long: {} bytes over", -left);
             return Err(AppError::Validation { errors: chat::field("beacon", why) });
         }
         Ok(())
@@ -1596,7 +1601,7 @@ impl App {
             name: prefs.name,
             qth: prefs.qth,
             status: prefs.status.clone(),
-            bytes_left: bytes_left(prefs, &p, self.listen_mode.current().unwrap_or(LISTEN_MODE)),
+            bytes_left: bytes_left(prefs, &p, self.broadcast_capacity()),
         }))
     }
 
@@ -1646,9 +1651,7 @@ impl App {
         // Keying now would hold the QSY's retune back (M4 B7).
         self.qsy_owns_rig()?;
         let Some(p) = self.active_profile() else { return Err(conflict("no station is selected".into())) };
-        // Without a known listen mode the gate refuses it anyway; MFSK is the one set at attach.
-        let mode = self.listen_mode.current().unwrap_or(LISTEN_MODE);
-        let payload = match self.beacon.payload(&p, mode) {
+        let payload = match self.beacon.payload(&p, self.broadcast_capacity()) {
             Ok(payload) => payload,
             Err(why) => return Err(self.refuse_broadcast(BroadcastKind::Beacon, why)),
         };
@@ -1659,8 +1662,7 @@ impl App {
     fn send_broadcast_message(&mut self, text: &str) -> Result<(), AppError> {
         self.qsy_owns_rig()?;
         let Some(p) = self.active_profile() else { return Err(conflict("no station is selected".into())) };
-        let mode = self.listen_mode.current().unwrap_or(LISTEN_MODE);
-        let payload = match broadcast_text::compose(&p.callsign, text, mode) {
+        let payload = match broadcast_text::compose(&p.callsign, text, self.broadcast_capacity()) {
             Ok(payload) => payload,
             Err(why) => return Err(self.refuse_broadcast(BroadcastKind::Message, why)),
         };
@@ -2057,6 +2059,7 @@ impl App {
         self.channel.restart(self.modem_opts.busy_detect, tokio::time::Instant::now());
         let abandoned = self.broadcasts.abandon();
         self.publish_broadcasts(abandoned);
+        self.broadcasts.set_modem(target.as_ref().map(|p| p.modem.driver()).unwrap_or(ModemDriver::Mercury).adapter());
         self.broadcast_abort = None;
         self.broadcast_silent = false;
         self.reopen_port = false;

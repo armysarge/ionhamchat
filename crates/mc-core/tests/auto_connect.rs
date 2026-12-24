@@ -285,21 +285,3 @@ async fn another_station_starts_with_it_off() {
     assert!(app.armed().await.is_empty());
     assert!(matches!(app.auto(true).await, Err(AppError::Conflict { .. })), "no station");
 }
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_modem_that_hears_nobody_refuses_it() {
-    let dir = tempfile::tempdir().unwrap();
-    let net = FakeNet::start().await;
-    let mut p = StationProfile::new_existing(ME);
-    p.modem = ModemTarget::VaraHf { host: "127.0.0.1".into(), control_port: net.a_base };
-    let h = spawn_app(
-        Store::open_in_memory().unwrap(),
-        AppOptions { stations_root: Some(dir.path().join("stations")), ..AppOptions::default() },
-    );
-    let CommandOk::Profile(p) = h.call(AppCommand::SaveProfile { profile: p }).await.unwrap() else { panic!() };
-    h.call(AppCommand::SelectProfile { id: Some(p.id) }).await.unwrap();
-    match h.call(AppCommand::SetAutoConnect { peer: PEER.into(), on: true }).await {
-        Err(AppError::Conflict { message }) => assert!(message.contains("does not hear"), "{message}"),
-        other => panic!("{other:?}"),
-    }
-}

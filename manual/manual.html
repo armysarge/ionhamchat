@@ -211,7 +211,8 @@
   <tr><th></th><th>Built-in or external Mercury</th><th>Data2G, VARA HF, XARA HF (beta)</th></tr>
   <tr><th>Chat with receipts</th><td>Yes</td><td>Yes</td></tr>
   <tr><th>File transfers</th><td>Yes</td><td>Yes</td></tr>
-  <tr><th>CQ, beacons, broadcasts</th><td>Yes</td><td>No: call a station directly</td></tr>
+  <tr><th>CQ, beacons, broadcasts</th><td>Yes</td><td>Yes, <a href="#kiss-port">over the KISS port</a></td></tr>
+  <tr><th><a href="#when-heard">Connect when a station is heard</a></th><td>Yes</td><td>Yes</td></tr>
   <tr><th>Tune</th><td>Yes</td><td>No</td></tr>
   <tr><th><a href="#busy-modems">Busy detection</a></th><td>Yes, and you can adjust it</td><td>Yes, but only the modem itself controls it</td></tr>
   <tr><th>Encryption</th><td>Yes</td><td>No</td></tr>
@@ -219,8 +220,10 @@
 <p>Both stations need the same modem. To add one, go to {{nav.settings}} → {{settings.tabs.profiles}}, choose it under {{profile.externalModem}} and fill in its ports.</p>
 <ul>
   <li><b>{{profile.existingTitle}}.</b> Needs Mercury 1.9.27 or newer, and 1.9.29 for the <a href="#busy-detector">busy detector settings</a>. {{profile.check}} tries each port and sends nothing. Keep it off any network you do not control.</li>
-  <li><b>Data2G, VARA HF and XARA HF.</b> Start the modem yourself and set up its sound and PTT there. Keep both of its ports free for IonHamChat.</li>
+  <li><b>Data2G, VARA HF and XARA HF.</b> Start the modem yourself and set up its sound and PTT there. Keep its control and data ports free for IonHamChat.</li>
 </ul>
+<p id="kiss-port"><b>The {{profile.kissPort}}.</b> Data2G, VARA HF and XARA HF send beacons and broadcasts through a third port, called KISS. It is 8100 unless you changed it in the modem. Turn KISS on in the modem and enter the same number in IonHamChat. A CQ does not need it. Without the port, chat, files and CQ still work, but no beacon or broadcast is sent or heard. If two programs or two modems on one computer want 8100, give one of them another number.</p>
+<p>With Data2G you hear beacons and broadcasts only from other IonHamChat stations. With VARA HF and XARA HF a beacon or broadcast takes about 5 to 17 seconds on the air, because it goes out in the slowest and most robust 500 Hz mode.</p>
 <p>IonHamChat can start an external modem on this computer for you: {{nav.settings}} → {{settings.tabs.modem}} → {{modemLaunch.title}}.</p>
 <shot name="modem-menu" class="small" alt="The modem menu listing what the modem supports">Click the modem's name at the top to see what it supports.</shot>
 <p>If you tick the box to keep the station's callsign and history when you add a modem, you can switch between its modems from this menu. Finish any call first. Messages still waiting go out over the next connection.</p>
@@ -349,7 +352,7 @@
   <li>It does not call while {{mode.receiveOnly}} is on or another link is up.</li>
   <li>When the messages are sent and nothing has passed for two minutes, it hangs up. If you write something during that link, it stays up until you hang up.</li>
 </ul>
-<p>The modem must be able to report the stations it hears. With one that cannot, the chat says so instead of showing the switch: press {{operate.call}} yourself. Messages also go out if that station calls you.</p>
+<p>This works with every modem. With Data2G, VARA HF and XARA HF, hearing a beacon or station ID needs the <a href="#kiss-port">KISS port</a>; a CQ does not. Messages also go out if that station calls you.</p>
 
 <h2 id="relay">Sending through another station</h2>
 <p>When you cannot reach a station, one in between that you can both hear may pass your message on. Write the message and press the button with three dots and two lines beside the message box, {{relay.send.button}}. Type the callsign of the station that passes it on, choose how long it may take, and press {{relay.send.go}}.</p>
@@ -398,7 +401,7 @@
 
 <h2>Ending the link</h2>
 <p>Press {{operate.disconnect}}. IonHamChat sends what is still waiting first. If that hangs, {{operate.abort}} appears and stops at once; messages without a receipt are then marked uncertain.</p>
-<p><b>Station identification.</b> Mercury does not send your callsign during a link. IonHamChat broadcasts it once the link ends. After nine minutes in a link a notice reminds you, with a button: {{stationId.end}}. Check how often your licence asks you to identify, and type your callsign in the chat or end the link in time.</p>
+<p><b>Station identification.</b> The modem may not send your callsign during a link. IonHamChat broadcasts it once the link ends. After nine minutes in a link a notice reminds you, with a button: {{stationId.end}}. Check how often your licence asks you to identify, and type your callsign in the chat or end the link in time.</p>
 
 <h2>Away from the radio</h2>
 <p>Press {{extras.away.go}} in the station panel. A station that links with you gets your away message once. Calls are still answered as before. Write the message, and set a time for going away automatically, under {{nav.settings}} → {{settings.tabs.chat}}.</p>
@@ -515,7 +518,8 @@
   <tr><th>A call is not answered</th><td>The other station may not hear you, may be in {{mode.receiveOnly}}, or may use another modem. Try <b>Ping</b> or another band.</td></tr>
   <tr><th>Messages stay {{transcript.status.queued}}</th><td>You are not connected to that station. Press {{operate.call}}, or let the app <a href="#when-heard">connect when it is heard</a>.</td></tr>
   <tr><th>Nobody can call you</th><td>The top of the window must say {{mode.answering}}.</td></tr>
-  <tr><th>CQ and beacons are greyed out</th><td>They work only while the modem is idle, and a CQ once a minute. Data2G, VARA HF and XARA HF do not have them.</td></tr>
+  <tr><th>CQ and beacons are greyed out</th><td>They work only while the modem is idle, and a CQ once a minute.</td></tr>
+  <tr><th>Beacons and broadcasts are not sent or heard</th><td>With Data2G, VARA HF or XARA HF, check that KISS is on in the modem and that its number is the {{profile.kissPort}} under {{settings.tabs.profiles}}.</td></tr>
   <tr><th>Always waiting for a clear channel</th><td>Widen the radio's receive filter to 2.4 kHz or more. If noise still holds the channel busy, use the <a href="#busy-detector">busy detector calibration</a> with Mercury, or {{wait.ignore}} with another modem once you have listened.</td></tr>
   <tr><th>{{transcript.status.uncertain}}</th><td>The link ended before the receipt came. Connect again and press {{transcript.retry}}.</td></tr>
 </table>

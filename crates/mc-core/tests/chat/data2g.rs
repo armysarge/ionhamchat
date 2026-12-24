@@ -3,7 +3,7 @@ use super::*;
 
 fn profile(call: &str, control_port: u16) -> StationProfile {
     let mut p = StationProfile::new_existing(call);
-    p.modem = ModemTarget::Data2g { host: "127.0.0.1".into(), control_port };
+    p.modem = ModemTarget::Data2g { host: "127.0.0.1".into(), control_port, kiss_port: 8100 };
     p
 }
 
@@ -38,6 +38,7 @@ async fn data2g_control(
         }
         let response = match cmd {
             "DATA2G ON" | "CHAT ON" | "LISTEN ON" | "LISTEN OFF" | "BW2300" => "OK\r".to_string(),
+            "BCAST OPEN IONHAMCHAT" => "BCAST PORT 1\r".into(),
             "ABORT" => "DISCONNECTED ABORT\rOK\r".into(),
             "CONNECT ZS6ABC SIM1" => {
                 tx.send("CONNECTED ZS6ABC SIM1 2300\r").await.unwrap();
@@ -89,7 +90,7 @@ async fn data2g_connected_chat_in_both_directions() {
     until(&mut bob.rx, ModemState::Connected, 15).await;
     let CommandOk::Snapshot(snapshot) = alice.h.call(AppCommand::Snapshot).await.unwrap() else { panic!() };
     let caps = snapshot.modem_capabilities[&alice.id];
-    assert!(caps.connected_chat && caps.files && !caps.broadcast && !caps.encryption && !caps.tune);
+    assert!(caps.connected_chat && caps.files && caps.broadcast && !caps.encryption && !caps.tune);
     assert!(snapshot.session.unwrap().files);
     let net = FakeNet::start().await;
     let target = existing(net.a_base).modem;
@@ -151,7 +152,7 @@ async fn switching_stations_keeps_the_original_outbox_and_capabilities() {
     let CommandOk::Snapshot(s) = app.h.call(AppCommand::Snapshot).await.unwrap() else { panic!() };
     assert_eq!(s.active_profile_id.as_ref(), Some(&p.id));
     assert!(s.modem_capabilities[&p.id].files);
-    assert!(!s.modem_capabilities[&p.id].broadcast);
+    assert!(s.modem_capabilities[&p.id].broadcast);
     assert!(s.modem_capabilities[&app.id].files);
     app.h.call(AppCommand::SelectProfile { id: Some(app.id.clone()) }).await.unwrap();
     until(&mut app.rx, ModemState::Listening, 15).await;
@@ -175,7 +176,7 @@ async fn audio_lab() -> AudioLab {
     let right = tempfile::tempdir().unwrap();
     let profile = |call: &str, port: u16| {
         let mut p = StationProfile::new_existing(call);
-        p.modem = ModemTarget::Data2g { host: "127.0.0.1".into(), control_port: port };
+        p.modem = ModemTarget::Data2g { host: "127.0.0.1".into(), control_port: port, kiss_port: 8100 };
         p
     };
     let alice = start(&left.path().join("app.db"), left.path(), Some(profile("K1ABC", 18300))).await;
