@@ -106,9 +106,11 @@ const show = (id: string) => fileAct({ type: "showInFolder", id });
         </thead>
         <tbody>
           <tr v-for="v in shown" :key="v.id" :data-transfer="v.id">
-            <td class="name-cell">
-              <svg :class="['kind', kindOf(shownName(v))]" viewBox="0 0 24 24" aria-hidden="true"><path :d="PAGE" /><path v-if="MARK[kindOf(shownName(v))]" :d="MARK[kindOf(shownName(v))]" /></svg>
-              <span class="name" :title="renamed(v.originalName, v.savedName) ? t('files.received.sentAs', { name: v.originalName }) : shownName(v)">{{ shownName(v) }}</span>
+            <td>
+              <div class="name-cell">
+                <svg :class="['kind', kindOf(shownName(v))]" viewBox="0 0 24 24" aria-hidden="true"><path :d="PAGE" /><path v-if="MARK[kindOf(shownName(v))]" :d="MARK[kindOf(shownName(v))]" /></svg>
+                <span class="name" :title="renamed(v.originalName, v.savedName) ? t('files.received.sentAs', { name: v.originalName }) : shownName(v)">{{ shownName(v) }}</span>
+              </div>
             </td>
             <td class="mono from">{{ v.peer }}</td>
             <td class="num mono">{{ size(v.size) }}</td>
@@ -172,6 +174,7 @@ const show = (id: string) => fileAct({ type: "showInFolder", id });
 .files-table tbody tr:last-child td { border-bottom: 0; }
 .files-table tbody tr:hover { background: var(--raised); }
 .files-table .num { text-align: right; }
+/* Inside the cell: a flex cell would not reach the row's height, and its line would break. */
 .name-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .name-cell .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 42ch; font-weight: 600; }
 .from, .when { white-space: nowrap; color: var(--text-2); }

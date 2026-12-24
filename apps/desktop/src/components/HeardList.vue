@@ -166,8 +166,10 @@ async function pick(h: HeardStation) {
 
 <style scoped>
 .heard { display: grid; gap: var(--space); align-content: start; padding: calc(var(--space) * 1.5); overflow-y: auto; min-height: 0; height: 100%; }
-.tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
-.search { width: 100%; min-width: 0; }
+/* The filter sits under the search box: side by side, the hint was cut off.
+   The hint has the Chats search's size, so it fits up to the largest text size. */
+.tools { display: grid; gap: 6px; }
+.search { width: 100%; min-width: 0; font-size: calc(12px * var(--font-scale)); }
 .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: start; gap: 2px;
