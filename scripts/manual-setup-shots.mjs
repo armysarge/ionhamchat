@@ -84,7 +84,7 @@ try {
   await shot("guide-operate", { height: 600 });
   await act(s, [next, at("computer"), ["wait", "!!document.querySelector('.wizard input.computer-sign-in')"]]);
   // Only this card: the one beside it lists this computer's speakers.
-  await shot("guide-computer", { clip: ".wizard section.computer" });
+  await shot("guide-computer", { clip: ".wizard section.computer", margin: 0 });
   await act(s, [["click", ".wizard .nav .skip"], at("done"), ["click", ".wizard .nav .finish"], ["wait", "!document.querySelector('.wizard') && !!document.querySelector('.station-home')", "the station home"]]);
 
   await act(s, [...tab("appearance"), ["click", "[data-theme-id=daylight]"], ["click", ".rail [data-rail=operate]"], ["wait", "/\\d/.test(document.querySelector('.pill-freq')?.textContent ?? '')", "the radio's frequency"]]);
@@ -97,7 +97,7 @@ try {
   await shot("frequency-list", { clip: ".freq-list-editor" });
   // Filled in for the picture only: Save is never pressed, so no port is opened.
   await act(s, [["pick", "select.rig-freq-control", "catFile"], ["wait", "[...(document.querySelector('select.rig-radio')?.options ?? [])].some((o) => o.value === 'Icom IC-7300')", "the built-in radios"], ["pick", "select.rig-radio", "Icom IC-7300"], ["set", "input.rig-serial-port", "COM3"], ["pick", "select.rig-baud", "115200"]]);
-  await shot("rig-builtin", { clip: ".rig-settings fieldset.box:has(select.rig-radio)" });
+  await shot("rig-builtin", { clip: ".rig-settings fieldset.box:has(select.rig-radio)", margin: 0 });
   // A measurement takes a minute.
   await act(s, [...tab("modem"), ["click", ".busy-tuning button.busy-measure"], ["pause", 45000], ["wait", "!!document.querySelector('.busy-tuning .result')", "the busy detector's suggestion"]]);
   await shot("busy-detector", { clip: ".busy-tuning", height: 900 });
