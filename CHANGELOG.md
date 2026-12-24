@@ -1,5 +1,13 @@
 # Planning changes
 
+## Unreleased
+
+### busy detection with Data2G, VARA HF and XARA HF
+
+- **Switching "Listen before transmit" off for Mercury no longer affects the other modems.** It stayed off after you switched to Data2G, VARA HF or XARA HF, so IonHamChat ignored their busy signal and could transmit over another station, with no switch on screen to turn it back on. IonHamChat now always waits when these modems say that the channel is busy.
+- **Ignore busy for 2 hours** can now be used with these modems too.
+- **User manual:** how each modem decides that the channel is busy, and that the calibration is for Mercury only.
+
 ## 0.5.0-beta.11 — 23 December 2026
 
 ### safety checks
