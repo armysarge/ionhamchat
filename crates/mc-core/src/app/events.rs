@@ -217,6 +217,10 @@ pub enum AppEvent {
         #[ts(type = "number | null")]
         we_hear_db: Option<super::extras::Decibels>,
     },
+    /// The stations to call when next heard changed (see `SetAutoConnect`).
+    AutoConnect {
+        stations: Vec<super::autoconnect::AutoConnectStation>,
+    },
     /// The linked station started writing a reply.
     PeerTyping {
         peer: String,

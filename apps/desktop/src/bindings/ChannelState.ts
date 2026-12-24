@@ -3,4 +3,4 @@
 /**
  * What the modem has said about the channel.
  */
-export type ChannelState = { "type": "unknown" } | { "type": "clear" } | { "type": "busy", sinceUtc: string, } | { "type": "off" };
+export type ChannelState = { "type": "unknown" } | { "type": "quiet" } | { "type": "noAudio" } | { "type": "clear" } | { "type": "busy", sinceUtc: string, } | { "type": "off" };

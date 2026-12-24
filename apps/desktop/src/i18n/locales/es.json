@@ -290,7 +290,7 @@
     "unknownApp": "Aplicación desconocida",
     "subtitle": "{app} · MCH/1 · {direction}",
     "settingUp": "Estableciendo el enlace",
-    "historyOnly": "Sin conexión · solo historial",
+    "historyOnly": "Sin conexión · los mensajes quedan en cola",
     "peers": "Contactos",
     "call": "Llamar",
     "cancel": "Cancelar",
@@ -320,6 +320,16 @@
     "send": "Enviar",
     "tooLong": "Un mensaje puede tener como máximo {max} bytes.",
     "attach": "Adjuntar un archivo"
+  },
+  "queueNotice": {
+    "waiting": "Sin conexión con {peer}. Los mensajes que envíes ahora quedan en cola hasta que te conectes.",
+    "connecting": "Conectando con {peer}. Los mensajes que envíes ahora saldrán cuando el enlace esté listo.",
+    "count": "{n} mensaje en cola. | {n} mensajes en cola.",
+    "auto": "Conectar cuando se vuelva a oír a {peer} y enviar lo que está en cola",
+    "autoOn": "Tu radio transmitirá por sí sola cuando se oiga un CQ, una baliza o la identificación de {peer}. Sigue activo hasta que se envíen los mensajes o cierres la aplicación.",
+    "receiveOnly": "En pausa: Solo recepción está activado, así que no se llama a nadie automáticamente.",
+    "gaveUp": "Se llamó a {peer} {n} veces y los mensajes siguen en cola, así que esto se ha desactivado.",
+    "cannotHear": "Este módem no informa de las estaciones que oye: pulsa Llamar para conectar. Los mensajes también salen si {peer} te llama."
   },
   "conversations": {
     "title": "Historial",
@@ -352,7 +362,8 @@
     "footBusy": "Disponible cuando {peer} cuelgue",
     "footCq": "Llamar CQ",
     "footBeacon": "Baliza ahora",
-    "heardTimes": "oída {n}× | oída {n}×"
+    "heardTimes": "oída {n}× | oída {n}×",
+    "autoConnect": "llama al oírla"
   },
   "transcript": {
     "loadOlder": "Cargar mensajes anteriores",
@@ -753,7 +764,9 @@
     "suppressed": "en espera: {reason}",
     "channelLabel": "Canal",
     "channel": {
-      "unknown": "Ocupación del canal desconocida",
+      "unknown": "Módem no conectado",
+      "quiet": "Libre por ahora",
+      "noAudio": "Sin sonido",
       "clear": "Libre",
       "busy": "Ocupado",
       "off": "Desactivado"
@@ -1743,11 +1756,14 @@
       "waiting": "Esperando un canal libre: {what}"
     },
     "channel": {
+      "quiet": "Libre por ahora",
+      "noAudio": "Sin sonido",
       "clear": "Libre",
       "busy": "Ocupado",
-      "unknown": "Desconocido",
+      "unknown": "Módem no conectado",
       "off": "Desactivado"
     },
+    "noAudio": "Mercury no oye ningún sonido, así que no puede saber cuándo está ocupado el canal. Comprueba la entrada de sonido en Ajustes → Audio.",
     "queueEmpty": "Vacía",
     "none": "—",
     "col": {

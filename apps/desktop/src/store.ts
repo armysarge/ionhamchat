@@ -573,7 +573,7 @@ export const gameMessages = new Set<(m: ChatMessage) => void>();
 function onMessage(m: ChatMessage) {
   // A move that came through a relay is only text: the games take direct ones.
   if (m.body.startsWith("MCG1 ") && !m.relay) gameMessages.forEach(listener => listener(m));
-  onAirLog.message(m, session.value?.bandwidth ?? null);
+  onAirLog.message(m, session.value?.bandwidth ?? null, new Date().toISOString());
   // A game move counts beside Games, not as an unread chat message (audit 2 D1).
   const move = !m.relay && isGameMove(m.body);
   if (m.direction === "in" && m.state === "received") {
@@ -798,6 +798,8 @@ export async function callStation(peer: string) {
 }
 /** Call the open conversation's station. */
 export const placeCall = () => callStation(chat.open);
+/** Call `peer` by itself when it is next heard, to send what is queued for it; or stop that. */
+export const setAutoConnect = (peer: string, on: boolean) => act(() => call({ type: "setAutoConnect", peer, on }));
 export const cancelCall = () => act(() => call({ type: "cancelCall" }));
 export const disconnect = () => act(() => call({ type: "disconnect" }));
 export const abort = () => act(() => call({ type: "abort" }));

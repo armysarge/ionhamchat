@@ -47,6 +47,8 @@ export interface AirRow {
 
 /** Rows kept; older ones drop off the end. */
 export const AIR_MAX = 200;
+/** The states of an outgoing message that a link has taken; any other is still waiting. */
+const ON_AIR = ["submitting", "awaiting_receipt", "with_relay", "delivered", "uncertain"];
 const MESSAGE_SENT = "Message sent: ";
 
 export class OnAirLog {
@@ -103,12 +105,18 @@ export class OnAirLog {
     }
   }
 
-  /** A chat message queued, changed or received. `mode`: the session's. */
-  message(m: ChatMessage, mode: string | null, nowUtc = new Date().toISOString()) {
+  /** A chat message sent, changed or received. One still queued has not gone
+   *  out: it is listed, at the time it goes, once a link takes it (Shaun,
+   *  24 Dec 2026). `mode`: the session's. */
+  message(m: ChatMessage, mode: string | null, nowUtc: string) {
     const dir: AirDir = m.direction === "in" ? "rx" : "tx";
     const key = `chat:${m.direction}:${m.peer}/${m.id}`;
     const row = this.find(key);
-    if (row) {
+    if (dir === "tx" && !(row ? [...ON_AIR, "failed"] : ON_AIR).includes(m.state)) return;
+    if (row && dir === "tx" && m.state === "submitting" && row.status !== "submitting") {
+      // Sent again after a retry: a row of its own, and the first one stays as it ended.
+      row.key = `${key}#${++this.seq}`;
+    } else if (row) {
       row.status = m.state;
       return;
     }
@@ -117,7 +125,7 @@ export class OnAirLog {
     // nothing was sent; what becomes of it later is no transmission of ours.
     if (m.relay && dir === "tx" && !["with_relay", "submitting", "awaiting_receipt"].includes(m.state)) return;
     const peer = (dir === "rx" || m.state === "with_relay" ? m.relay?.via : null) ?? m.peer;
-    const atUtc = m.relay && dir === "tx" ? nowUtc : (m.receivedUtc ?? m.createdUtc);
+    const atUtc = dir === "rx" ? m.receivedUtc ?? m.createdUtc : nowUtc;
     this.add({ key, atUtc, dir, kind: "chat", peer, text: m.body, mode, snrDb: null, status: m.state, progress: null, pttMs: null });
   }
 

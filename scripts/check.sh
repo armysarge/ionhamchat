@@ -72,6 +72,8 @@ node --test apps/desktop/scripts/onAir.test.mjs
 node --test apps/desktop/scripts/onAirLog.test.mjs
 # Relay: the carried messages' order and the words under a relayed message (relay.ts).
 node --test apps/desktop/scripts/relay.test.mjs
+# A chat with no link: what it says of its queued messages (queueNote.ts).
+node --test apps/desktop/scripts/queueNote.test.mjs
 # Waiting for a clear channel: its clocks and the Now cell (channelWait.ts).
 node --test apps/desktop/scripts/channelWait.test.mjs
 # The station ID notice during a link: when it shows, and its clock (stationId.ts).

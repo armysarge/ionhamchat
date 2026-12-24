@@ -159,8 +159,10 @@ const beaconSub = computed(() => (beacon.value?.active ? t("home.beaconsOn") : t
 .fact { min-width: 0; }
 .fact dt { font-size: calc(11px * var(--font-scale)); font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--text-2); }
 .fact dd { margin: 2px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.channel.clear dd { color: var(--success); }
-.channel.busy dd { color: var(--warning); }
+.channel.clear dd, .channel.quiet dd { color: var(--success); }
+.channel.busy dd, .channel.noAudio dd { color: var(--warning); }
+/* Read in full: it wraps rather than being cut off. */
+.fact.channel dd { white-space: normal; }
 .channel.unknown dd, .channel.off dd { color: var(--text-2); }
 
 .beacon-now { justify-self: start; }
