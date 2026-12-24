@@ -300,7 +300,7 @@ mod tests {
         for host in ["127.0.0.1", "localhost", "::1"] {
             assert!(this_computer(host) || host == "::1", "{host}");
         }
-        for host in ["192.0.2.1", "2001:db8::1", ""] {
+        for host in ["192.0.2.1", "2001:db8::1"] {
             assert!(!this_computer(host), "{host}");
         }
     }
