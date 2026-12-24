@@ -748,7 +748,9 @@
     "suppressed": "en espera: {reason}",
     "channelLabel": "Canal",
     "channel": {
-      "unknown": "Ocupación del canal desconocida",
+      "unknown": "Módem no conectado",
+      "quiet": "Libre por ahora",
+      "noAudio": "Sin sonido",
       "clear": "Libre",
       "busy": "Ocupado",
       "off": "Desactivado"
@@ -1738,11 +1740,14 @@
       "waiting": "Esperando un canal libre: {what}"
     },
     "channel": {
+      "quiet": "Libre por ahora",
+      "noAudio": "Sin sonido",
       "clear": "Libre",
       "busy": "Ocupado",
-      "unknown": "Desconocido",
+      "unknown": "Módem no conectado",
       "off": "Desactivado"
     },
+    "noAudio": "Mercury no oye ningún sonido, así que no puede saber cuándo está ocupado el canal. Comprueba la entrada de sonido en Ajustes → Audio.",
     "queueEmpty": "Vacía",
     "none": "—",
     "col": {

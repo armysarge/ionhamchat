@@ -49,6 +49,8 @@ struct Station {
     /// The tuning carrier's level while it is on.
     tune: Option<String>,
     busy_detect: bool,
+    /// The channel is in use: the detector says `BUSY ON` once switched on.
+    channel_in_use: bool,
     /// The detector's settings; `None` is Mercury's defaults.
     busy_settings: Option<BusySettings>,
     /// A Mercury before the four settings commands: each is WRONG.
@@ -247,6 +249,13 @@ impl FakeNet {
     /// Make station `i` answer every `ENCRYPT` with WRONG.
     pub fn set_encrypt_wrong(&self, i: usize, on: bool) {
         self.shared.lock().unwrap().st[i].encrypt_wrong = on;
+    }
+
+    /// The channel station `i` hears is in use from before it attaches: its
+    /// detector says `BUSY ON` once, each time it is switched on (Mercury does
+    /// so 1.3 s later).
+    pub fn set_channel_in_use(&self, i: usize, on: bool) {
+        self.shared.lock().unwrap().st[i].channel_in_use = on;
     }
 
     /// The busy detector's settings station `i` runs with.
@@ -655,6 +664,9 @@ async fn handle_command(net: &Arc<FakeNet>, i: usize, line: &str) {
         ["BUSYDETECT", v @ ("ON" | "OFF")] => {
             s.st[i].busy_detect = *v == "ON";
             send_line(&s, i, "OK");
+            if s.st[i].busy_detect && s.st[i].channel_in_use {
+                send_line(&s, i, "BUSY ON");
+            }
         }
         ["BUSYDETECT"] => {
             let on = if s.st[i].busy_detect { "ON" } else { "OFF" };

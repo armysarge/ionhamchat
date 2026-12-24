@@ -134,6 +134,7 @@ function result(r: AirRow): string {
         <dd class="mono">{{ queue }}</dd>
       </div>
     </dl>
+    <p v-if="channel === 'noAudio'" class="warn small no-audio" role="status">{{ t("onAir.noAudio") }}</p>
 
     <div class="list">
       <table v-if="rows.length" class="air-table">
@@ -191,9 +192,11 @@ function result(r: AirRow): string {
 /* What waits is read in full: the cell wraps rather than cut it off. */
 .now.waiting dd { white-space: normal; }
 .channel dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; white-space: normal; }
-.channel.clear .state { color: var(--success); }
-.channel.busy .state { color: var(--warning); }
-.channel.off .state { color: var(--text-2); }
+.channel.clear .state, .channel.quiet .state { color: var(--success); }
+.channel.busy .state, .channel.noAudio .state { color: var(--warning); }
+.channel.unknown .state, .channel.off .state { color: var(--text-2); }
+
+.no-audio { margin: 0; padding: var(--space) calc(var(--space) * 2); border-bottom: 1px solid var(--border); }
 
 .list { max-height: 340px; overflow: auto; }
 .air-table { width: 100%; border-collapse: collapse; font-size: calc(13px * var(--font-scale)); }

@@ -707,7 +707,7 @@ impl Discovery {
                 self.matcher.report(report, tokio::time::Instant::now());
                 Vec::new()
             }
-            Observation::Unknown(_) | Observation::Snr(_) => Vec::new(),
+            Observation::Unknown(_) | Observation::Snr(_) | Observation::DetectorStarted => Vec::new(),
         }
     }
 

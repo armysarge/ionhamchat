@@ -117,7 +117,7 @@ impl App {
             .wait
             .as_ref()
             .map(|w| self.channel.send_at(Instant::now()).map_or(w.gives_up, |at| at.min(w.gives_up)));
-        [waiting, self.channel.wake()].into_iter().flatten().min()
+        [waiting, self.channel.wake(Instant::now())].into_iter().flatten().min()
     }
 
     /// Ignore busy on, for [`WaitTiming::ignore_for`] (again from now if it
