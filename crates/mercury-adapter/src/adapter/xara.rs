@@ -17,7 +17,7 @@ impl ModemAdapter for Xara {
         ModemCapabilities {
             connected_chat: true,
             files: true,
-            broadcast: false,
+            broadcast: true,
             tune: false,
             telemetry: false,
             encryption: false,
@@ -42,13 +42,39 @@ impl ModemAdapter for Xara {
     }
 
     fn idle(&self, bw: Bandwidth) -> Vec<Command> {
-        // IonHamChat frames travel as raw bytes on XARA's data socket.
-        vec![Command::Listen(false), Command::ChatOff, Command::CompressionOff, Command::Bw(bw)]
+        // XARA reports a CQ it hears only with CHAT ON, which also starts
+        // listening: disable that until the station applies its own state.
+        vec![Command::ChatOn, Command::Listen(false), Command::CompressionOff, Command::Bw(bw)]
+    }
+
+    fn kiss_command(&self) -> Option<u8> {
+        // 0x00 and 0x01 are for AX.25 packets only.
+        Some(crate::kiss::CMD_GENERIC)
+    }
+
+    fn transmit_window(&self) -> Option<Duration> {
+        // Up to three frames of about 5 s, and it may wait for a clear channel.
+        Some(Duration::from_secs(45))
+    }
+
+    fn sn_before_cq(&self) -> bool {
+        true
     }
 
     fn encode(&self, cmd: &Command) -> Option<String> {
         use Command::*;
-        matches!(cmd, ChatOff | CompressionOff | MyCall(_) | Listen(_) | Bw(_) | Connect { .. } | Disconnect | Abort)
-            .then(|| cmd.wire())
+        matches!(
+            cmd,
+            ChatOn
+                | CompressionOff
+                | CqFrame { .. }
+                | MyCall(_)
+                | Listen(_)
+                | Bw(_)
+                | Connect { .. }
+                | Disconnect
+                | Abort
+        )
+        .then(|| cmd.wire())
     }
 }

@@ -236,9 +236,9 @@ pub enum ReportKind {
 
 /// What a failed CQFRAME means, truthfully (03 section 6): a modem that never
 /// took the command, or refused it, did not send it; one that gave no answer
-/// may have. `from`: the station's callsign, which Mercury may not be able to
+/// may have. `from`: the station's callsign, which the modem may not be able to
 /// put in a CQ.
-fn cq_failure(e: &StationError, from: &Callsign) -> ReportKind {
+fn cq_failure(e: &StationError, from: &Callsign, modem: &str) -> ReportKind {
     let kind = BroadcastKind::Cq;
     match e {
         StationError::ControlLost | StationError::Detached => {
@@ -251,7 +251,7 @@ fn cq_failure(e: &StationError, from: &Callsign) -> ReportKind {
         StationError::Wrong(_) if !from.can_cq() => ReportKind::BroadcastRefused {
             kind,
             reason: format!(
-                "not sent: Mercury cannot send a CQ from {from}: a CQ carries only letters, digits and '-', at most 15 characters"
+                "not sent: {modem} cannot send a CQ from {from}: a CQ carries only letters, digits and '-', at most 15 characters"
             ),
         },
         other => ReportKind::BroadcastRefused { kind, reason: format!("not sent: the modem refused CQ ({other})") },
@@ -499,12 +499,18 @@ impl Broadcast {
         self.port = None;
     }
 
-    /// (Re)open the port, dropping any previous connection first. `again`
-    /// says so in the activity log.
-    async fn open(&mut self, again: bool) {
+    /// (Re)open the port, dropping any previous connection first. `command` is
+    /// the KISS command this modem's broadcasts go under
+    /// ([`Station::broadcast_command`]); `again` says so in the activity log.
+    async fn open(&mut self, command: Option<u8>, again: bool) {
         let Some((host, port)) = self.target.clone() else { return };
         self.close();
-        let (bp, mut rx) = match BroadcastPort::connect(&host, port, Duration::from_secs(3)).await {
+        let Some(command) = command else {
+            let why = "the modem gave us no broadcast port: beacons are neither heard nor sent".to_string();
+            self.r.send(ReportKind::Broadcast(why)).await;
+            return;
+        };
+        let (bp, mut rx) = match BroadcastPort::connect_as(&host, port, Duration::from_secs(3), command).await {
             Ok(opened) => opened,
             Err(e) => {
                 let why = format!("broadcast port {port} unavailable ({e}): beacons are neither heard nor sent");
@@ -636,13 +642,14 @@ async fn run(
     let mut forwarders = Forwarders::default();
     let driver = profile.modem.driver();
     match profile.modem.clone() {
-        ModemTarget::Data2g { host, control_port }
-        | ModemTarget::VaraHf { host, control_port }
-        | ModemTarget::Xara { host, control_port } => {
+        ModemTarget::Data2g { host, control_port, kiss_port }
+        | ModemTarget::VaraHf { host, control_port, kiss_port }
+        | ModemTarget::Xara { host, control_port, kiss_port } => {
             let Some(data_port) = control_port.checked_add(1) else {
                 return r.fault(format!("Invalid {} control port", driver.adapter().name())).await;
             };
-            let t = Target { driver, host, control_port, data_port, broadcast_port: None, telemetry_url: None };
+            let t =
+                Target { driver, host, control_port, data_port, broadcast_port: Some(kiss_port), telemetry_url: None };
             attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, Duration::ZERO, switches).await
         }
         ModemTarget::Existing { host, control_port, data_port, broadcast_port, telemetry_url } => {
@@ -758,7 +765,7 @@ async fn attach(
     }
     let mut broadcast = Broadcast::new(broadcast_port.map(|p| (host.clone(), p)), r);
     tokio::select! {
-        _ = broadcast.open(false) => {}
+        _ = broadcast.open(station.broadcast_command(), false) => {}
         _ = stopped(&mut cmds, r) => return,
     }
     tracing::debug!("attach: broadcast port open");
@@ -983,7 +990,7 @@ async fn simulator(
     let target = on_air.then(|| ("127.0.0.1".to_string(), sim.broadcast_port()));
     let mut broadcast = Broadcast::new(target, &r);
     tokio::select! {
-        _ = broadcast.open(false) => {}
+        _ = broadcast.open(sim.station.broadcast_command(), false) => {}
         _ = stopped(&mut cmds, &r) => return,
     }
     let mut sim = sim;
@@ -1339,7 +1346,7 @@ async fn serve(
                     if lost {
                         tracing::warn!("modem control lost sending CQ: {e}");
                     }
-                    r.send(cq_failure(&e, &st.cfg.callsign)).await;
+                    r.send(cq_failure(&e, &st.cfg.callsign, st.driver().adapter().name())).await;
                     if lost {
                         After::Recover
                     } else {
@@ -1373,14 +1380,14 @@ async fn serve(
             Idle::Cmd(Some(ModemCmd::BusySettingsChanged)) => continue,
             Idle::Cmd(Some(ModemCmd::ReopenBroadcast)) => {
                 if broadcast.port().is_none() {
-                    broadcast.open(true).await;
+                    broadcast.open(st.broadcast_command(), true).await;
                 }
                 continue;
             }
             Idle::Cmd(Some(ModemCmd::Broadcast { kind, payload })) => {
                 // The actor has gated it; checked again against what this
                 // modem itself knows.
-                let gate = broadcast_gate(idle(listening), false, Some(payload.len()), st.listen_mode());
+                let gate = broadcast_gate(idle(listening), false, Some(payload.len()), st.broadcast_capacity());
                 let sent = match (gate, broadcast.port()) {
                     (Err(g), _) => Err(g.message()),
                     (Ok(()), None) => Err(GateRefusal::NoBroadcastPort.message()),
@@ -1395,7 +1402,7 @@ async fn serve(
                         // A write Mercury never took closes its connection:
                         // without a new one nothing would be heard either.
                         if broadcast.port.is_some() && broadcast.port().is_none() {
-                            broadcast.open(true).await;
+                            broadcast.open(st.broadcast_command(), true).await;
                         }
                     }
                 }
@@ -1475,7 +1482,7 @@ async fn serve(
                 }
                 // A Mercury that restarted closed the broadcast port too.
                 tokio::select! {
-                    _ = broadcast.open(true) => {}
+                    _ = broadcast.open(st.broadcast_command(), true) => {}
                     _ = cut_short(&mut cmds, false, r, RECOVERING) => return,
                 }
                 r.send(ReportKind::ListenMode(st.listen_mode())).await;
@@ -1951,7 +1958,7 @@ mod tests {
     fn a_cq_that_timed_out_may_have_gone_out_so_it_is_not_refused() {
         // `Station::cq` times out as the client's Timeout (its `cmd`).
         for e in [StationError::Command(CommandError::Timeout), StationError::Timeout("OK")] {
-            match cq_failure(&e, &call("ZS6ABC")) {
+            match cq_failure(&e, &call("ZS6ABC"), "Mercury") {
                 ReportKind::BroadcastUnconfirmed { kind, note } => {
                     assert_eq!(kind, BroadcastKind::Cq);
                     assert!(note.contains("may have been sent"), "{note}");
@@ -1970,7 +1977,7 @@ mod tests {
             // Never written: an earlier command went unanswered.
             StationError::Command(CommandError::NeedsReconcile),
         ] {
-            match cq_failure(&e, &call("ZS6ABC")) {
+            match cq_failure(&e, &call("ZS6ABC"), "Mercury") {
                 ReportKind::BroadcastRefused { kind, reason } => {
                     assert_eq!(kind, BroadcastKind::Cq);
                     assert!(reason.starts_with("not sent: "), "{reason}");
@@ -1985,14 +1992,14 @@ mod tests {
     /// the operator is told why, not "the modem refused CQ".
     #[test]
     fn a_cq_refused_for_the_callsign_says_so() {
-        match cq_failure(&StationError::Wrong("CQFRAME ZS6ABC/P 2300".into()), &call("ZS6ABC/P")) {
+        match cq_failure(&StationError::Wrong("CQFRAME ZS6ABC/P 2300".into()), &call("ZS6ABC/P"), "Mercury") {
             ReportKind::BroadcastRefused { reason, .. } => {
                 assert!(reason.starts_with("not sent: Mercury cannot send a CQ from ZS6ABC/P"), "{reason}");
             }
             other => panic!("{other:?}"),
         }
         // 15 characters fit a CQ: a WRONG then is not the callsign's doing.
-        match cq_failure(&StationError::Wrong("CQFRAME".into()), &call("ABCDEFGHIJKLMNO")) {
+        match cq_failure(&StationError::Wrong("CQFRAME".into()), &call("ABCDEFGHIJKLMNO"), "Mercury") {
             ReportKind::BroadcastRefused { reason, .. } => assert!(reason.contains("the modem refused CQ"), "{reason}"),
             other => panic!("{other:?}"),
         }

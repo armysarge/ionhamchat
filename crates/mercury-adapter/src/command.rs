@@ -76,8 +76,9 @@ impl Bandwidth {
 pub enum Command {
     Data2gOn,
     ChatOn,
-    ChatOff,
     CompressionOff,
+    /// `BCAST OPEN <group>`: Data2G answers with the KISS port it gave us.
+    BroadcastOpen(&'static str),
     MyCall(Callsign),
     Listen(bool),
     Public(bool),
@@ -137,8 +138,8 @@ impl Command {
         let s = match self {
             Command::Data2gOn => "DATA2G ON".into(),
             Command::ChatOn => "CHAT ON".into(),
-            Command::ChatOff => "CHAT OFF".into(),
             Command::CompressionOff => "COMPRESSION OFF".into(),
+            Command::BroadcastOpen(group) => format!("BCAST OPEN {group}"),
             Command::MyCall(c) => format!("MYCALL {c}"),
             Command::Listen(b) => format!("LISTEN {}", on(*b)),
             Command::Public(b) => format!("PUBLIC {}", on(*b)),

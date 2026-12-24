@@ -28,9 +28,9 @@ fn loopback(host: &str) -> Option<Vec<IpAddr>> {
 pub(super) fn key(profile: &StationProfile) -> Option<String> {
     let (host, control, data) = match &profile.modem {
         ModemTarget::Existing { host, control_port, data_port, .. } => (host, *control_port, *data_port),
-        ModemTarget::Data2g { host, control_port }
-        | ModemTarget::VaraHf { host, control_port }
-        | ModemTarget::Xara { host, control_port } => (host, *control_port, control_port.checked_add(1)?),
+        ModemTarget::Data2g { host, control_port, .. }
+        | ModemTarget::VaraHf { host, control_port, .. }
+        | ModemTarget::Xara { host, control_port, .. } => (host, *control_port, control_port.checked_add(1)?),
         _ => return None,
     };
     loopback(host)?;

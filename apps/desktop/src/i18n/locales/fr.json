@@ -258,7 +258,7 @@
   },
   "broadcast": {
     "notConfirmed": {
-      "broadcastPortSilent": "Le modem n'a pas émis ; un autre programme utilise peut-être le port de diffusion de Mercury."
+      "broadcastPortSilent": "Le modem n'a pas émis. Vérifiez son port de diffusion : le numéro est peut-être faux, ou un autre programme l'utilise."
     },
     "button": "Diffuser",
     "title": "Diffuser à tous",
@@ -473,8 +473,8 @@
     "xaraBody": "Démarrez XARA en mode HF et configurez-y l’audio et le PTT. Réservez les deux ports à IonHamChat. Les deux stations doivent utiliser IonHamChat et XARA HF pour le chat, les transferts de fichiers et les accusés de réception.",
     "varaHf": "VARA HF (beta)",
     "useVaraHf": "Utiliser VARA HF",
-    "varaHfBody": "Démarrez VARA HF séparément et configurez-y l’audio et le PTT. Réservez les deux ports à IonHamChat. Les deux stations doivent utiliser IonHamChat et VARA HF. Cet adaptateur prend en charge le chat texte en mode connecté, les accusés de réception et les transferts de fichiers.",
-    "data2gBody": "Démarrez Data2G séparément et configurez le son et le PTT dans Data2G. Réservez ces ports. La connexion remplace tout autre client. Les deux stations doivent utiliser IonHamChat. Diffusion, réglage et chiffrement Mercury indisponibles.",
+    "varaHfBody": "Démarrez VARA HF séparément et configurez-y l’audio et le PTT. Réservez les deux ports à IonHamChat. Les deux stations doivent utiliser IonHamChat et VARA HF. Le chat, les accusés de réception, les transferts de fichiers, le CQ, les balises et les diffusions fonctionnent.",
+    "data2gBody": "Démarrez Data2G séparément et configurez le son et le PTT dans Data2G. Réservez ces ports. La connexion remplace tout autre client. Les deux stations doivent utiliser IonHamChat. Réglage et chiffrement Mercury indisponibles.",
     "existingTitle": "Mercury externe",
     "existingBody": "Un modem Mercury déjà lancé, sur cet ordinateur ou un autre que vous indiquez. IonHamChat se connecte à ses ports de contrôle et de données ; il répond aux appels entrants sauf si vous activez Réception seule.",
     "host": "Hôte",
@@ -482,6 +482,8 @@
     "dataPort": "Port de données",
     "broadcastPort": "Port de diffusion",
     "telemetryUrl": "Spectre (lien UI de Mercury)",
+    "kissPort": "Port KISS",
+    "kissHint": "Le CQ passe par le port de contrôle. Les balises et les diffusions passent par le port KISS du modem (8100 si vous ne l’avez pas changé) : activez KISS dans le modem et indiquez ici le même numéro. Le chat fonctionne sans lui.",
     "optionalHint": "Le port de diffusion transporte CQ, balises et stations entendues (Mercury -b, 8100 par défaut). Le spectre vient du lien UI de Mercury, désactivé sauf si Mercury tourne avec -G (ou ui_enabled = true dans mercury.ini). Laissez un champ vide pour vous en passer.",
     "useExisting": "Utiliser ce Mercury",
     "unexpectedReply": "Réponse inattendue : {type}",

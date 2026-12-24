@@ -4,4 +4,8 @@
  * Support in this adapter. A particular installation can still refuse a
  * command or omit an optional port, so runtime probes remain authoritative.
  */
-export type ModemCapabilities = { connectedChat: boolean, files: boolean, broadcast: boolean, tune: boolean, telemetry: boolean, encryption: boolean, busyControl: boolean, };
+export type ModemCapabilities = { connectedChat: boolean, files: boolean, 
+/**
+ * CQ, beacons and messages to everyone, sent and heard.
+ */
+broadcast: boolean, tune: boolean, telemetry: boolean, encryption: boolean, busyControl: boolean, };

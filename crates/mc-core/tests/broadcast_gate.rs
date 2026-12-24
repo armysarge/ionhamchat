@@ -38,7 +38,7 @@ const ALL_STATES: [ModemState; 10] = [
 #[test]
 fn gate_allows_cq_only_when_idle() {
     for state in ALL_STATES {
-        let got = broadcast_gate(state, false, None, Some(1));
+        let got = broadcast_gate(state, false, None, Some(123));
         match state {
             ModemState::Ready | ModemState::Listening => assert_eq!(got, Ok(()), "{state:?}"),
             ModemState::Calling => assert_eq!(got, Err(GateRefusal::Calling), "{state:?}"),
@@ -50,7 +50,7 @@ fn gate_allows_cq_only_when_idle() {
 #[test]
 fn gate_allows_beacon_only_when_idle() {
     for state in ALL_STATES {
-        let got = broadcast_gate(state, false, Some(40), Some(1));
+        let got = broadcast_gate(state, false, Some(40), Some(123));
         match state {
             ModemState::Ready | ModemState::Listening => assert_eq!(got, Ok(()), "{state:?}"),
             ModemState::Calling => assert_eq!(got, Err(GateRefusal::Calling), "{state:?}"),
@@ -62,8 +62,8 @@ fn gate_allows_beacon_only_when_idle() {
 #[test]
 fn gate_counts_a_requested_call_as_calling() {
     for state in [ModemState::Ready, ModemState::Listening] {
-        assert_eq!(broadcast_gate(state, true, None, Some(1)), Err(GateRefusal::Calling));
-        assert_eq!(broadcast_gate(state, true, Some(10), Some(1)), Err(GateRefusal::Calling));
+        assert_eq!(broadcast_gate(state, true, None, Some(123)), Err(GateRefusal::Calling));
+        assert_eq!(broadcast_gate(state, true, Some(10), Some(123)), Err(GateRefusal::Calling));
     }
     assert_eq!(GateRefusal::Calling.message(), "not sent: a call is being placed");
 }
@@ -71,13 +71,11 @@ fn gate_counts_a_requested_call_as_calling() {
 #[test]
 fn gate_checks_beacon_capacity_and_listen_mode() {
     let idle = ModemState::Ready;
-    assert_eq!(broadcast_gate(idle, false, Some(123), Some(1)), Ok(()));
-    let over = broadcast_gate(idle, false, Some(124), Some(1));
+    assert_eq!(broadcast_gate(idle, false, Some(123), Some(123)), Ok(()));
+    let over = broadcast_gate(idle, false, Some(124), Some(123));
     assert_eq!(over, Err(GateRefusal::OverCapacity { len: 124, capacity: 123 }));
     assert_eq!(over.unwrap_err().message(), "not sent: 124 bytes is over the 123-byte limit");
     assert_eq!(broadcast_gate(idle, false, Some(10), None), Err(GateRefusal::UnknownListenMode));
-    // A mode outside the pinned table is as unknown as none.
-    assert_eq!(broadcast_gate(idle, false, Some(10), Some(8)), Err(GateRefusal::UnknownListenMode));
     assert_eq!(GateRefusal::UnknownListenMode.message(), "not sent: listen mode unknown");
     // CQ needs no listen mode.
     assert_eq!(broadcast_gate(idle, false, None, None), Ok(()));

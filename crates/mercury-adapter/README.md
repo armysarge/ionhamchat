@@ -18,7 +18,9 @@ its built-in profile.
 Start XARA in HF mode and configure audio and PTT in XARA. In **Settings →
 Stations → External modem**, choose **XARA HF (beta)**, then enter the host
 and command port. XARA's defaults are 127.0.0.1:8300 for commands and
-8301 for data. Reserve both TCP ports for IonHamChat.
+8301 for data. Reserve both TCP ports for IonHamChat. Beacons and broadcasts
+go through XARA's KISS port, 8100 by default: do not start XARA with
+`--kiss-port off`, and enter the port if you changed it.
 
 Both stations need IonHamChat and XARA HF. Start with matching 2300 Hz HF
 settings. Choose **Send file** in a connected conversation. The receiver
@@ -64,7 +66,7 @@ resumed from a saved offset.
 ## Try VARA HF in beta 8
 
 1. Install and start [VARA HF](https://rosmodem.wordpress.com/) separately at each station. Configure audio and PTT in VARA HF and reserve its host ports for IonHamChat.
-2. In Settings → Stations, choose **External modem → VARA HF (beta)**. Use the modem's control host and port. With the local defaults, the control port is 127.0.0.1:8300 and the data port is 8301.
+2. In Settings → Stations, choose **External modem → VARA HF (beta)**. Use the modem's control host and port. With the local defaults, the control port is 127.0.0.1:8300 and the data port is 8301. Beacons and broadcasts need VARA HF's KISS interface, on port 8100 by default.
 3. Put both stations in **Operate** and call the other station by callsign. Both ends need IonHamChat and VARA HF. Confirm the message status moves to **Delivered** after the receiving app acknowledges it.
 4. After losing the modem connection, use **Retry** when both host ports are free.
 
@@ -73,8 +75,8 @@ conversation. The receiving operator accepts the offer, and the sender sees
 **Complete** after the receiving app saves and verifies the file. If an accepted
 transfer is interrupted, connect to the same station again. When both stations
 support resume, IonHamChat continues from the bytes the receiver saved and
-verifies the full file before sending the completion receipt. Broadcasts,
-spectrum telemetry, tuning and link encryption are unavailable.
+verifies the full file before sending the completion receipt. Spectrum
+telemetry, tuning and link encryption are unavailable.
 
 ### Repeat the VARA HF audio test
 
@@ -191,11 +193,11 @@ HELLO_ACK.
 ## Try Data2G in beta 7
 
 1. Start [Data2G](https://github.com/arodland/Data2G/blob/v0.6.2/docs/user-guide.md) separately at each station. Configure audio and PTT there. Reserve its host ports for IonHamChat. A second TCP client can disconnect the first.
-2. In Settings → Stations, select **External modem → Data2G (beta)**. Use the control host and port configured in Data2G. The defaults are 127.0.0.1 and 8300. The data port follows automatically at 8301.
-3. Check **Settings → Modem**. This adapter supports connected text chat and file transfers. For a first test, use two IonHamChat stations on matching Data2G settings with isolated loopback audio. Call the other station by callsign, exchange messages, check delivery receipts, disconnect and reverse the call.
+2. In Settings → Stations, select **External modem → Data2G (beta)**. Use the control host and port configured in Data2G. The defaults are 127.0.0.1 and 8300. The data port follows automatically at 8301. Beacons and broadcasts use Data2G's KISS port, 8100 by default, in the broadcast group `IONHAMCHAT`.
+3. Check **Settings → Modem**. This adapter supports connected text chat, file transfers, CQ, beacons and broadcasts. For a first test, use two IonHamChat stations on matching Data2G settings with isolated loopback audio. Call the other station by callsign, exchange messages, check delivery receipts, disconnect and reverse the call.
 4. If the modem disconnects, check for other clients, then deselect and reselect the station. IonHamChat avoids reconnecting automatically because doing so could take over another session.
 
-Both ends need the IonHamChat application protocol. Selecting Data2G does not make a Mercury station compatible on air. The beta adapter leaves CQ, beacons, broadcasts, telemetry, tuning and Mercury link encryption unavailable. The capability list describes adapter and port support. A running modem may also refuse individual commands.
+Both ends need the IonHamChat application protocol. Selecting Data2G does not make a Mercury station compatible on air. The beta adapter leaves telemetry, tuning and Mercury link encryption unavailable. The capability list describes adapter and port support. A running modem may also refuse individual commands.
 
 ## Switch modems
 
@@ -284,6 +286,10 @@ every driver has an implementation.
 | `poll_buffer` | Opt in to the Mercury BUFFER query and stale transmit queue cleanup only if both are supported. |
 | `wait_for_ptt` | Opt in if the modem reports teardown keying. |
 | `auto_reconnect` | Opt in only if opening a socket cannot evict another client. |
+| `kiss_command` | The KISS command, port included, that carries a payload to everyone. `None` if the modem names a port in answer to `BroadcastOpen`, sent from `optional_setup`. |
+| `broadcast_capacity` | The longest payload of a broadcast. The default suits every current modem but Mercury, whose limit follows its listen mode. |
+| `cq_evidence`, `transmit_window` | What shows that a CQ went on the air, and how long a broadcast may take to be seen there. |
+| `sn_before_cq` | Whether an SN line just before CQFRAME is that CQ's S/N. |
 
 ### 3. Register a station profile
 
@@ -330,6 +336,18 @@ cargo test -p mc-core --features sim --lib --test profile --test chat --test mod
 cargo clippy --workspace --all-targets -- -D warnings
 node apps/desktop/scripts/check-i18n.mjs
 npm --prefix apps/desktop run build
+```
+
+## Repeat the CQ, beacon and broadcast test
+
+Start two hosts of one modem on crossed virtual audio, each with its KISS port
+10 above its control port. The test sends a CQ, a beacon and a broadcast each
+way and checks that the other station lists them. `ION_EVERYONE_LAB` is
+`data2g`, `varaHf` or `xara`:
+
+```sh
+ION_EVERYONE_LAB=data2g ION_EVERYONE_PORTS=18300,18400 \
+  cargo test -p mc-core --features sim --test chat -- --ignored --nocapture everyone_audio_loopback
 ```
 
 ## Repeat the Data2G audio test

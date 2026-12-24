@@ -257,7 +257,7 @@
   },
   "broadcast": {
     "notConfirmed": {
-      "broadcastPortSilent": "The modem did not transmit; another program may be using Mercury's broadcast port."
+      "broadcastPortSilent": "The modem did not transmit. Check its broadcast port: the number may be wrong, or another program may be using it."
     },
     "button": "Broadcast",
     "title": "Broadcast to everyone",
@@ -472,8 +472,8 @@
     "xaraBody": "Start XARA in HF mode and configure its audio and PTT there. Reserve both host ports for IonHamChat. Both stations need IonHamChat and XARA HF for connected chat, file transfers, and receipts.",
     "varaHf": "VARA HF (beta)",
     "useVaraHf": "Use VARA HF",
-    "varaHfBody": "Start VARA HF separately and configure audio and PTT there. Reserve both host ports for IonHamChat. Both stations need IonHamChat and VARA HF. This adapter supports connected text chat, delivery receipts and file transfers.",
-    "data2gBody": "Start Data2G separately and configure audio and PTT there. Use dedicated ports. Connecting replaces any other client. Both stations need IonHamChat. Broadcasts, tuning and Mercury encryption are unavailable.",
+    "varaHfBody": "Start VARA HF separately and configure audio and PTT there. Reserve both host ports for IonHamChat. Both stations need IonHamChat and VARA HF. Chat, delivery receipts, file transfers, CQ, beacons and broadcasts work.",
+    "data2gBody": "Start Data2G separately and configure audio and PTT there. Use dedicated ports. Connecting replaces any other client. Both stations need IonHamChat. Tuning and Mercury encryption are unavailable.",
     "existingTitle": "External Mercury",
     "existingBody": "A Mercury modem already running, on this computer or one you name. IonHamChat attaches to its control and data ports; it answers incoming calls unless you turn on Receive only.",
     "host": "Host",
@@ -481,6 +481,8 @@
     "dataPort": "Data port",
     "broadcastPort": "Broadcast port",
     "telemetryUrl": "Spectrum (Mercury UI link)",
+    "kissPort": "KISS port",
+    "kissHint": "CQ goes out over the control port. Beacons and broadcasts go through the modem's KISS port (8100 unless you changed it): turn KISS on in the modem and enter the same number here. Chat works without it.",
     "optionalHint": "The broadcast port carries CQ, beacons and heard stations (Mercury -b, default 8100). The spectrum comes from Mercury's UI link, which is off unless Mercury runs with -G (or ui_enabled = true in mercury.ini). Leave a field empty to go without it.",
     "useExisting": "Use this Mercury",
     "unexpectedReply": "Unexpected reply: {type}",

@@ -7,7 +7,7 @@ const RIGHT_CALL: &str = "N0BBB";
 
 fn profile(call: &str, control_port: u16) -> StationProfile {
     let mut p = StationProfile::new_existing(call);
-    p.modem = ModemTarget::VaraHf { host: "127.0.0.1".into(), control_port };
+    p.modem = ModemTarget::VaraHf { host: "127.0.0.1".into(), control_port, kiss_port: 8100 };
     p
 }
 
@@ -62,8 +62,8 @@ async fn test_vara_hf_startup(old_link: bool) {
         panic!("expected snapshot")
     };
     let caps = snapshot.modem_capabilities[&app.id];
-    assert!(caps.connected_chat && caps.files);
-    assert!(!caps.broadcast && !caps.tune && !caps.telemetry && !caps.encryption && !caps.busy_control);
+    assert!(caps.connected_chat && caps.files && caps.broadcast);
+    assert!(!caps.tune && !caps.telemetry && !caps.encryption && !caps.busy_control);
     shutdown.send(()).unwrap();
     contract.await.unwrap();
 }

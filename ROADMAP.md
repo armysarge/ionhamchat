@@ -135,6 +135,12 @@ The PipeWire lab also passed chat receipts, complete files, and interrupted
 file resume in both directions with simulated echoes, intermittent in-band
 tones, and frequency drift active together.
 
+**After beta 11,** CQ, beacons, broadcasts and the list of heard stations work
+with Data2G, VARA HF and XARA HF too. Two real Data2G 0.6.2 programs and two
+real XARA 0.1.2 programs heard each other's CQ, beacon and broadcast on clean
+virtual audio, both ways. VARA HF was checked only against its known replies,
+not with the program itself.
+
 ### Remaining modem work
 
 1. **Qualify VARA HF on air.** Check on-air calls, PTT release on real

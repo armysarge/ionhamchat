@@ -352,14 +352,45 @@ fn data2g_profile_round_trip_and_port_bounds() {
     let mut p = StationProfile::new_existing("ZS6ABC");
     assert_eq!(from_row(&to_row(&p)).unwrap().modem.driver().adapter().name(), "Mercury");
     for port in [0, u16::MAX] {
-        p.modem = ModemTarget::Data2g { host: "localhost".into(), control_port: port };
+        p.modem = ModemTarget::Data2g { host: "localhost".into(), control_port: port, kiss_port: 8100 };
         assert_eq!(fields(&p.validate().unwrap_err()), ["controlPort"]);
         assert!(from_row(&to_row(&p)).is_err());
     }
-    p.modem = ModemTarget::Data2g { host: " localhost ".into(), control_port: 8300 };
+    p.modem = ModemTarget::Data2g { host: " localhost ".into(), control_port: 8300, kiss_port: 8100 };
     let p = p.validate().unwrap();
     let row = to_row(&p);
     assert_eq!(row.host.as_deref(), Some("localhost"));
     assert_eq!(row.data_port, Some(8301));
     assert_eq!(from_row(&row).unwrap(), p);
+}
+
+/// Beacons and broadcasts go through the modem's KISS port: 8100 for a
+/// station saved before it was kept, and never one of the modem's other two.
+#[test]
+fn paired_modems_keep_a_kiss_port() {
+    let host = String::from("localhost");
+    let mut p = StationProfile::new_existing("ZS6ABC");
+    let modems = |kiss_port: u16| {
+        [
+            ModemTarget::Data2g { host: host.clone(), control_port: 8300, kiss_port },
+            ModemTarget::VaraHf { host: host.clone(), control_port: 8300, kiss_port },
+            ModemTarget::Xara { host: host.clone(), control_port: 8300, kiss_port },
+        ]
+    };
+    for (kept, default) in modems(8105).into_iter().zip(modems(8100)) {
+        p.modem = kept;
+        let mut row = to_row(&p.validate().unwrap());
+        assert_eq!(from_row(&row).unwrap().modem, p.modem);
+        row.broadcast_port = None;
+        assert_eq!(from_row(&row).unwrap().modem, default);
+    }
+    for bad in [0, 8300, 8301] {
+        for modem in modems(bad) {
+            p.modem = modem;
+            assert_eq!(fields(&p.validate().unwrap_err()), ["kissPort"], "{:?}", p.modem);
+        }
+    }
+    let saved: ModemTarget =
+        serde_json::from_str(r#"{"kind":"varaHf","host":"localhost","controlPort":8300}"#).unwrap();
+    assert_eq!(saved, modems(8100)[1]);
 }
