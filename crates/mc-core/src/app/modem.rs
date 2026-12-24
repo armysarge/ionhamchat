@@ -13,6 +13,7 @@ use super::builtin::{BuiltInRun, BuiltInStart, StartError, Supervisor};
 use super::chat::ChatMessage;
 use super::events::{LinkState, ModemDetail, ModemState, SessionDirection, SessionInfo};
 use crate::profile::{ModemTarget, StationProfile};
+use crate::session::relay::RelayEvent;
 use crate::session::{PeerMsg, SessionCommand, SessionEnd, SessionEvent};
 use crate::station::{ConnectInfo, Observation, Station, StationConfig, StationError, StationRequest};
 use mc_storage::{SessionRow, Store};
@@ -65,6 +66,8 @@ pub struct ModemOptions {
     pub encrypt: bool,
     /// The profile's signing (signed messages); set per task by the actor.
     pub signing: Option<crate::signing::SigningSource>,
+    /// The profile's relay settings, shared with its sessions.
+    pub relay: crate::session::relay::RelaySource,
 }
 
 /// What the station takes from the profile's file settings (M4).
@@ -135,6 +138,8 @@ pub enum ModemCmd {
     /// A file command for the running session (M4); dropped, with a log
     /// line, when there is none.
     File(SessionCommand),
+    /// A relayed message was added or approved: the running session looks.
+    RelayCheck,
     /// New file settings: the station takes them now, a session from its next.
     FileSettings(FileOptions),
     /// The encryption switch changed (it is in the shared flag): tell Mercury.
@@ -216,6 +221,8 @@ pub enum ReportKind {
     Peer(PeerMsg),
     /// A file transfer event from the session (M4).
     File(SessionEvent),
+    /// Relayed messages, as the session reports them (relay/1).
+    Relay(RelayEvent),
     /// The running session's link state changed.
     Security(LinkState),
     /// The peer's link signature, checked (signed messages).
@@ -727,6 +734,7 @@ async fn attach(
     opts.files.apply(&mut cfg);
     cfg.busy_detect = opts.busy_detect;
     cfg.signing = opts.signing.clone();
+    cfg.relay = opts.relay.clone();
     let mut station = match open_station(cfg).await {
         Ok(s) => s,
         Err(e) => return r.fault(format!("station data: {e}")).await,
@@ -1518,6 +1526,8 @@ struct Link {
     negotiated: bool,
     /// The session's link state, as it reports it.
     security: LinkState,
+    /// A relayed message or status waits for the peer's answer.
+    relay_awaiting: bool,
 }
 
 impl Link {
@@ -1530,13 +1540,14 @@ impl Link {
     fn unconfirmed(&self) -> bool {
         // A message waiting on a held link is not coming back with a receipt.
         let held = self.security.holds();
-        self.submitted.iter().any(|id| {
-            self.row(id).is_some_and(|m| match m.state.as_str() {
-                "queued" => !held,
-                "submitting" | "awaiting_receipt" => true,
-                _ => false,
+        self.relay_awaiting
+            || self.submitted.iter().any(|id| {
+                self.row(id).is_some_and(|m| match m.state.as_str() {
+                    "queued" => !held,
+                    "submitting" | "awaiting_receipt" => true,
+                    _ => false,
+                })
             })
-        })
     }
 
     async fn report(&mut self, r: &Reporter, id: &[u8; 16]) {
@@ -1569,7 +1580,7 @@ impl Link {
 
     async fn on_event(&mut self, r: &Reporter, ev: SessionEvent) {
         match ev {
-            SessionEvent::Negotiated { peer_app, caps, max_file, ping, .. } if !self.negotiated => {
+            SessionEvent::Negotiated { peer_app, caps, max_file, ping, relays, .. } if !self.negotiated => {
                 self.negotiated = true;
                 let since = mc_storage::now_utc();
                 if let Some(rec) = self.records.as_mut() {
@@ -1605,6 +1616,7 @@ impl Link {
                     security: self.security,
                     ping,
                     signature: None,
+                    relays,
                 }))
                 .await;
                 // The outbox for this peer goes out in order, after HELLO.
@@ -1624,6 +1636,8 @@ impl Link {
                 self.report(r, &id.0).await
             }
             SessionEvent::ChatReceived { id, duplicate: false, .. } => self.report(r, &id.0).await,
+            SessionEvent::Relay(RelayEvent::Awaiting(on)) => self.relay_awaiting = on,
+            SessionEvent::Relay(ev) => r.send(ReportKind::Relay(ev)).await,
             SessionEvent::Peer(m) => r.send(ReportKind::Peer(m)).await,
             SessionEvent::Security(s) => {
                 self.security = s;
@@ -1699,6 +1713,7 @@ async fn link(
         submitted: HashSet::new(),
         negotiated: false,
         security: LinkState::Plain,
+        relay_awaiting: false,
     };
     let mut aborted = false;
     let mut stop = false;
@@ -1826,6 +1841,11 @@ async fn link(
                     Some(ModemCmd::File(c)) => {
                         if ending || aborted || link.chats.try_send(c).is_err() {
                             tracing::warn!("a file command was dropped: the session is ending or not taking it");
+                        }
+                    }
+                    Some(ModemCmd::RelayCheck) => {
+                        if !ending && !aborted {
+                            let _ = link.chats.try_send(SessionCommand::RelayCheck);
                         }
                     }
                     Some(ModemCmd::FileSettings(f)) => file_settings = Some(f),

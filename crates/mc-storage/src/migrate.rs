@@ -31,7 +31,38 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration { to: 12, sql: MIGRATION_12 },
     Migration { to: 13, sql: MIGRATION_13 },
     Migration { to: 14, sql: MIGRATION_14 },
+    Migration { to: 15, sql: MIGRATION_15 },
 ];
+
+/// Messages through another station (24 Dec 2026): what this station sent
+/// through a relay, carries for others or received that way (`relay.rs`), and
+/// on a chat row the relay it goes or came through.
+const MIGRATION_15: &str = r#"
+CREATE TABLE relay_items (
+  origin      TEXT NOT NULL,
+  wire_id     BLOB NOT NULL CHECK (length(wire_id) = 16),
+  role        TEXT NOT NULL CHECK (role IN ('origin','relay','destination')),
+  destination TEXT NOT NULL,
+  prev        TEXT,
+  next        TEXT,
+  sealed      BLOB,
+  digest      BLOB NOT NULL CHECK (length(digest) = 32),
+  state       TEXT NOT NULL,
+  detail      TEXT,
+  written_utc TEXT NOT NULL,
+  created_utc TEXT NOT NULL,
+  expires_utc TEXT NOT NULL,
+  status      BLOB,
+  status_due  INTEGER NOT NULL DEFAULT 0,
+  updated_utc TEXT NOT NULL,
+  PRIMARY KEY (origin, wire_id)
+);
+CREATE INDEX relay_next ON relay_items (next, state);
+ALTER TABLE messages ADD COLUMN relay_via TEXT;
+ALTER TABLE messages ADD COLUMN relay_signature TEXT;
+ALTER TABLE messages ADD COLUMN relay_written_utc TEXT;
+ALTER TABLE messages ADD COLUMN relay_detail TEXT;
+"#;
 
 /// Signed messages (12 Dec 2026): a link's or a heard broadcast's signature
 /// result (`verified`, `noKey`, `mismatch`; NULL when unsigned) and the

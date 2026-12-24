@@ -48,6 +48,7 @@ mod files;
 mod freq;
 mod info;
 mod qsy;
+mod relay;
 mod rig;
 mod station_id;
 mod switching;
@@ -274,6 +275,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         sim_root: opts.sim_root,
         logs_dir: opts.logs_dir,
         purge_every: opts.purge_every.unwrap_or(PURGE_EVERY),
+        relay_next: tokio::time::Instant::now(),
         purge_next: tokio::time::Instant::now() + opts.purge_every.unwrap_or(PURGE_EVERY),
         modem_opts: ModemOptions {
             stations_root,
@@ -290,6 +292,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             external_launch: None,
             encrypt: false,
             signing: None,
+            relay: Default::default(),
         },
         reports,
         task: None,
@@ -358,6 +361,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             let extras_wake = app.extras_wake();
             let snr_wake = app.discovery.snr_wake();
             let purge_wake = app.purge_next;
+            let relay_wake = app.relay_next;
             tokio::select! {
                 req = rx.recv() => {
                     let Some(req) = req else { break };
@@ -472,6 +476,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                     app.emit_all(events);
                 }
                 _ = tokio::time::sleep_until(purge_wake) => app.purge_due(),
+                _ = tokio::time::sleep_until(relay_wake) => app.relay_due(),
                 // A QSY window ends or a re-call is due: handled just below.
                 _ = tokio::time::sleep_until(qsy_wake.unwrap_or_else(tokio::time::Instant::now)), if qsy_wake.is_some() => {}
                 // A ping window ends: handled just below.
@@ -511,6 +516,8 @@ struct App {
     /// When old heard records are next removed, and how often.
     purge_next: tokio::time::Instant,
     purge_every: std::time::Duration,
+    /// When relayed messages are next looked at for what has run out.
+    relay_next: tokio::time::Instant,
     /// The negotiated session, as the modem task last reported it.
     session: Option<SessionInfo>,
     /// The selected station's own store (its outbox, history and drafts),
@@ -765,6 +772,12 @@ impl App {
             AppCommand::Ping { peer } => self.ping(peer),
             AppCommand::Typing { peer } => self.typing(&peer),
             AppCommand::React { message_id, emoji } => self.react(&message_id, emoji),
+            AppCommand::SendViaRelay { peer, text, via, hours } => self.send_via_relay(&peer, &text, &via, hours),
+            AppCommand::CancelRelay { peer, id } => self.cancel_relay(&peer, &id),
+            AppCommand::RelayItems => self.relay_items(),
+            AppCommand::DecideRelay { origin, id, pass } => self.decide_relay(&origin, &id, pass),
+            AppCommand::RelaySettings => self.relay_settings(),
+            AppCommand::SetRelaySettings { settings } => self.set_relay_settings(settings),
             AppCommand::SetAway { on, auto } => self.set_away(on, auto),
             AppCommand::AwaySettings => Ok(self.away_settings()),
             AppCommand::UpdateBlocker => {
@@ -1373,8 +1386,10 @@ impl App {
                 let signature = (!outgoing)
                     .then_some(m.session_gen)
                     .flatten()
-                    .and_then(|g| store.session_signature(&peer, g, &utc).ok().flatten());
-                ChatRow::Message { utc, outgoing, body: m.body.clone(), state: m.state.clone(), signature }
+                    .and_then(|g| store.session_signature(&peer, g, &utc).ok().flatten())
+                    .or_else(|| m.relay_signature.clone().filter(|_| !outgoing));
+                let via = m.relay_via.clone();
+                ChatRow::Message { utc, outgoing, body: m.body.clone(), state: m.state.clone(), signature, via }
             })
             .collect();
         rows.extend(files.iter().filter(|f| f.peer == peer).map(|f| ChatRow::File {
@@ -2009,6 +2024,8 @@ impl App {
         self.end_ignore();
         self.modem_opts.busy_detect = self.busy_detect();
         self.busy_profile_changed(target.as_ref());
+        self.modem_opts.relay = self.relay_source(target.as_ref().map(|p| p.id.as_str()));
+        self.relay_next = tokio::time::Instant::now();
         self.modem_opts.signing = target.as_ref().and_then(|p| self.signing_source(p));
         self.channel.restart(self.modem_opts.busy_detect, tokio::time::Instant::now());
         let abandoned = self.broadcasts.abandon();
@@ -2238,6 +2255,7 @@ impl App {
                 self.emit_all(vec![note]);
             }
             ReportKind::File(ev) => self.on_file(ev),
+            ReportKind::Relay(ev) => self.on_relay(ev),
             ReportKind::SimRig(addr) => self.rig_sim(addr),
             ReportKind::Telemetry(msg) => {
                 self.rig_telemetry_msg(&msg);

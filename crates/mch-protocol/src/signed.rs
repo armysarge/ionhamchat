@@ -7,7 +7,7 @@ use crate::ObjectId;
 pub const LINK_LABEL: &[u8] = b"MercuryChat link v1";
 pub const BROADCAST_LABEL: &[u8] = b"MercuryChat broadcast v1";
 
-fn push_short(v: &mut Vec<u8>, bytes: &[u8]) {
+pub(crate) fn push_short(v: &mut Vec<u8>, bytes: &[u8]) {
     // Labels and callsigns are short; anything longer is cut at 255 so the
     // layout stays well formed (a callsign that long is refused earlier).
     let bytes = &bytes[..bytes.len().min(255)];

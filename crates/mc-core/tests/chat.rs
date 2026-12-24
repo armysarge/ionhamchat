@@ -603,6 +603,8 @@ use file_lab::audio_file;
 #[cfg(windows)]
 #[path = "chat/autostart.rs"]
 mod autostart;
+#[path = "chat/relay.rs"]
+mod relay;
 #[path = "chat/vara_hf.rs"]
 mod vara_hf;
 #[path = "chat/xara.rs"]

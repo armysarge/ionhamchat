@@ -26,6 +26,7 @@ fn cfg(dir: &std::path::Path) -> StationConfig {
         capabilities: mc_core::session::default_capabilities(),
         busy_detect: true,
         signing: None,
+        relay: Default::default(),
     }
 }
 

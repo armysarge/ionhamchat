@@ -25,6 +25,7 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{mpsc, oneshot};
 use ts_rs::TS;
 
+pub mod relay;
 pub(crate) mod resume;
 
 /// What is known about the link's encryption, with the operator's switch.
@@ -66,6 +67,7 @@ fn operator_content(t: FrameType) -> bool {
             | FrameType::Typing
             | FrameType::Reaction
             | FrameType::Away
+            | FrameType::RelayMessage
     )
 }
 
@@ -107,6 +109,8 @@ pub struct SessionConfig {
     pub link_line_wait: Duration,
     /// This station's key when it signs, and the key held for the peer.
     pub signing: LinkSigning,
+    /// Whether and for whom this station passes messages on.
+    pub relay: relay::RelaySource,
 }
 
 /// A link's signing (sign/1): this station's key when "Sign my messages" is
@@ -136,8 +140,9 @@ const AFTER_DISCONNECT_MAX: Duration = Duration::from_secs(2);
 pub const LINK_LINE_WAIT: Duration = Duration::from_secs(15);
 
 /// What this version announces in HELLO: chat, files (`file/2`, M4 C1), QSY
-/// and info (M3c B1), the chat extras (minor 3) and signed links (minor 4;
-/// every station lists it, because checking is always on). The old `file`
+/// and info (M3c B1), the chat extras (minor 3), signed links (minor 4;
+/// every station lists it, because checking is always on) and relay (minor 5;
+/// every station can receive a relayed message, only some pass them on). The old `file`
 /// is not announced: no build before M4 could accept a file.
 pub fn default_capabilities() -> Vec<String> {
     [
@@ -147,6 +152,7 @@ pub fn default_capabilities() -> Vec<String> {
         mch_protocol::CAP_INFO,
         mch_protocol::CAP_EXTRAS,
         mch_protocol::CAP_SIGN,
+        mch_protocol::CAP_RELAY,
     ]
     .iter()
     .map(|c| c.to_string())
@@ -258,6 +264,8 @@ pub enum SessionCommand {
     /// (audit L2). [`SessionEvent::FilesEnded`] answers once the cancels
     /// have been written.
     EndFiles,
+    /// A message to go through a relay was added or approved.
+    RelayCheck,
 }
 
 /// Inputs from the control plane.
@@ -283,6 +291,8 @@ pub enum SessionEvent {
         max_file: u64,
         /// The link is a ping (chat extras): a report only, no QSO.
         ping: bool,
+        /// The peer passes messages on (`RELAY_ON_MARK` in its HELLO).
+        relays: bool,
     },
     ChatSubmitted {
         id: ObjectId,
@@ -350,6 +360,8 @@ pub enum SessionEvent {
     Security(LinkState),
     /// The peer's link signature (sign/1), checked against the key held.
     LinkSigned(SignatureCheck),
+    /// Relayed messages (relay/1).
+    Relay(relay::RelayEvent),
     /// A minor-1 send that never went on the wire.
     PeerSendRefused {
         what: &'static str,
@@ -472,6 +484,7 @@ pub struct Session<'a> {
     /// When we last wrote to the data stream: a BUFFER report soon after may
     /// not include it yet (the modem has not read it).
     last_write: Option<std::time::Instant>,
+    relay: relay::RelaySide,
 }
 
 fn proto_err(e: impl std::fmt::Display) -> SessionEnd {
@@ -538,6 +551,7 @@ impl<'a> Session<'a> {
             modem_reported: 0,
             written_since_report: 0,
             last_write: None,
+            relay: Default::default(),
         }
     }
 
@@ -557,6 +571,7 @@ impl<'a> Session<'a> {
         if self.ready() {
             if let Some((app, ver, minor)) = self.peer_info.take() {
                 self.queue_link_signature();
+                self.relay_started();
                 let chunk = self.agreed_chunk();
                 let caps = self.caps.clone();
                 let max_file = self.peer_max_file;
@@ -569,6 +584,7 @@ impl<'a> Session<'a> {
                     caps,
                     max_file,
                     ping,
+                    relays: self.relay.peer_relays,
                 });
             }
         }
@@ -605,6 +621,7 @@ impl<'a> Session<'a> {
         };
         let m = link_message(&self.nonce, &peer_nonce, &self.cfg.peer_call, &self.cfg.local_call);
         let check = sign::check(self.cfg.signing.peer_key.as_ref(), &[&m], &sig);
+        self.relay.peer_verified = matches!(check, SignatureCheck::Verified { .. });
         self.emit(SessionEvent::LinkSigned(check));
         Ok(())
     }
@@ -661,6 +678,9 @@ impl<'a> Session<'a> {
                 let mut caps = self.cfg.capabilities.clone();
                 if self.cfg.ping {
                     caps.push(mch_protocol::PING_MARK.into());
+                }
+                if self.cfg.relay.policy().on && caps.iter().any(|c| c == mch_protocol::CAP_RELAY) {
+                    caps.push(mch_protocol::RELAY_ON_MARK.into());
                 }
                 caps
             },
@@ -905,6 +925,7 @@ impl<'a> Session<'a> {
             let _ = self.store.set_out_state(&peer, &id.0, OutState::AwaitingReceipt, None);
             self.emit(SessionEvent::ChatSubmitted { id, at: Instant::now() });
         }
+        self.flush_relay(data).await?;
         // File chunks only while the queue holds under ~12 s of airtime (M4
         // C4), and only when no chat/protocol frame is waiting.
         loop {
@@ -1038,8 +1059,10 @@ impl<'a> Session<'a> {
                 for id in ids {
                     Box::pin(self.on_command(SessionCommand::CancelFile { id })).await;
                 }
+                self.relay.stopped = true;
                 self.files_ended_owed = true;
             }
+            SessionCommand::RelayCheck => self.relay.check = true,
             SessionCommand::SendUnencrypted => {
                 if self.link == LinkState::HeldClear {
                     self.set_link(LinkState::ReleasedClear);
@@ -1140,6 +1163,7 @@ impl<'a> Session<'a> {
                     }
                     self.ping = true;
                 }
+                self.relay.peer_relays = h.capabilities.iter().any(|c| c == mch_protocol::RELAY_ON_MARK);
                 self.peer_hello_seen = true;
                 self.peer_nonce = ObjectId::from_hex(&h.nonce);
                 self.peer_max_chunk = h.max_chunk;
@@ -1268,6 +1292,12 @@ impl<'a> Session<'a> {
                 return Err(SessionEnd::Protocol(format!("{:?} frame without its negotiated capability", f.ftype)));
             }
             FrameType::LinkSignature => self.on_link_signature(&f)?,
+            FrameType::RelayMessage | FrameType::RelayAnswer | FrameType::RelayStatus if !self.negotiated(f.ftype) => {
+                return Err(SessionEnd::Protocol(format!("{:?} frame without its negotiated capability", f.ftype)));
+            }
+            FrameType::RelayMessage => self.on_relay_message(&f)?,
+            FrameType::RelayAnswer => self.on_relay_answer(&f)?,
+            FrameType::RelayStatus => self.on_relay_status(&f)?,
             FrameType::Error => {
                 let r = Reason::from_frame(&f).map_err(proto_err)?;
                 self.emit(SessionEvent::PeerError { code: r.code, text: r.text });
@@ -1680,6 +1710,7 @@ mod tests {
             link: LinkState::Plain,
             link_line_wait: LINK_LINE_WAIT,
             signing: LinkSigning::default(),
+            relay: Default::default(),
         }
     }
 

@@ -104,7 +104,7 @@ export class OnAirLog {
   }
 
   /** A chat message queued, changed or received. `mode`: the session's. */
-  message(m: ChatMessage, mode: string | null) {
+  message(m: ChatMessage, mode: string | null, nowUtc = new Date().toISOString()) {
     const dir: AirDir = m.direction === "in" ? "rx" : "tx";
     const key = `chat:${m.direction}:${m.peer}/${m.id}`;
     const row = this.find(key);
@@ -112,7 +112,13 @@ export class OnAirLog {
       row.status = m.state;
       return;
     }
-    this.add({ key, atUtc: m.receivedUtc ?? m.createdUtc, dir, kind: "chat", peer: m.peer, text: m.body, mode, snrDb: null, status: m.state, progress: null, pttMs: null });
+    // Through a relay (relay/1): what is on air is the link with that station.
+    // Until that station has it, or it goes out on a direct link after all,
+    // nothing was sent; what becomes of it later is no transmission of ours.
+    if (m.relay && dir === "tx" && !["with_relay", "submitting", "awaiting_receipt"].includes(m.state)) return;
+    const peer = (dir === "rx" || m.state === "with_relay" ? m.relay?.via : null) ?? m.peer;
+    const atUtc = m.relay && dir === "tx" ? nowUtc : (m.receivedUtc ?? m.createdUtc);
+    this.add({ key, atUtc, dir, kind: "chat", peer, text: m.body, mode, snrDb: null, status: m.state, progress: null, pttMs: null });
   }
 
   /** A file transfer changed state or moved on. */

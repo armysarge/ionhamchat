@@ -130,6 +130,9 @@ test("a_game_move_is_a_game_notice_not_a_message", () => {
   assert.equal(shouldNotify(msg({ body: "MCG1 80154b09b176adfe 2 e2e4" }), ctx()).tag, "page:games");
   // Text that only starts like one is a message.
   assert.equal(shouldNotify(msg({ body: "MCG1 is the games protocol" }), ctx()).title.key, "notify.message.title");
+  // One that came through a relay is only text: the games take direct moves.
+  const relayed = msg({ body: "MCG1 80154b09b176adfe 2 e2e4", relay: { via: "ZS1RLY" } });
+  assert.equal(shouldNotify(relayed, ctx()).title.key, "notify.message.title");
 });
 
 // Audit 2 D1 (owner, 16 Dec): a game frame from the other station raises a

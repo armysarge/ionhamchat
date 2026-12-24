@@ -38,7 +38,9 @@ mod logbook;
 mod macros;
 mod migrate;
 pub use migrate::{Migration, MIGRATIONS};
+mod relay;
 mod transfers;
+pub use relay::{RelayRole, RelayRow, RelayState};
 pub use transfers::{Direction, TransferRow, TransferState};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +51,10 @@ pub enum OutState {
     Delivered,
     Failed,
     Uncertain,
+    /// To go through a relay that has not taken it yet.
+    RelayWaiting,
+    /// A relay has it; no word yet from the station it is for.
+    WithRelay,
 }
 
 impl OutState {
@@ -60,6 +66,8 @@ impl OutState {
             OutState::Delivered => "delivered",
             OutState::Failed => "failed",
             OutState::Uncertain => "uncertain",
+            OutState::RelayWaiting => "relay_waiting",
+            OutState::WithRelay => "with_relay",
         }
     }
     pub fn parse(s: &str) -> Option<Self> {
@@ -70,6 +78,8 @@ impl OutState {
             "delivered" => OutState::Delivered,
             "failed" => OutState::Failed,
             "uncertain" => OutState::Uncertain,
+            "relay_waiting" => OutState::RelayWaiting,
+            "with_relay" => OutState::WithRelay,
             _ => return None,
         })
     }
@@ -79,6 +89,8 @@ impl OutState {
 pub enum Stored {
     New,
     Duplicate,
+    /// The direct copy took the place of one that came through a relay.
+    Replaced,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -94,6 +106,16 @@ pub struct MessageRow {
     pub created_utc: String,
     pub received_utc: Option<String>,
     pub session_gen: Option<i64>,
+    /// The station it goes or came through (relay/1); `None` for a direct message.
+    pub relay_via: Option<String>,
+    /// `verified`, `noKey` or `mismatch`: the writer's signature on a message
+    /// received through a relay, or the receiver's on our delivery notice.
+    pub relay_signature: Option<String>,
+    /// When its writer says it was written.
+    pub relay_written_utc: Option<String>,
+    /// What the relay last answered, or why it ended (`differed`: the relayed
+    /// copy said something else than the direct one shown).
+    pub relay_detail: Option<String>,
 }
 
 /// One peer's conversation summary (M2).
@@ -258,7 +280,8 @@ pub struct MacroRow {
 }
 
 const MESSAGE_COLUMNS: &str =
-    "rowid_pk, wire_id, peer, direction, body, state, attempts, created_utc, received_utc, session_gen";
+    "rowid_pk, wire_id, peer, direction, body, state, attempts, created_utc, received_utc, session_gen, \
+     relay_via, relay_signature, relay_written_utc, relay_detail";
 
 fn message_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<MessageRow> {
     let id: Vec<u8> = r.get(1)?;
@@ -273,6 +296,10 @@ fn message_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<MessageRow> {
         created_utc: r.get(7)?,
         received_utc: r.get(8)?,
         session_gen: r.get(9)?,
+        relay_via: r.get(10)?,
+        relay_signature: r.get(11)?,
+        relay_written_utc: r.get(12)?,
+        relay_detail: r.get(13)?,
     })
 }
 
@@ -340,8 +367,27 @@ impl Store {
             params![peer, &id[..], now],
         )?;
         if fresh == 0 {
+            // A copy that came through a relay gives way to the direct one:
+            // the link says who wrote this, a relay can only claim it.
+            let was: Option<String> = tx
+                .query_row(
+                    "SELECT body FROM messages WHERE peer = ?1 AND direction = 'in' AND wire_id = ?2
+                     AND relay_via IS NOT NULL",
+                    params![peer, &id[..]],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            if let Some(was) = &was {
+                let detail = (was != body).then_some("differed");
+                tx.execute(
+                    "UPDATE messages SET body = ?1, relay_via = NULL, relay_signature = NULL, relay_detail = ?2,
+                            session_gen = ?3
+                     WHERE peer = ?4 AND direction = 'in' AND wire_id = ?5",
+                    params![body, detail, session_gen as i64, peer, &id[..]],
+                )?;
+            }
             tx.commit()?;
-            return Ok(Stored::Duplicate);
+            return Ok(if was.is_some() { Stored::Replaced } else { Stored::Duplicate });
         }
         tx.execute(
             "INSERT INTO messages (wire_id, peer, direction, body, created_utc, received_utc, state, session_gen)
@@ -368,17 +414,40 @@ impl Store {
              WHERE peer = ?4 AND direction = 'out' AND wire_id = ?5",
             params![st.as_str(), bump, session_gen.map(|g| g as i64), peer, &id[..]],
         )?;
+        if st == OutState::Delivered {
+            // It got there: a copy waiting for a relay is not sent as well.
+            self.conn.execute(
+                "UPDATE relay_items SET state = 'delivered', sealed = NULL, updated_utc = ?1
+                 WHERE role = 'origin' AND destination = ?2 AND wire_id = ?3 AND state IN ('waiting', 'handed')",
+                params![now_utc(), peer, &id[..]],
+            )?;
+            self.conn.execute(
+                "UPDATE messages SET relay_via = NULL, relay_detail = NULL WHERE peer = ?1 AND direction = 'out'
+                 AND wire_id = ?2",
+                params![peer, &id[..]],
+            )?;
+        }
         Ok(())
     }
 
     /// Socket/session loss: every message that may have reached the modem is
     /// now uncertain. Returns how many were marked.
     pub fn mark_in_flight_uncertain(&mut self) -> Result<usize> {
-        Ok(self.conn.execute(
+        let n = self.conn.execute(
             "UPDATE messages SET state = 'uncertain'
              WHERE direction = 'out' AND state IN ('submitting','awaiting_receipt')",
             [],
-        )?)
+        )?;
+        // One that could also go through a relay, and that no relay has yet,
+        // waits for it again (the other station keeps one copy either way).
+        self.conn.execute(
+            "UPDATE messages SET state = 'relay_waiting'
+             WHERE direction = 'out' AND state IN ('queued','uncertain') AND EXISTS
+                   (SELECT 1 FROM relay_items i WHERE i.role = 'origin' AND i.state = 'waiting'
+                    AND i.destination = messages.peer AND i.wire_id = messages.wire_id)",
+            [],
+        )?;
+        Ok(n)
     }
 
     pub fn out_state(&self, peer: &str, id: &[u8; 16]) -> Result<Option<OutState>> {
@@ -488,7 +557,7 @@ impl Store {
     pub fn peer_queue_usage(&self, peer: &str) -> Result<(u32, u64)> {
         Ok(self.conn.query_row(
             "SELECT count(*), coalesce(sum(length(CAST(body AS BLOB))), 0) FROM messages
-             WHERE peer = ?1 AND direction = 'out' AND state IN ('queued','submitting','awaiting_receipt')",
+             WHERE peer = ?1 AND direction = 'out' AND state IN ('queued','submitting','awaiting_receipt','relay_waiting')",
             params![peer],
             |r| Ok((r.get::<_, i64>(0)? as u32, r.get::<_, i64>(1)? as u64)),
         )?)
@@ -589,8 +658,10 @@ impl Store {
             .optional()?)
     }
 
-    /// Delete message history for a peer (dedup keys are retained).
+    /// Delete message history for a peer (dedup keys are retained), and what
+    /// of it still waited for a relay.
     pub fn delete_history(&mut self, peer: &str) -> Result<usize> {
+        self.conn.execute("DELETE FROM relay_items WHERE role = 'origin' AND destination = ?1", params![peer])?;
         Ok(self.conn.execute("DELETE FROM messages WHERE peer = ?1", params![peer])?)
     }
 

@@ -39,4 +39,8 @@ ping: boolean,
 /**
  * The peer's link signature, once checked; `None` while unsigned.
  */
-signature: SignatureCheck | null, };
+signature: SignatureCheck | null, 
+/**
+ * The peer passes messages on for others (relay/1).
+ */
+relays: boolean, };

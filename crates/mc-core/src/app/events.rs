@@ -73,6 +73,8 @@ pub struct SessionInfo {
     pub ping: bool,
     /// The peer's link signature, once checked; `None` while unsigned.
     pub signature: Option<crate::crypto::sign::SignatureCheck>,
+    /// The peer passes messages on for others (relay/1).
+    pub relays: bool,
 }
 
 /// The built-in modem's own state, beside the modem state (M5 §5.4–5.5).
@@ -114,6 +116,8 @@ pub enum AppEvent {
         message: ChatMessage,
     },
     ProfilesChanged,
+    /// The messages carried for others changed (relay/1): read them again.
+    RelayChanged,
     /// Receive only (D18) as the snapshot shows it changed: the active
     /// profile's choice, and whether it waits for a call or a session to
     /// end before the modem stops answering calls (lab F2).

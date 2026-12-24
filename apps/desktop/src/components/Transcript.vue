@@ -13,7 +13,8 @@ import type { TransferView } from "../bindings/TransferView";
 import TransferCard from "./TransferCard.vue";
 import { REACTIONS } from "../chatExtras";
 import { extrasUi, peerTyping, react, reactRefusal } from "../chatExtrasState";
-import { app, chat, files, loadOlder, logbook, retry, snapshot, transmitted } from "../store";
+import { relayDetail, relayLine } from "../relay";
+import { app, cancelRelay, chat, files, loadOlder, logbook, retry, snapshot, transmitted } from "../store";
 import { isGameMove } from "../games/frame.ts";
 
 const props = defineProps<{ filter?: string }>();
@@ -28,6 +29,9 @@ const STATUS: Record<string, { icon: string; tone: string }> = {
   failed: { icon: "✕", tone: "err" },
   uncertain: { icon: "?", tone: "warn" },
   received: { icon: "", tone: "muted" },
+  // Through another station (relay/1): waiting for it, and in its hands.
+  relay_waiting: { icon: "◷", tone: "muted" },
+  with_relay: { icon: "✓", tone: "muted" },
 };
 const status = (m: ChatMessage) => {
   const s = STATUS[m.state];
@@ -36,6 +40,16 @@ const status = (m: ChatMessage) => {
 const when = (m: ChatMessage) => (m.receivedUtc ?? m.createdUtc).slice(11, 16) + " UTC";
 /** Not yet on the air: drawn with a dashed border and a progress bar (the canvas's sending bubble). */
 const sending = (m: ChatMessage) => m.direction === "out" && ["queued", "submitting", "awaiting_receipt"].includes(m.state);
+
+/** "Written 14:05 UTC", when a relayed message was not written the minute it came. */
+const written = (m: ChatMessage) => m.relay?.writtenUtc && m.direction === "in" ? m.relay.writtenUtc.slice(0, 16).replace("T", " ") + " UTC" : "";
+/** A move that came through a relay is shown as the text it is. */
+const gameMove = (m: ChatMessage) => !m.relay && isGameMove(m.body);
+/** The signature words: the writer's on a message received, the receiver's on our delivery notice. */
+const relaySigned = (m: ChatMessage) => {
+  const s = m.relay?.signature;
+  return s ? `relay.${m.direction === "in" ? "signed" : "receipt"}.${s}` : null;
+};
 
 const shown = computed(() => {
   const q = props.filter?.trim().toLowerCase();
@@ -194,7 +208,7 @@ watch(
           <div v-if="it.day" class="day label">{{ it.day }}</div>
           <div class="who mono small">{{ it.m.direction === "out" ? t("transcript.you") : it.m.peer }}</div>
           <div :class="['bubble', { sending: sending(it.m) }]">
-            <div v-if="isGameMove(it.m.body)" class="body game-move" :title="it.m.body">
+            <div v-if="gameMove(it.m)" class="body game-move" :title="it.m.body">
               <span>{{ t("games.chatMove") }}</span>
               <button type="button" class="quiet open-games" @click="app.page = 'games'">{{ t("games.chatOpen") }}</button>
             </div>
@@ -203,8 +217,15 @@ watch(
               <span class="when mono">{{ when(it.m) }}</span>
               <span v-if="it.m.direction === 'out'" :class="['status', status(it.m).tone]">
                 <span aria-hidden="true">{{ status(it.m).icon }}</span> {{ status(it.m).text }}
-                <button v-if="it.m.state === 'uncertain' || it.m.state === 'failed'" class="quiet retry" @click="retry(it.m)">{{ t("transcript.retry") }}</button>
+                <button v-if="it.m.state === 'uncertain' || it.m.state === 'failed'" class="quiet retry" @click="retry(it.m)">{{ t(it.m.relay ? "relay.sendDirect" : "transcript.retry") }}</button>
+                <button v-if="it.m.state === 'relay_waiting'" class="quiet retry cancel-relay" @click="cancelRelay(it.m)">{{ t("relay.cancel") }}</button>
               </span>
+            </div>
+            <div v-if="relayLine(it.m) || relayDetail(it.m)" class="relay-line small muted">
+              <span v-if="relayLine(it.m)">{{ t(relayLine(it.m)!, { via: it.m.relay!.via ?? "" }) }}</span>
+              <span v-if="written(it.m)">{{ t("relay.line.written", { time: written(it.m) }) }}</span>
+              <span v-if="relaySigned(it.m)" :class="['relay-signed', it.m.relay!.signature]">{{ t(relaySigned(it.m)!, { peer: it.m.peer }) }}</span>
+              <span v-if="relayDetail(it.m)" class="relay-detail">{{ t(relayDetail(it.m)!) }}</span>
             </div>
             <div v-if="sending(it.m)" class="progress-bar" role="presentation"><span></span></div>
           </div>
@@ -226,7 +247,7 @@ watch(
               </span>
             </span>
           </div>
-          <details v-if="it.m.state === 'uncertain'" class="why small muted">
+          <details v-if="it.m.state === 'uncertain' && !it.m.relay" class="why small muted">
             <summary>{{ t("transcript.whyUncertain") }}</summary>
             {{ t("transcript.whyBody") }}
           </details>
@@ -265,6 +286,9 @@ watch(
 .progress-bar { height: 3px; margin: 6px -4px 2px; border-radius: 3px; background: color-mix(in srgb, var(--text-2) 25%, transparent); overflow: hidden; }
 .progress-bar span { display: block; height: 100%; width: 35%; border-radius: 3px; background: var(--accent); animation: sending-bar 1.4s ease-in-out infinite; }
 @keyframes sending-bar { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.relay-line { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 2px; font-size: calc(11px * var(--font-scale)); }
+.relay-signed.verified { color: var(--success); }
+.relay-signed.mismatch { color: var(--warning); font-weight: 600; }
 .retry { padding: 2px 10px; font-size: calc(12px * var(--font-scale)); }
 .why { margin-top: 4px; text-align: left; max-width: 46ch; margin-left: auto; }
 .why summary { cursor: pointer; }

@@ -74,6 +74,8 @@ pub struct StationConfig {
     pub busy_detect: bool,
     /// Signed links: the key and the trusted list, read at each link start.
     pub signing: Option<crate::signing::SigningSource>,
+    /// Passing on messages for others (relay/1): off unless set.
+    pub relay: crate::session::relay::RelaySource,
 }
 
 impl StationConfig {
@@ -99,6 +101,7 @@ impl StationConfig {
             capabilities: crate::session::default_capabilities(),
             busy_detect: true,
             signing: None,
+            relay: Default::default(),
         }
     }
 }
@@ -838,6 +841,7 @@ impl Station {
             ping: info.ping && info.initiator,
             link_line_wait: crate::session::LINK_LINE_WAIT,
             signing,
+            relay: self.cfg.relay.clone(),
         };
         let Some(att) = self.att.as_mut() else { return SessionEnd::ControlLost };
         let (sig_tx, mut sig_rx) = mpsc::channel(256);

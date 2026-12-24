@@ -22,6 +22,8 @@ import type { ModemLaunch } from "./ModemLaunch";
 import type { PreparedView } from "./PreparedView";
 import type { PskSpot } from "./PskSpot";
 import type { Qso } from "./Qso";
+import type { RelayItem } from "./RelayItem";
+import type { RelayPolicy } from "./RelayPolicy";
 import type { RigConfig } from "./RigConfig";
 import type { RigTestStep } from "./RigTestStep";
 import type { Schedule } from "./Schedule";
@@ -30,7 +32,7 @@ import type { StationProfile } from "./StationProfile";
 import type { TransferView } from "./TransferView";
 import type { WizardState } from "./WizardState";
 
-export type CommandOk = { "type": "snapshot" } & AppSnapshot | { "type": "peerKey", callsign: string, fingerprint: string, existing: string | null, } | { "type": "mapStations", stations: Array<MapStation>, } | { "type": "heardObservations", observations: Array<HeardObservation>, } | { "type": "pskSpots", spots: Array<PskSpot>, age_secs: number, } | { "type": "profile" } & StationProfile | { "type": "modemLaunch", available: boolean, launch: ModemLaunch | null, } | { "type": "message" } & ChatMessage | { "type": "conversations", conversations: Array<Conversation>, } | { "type": "history", messages: Array<ChatMessage>, } | { "type": "heard", stations: Array<HeardStation>, } | { "type": "heardBroadcasts", broadcasts: Array<HeardBroadcast>, } | { "type": "activity", entries: Array<ActivityEntry>, } | { "type": "frequencies", entries: Array<FrequencyEntry>, } | { "type": "restored", added: number, } | { "type": "rigTest", steps: Array<RigTestStep>, } | { "type": "rigSettings", config: RigConfig, region: number, schedule: Schedule, } | { "type": "hamlibModels", models: Array<HamlibModelView>, found: boolean, } | { "type": "catRadios", radios: Array<string>, } | { "type": "catImported", added: Array<string>, 
+export type CommandOk = { "type": "snapshot" } & AppSnapshot | { "type": "peerKey", callsign: string, fingerprint: string, existing: string | null, } | { "type": "relayItems", items: Array<RelayItem>, } | { "type": "relaySettings", settings: RelayPolicy, } | { "type": "mapStations", stations: Array<MapStation>, } | { "type": "heardObservations", observations: Array<HeardObservation>, } | { "type": "pskSpots", spots: Array<PskSpot>, age_secs: number, } | { "type": "profile" } & StationProfile | { "type": "modemLaunch", available: boolean, launch: ModemLaunch | null, } | { "type": "message" } & ChatMessage | { "type": "conversations", conversations: Array<Conversation>, } | { "type": "history", messages: Array<ChatMessage>, } | { "type": "heard", stations: Array<HeardStation>, } | { "type": "heardBroadcasts", broadcasts: Array<HeardBroadcast>, } | { "type": "activity", entries: Array<ActivityEntry>, } | { "type": "frequencies", entries: Array<FrequencyEntry>, } | { "type": "restored", added: number, } | { "type": "rigTest", steps: Array<RigTestStep>, } | { "type": "rigSettings", config: RigConfig, region: number, schedule: Schedule, } | { "type": "hamlibModels", models: Array<HamlibModelView>, found: boolean, } | { "type": "catRadios", radios: Array<string>, } | { "type": "catImported", added: Array<string>, 
 /**
  * "name: why" for each radio that could not be read.
  */

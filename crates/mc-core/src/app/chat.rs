@@ -16,7 +16,8 @@ pub const QUEUE_BYTES: u64 = 256 * 1024;
 pub const HISTORY_PAGE: u32 = 200;
 
 /// One message. `state` is a CHT-02 wire name for outgoing messages
-/// (queued, submitting, awaiting_receipt, delivered, failed, uncertain) and
+/// (queued, submitting, awaiting_receipt, delivered, failed, uncertain, and
+/// through a relay relay_waiting and with_relay) and
 /// `received` for incoming ones.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -36,6 +37,8 @@ pub struct ChatMessage {
     pub seq: i64,
     /// Ours and the peer's (chat extras); filled by History, empty elsewhere.
     pub reactions: super::extras::Reactions,
+    /// It goes or came through another station (relay/1); `null` if not.
+    pub relay: Option<super::relay::RelayMark>,
 }
 
 impl From<&MessageRow> for ChatMessage {
@@ -50,6 +53,7 @@ impl From<&MessageRow> for ChatMessage {
             state: r.state.clone(),
             seq: r.seq,
             reactions: Default::default(),
+            relay: super::relay::RelayMark::of(r),
         }
     }
 }

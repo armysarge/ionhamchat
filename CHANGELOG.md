@@ -8,6 +8,13 @@
 - **Ignore busy for 2 hours** can now be used with these modems too.
 - **User manual:** how each modem decides that the channel is busy, and that the calibration is for Mercury only.
 
+### relay
+
+- **Send a message through another station** when you cannot reach the one it is for. Write the message, choose the station in between and how long it may take. It leaves the next time you are linked with that station, and the chat shows where it is: waiting, with the relay, or delivered once the receipt comes back.
+- **Carry messages for others** (Settings → Relay). Off by default. To start with, only your favourites can hand you messages, and each one waits on the new Relay page until you pass it on or refuse it. IonHamChat never places a call for a relayed message by itself.
+- It works with Mercury, VARA HF, XARA HF and Data2G. Both other stations need a version with relaying.
+- A relayed message is up to 1000 bytes and is never encrypted, because the station in between reads it. With "Sign my messages" on, the other operator can check who wrote it.
+
 ## 0.5.0-beta.11 — 23 December 2026
 
 ### safety checks

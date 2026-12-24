@@ -554,6 +554,32 @@ pub enum AppCommand {
         message_id: String,
         emoji: Option<String>,
     },
+    /// Write a message to `peer` that goes through `via`, waiting up to
+    /// `hours` (1 to 72). It goes when a link with either is up; no call is made.
+    SendViaRelay {
+        peer: String,
+        text: String,
+        via: String,
+        hours: u16,
+    },
+    /// Take back a message no relay has yet.
+    CancelRelay {
+        peer: String,
+        id: String,
+    },
+    /// The messages carried for others, newest first.
+    RelayItems,
+    /// Pass on a message held for others, or refuse it.
+    DecideRelay {
+        origin: String,
+        id: String,
+        pass: bool,
+    },
+    /// The active profile's relay settings.
+    RelaySettings,
+    SetRelaySettings {
+        settings: crate::session::relay::RelayPolicy,
+    },
     /// "I'm away" on or off; `auto` when the window turned it on by itself.
     SetAway {
         on: bool,
@@ -672,6 +698,12 @@ pub enum CommandOk {
         callsign: String,
         fingerprint: String,
         existing: Option<String>,
+    },
+    RelayItems {
+        items: Vec<super::relay::RelayItem>,
+    },
+    RelaySettings {
+        settings: crate::session::relay::RelayPolicy,
     },
     MapStations {
         stations: Vec<super::map::MapStation>,
