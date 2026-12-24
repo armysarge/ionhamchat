@@ -75,6 +75,16 @@ fn parse_hex_rgb(v: &str) -> Option<(u8, u8, u8)> {
     }
 }
 
+/// A page window. A portable copy also keeps the page's own storage and cache
+/// in its data folder; every window must name the same one.
+fn window<'a>(app: &'a AppHandle, label: &str, url: WebviewUrl) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
+    let builder = WebviewWindowBuilder::new(app, label, url);
+    match crate::portable::data_dir() {
+        Some(dir) => builder.data_directory(dir.join("webview")),
+        None => builder,
+    }
+}
+
 /// The splash, on screen unless this is a background start (`hidden`): then it
 /// is built unseen, and shown only if start-up fails or times out.
 pub fn open_splash(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
@@ -84,7 +94,7 @@ pub fn open_splash(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
         revealed: AtomicBool::new(false),
         hidden: AtomicBool::new(hidden),
     });
-    WebviewWindowBuilder::new(app, SPLASH, WebviewUrl::App("splash.html".into()))
+    window(app, SPLASH, WebviewUrl::App("splash.html".into()))
         .title("IonHamChat")
         .inner_size(360.0, 180.0)
         .background_color(canvas_colour(app))
@@ -136,7 +146,7 @@ fn reveal_shows_main(hidden: bool, attention: bool) -> bool {
 /// A development build whose dev server is not running: one ordinary window
 /// (title bar, closable) saying so, instead of the splash (devserver.rs).
 pub fn open_dev_server_missing(app: &AppHandle, page: tauri::Url) -> tauri::Result<()> {
-    WebviewWindowBuilder::new(app, MAIN, WebviewUrl::External(page))
+    window(app, MAIN, WebviewUrl::External(page))
         .title("IonHamChat: dev server not running")
         .inner_size(620.0, 380.0)
         .center()
@@ -249,7 +259,7 @@ pub fn create_main(app: &AppHandle, data_dir: &Path) -> tauri::Result<()> {
     };
     let placement = window_state::restore_rect(window_state::load(data_dir), &areas, default);
     let r = placement.rect;
-    let win = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::default())
+    let win = window(app, MAIN, WebviewUrl::default())
         .title("IonHamChat")
         .min_inner_size(window_state::MIN_SIZE.width as f64, window_state::MIN_SIZE.height as f64)
         .decorations(false)

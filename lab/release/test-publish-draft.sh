@@ -21,6 +21,7 @@ printf '# Changes\n\n## Unreleased: a thing\n\n- It does a thing.\n\n## 0.1 old\
 rel="$work/rel/0.5.0-beta.1"; mkdir -p "$rel/linux-amd64" "$rel/arch" "$rel/source"
 echo exe > "$rel/IonHamChat_0.5.0-beta.1_x64-setup.exe"
 echo sig > "$rel/IonHamChat_0.5.0-beta.1_x64-setup.exe.sig"
+echo zip > "$rel/IonHamChat_0.5.0-beta.1_x64-portable.zip"
 echo deb > "$rel/linux-amd64/IonHamChat_0.5.0~beta.1_amd64.deb"
 echo arch > "$rel/arch/mercurychat-0.5.0beta.1-1-x86_64.pkg.tar.zst"
 echo tp > "$rel/THIRD-PARTY.md"; echo lic > "$rel/LICENSE"; echo ap > "$rel/approved-modem.txt"
@@ -65,6 +66,7 @@ if run v0.5.0-beta.1 \
   && grep -q 'v0.5.0-beta.1' "$work/gh.log" && grep -q -- '--target 0123456789abcdef' "$work/gh.log" \
   && ls "$work/uploaded" | grep -q '^IonHamChat_0.5.0-beta.1_x64-setup.exe$' \
   && ls "$work/uploaded" | grep -q '^IonHamChat_0.5.0-beta.1_x64-setup.exe.sig$' \
+  && ls "$work/uploaded" | grep -q '^IonHamChat_0.5.0-beta.1_x64-portable.zip$' \
   && ls "$work/uploaded" | grep -q '\.deb$' && ls "$work/uploaded" | grep -q 'pkg.tar.zst$' \
   && ls "$work/uploaded" | grep -q 'source.zip$' && ls "$work/uploaded" | grep -q 'mercury-v1.9.26-source' \
   && ls "$work/uploaded" | grep -q '^SHA256SUMS$'; then ok "creates one draft pre-release with the installers, sources and checksums"; else bad "creates one draft pre-release with the installers, sources and checksums"; fi
@@ -111,6 +113,11 @@ if ! FAKE_RELEASES=$'v0.4.0\nv0.5.0-beta.1\n' run v0.5.0-beta.1 && ! grep -q '^g
 mv "$rel/IonHamChat_0.5.0-beta.1_x64-setup.exe.sig" "$work/sig"
 if ! run v0.5.0-beta.1 && ! grep -q '^gh release create' "$work/gh.log" && grep -qi 'setup.exe.sig' "$work/out"; then ok "a release folder without the installer's signature is refused"; else bad "a release folder without the installer's signature is refused"; fi
 mv "$work/sig" "$rel/IonHamChat_0.5.0-beta.1_x64-setup.exe.sig"
+
+# 8b. Without the portable zip: refused.
+mv "$rel/IonHamChat_0.5.0-beta.1_x64-portable.zip" "$work/zip"
+if ! run v0.5.0-beta.1 && ! grep -q '^gh release create' "$work/gh.log" && grep -qi 'portable' "$work/out"; then ok "a release folder without the portable zip is refused"; else bad "a release folder without the portable zip is refused"; fi
+mv "$work/zip" "$rel/IonHamChat_0.5.0-beta.1_x64-portable.zip"
 
 # 9. A release folder with a file missing is refused (no installer, no release).
 rm "$rel/IonHamChat_0.5.0-beta.1_x64-setup.exe"

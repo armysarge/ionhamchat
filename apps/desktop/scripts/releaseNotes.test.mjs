@@ -61,7 +61,8 @@ test("the notes carry the version, the honest caveats, the news, the modem versi
   assert.match(text, /built-in radio control/i, "the protected alternative is named");
   // The updater (U1): Windows installs, Linux is told; the version before it is updated by hand once.
   assert.match(text, /On Windows, IonHamChat updates itself from this version/, "the updater is declared");
-  assert.match(text, /On Linux it tells you/);
+  assert.match(text, /On Linux, and in the portable copy, it tells you/);
+  assert.match(text, /IonHamChat_0\.5\.0-beta\.1_x64-portable\.zip/);
   assert.match(text, /0\.5\.0-beta\.2 or older/);
   assert.doesNotMatch(text, /does not update itself/);
   assert.match(text, /in the clear unless you turn encryption on/i, "clear by default is declared");

@@ -2218,6 +2218,7 @@
     "later": "Más tarde",
     "installHint": "Si no pulsa Instalar ahora, se instala al salir de IonHamChat, siempre que la estación esté inactiva. Tras Instalar ahora, IonHamChat se reinicia solo.",
     "linuxHint": "Instálela desde la página de la versión o con su gestor de paquetes.",
+    "portableHint": "Descargue el zip portátil desde la página de la versión y cierre IonHamChat. Después copie todo el contenido de la carpeta IonHamChat-Portable del zip en la suya, reemplazando los archivos. Su carpeta data se conserva.",
     "state": {
       "checking": "Comprobando…",
       "upToDate": "IonHamChat está al día.",

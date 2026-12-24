@@ -30,6 +30,8 @@ exe="IonHamChat_${version}_x64-setup.exe"
 # Its signature, made with the owner's updater key (U1): without it no copy of
 # IonHamChat would take this version as an update.
 [ -f "$dir/$exe.sig" ] || fail "the installer's signature $exe.sig is not in $dir"
+portable="IonHamChat_${version}_x64-portable.zip"
+[ -f "$dir/$portable" ] || fail "the portable Windows zip $portable is not in $dir"
 for f in THIRD-PARTY.md LICENSE BUILD-windows-x64.txt BUILD-linux-amd64.txt; do
   [ -f "$dir/$f" ] || fail "$f is not in $dir"
 done
@@ -45,7 +47,7 @@ fi
 # The assets, flat, with a checksum file that verifies them where they land.
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-cp "$dir/$exe" "$dir/$exe.sig" "$dir"/linux-amd64/*.deb "$dir"/arch/*.pkg.tar.zst "$dir"/source/* \
+cp "$dir/$exe" "$dir/$exe.sig" "$dir/$portable" "$dir"/linux-amd64/*.deb "$dir"/arch/*.pkg.tar.zst "$dir"/source/* \
    "$dir/THIRD-PARTY.md" "$dir/LICENSE" "$stage/"
 # The BUILD-*.txt files stay in the workflow artifact (the notes below read them); they are not release assets.
 # GitHub rewrites any character outside letters, digits, dot, dash and underscore in an

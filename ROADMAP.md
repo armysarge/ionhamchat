@@ -25,7 +25,7 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 - **Files:** consent before receiving, compression, photo shrinking and a checksum on every received file.
 - **Live readings:** SNR, transmit or receive, queued bytes, throughput, audio health and the radio's frequency.
 - **Languages:** English, Spanish, French and Brazilian Portuguese.
-- **Packaging:** a built-in Mercury modem, a first-run wizard, a diagnostics file, a Windows installer, and `.deb` and Arch packages.
+- **Packaging:** a built-in Mercury modem, a first-run wizard, a diagnostics file, a Windows installer and a portable zip, and `.deb` and Arch packages.
 - **Updates and the tray:** automatic updates on Windows (a notice on Linux), start when you sign in, and keep running in the tray.
 - **Audits:** a security audit before the first beta, and a bug audit whose fixes are all in 0.5.0-beta.3.
 

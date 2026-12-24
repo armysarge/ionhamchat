@@ -218,7 +218,7 @@ The commands and what each check proves are in [`docker/rig/M5-checks.md`](docke
 
 `bash lab/release/build-release.sh` builds a release into `E:/mc-lab-out/m5/release/<version>/`:
 1. the built-in modem with `build-bundle.sh --latest` (the newest Mercury and Hamlib), Linux and Windows, with their exact source;
-2. the Windows installer (NSIS, per user, the modem in `modem\`);
+2. the Windows installer (NSIS, per user, the modem in `modem\`), and the portable zip with the same program and modem (`lab/windows/make-portable.ps1`);
 3. the `.deb` (package `mercury-chat`), built in `mercurychat-app-build:jammy` (Ubuntu 22.04) so it installs on Ubuntu 22.04 and 24.04 and Debian 12, with the modem in `/usr/lib/mercurychat`;
 4. the Arch package (`mercurychat`), the `.deb`'s files repackaged by `packaging/arch/PKGBUILD` in `mercurychat-arch-build`;
 5. `THIRD-PARTY.md` at the bundle's versions, the source zips (MercuryChat, the patched Mercury, Hamlib), `LICENSE` and `SHA256SUMS`.
@@ -249,7 +249,7 @@ docker build -f lab/docker/Dockerfile.arch -t mercurychat-arch-build lab/docker
 - I4 the app reports `bundle: verified` and `MANIFEST.sha256` checks;
 - I5 upgrade_keeps_data: N, a marker in the data folder, N+1 over it, the marker kept (without an older package, N is the same package repacked as 0.0.1).
 
-Run it on `ubuntu:22.04`, `ubuntu:24.04`, `debian:bookworm` and `archlinux:latest`. On Windows, `lab/windows/sandbox-install.wsb` does the same for the installer in Windows Sandbox: put the installer in `E:\mc-lab-out\m5\sandbox\in` and open the `.wsb`; the result is in `E:\mc-lab-out\m5\sandbox\out\result.txt`.
+Run it on `ubuntu:22.04`, `ubuntu:24.04`, `debian:bookworm` and `archlinux:latest`. On Windows, `lab/windows/sandbox-install.wsb` does the same for the installer in Windows Sandbox: put the installer in `E:\mc-lab-out\m5\sandbox\in` and open the `.wsb`; the result is in `E:\mc-lab-out\m5\sandbox\out\result.txt`. `lab/windows/check-portable.ps1 -Zip <zip>` checks the portable zip; it lists its checks at the top. Close IonHamChat first.
 
 **Licences:** `node lab/release/third-party.mjs` writes `THIRD-PARTY.md` and the list Settings → About → Licences shows, from `cargo metadata` and the desktop package-lock, plus Mercury and Hamlib. `apps/desktop/scripts/third-party.test.mjs` (in the gate) fails when the two differ or the list is stale.
 

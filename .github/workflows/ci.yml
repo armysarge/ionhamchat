@@ -52,3 +52,9 @@ jobs:
           npm run tauri -- bundle --debug --bundles nsis
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./lab/windows/check-upgrade.ps1
+      - name: Check the portable copy (without a modem)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $zip = ./lab/windows/make-portable.ps1 -Exe target/debug/mercurychat.exe -Version check -Out $env:RUNNER_TEMP
+          ./lab/windows/check-portable.ps1 -Zip $zip -NoModem

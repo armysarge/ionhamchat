@@ -3,7 +3,8 @@
 //! operator turned it off (Settings → Updates). The request carries nothing
 //! about the station. On Windows a newer version is downloaded and checked
 //! against the owner's key, then installed only on "Install now" or at quit,
-//! and only when the core says the station is idle. On Linux it is a notice.
+//! and only when the core says the station is idle. On Linux, and in a
+//! portable copy (portable.rs), it is a notice.
 //!
 //! The shell makes the request, so the window's CSP is unchanged. What the
 //! window sees is an [`UpdateStatus`], also sent as the `update-status` event.
@@ -84,8 +85,10 @@ pub struct UpdateStatus {
     /// The version on offer (available, downloading, ready).
     pub version: Option<String>,
     pub last_check_utc: Option<String>,
-    /// This build installs updates itself (Windows); elsewhere it is a notice.
+    /// This copy installs updates itself (installed on Windows); elsewhere it is a notice.
     pub can_install: bool,
+    /// A portable copy: updated by copying the new files over it.
+    pub portable: bool,
     /// Automatic checks are on (Settings → Updates).
     pub enabled: bool,
     /// Why the last check or download failed, in the plugin's words.
@@ -132,14 +135,16 @@ struct Inner {
 }
 
 impl Updates {
-    pub fn new(dir: PathBuf, current: String, enabled: bool) -> Updates {
+    pub fn new(dir: PathBuf, current: String, enabled: bool, portable: bool) -> Updates {
         let saved = load_saved(&dir);
         let status = UpdateStatus {
             current,
             state: State::Idle,
             version: None,
             last_check_utc: saved.last_check_utc,
-            can_install: cfg!(target_os = "windows"),
+            // The installer would install beside a portable copy, not update it.
+            can_install: cfg!(target_os = "windows") && !portable,
+            portable,
             enabled,
             error: None,
         };
@@ -234,7 +239,7 @@ pub async fn check(app: &AppHandle) {
                         s.version = Some(version);
                         s.last_check_utc = Some(now);
                     });
-                    if cfg!(target_os = "windows") {
+                    if s.can_install {
                         download(app, up).await;
                     }
                 }
@@ -402,6 +407,15 @@ mod tests {
         assert_eq!(load_saved(dir.path()).last_check_utc.as_deref(), Some("2026-12-10T08:00:00Z"));
         std::fs::write(dir.path().join(FILE), "not json").unwrap();
         assert_eq!(load_saved(dir.path()), Saved::default());
+    }
+
+    #[test]
+    fn a_portable_copy_never_installs() {
+        let dir = tempfile::tempdir().unwrap();
+        let status = |portable| Updates::new(dir.path().into(), "0.5.0".into(), true, portable).status();
+        assert!(status(true).portable && !status(true).can_install);
+        assert!(!status(false).portable);
+        assert_eq!(status(false).can_install, cfg!(target_os = "windows"));
     }
 
     #[test]
