@@ -765,22 +765,6 @@ export const modemLabel = computed(() => t(`modem.${modemState.value}`));
 
 /** Records the Logbook reads (the core keeps at most 500 newest). */
 const LOGBOOK_MAX = 500;
-/** CQs, beacons and station IDs transmitted, oldest first, from the core's
- *  activity log (it outlives a window reload): the transcript's inline rows
- *  (docs/04 §8.1). The core pins this wording (broadcast.rs,
- *  transmitted_lines_keep_the_wording_the_transcript_reads). */
-const TRANSMITTED: [RegExp, "cq" | "beacon" | "id"][] = [
-  [/^cq transmitted/i, "cq"],
-  [/^beacon transmitted/i, "beacon"],
-  [/^station id transmitted/i, "id"],
-];
-export const transmitted = computed(() =>
-  discovery.activity
-    .filter((e) => e.kind === "broadcast")
-    .flatMap((e) => TRANSMITTED.filter(([re]) => re.test(e.text)).map(([, kind]) => ({ kind, utc: e.atUtc })))
-    .reverse(),
-);
-
 export const logbook = reactive({ qsos: [] as Qso[], error: "" });
 
 function upsertQso(q: Qso) {

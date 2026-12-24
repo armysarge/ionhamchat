@@ -377,11 +377,7 @@
       "freq": "{mhz} MHz ({source})",
       "freqNone": "Fréquence indisponible",
       "bytes": "{n} octet | {n} octets",
-      "sessionEnd": "Session terminée · {freq} · {duration} · {bytes}",
-      "cq": "CQ émis {time} UTC",
-      "beacon": "Balise émise {time} UTC",
-      "qsy": "Suggestion de QSY émise {time} UTC",
-      "id": "Identification émise {time} UTC"
+      "sessionEnd": "Session terminée · {freq} · {duration} · {bytes}"
     }
   },
   "session": {

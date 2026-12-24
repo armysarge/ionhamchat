@@ -1,5 +1,11 @@
 # Planning changes
 
+## Unreleased
+
+### chat
+
+- **A station's chat shows only what passed between you and that station.** Your CQs, beacons and station IDs went to everyone, and are no longer listed in every chat. CQs and beacons are under Broadcasts, and all of them are in the activity log.
+
 ## 0.5.0-beta.11 — 23 December 2026
 
 ### safety checks
