@@ -18,6 +18,7 @@
 
 pub mod beacon;
 pub mod payload;
+pub mod relay;
 pub mod signed;
 
 use std::fmt;
@@ -25,8 +26,8 @@ use std::fmt;
 pub const MAGIC: [u8; 4] = *b"MCH1";
 pub const MAJOR: u8 = 1;
 /// Highest minor version this implementation speaks (1: QSY and info, M3c B1-B2;
-/// 2: files; 3: the chat extras; 4: signed links).
-pub const MINOR: u8 = 4;
+/// 2: files; 3: the chat extras; 4: signed links; 5: relay).
+pub const MINOR: u8 = 5;
 /// HELLO capability for QSY_PROPOSE / QSY_ANSWER.
 pub const CAP_QSY: &str = "qsy/1";
 /// HELLO capability for INFO_REQUEST / INFO_RESPONSE.
@@ -43,6 +44,12 @@ pub const CAP_EXTRAS: &str = "extras/1";
 /// Signed links (minor 4): LINK_SIGNATURE (0x15). Every station lists it,
 /// because checking a signature is always on.
 pub const CAP_SIGN: &str = "sign/1";
+/// Messages through another station (minor 5): 0x50..=0x52. Every station
+/// lists it, because any station can be the one a relayed message is for.
+pub const CAP_RELAY: &str = "relay/1";
+/// Listed in HELLO by a station that passes messages on for others now. Like
+/// [`PING_MARK`] it is read from the peer's HELLO and never negotiated.
+pub const RELAY_ON_MARK: &str = "relay-on";
 /// Listed in a caller's HELLO capabilities, it marks the link as a ping: a
 /// short call for a report only. It is never negotiated, and an answering
 /// station never lists it. An older peer ignores it as an unknown capability.
@@ -78,6 +85,9 @@ pub enum FrameType {
     QsyAnswer = 0x31,
     InfoRequest = 0x40,
     InfoResponse = 0x41,
+    RelayMessage = 0x50,
+    RelayAnswer = 0x51,
+    RelayStatus = 0x52,
     Error = 0x7F,
 }
 
@@ -105,6 +115,9 @@ impl FrameType {
             0x31 => QsyAnswer,
             0x40 => InfoRequest,
             0x41 => InfoResponse,
+            0x50 => RelayMessage,
+            0x51 => RelayAnswer,
+            0x52 => RelayStatus,
             0x7F => Error,
             _ => return None,
         })
@@ -127,6 +140,9 @@ impl FrameType {
             FileChunk => 8 + MAX_CHUNK_DATA,
             QsyPropose | InfoResponse => 1024,
             QsyAnswer | InfoRequest => 256,
+            RelayMessage => relay::MAX_MESSAGE_FRAME,
+            RelayAnswer => relay::ANSWER_LEN,
+            RelayStatus => relay::MAX_STATUS,
         }
     }
 
@@ -141,6 +157,7 @@ impl FrameType {
             FileResumeAt => Some(CAP_FILE_RESUME),
             Typing | Reaction | Away => Some(CAP_EXTRAS),
             LinkSignature => Some(CAP_SIGN),
+            RelayMessage | RelayAnswer | RelayStatus => Some(CAP_RELAY),
             _ => None,
         }
     }
@@ -334,8 +351,8 @@ mod tests {
     }
 
     #[test]
-    fn minor_is_4() {
-        assert_eq!(MINOR, 4);
+    fn minor_is_5() {
+        assert_eq!(MINOR, 5);
     }
 
     #[test]
@@ -347,6 +364,16 @@ mod tests {
             (LinkSignature as u8, FrameType::from_u8(0x15), LinkSignature.max_payload()),
             (0x15, Some(LinkSignature), 64)
         );
+    }
+
+    #[test]
+    fn relay_frames_need_relay_capability() {
+        use FrameType::*;
+        assert_eq!((CAP_RELAY, RELAY_ON_MARK), ("relay/1", "relay-on"));
+        for (t, code, max) in [(RelayMessage, 0x50, 1158), (RelayAnswer, 0x51, 2), (RelayStatus, 0x52, 86)] {
+            assert_eq!((t as u8, FrameType::from_u8(code), t.max_payload()), (code, Some(t), max));
+            assert_eq!(t.capability(), Some(CAP_RELAY));
+        }
     }
 
     #[test]

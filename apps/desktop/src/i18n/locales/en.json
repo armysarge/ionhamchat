@@ -106,7 +106,9 @@
     "chats": "Chats",
     "broadcasts": "Broadcasts",
     "map": "Map",
-    "propagation": "Propagation"
+    "propagation": "Propagation",
+    "relay": "Relay",
+    "relayDecide": "{n} message waits for your decision | {n} messages wait for your decision"
   },
   "modemLaunch": {
     "title": "Modem startup",
@@ -379,7 +381,9 @@
       "delivered": "Delivered",
       "failed": "Failed",
       "uncertain": "Delivery uncertain",
-      "received": "Received"
+      "received": "Received",
+      "relay_waiting": "Waiting for the relay",
+      "with_relay": "With the relay"
     },
     "sys": {
       "seconds": "{n} s",
@@ -540,7 +544,8 @@
       "modem": "Modem",
       "encryption": "Encryption & signing",
       "computer": "This computer",
-      "updates": "Updates"
+      "updates": "Updates",
+      "relay": "Relay"
     },
     "setup": {
       "title": "Setup",
@@ -2318,5 +2323,105 @@
     "spotBand": "{band}: {n}",
     "spotsKey": "Dashed outline: a report of this station was received on this band at this hour in the last 24 hours.",
     "cellSpot": "{band}, {hour}:00 UTC: {level}, reported by PSK Reporter for the station you looked up"
+  },
+  "relay": {
+    "cancel": "Cancel",
+    "sendDirect": "Send directly",
+    "line": {
+      "received": "Through {via}",
+      "waiting": "Goes to {via} the next time you are linked",
+      "with": "{via} has it. No word yet that it arrived.",
+      "sent": "Through {via}",
+      "written": "Written {time}"
+    },
+    "signed": {
+      "verified": "Signed by {peer}",
+      "noKey": "Signed (key not imported)",
+      "mismatch": "The signature does not match {peer}'s key. {peer} may not have written this."
+    },
+    "receipt": {
+      "verified": "Receipt signed by {peer}",
+      "noKey": "Receipt signed (key not imported)",
+      "mismatch": "The receipt's signature does not match {peer}'s key"
+    },
+    "state": {
+      "review": "Needs your decision",
+      "waiting": "Waiting for the next link",
+      "handed": "Handed over",
+      "delivered": "Delivered",
+      "refused": "Refused",
+      "expired": "Ran out of time"
+    },
+    "detail": {
+      "notRelaying": "That station does not relay messages.",
+      "notAllowed": "That station does not relay messages for you.",
+      "full": "That station holds as many messages as it can.",
+      "expired": "It ran out of time.",
+      "badRoute": "That station cannot pass it on to where it goes.",
+      "review": "Its operator reads it first.",
+      "accepted": "It passes it on.",
+      "encrypted": "A relayed message cannot go over an encrypted link.",
+      "refused": "The relay's operator refused it.",
+      "cancelled": "You took it back.",
+      "noReceipt": "No receipt came back in time. It may or may not have arrived.",
+      "badReceipt": "A receipt came back, but its signature is wrong.",
+      "differed": "The copy that came through a relay said something else. This is the direct one.",
+      "operator": "You refused it."
+    },
+    "refused": {
+      "encrypted": "Encryption is on. A relayed message cannot be encrypted, because the station in between reads it.",
+      "linked": "You are linked with this station: send it directly.",
+      "gone": "It is no longer waiting."
+    },
+    "send": {
+      "button": "Send through another station",
+      "noPeer": "Open a conversation first",
+      "title": "Send through another station",
+      "body": "When you cannot reach {peer}, a station in between can hold your message and hand it over. It leaves the next time you are linked with that station; nothing is called for you.",
+      "via": "Station that passes it on",
+      "third": "Choose a third station: not you, and not the one it is for.",
+      "hours": "Give up after",
+      "hour": "{n} hour | {n} hours",
+      "bytes": "{used} of {max} bytes",
+      "open": "The station in between can read it. Turn on Sign my messages so that the other operator can check that you wrote it.",
+      "go": "Send",
+      "cancel": "Cancel"
+    },
+    "page": {
+      "title": "Messages I'm carrying",
+      "held": "{n} held | {n} held",
+      "settings": "Relay settings",
+      "body": "Messages other stations gave you to pass on. They go out when you are linked with the next station, whoever calls. You are responsible for what your station transmits, so read them.",
+      "off": "Relaying is off: no new messages are taken, and what is held here stays until you turn it on or it runs out of time.",
+      "empty": "You are not carrying any messages.",
+      "route": "{origin} → {destination}",
+      "textGone": "The text is not kept once it is done.",
+      "written": "Written {time}",
+      "from": "Came from {peer}",
+      "next": "Goes to {peer} next",
+      "until": "Held until {time}",
+      "pass": "Pass on",
+      "call": "Call {peer}",
+      "refuse": "Refuse"
+    },
+    "settings": {
+      "title": "Relay messages for others",
+      "body": "When two stations cannot hear each other but both hear you, your station can hold a message from one and hand it to the other. Works with every modem. Off by default.",
+      "noStation": "Choose a station first.",
+      "on": "Relay messages for others",
+      "receiveOnly": "Receive only is on: your station does not answer calls, so messages come and go only when you call.",
+      "who": "Take messages from",
+      "whoIs": {
+        "favourites": "My favourites",
+        "trusted": "Trusted stations with a checked signature",
+        "anyone": "Any station"
+      },
+      "ask": "Ask me before passing each message on",
+      "askHint": "You read each message on the Relay page and choose Pass on or Refuse.",
+      "askOff": "Your station passes messages on without showing them to you first. You are still responsible for what it transmits.",
+      "held": "Most messages held at once",
+      "heldRange": "Between 1 and {max} messages.",
+      "rules": "Check what your licence says about passing on messages for other stations before you turn this on."
+    }
   }
 }

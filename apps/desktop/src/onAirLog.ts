@@ -48,7 +48,7 @@ export interface AirRow {
 /** Rows kept; older ones drop off the end. */
 export const AIR_MAX = 200;
 /** The states of an outgoing message that a link has taken; any other is still waiting. */
-const ON_AIR = ["submitting", "awaiting_receipt", "delivered", "uncertain"];
+const ON_AIR = ["submitting", "awaiting_receipt", "with_relay", "delivered", "uncertain"];
 const MESSAGE_SENT = "Message sent: ";
 
 export class OnAirLog {
@@ -120,7 +120,13 @@ export class OnAirLog {
       row.status = m.state;
       return;
     }
-    this.add({ key, atUtc: dir === "rx" ? m.receivedUtc ?? m.createdUtc : nowUtc, dir, kind: "chat", peer: m.peer, text: m.body, mode, snrDb: null, status: m.state, progress: null, pttMs: null });
+    // Through a relay (relay/1): what is on air is the link with that station.
+    // Until that station has it, or it goes out on a direct link after all,
+    // nothing was sent; what becomes of it later is no transmission of ours.
+    if (m.relay && dir === "tx" && !["with_relay", "submitting", "awaiting_receipt"].includes(m.state)) return;
+    const peer = (dir === "rx" || m.state === "with_relay" ? m.relay?.via : null) ?? m.peer;
+    const atUtc = dir === "rx" ? m.receivedUtc ?? m.createdUtc : nowUtc;
+    this.add({ key, atUtc, dir, kind: "chat", peer, text: m.body, mode, snrDb: null, status: m.state, progress: null, pttMs: null });
   }
 
   /** A file transfer changed state or moved on. */

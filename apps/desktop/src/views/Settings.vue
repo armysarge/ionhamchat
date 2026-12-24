@@ -31,6 +31,7 @@ import BusyTuning from "../components/BusyTuning.vue";
 import BeaconSettings from "../components/BeaconSettings.vue";
 import PskSettings from "../components/PskSettings.vue";
 import FileSettings from "../components/FileSettings.vue";
+import RelaySettings from "../components/RelaySettings.vue";
 import RigSettings from "../components/RigSettings.vue";
 import StationInfo from "../components/StationInfo.vue";
 import ThemePicker from "../components/ThemePicker.vue";
@@ -44,7 +45,7 @@ import { askToSwitch } from "../switchConfirmState";
 
 const { t } = useI18n();
 
-const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "chat", "files", "notifications", "encryption", "computer", "updates", "appearance", "about"] as const;
+const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "chat", "files", "relay", "notifications", "encryption", "computer", "updates", "appearance", "about"] as const;
 type Tab = (typeof TABS)[number];
 const TAB_KEY = "mc.settingsTab";
 const tab = ref<Tab>(
@@ -285,6 +286,10 @@ async function chooseFinalise(on: boolean) {
     <div v-show="tab === 'files'" id="panel-files" class="panel" role="tabpanel" aria-labelledby="tab-files">
       <p v-if="modemCapabilities?.files === false" class="muted">{{ t("features.unsupported") }}</p>
       <FileSettings v-else />
+    </div>
+    <!-- Every modem: relaying only uses the link. -->
+    <div v-show="tab === 'relay'" id="panel-relay" class="panel" role="tabpanel" aria-labelledby="tab-relay">
+      <RelaySettings v-if="tab === 'relay'" />
     </div>
     <div v-show="tab === 'notifications'" id="panel-notifications" class="panel" role="tabpanel" aria-labelledby="tab-notifications">
       <NotificationSettings />

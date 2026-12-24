@@ -107,7 +107,9 @@
     "chats": "Discussions",
     "broadcasts": "Diffusions",
     "map": "Carte",
-    "propagation": "Propagation"
+    "propagation": "Propagation",
+    "relay": "Relais",
+    "relayDecide": "{n} message attend votre décision | {n} messages attendent votre décision"
   },
   "modemLaunch": {
     "title": "Démarrage du modem",
@@ -380,7 +382,9 @@
       "delivered": "Remis",
       "failed": "Échec",
       "uncertain": "Livraison incertaine",
-      "received": "Reçu"
+      "received": "Reçu",
+      "relay_waiting": "En attente du relais",
+      "with_relay": "Chez le relais"
     },
     "sys": {
       "seconds": "{n} s",
@@ -541,7 +545,8 @@
       "modem": "Modem",
       "encryption": "Chiffrement et signature",
       "computer": "Cet ordinateur",
-      "updates": "Mises à jour"
+      "updates": "Mises à jour",
+      "relay": "Relais"
     },
     "setup": {
       "title": "Configuration guidée",
@@ -2319,5 +2324,105 @@
     "spotBand": "{band} : {n}",
     "spotsKey": "Contour en pointillés : un rapport de cette station a été reçu sur cette bande à cette heure ces dernières 24 heures.",
     "cellSpot": "{band}, {hour}:00 UTC : {level}, signalé par PSK Reporter pour la station recherchée"
+  },
+  "relay": {
+    "cancel": "Annuler",
+    "sendDirect": "Envoyer directement",
+    "line": {
+      "received": "Par {via}",
+      "waiting": "Ira à {via} à la prochaine liaison",
+      "with": "{via} l'a. Rien n'indique encore qu'il est arrivé.",
+      "sent": "Par {via}",
+      "written": "Écrit {time}"
+    },
+    "signed": {
+      "verified": "Signé par {peer}",
+      "noKey": "Signé (clé non importée)",
+      "mismatch": "La signature ne correspond pas à la clé de {peer}. {peer} n'a peut-être pas écrit ceci."
+    },
+    "receipt": {
+      "verified": "Accusé signé par {peer}",
+      "noKey": "Accusé signé (clé non importée)",
+      "mismatch": "La signature de l'accusé ne correspond pas à la clé de {peer}"
+    },
+    "state": {
+      "review": "Attend votre décision",
+      "waiting": "En attente de la prochaine liaison",
+      "handed": "Transmis",
+      "delivered": "Remis",
+      "refused": "Refusé",
+      "expired": "Délai dépassé"
+    },
+    "detail": {
+      "notRelaying": "Cette station ne relaie pas de messages.",
+      "notAllowed": "Cette station ne relaie pas vos messages.",
+      "full": "Cette station garde déjà autant de messages que possible.",
+      "expired": "Son délai est dépassé.",
+      "badRoute": "Cette station ne peut pas le transmettre à sa destination.",
+      "review": "Son opérateur le lit d'abord.",
+      "accepted": "Elle le relaie.",
+      "encrypted": "Un message relayé ne peut pas passer par une liaison chiffrée.",
+      "refused": "L'opérateur du relais l'a refusé.",
+      "cancelled": "Vous l'avez repris.",
+      "noReceipt": "Aucun accusé n'est revenu à temps. Il est peut-être arrivé, ou non.",
+      "badReceipt": "Un accusé est revenu, mais sa signature est fausse.",
+      "differed": "La copie venue par un relais disait autre chose. Voici la directe.",
+      "operator": "Vous l'avez refusé."
+    },
+    "refused": {
+      "encrypted": "Le chiffrement est activé. Un message relayé ne peut pas être chiffré, car la station intermédiaire le lit.",
+      "linked": "Vous êtes en liaison avec cette station : envoyez-le directement.",
+      "gone": "Il n'est plus en attente."
+    },
+    "send": {
+      "button": "Envoyer par une autre station",
+      "noPeer": "Ouvrez d'abord une conversation",
+      "title": "Envoyer par une autre station",
+      "body": "Si vous ne pouvez pas joindre {peer}, une station intermédiaire peut garder votre message et le remettre. Il part à votre prochaine liaison avec cette station ; aucun appel n'est fait à votre place.",
+      "via": "Station qui le relaie",
+      "third": "Choisissez une troisième station : ni vous, ni la destinataire.",
+      "hours": "Abandonner après",
+      "hour": "{n} heure | {n} heures",
+      "bytes": "{used} sur {max} octets",
+      "open": "La station intermédiaire peut le lire. Activez Signer mes messages pour que l'autre opérateur puisse vérifier que vous l'avez écrit.",
+      "go": "Envoyer",
+      "cancel": "Annuler"
+    },
+    "page": {
+      "title": "Messages que je relaie",
+      "held": "{n} gardé | {n} gardés",
+      "settings": "Réglages du relais",
+      "body": "Messages que d'autres stations vous ont confiés. Ils partent quand vous êtes en liaison avec la station suivante, quel que soit l'appelant. Vous répondez de ce que votre station émet : lisez-les.",
+      "off": "Le relais est désactivé : aucun nouveau message n'est pris, et ce qui est gardé ici y reste jusqu'à ce que vous l'activiez ou que son délai soit dépassé.",
+      "empty": "Vous ne relayez aucun message.",
+      "route": "{origin} → {destination}",
+      "textGone": "Le texte n'est pas conservé une fois terminé.",
+      "written": "Écrit {time}",
+      "from": "Venu de {peer}",
+      "next": "Va ensuite à {peer}",
+      "until": "Gardé jusqu'au {time}",
+      "pass": "Relayer",
+      "call": "Appeler {peer}",
+      "refuse": "Refuser"
+    },
+    "settings": {
+      "title": "Relayer des messages pour d'autres",
+      "body": "Quand deux stations ne s'entendent pas mais vous entendent toutes deux, votre station peut garder un message de l'une et le remettre à l'autre. Fonctionne avec tous les modems. Désactivé par défaut.",
+      "noStation": "Choisissez d'abord une station.",
+      "on": "Relayer des messages pour d'autres",
+      "receiveOnly": "Réception seule est activée : votre station ne répond pas aux appels, les messages ne passent donc que lorsque vous appelez.",
+      "who": "Prendre les messages de",
+      "whoIs": {
+        "favourites": "Mes favorites",
+        "trusted": "Stations de confiance à la signature vérifiée",
+        "anyone": "Toute station"
+      },
+      "ask": "Me demander avant de relayer chaque message",
+      "askHint": "Vous lisez chaque message sur la page Relais et choisissez Relayer ou Refuser.",
+      "askOff": "Votre station relaie les messages sans vous les montrer d'abord. Vous répondez toujours de ce qu'elle émet.",
+      "held": "Nombre maximal de messages gardés",
+      "heldRange": "Entre 1 et {max} messages.",
+      "rules": "Vérifiez ce que votre licence dit du relais de messages d'autres stations avant de l'activer."
+    }
   }
 }

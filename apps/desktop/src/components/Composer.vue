@@ -8,12 +8,14 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import EmojiPicker from "./EmojiPicker.vue";
 import MacroPicker from "./MacroPicker.vue";
+import SendViaRelay from "./SendViaRelay.vue";
 import SpellMarks from "./SpellMarks.vue";
 import { spellcheck } from "../chatPrefs";
 import { spell } from "../spellState";
 import { draftChanged, messageSent } from "../chatExtrasState";
 import { currentLocale } from "../i18n";
-import { chat, MAX_BYTES, pickFile, saveDraft, send, sendFileBlock, session } from "../store";
+import { relayBlock } from "../relay";
+import { chat, linkPeer, MAX_BYTES, pickFile, saveDraft, send, sendFileBlock, session, snapshot } from "../store";
 
 const { t } = useI18n();
 const box = ref<HTMLTextAreaElement | null>(null);
@@ -87,6 +89,12 @@ watch(
   },
 );
 
+/** Sending through another station (relay/1), and why it is not on offer. */
+const viaRelay = ref(false);
+const viaBlock = computed(() =>
+  relayBlock(chat.open, session.value?.peer ?? linkPeer.value, !!snapshot.value?.encryption?.available && !!snapshot.value.encryption.on),
+);
+
 /** A send in flight: a second press (a double click, Ctrl+Enter held down)
  *  must not queue the same message again (audit H5). */
 const sending = ref(false);
@@ -121,6 +129,16 @@ async function submit(e?: Event) {
       >
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12.5 12.6 20a5 5 0 0 1-7.1-7.1l8-8a3.4 3.4 0 0 1 4.8 4.8l-8 8a1.8 1.8 0 0 1-2.5-2.5l7.2-7.2" /></svg>
       </button>
+      <button
+        type="button"
+        class="via-relay-btn quiet icon-btn"
+        :disabled="!!viaBlock"
+        :title="viaBlock ? t(viaBlock) : t('relay.send.button')"
+        :aria-label="t('relay.send.button')"
+        @click="viaRelay = true"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm14 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM6.3 14.2l4.4-6.5M13.3 7.7l4.4 6.5" /></svg>
+      </button>
     </div>
     <div class="box">
       <textarea
@@ -154,6 +172,7 @@ async function submit(e?: Event) {
     </p>
     <p v-if="bytes > MAX_BYTES" class="field-error">{{ t("composer.tooLong", { max: MAX_BYTES }) }}</p>
   </form>
+  <SendViaRelay :open="viaRelay && !viaBlock" @close="viaRelay = false" @sent="messageSent" />
 </template>
 
 <style scoped>

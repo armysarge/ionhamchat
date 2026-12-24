@@ -31,6 +31,7 @@ mod notify;
 pub mod psk_lookup;
 pub mod psk_reporter;
 pub mod qsy;
+pub mod relay;
 mod rig;
 mod rigconfig;
 pub mod schedule;
@@ -71,6 +72,7 @@ pub use modem::{ModemCmd, ModemOptions, ModemReport, ReportKind, SpectrumFeed};
 pub use modem_launch::ModemLaunch;
 pub use notify::{NotifyPrefs, NOTIFY_SETTING};
 pub use psk_reporter::PskView;
+pub use relay::{RelayItem, RelayMark};
 pub use rig::{
     rig_gate, Activity, OwnerCheck, RigAction, RigBanner, RigCapsView, RigChange, RigLinkView, RigMeters, RigPolicy,
     RigPttView, RigRefusal, RigTestStep, RigView, TuneView, TxLevelResult, AGREE_TO_CLEAR, PTT_CHECK_OFF_AFTER,

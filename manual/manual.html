@@ -151,6 +151,7 @@
   <tr><th>{{nav.operate}}</th><td>The station's home: call CQ, broadcast, beacons, the spectrum and what is happening on the air.</td></tr>
   <tr><th>{{nav.chats}}</th><td>Your conversations.</td></tr>
   <tr><th>{{nav.files}}</th><td>Files you have received.</td></tr>
+  <tr><th>{{nav.relay}}</th><td>Messages you carry for other stations. It is there while your station relays, or still holds one.</td></tr>
   <tr><th>{{nav.broadcasts}}</th><td>Broadcasts you have sent, and messages other stations broadcast.</td></tr>
   <tr><th>{{nav.logbook}}</th><td>A record of every contact.</td></tr>
   <tr><th>{{nav.games}}</th><td>Turn-based games with another station.</td></tr>
@@ -381,6 +382,31 @@
 </ul>
 <p>This works with every modem. With Data2G, VARA HF and XARA HF, hearing a beacon or station ID needs the <a href="#kiss-port">KISS port</a>; a CQ does not. Messages also go out if that station calls you.</p>
 
+<h2 id="relay">Sending through another station</h2>
+<shot name="relay-send" class="half" alt="The window for sending through another station: its callsign, how long it may take, and the message's size">Send the message in the box through another station.</shot>
+<p>When you cannot reach a station, one in between that you can both hear may pass your message on. Write the message and press the button with three dots and two lines beside the message box, {{relay.send.button}}. Type the callsign of the station that passes it on, choose how long it may take, and press {{relay.send.go}}.</p>
+<ul>
+  <li>Nothing is called for you. The message leaves the next time you are linked with that station, whoever calls, and reaches the other one the next time those two are linked.</li>
+  <li>The station in between must run a version of IonHamChat that relays, have relaying switched on, and take messages from you. The one it is for needs that version too. All three must use modems that can link with each other.</li>
+  <li>The operator in between can read the message, so it cannot be encrypted. With {{signing.title}} on, the other operator can check that you wrote it.</li>
+  <li>A message can be up to 1000 bytes and is given up after 1 to 72 hours, 24 to start with.</li>
+</ul>
+<table>
+  <tr><th>{{transcript.status.relay_waiting}}</th><td>The station in between does not have it yet. {{relay.cancel}} takes it back. If you link with the other station first, it goes there directly.</td></tr>
+  <tr><th>{{transcript.status.with_relay}}</th><td>The station in between has it. You do not know yet whether it arrived.</td></tr>
+  <tr><th>{{transcript.status.delivered}}</th><td>The other station has it. The receipt came back the same way, so this can take a while.</td></tr>
+  <tr><th>{{transcript.status.uncertain}}</th><td>No receipt came back in time.</td></tr>
+  <tr><th>{{transcript.status.failed}}</th><td>It was refused or ran out of time; the line under the message says why.</td></tr>
+</table>
+<p>{{relay.sendDirect}} sends an uncertain or failed one straight to the station it is for. A message you receive this way shows which station it came through.</p>
+
+<h2>Passing messages on for others</h2>
+<div class="note warn"><b>Check your licence first.</b> Some countries have rules about passing on messages for others. You are responsible for everything your station transmits, also when somebody else wrote it.</div>
+<shot name="settings-relay" alt="The relay settings: relaying switched off, messages from favourites only, and asking about each message">Relaying is off until you switch it on.</shot>
+<p>Your station takes nothing to pass on until you switch on {{relay.settings.on}} under {{nav.settings}} → {{settings.tabs.relay}}. It works with every modem. To start with it takes messages only from your favourites, the stations with a star, and asks you about each one.</p>
+<p>What you hold is on the {{nav.relay}} page, with a number beside it while something needs your decision. Read the message, then press {{relay.page.pass}} or {{relay.page.refuse}}. It is handed over the next time you are linked with the station it is for. You can call that station from the same page; IonHamChat never calls anyone to pass a message on. The text is deleted once the message is handed over, refused or out of time.</p>
+<p>In {{mode.receiveOnly}} your station does not answer calls, so messages come and go only when you call.</p>
+
 <h2>Writing faster</h2>
 <shot name="macros" alt="The macros menu open above the message box">Macros, emoji and files are beside the message box.</shot>
 <ul>
@@ -479,6 +505,7 @@
   <tr><th>{{settings.tabs.beacon}}</th><td>What your beacon carries.</td></tr>
   <tr><th>{{settings.tabs.chat}}</th><td>Spelling, "is typing", asking before a call, and your away message.</td></tr>
   <tr><th>{{settings.tabs.files}}</th><td>The largest file to accept, the receive folder and the photo size.</td></tr>
+  <tr><th>{{settings.tabs.relay}}</th><td>Whether you <a href="#relay">pass on messages</a> for others, for whom, and how many at once.</td></tr>
   <tr><th>{{settings.tabs.notifications}}</th><td>Desktop notifications, quiet hours and the app's own sounds.</td></tr>
   <tr><th>{{settings.tabs.encryption}}</th><td>Your key, trusted stations, signing and encryption.</td></tr>
   <tr><th>{{settings.tabs.computer}}</th><td>Starting at sign-in, and what closing the window does.</td></tr>
@@ -550,6 +577,8 @@
 <h2>Limits and timings</h2>
 <table class="compact">
   <tr><th>Chat message</th><td>4096 bytes; up to 100 waiting for each station</td></tr>
+  <tr><th>Message through another station</th><td>1000 bytes; given up after 1 to 72 hours</td></tr>
+  <tr><th>Messages held for others</th><td>Up to 50, and up to 10 from one station</td></tr>
   <tr><th>Broadcast message</th><td>40 bytes, one a minute</td></tr>
   <tr><th>Beacon interval</th><td>15 to 60 minutes, 30 to start with</td></tr>
   <tr><th>Unanswered call</th><td>Ends after two minutes at most</td></tr>
@@ -574,6 +603,7 @@
   <tr><th>PTT</th><td>Push to talk: switching the radio to transmit</td></tr>
   <tr><th>QSO</th><td>A contact between two stations</td></tr>
   <tr><th>QSY</th><td>Changing to another frequency</td></tr>
+  <tr><th>Relay</th><td>A station that holds a message for another and hands it over later</td></tr>
   <tr><th>rigctld</th><td>Hamlib's program that talks to the radio</td></tr>
   <tr><th>SNR, S/N</th><td>Signal-to-noise ratio in dB; higher is better</td></tr>
   <tr><th>UTC</th><td>The world time used in logs</td></tr>

@@ -29,10 +29,13 @@ fn v1_db(dir: &Path) -> PathBuf {
     path
 }
 
-fn chat_survives(s: &Store) {
-    let rows = s.messages("ZS6ABC").unwrap();
-    assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].body, "hello");
+/// Read from the file itself: `Store::messages` needs the latest schema, and
+/// some of these databases are kept at an older one.
+fn chat_survives(path: &Path) {
+    let conn = Connection::open(path).unwrap();
+    let mut q = conn.prepare("SELECT body FROM messages WHERE peer = 'ZS6ABC'").unwrap();
+    let bodies: Vec<String> = q.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+    assert_eq!(bodies, ["hello"]);
 }
 
 fn backups(dir: &Path) -> Vec<PathBuf> {
@@ -60,16 +63,17 @@ fn v1_database_upgrades_with_backup() {
     let path = v1_db(dir.path());
     let s = Store::open(&path).unwrap();
     assert_eq!(s.schema_version().unwrap(), MIGRATIONS.last().unwrap().to);
-    chat_survives(&s);
+    assert_eq!(s.messages("ZS6ABC").unwrap()[0].body, "hello");
     drop(s);
+    chat_survives(&path);
 
     let b = backups(dir.path());
     assert_eq!(b.len(), 1, "{b:?}");
     let name = b[0].file_name().unwrap().to_string_lossy().into_owned();
     assert!(name.starts_with("station-v1-") && name.ends_with("Z.db"), "{name}");
     assert_eq!(version(&b[0]), 1);
-    let old = Store::open_with_migrations(&b[0], &MIGRATIONS[..1]).unwrap();
-    chat_survives(&old);
+    drop(Store::open_with_migrations(&b[0], &MIGRATIONS[..1]).unwrap());
+    chat_survives(&b[0]);
 }
 
 #[test]
@@ -90,8 +94,8 @@ fn failed_migration_leaves_original_recoverable() {
     }
     assert_eq!(version(&path), 1);
     assert!(!has_table(&path, "t"), "the failed migration's changes were rolled back");
-    let s = Store::open_with_migrations(&path, &MIGRATIONS[..1]).unwrap();
-    chat_survives(&s);
+    drop(Store::open_with_migrations(&path, &MIGRATIONS[..1]).unwrap());
+    chat_survives(&path);
 }
 
 #[test]
@@ -348,7 +352,7 @@ fn migration_13_adds_reactions() {
     assert!(!has_table(&path, "reactions"));
     let s = Store::open_with_migrations(&path, &MIGRATIONS[..13]).unwrap();
     assert_eq!(s.schema_version().unwrap(), 13);
-    chat_survives(&s);
+    chat_survives(&path);
     drop(s);
     assert!(has_table(&path, "reactions"));
 }
@@ -376,7 +380,7 @@ fn migration_14_adds_signature_columns() {
     drop(s);
     assert_eq!(version(&path), 13);
     let mut s = Store::open(&path).unwrap();
-    assert_eq!(s.schema_version().unwrap(), 14);
+    assert_eq!(s.schema_version().unwrap(), MIGRATIONS.last().unwrap().to);
     let conn = Connection::open(&path).unwrap();
     let row: (String, Option<String>, Option<String>) = conn
         .query_row("SELECT peer, signature, signature_fp FROM sessions WHERE id = 's1'", [], |r| {
@@ -397,4 +401,26 @@ fn migration_14_adds_signature_columns() {
         .query_row("SELECT signature, signature_fp FROM sessions WHERE id = 's1'", [], |r| Ok((r.get(0)?, r.get(1)?)))
         .unwrap();
     assert_eq!(row, (Some("verified".into()), Some("15f742d27d6487bb".into())));
+}
+
+/// Relay (24 Dec 2026): messages already there keep everything and went
+/// through nobody; the new table is empty.
+#[test]
+fn migration_15_adds_relay() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("station.db");
+    let at14 = MIGRATIONS.iter().position(|m| m.to == 14).unwrap() + 1;
+    drop(Store::open_with_migrations(&path, &MIGRATIONS[..at14]).unwrap());
+    let conn = Connection::open(&path).unwrap();
+    conn.execute(
+        "INSERT INTO messages (wire_id, peer, direction, body, created_utc, state)
+         VALUES (?1, 'ZS6ABC', 'out', 'hello', '2026-12-01T10:00:00.000Z', 'queued')",
+        [&[7u8; 16][..]],
+    )
+    .unwrap();
+    let s = Store::open(&path).unwrap();
+    assert_eq!(s.schema_version().unwrap(), 15);
+    let m = s.message("ZS6ABC", &[7; 16]).unwrap().unwrap();
+    assert_eq!((m.body.as_str(), m.state.as_str(), m.relay_via), ("hello", "queued", None));
+    assert!(s.relay_carried(10).unwrap().is_empty());
 }

@@ -267,6 +267,12 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     // The Map: the day ranges (Map.vue RANGES) and where a pin came from (the core's MapStation.source).
     "map.rangeOpt.": () => ["1", "7", "30"],
     "map.source.": () => ["heard", "qso"],
+    // Relay: the lists in relay.ts and the results of a signature check.
+    "relay.state.": () => constOf("relay.ts", "RELAY_STATES"),
+    "relay.detail.": () => constOf("relay.ts", "RELAY_DETAILS"),
+    "relay.settings.whoIs.": () => unionOf("RelayWho.ts"),
+    "relay.signed.": () => ["verified", "noKey", "mismatch"],
+    "relay.receipt.": () => ["verified", "noKey", "mismatch"],
     "notify.delivery.": () => ["uncertain", "failed"],
     "notify.fault.": () => ["faulted", "recovering"],
     // Audit 2 D1: what a game frame means for the operator (notify.ts gameNotice).

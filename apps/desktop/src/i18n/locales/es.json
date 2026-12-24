@@ -107,7 +107,9 @@
     "chats": "Chats",
     "broadcasts": "Difusiones",
     "map": "Mapa",
-    "propagation": "Propagación"
+    "propagation": "Propagación",
+    "relay": "Relevo",
+    "relayDecide": "{n} mensaje espera su decisión | {n} mensajes esperan su decisión"
   },
   "modemLaunch": {
     "title": "Inicio del módem",
@@ -380,7 +382,9 @@
       "delivered": "Entregado",
       "failed": "Falló",
       "uncertain": "Entrega incierta",
-      "received": "Recibido"
+      "received": "Recibido",
+      "relay_waiting": "Esperando a la estación de relevo",
+      "with_relay": "En la estación de relevo"
     },
     "sys": {
       "seconds": "{n} s",
@@ -541,7 +545,8 @@
       "modem": "Módem",
       "encryption": "Cifrado y firma",
       "computer": "Este equipo",
-      "updates": "Actualizaciones"
+      "updates": "Actualizaciones",
+      "relay": "Relevo"
     },
     "setup": {
       "title": "Configuración guiada",
@@ -2319,5 +2324,105 @@
     "spotBand": "{band}: {n}",
     "spotsKey": "Contorno discontinuo: se recibió un informe de esta estación en esta banda a esta hora en las últimas 24 horas.",
     "cellSpot": "{band}, {hour}:00 UTC: {level}, informado por PSK Reporter para la estación consultada"
+  },
+  "relay": {
+    "cancel": "Cancelar",
+    "sendDirect": "Enviar directamente",
+    "line": {
+      "received": "A través de {via}",
+      "waiting": "Irá a {via} la próxima vez que estén enlazados",
+      "with": "{via} lo tiene. Aún no se sabe si llegó.",
+      "sent": "A través de {via}",
+      "written": "Escrito {time}"
+    },
+    "signed": {
+      "verified": "Firmado por {peer}",
+      "noKey": "Firmado (clave no importada)",
+      "mismatch": "La firma no coincide con la clave de {peer}. Puede que {peer} no haya escrito esto."
+    },
+    "receipt": {
+      "verified": "Acuse firmado por {peer}",
+      "noKey": "Acuse firmado (clave no importada)",
+      "mismatch": "La firma del acuse no coincide con la clave de {peer}"
+    },
+    "state": {
+      "review": "Necesita su decisión",
+      "waiting": "Esperando el próximo enlace",
+      "handed": "Entregado a la siguiente estación",
+      "delivered": "Entregado",
+      "refused": "Rechazado",
+      "expired": "Se agotó el tiempo"
+    },
+    "detail": {
+      "notRelaying": "Esa estación no retransmite mensajes.",
+      "notAllowed": "Esa estación no retransmite mensajes suyos.",
+      "full": "Esa estación ya guarda todos los mensajes que puede.",
+      "expired": "Se agotó su tiempo.",
+      "badRoute": "Esa estación no puede hacerlo llegar a su destino.",
+      "review": "Su operador lo lee primero.",
+      "accepted": "Lo retransmite.",
+      "encrypted": "Un mensaje retransmitido no puede ir por un enlace cifrado.",
+      "refused": "El operador de la estación de relevo lo rechazó.",
+      "cancelled": "Usted lo retiró.",
+      "noReceipt": "No llegó ningún acuse a tiempo. Puede que haya llegado o no.",
+      "badReceipt": "Llegó un acuse, pero su firma es incorrecta.",
+      "differed": "La copia que llegó por relevo decía otra cosa. Esta es la directa.",
+      "operator": "Usted lo rechazó."
+    },
+    "refused": {
+      "encrypted": "El cifrado está activado. Un mensaje retransmitido no puede cifrarse, porque la estación intermedia lo lee.",
+      "linked": "Está enlazado con esta estación: envíelo directamente.",
+      "gone": "Ya no está esperando."
+    },
+    "send": {
+      "button": "Enviar a través de otra estación",
+      "noPeer": "Abra primero una conversación",
+      "title": "Enviar a través de otra estación",
+      "body": "Si no puede alcanzar a {peer}, una estación intermedia puede guardar su mensaje y entregarlo. Sale la próxima vez que se enlace con esa estación; no se llama a nadie por usted.",
+      "via": "Estación que lo retransmite",
+      "third": "Elija una tercera estación: ni usted ni la de destino.",
+      "hours": "Desistir después de",
+      "hour": "{n} hora | {n} horas",
+      "bytes": "{used} de {max} bytes",
+      "open": "La estación intermedia puede leerlo. Active Firmar mis mensajes para que el otro operador pueda comprobar que lo escribió usted.",
+      "go": "Enviar",
+      "cancel": "Cancelar"
+    },
+    "page": {
+      "title": "Mensajes que llevo",
+      "held": "{n} guardado | {n} guardados",
+      "settings": "Ajustes de relevo",
+      "body": "Mensajes que otras estaciones le dieron para retransmitir. Salen cuando está enlazado con la siguiente estación, llame quien llame. Usted responde de lo que transmite su estación, así que léalos.",
+      "off": "El relevo está desactivado: no se aceptan mensajes nuevos, y lo que se guarda aquí se queda hasta que lo active o se agote su tiempo.",
+      "empty": "No lleva ningún mensaje.",
+      "route": "{origin} → {destination}",
+      "textGone": "El texto no se conserva cuando ha terminado.",
+      "written": "Escrito {time}",
+      "from": "Vino de {peer}",
+      "next": "Va ahora a {peer}",
+      "until": "Se guarda hasta {time}",
+      "pass": "Retransmitir",
+      "call": "Llamar a {peer}",
+      "refuse": "Rechazar"
+    },
+    "settings": {
+      "title": "Retransmitir mensajes de otros",
+      "body": "Cuando dos estaciones no se oyen entre sí pero ambas le oyen a usted, su estación puede guardar el mensaje de una y entregarlo a la otra. Funciona con todos los módems. Desactivado por defecto.",
+      "noStation": "Elija primero una estación.",
+      "on": "Retransmitir mensajes de otros",
+      "receiveOnly": "Solo recepción está activado: su estación no responde llamadas, así que los mensajes solo entran y salen cuando usted llama.",
+      "who": "Aceptar mensajes de",
+      "whoIs": {
+        "favourites": "Mis favoritas",
+        "trusted": "Estaciones de confianza con firma comprobada",
+        "anyone": "Cualquier estación"
+      },
+      "ask": "Preguntarme antes de retransmitir cada mensaje",
+      "askHint": "Usted lee cada mensaje en la página Relevo y elige Retransmitir o Rechazar.",
+      "askOff": "Su estación retransmite los mensajes sin mostrárselos antes. Usted sigue respondiendo de lo que transmite.",
+      "held": "Máximo de mensajes guardados a la vez",
+      "heldRange": "Entre 1 y {max} mensajes.",
+      "rules": "Compruebe qué dice su licencia sobre retransmitir mensajes de otras estaciones antes de activarlo."
+    }
   }
 }

@@ -115,7 +115,7 @@ fn header(p: &[u8], kind: impl Into<Option<u8>>) -> Result<u8, BeaconError> {
     }
 }
 
-fn valid_call(c: &str) -> bool {
+pub(crate) fn valid_call(c: &str) -> bool {
     !c.is_empty()
         && c.len() <= MAX_CALL
         && c.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'/' || b == b'-')

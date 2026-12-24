@@ -94,7 +94,7 @@ function candidate(event: AppEvent, ctx: NotifyContext): Notice | null {
       const m = event.message;
       if (m.direction === "in" && m.state === "received") {
         // A game frame tells of an invitation or the operator's turn, and opens Games (audit 2 D1).
-        if (isGameMove(m.body)) return gameNotice(m.peer, m.body, ctx);
+        if (!m.relay && isGameMove(m.body)) return gameNotice(m.peer, m.body, ctx);
         if (ctx.focused && ctx.activePeer === m.peer) return null;
         return {
           kind: "message",

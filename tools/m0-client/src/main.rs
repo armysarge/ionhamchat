@@ -138,6 +138,7 @@ fn station(
         capabilities: mc_core::session::default_capabilities(),
         busy_detect: false, // the lab client keeps Mercury as configured
         signing: None,
+        relay: Default::default(),
     })?)
 }
 

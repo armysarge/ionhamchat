@@ -26,6 +26,8 @@ import type { MacroDef } from "./bindings/MacroDef";
 import type { NotifyPrefs } from "./bindings/NotifyPrefs";
 import type { Qso } from "./bindings/Qso";
 import type { QsoEdit } from "./bindings/QsoEdit";
+import type { RelayItem } from "./bindings/RelayItem";
+import type { RelayPolicy } from "./bindings/RelayPolicy";
 import type { AppCommand } from "./bindings/AppCommand";
 import type { FileSettings } from "./bindings/FileSettings";
 import type { TransferView } from "./bindings/TransferView";
@@ -37,7 +39,7 @@ import { isGameMove } from "./games/frame.ts";
 export const MAX_BYTES = 4096; // CHT-01
 export const PAGE = 50; // messages per history page
 
-export type ViewName = "games" | "operate" | "conversations" | "files" | "logbook" | "map" | "propagation" | "broadcasts" | "settings" | "diagnostics";
+export type ViewName = "games" | "operate" | "conversations" | "files" | "logbook" | "map" | "propagation" | "broadcasts" | "relay" | "settings" | "diagnostics";
 export type Drawer = "peers" | "session" | null;
 
 export const app = reactive({
@@ -217,6 +219,7 @@ export const mirror = new Mirror((v) => (app.view = v), {
     onAirLog.transfer(v, session.value?.bandwidth ?? null);
     if (applyTransfer(files.t, v)) transfersSince?.set(v.id, v);
   },
+  relayChanged: () => void reloadRelay(),
   event: (e) => eventListeners.forEach((fn) => fn(e)),
   resynced: () => {
     gameRevision.value++;
@@ -228,8 +231,73 @@ export const mirror = new Mirror((v) => (app.view = v), {
     void reloadDiscovery();
     void reloadLogbook();
     void reloadTransfers();
+    void reloadRelay();
   },
 });
+
+// ---- relay (relay/1): this station's settings and the messages it carries
+
+export const relay = reactive({
+  settings: null as RelayPolicy | null,
+  items: [] as RelayItem[],
+  /** A decision's refusal, shown on the page. */
+  error: "",
+});
+/** Bumped by each reload and each change of station: an older reply is dropped. */
+let relayAsked = 0;
+
+/** Re-read the relay settings and the carried messages (start-up, resync, a new station, a change). */
+export async function reloadRelay() {
+  const asked = ++relayAsked;
+  if (!activeProfile.value) {
+    Object.assign(relay, { settings: null, items: [], error: "" });
+    return;
+  }
+  try {
+    const [s, i] = await Promise.all([call({ type: "relaySettings" }), call({ type: "relayItems" })]);
+    if (asked !== relayAsked) return;
+    if (s.type === "relaySettings") relay.settings = s.settings;
+    if (i.type === "relayItems") relay.items = i.items;
+  } catch {
+    // Shown as it was; the next event or resync fills it.
+  }
+}
+
+/** Save the relay settings; "" or why not, in words. */
+export async function setRelaySettings(settings: RelayPolicy): Promise<string> {
+  try {
+    await call({ type: "setRelaySettings", settings });
+    await reloadRelay();
+    return "";
+  } catch (e) {
+    return describeError(e);
+  }
+}
+
+/** The operator's yes or no to a message held here. */
+export async function decideRelay(item: RelayItem, pass: boolean) {
+  relay.error = "";
+  try {
+    await call({ type: "decideRelay", origin: item.origin, id: item.id, pass });
+  } catch (e) {
+    relay.error = describeError(e);
+  }
+  await reloadRelay();
+}
+
+/** Give `text` for `peer` to the station `via` to pass on; "" or why not. */
+export async function sendViaRelay(peer: string, text: string, via: string, hours: number): Promise<string> {
+  try {
+    await call({ type: "sendViaRelay", peer, text, via, hours });
+    playSound("sent", transmitting.value).catch(() => {});
+    return "";
+  } catch (e) {
+    return describeError(e);
+  }
+}
+
+/** Take back a message no relay has yet. */
+export const cancelRelay = (m: ChatMessage) => act(() => call({ type: "cancelRelay", peer: m.peer, id: m.id }));
 
 // ---- files (M4): the transfers, the send dialog, the settings
 
@@ -503,10 +571,11 @@ function upsert(m: ChatMessage) {
 export const gameRevision = ref(0);
 export const gameMessages = new Set<(m: ChatMessage) => void>();
 function onMessage(m: ChatMessage) {
-  if (m.body.startsWith("MCG1 ")) gameMessages.forEach(listener => listener(m));
+  // A move that came through a relay is only text: the games take direct ones.
+  if (m.body.startsWith("MCG1 ") && !m.relay) gameMessages.forEach(listener => listener(m));
   onAirLog.message(m, session.value?.bandwidth ?? null, new Date().toISOString());
   // A game move counts beside Games, not as an unread chat message (audit 2 D1).
-  const move = isGameMove(m.body);
+  const move = !m.relay && isGameMove(m.body);
   if (m.direction === "in" && m.state === "received") {
     const onScreen = m.peer === chat.open && (app.page === "operate" || app.page === "conversations");
     if (move) badges.gameMoveReceived(`${m.peer}/${m.id}`);
@@ -609,6 +678,8 @@ export function forgetStation() {
   // station's may already be on its way, started by its own watcher.)
   clearTimeout(convTimer);
   chat.conversations = [];
+  relayAsked++;
+  Object.assign(relay, { settings: null, items: [], error: "" });
   files.sending = null;
   chat.open = "";
   chat.messages = [];
@@ -720,12 +791,13 @@ export function saveDraft(text: string) {
 
 export const retry = (m: ChatMessage) => act(() => call({ type: "retryChat", peer: m.peer, id: m.id }));
 export const setReceiveOnly = (on: boolean) => act(() => call({ type: "setReceiveOnly", on }));
-/** Call the open conversation's station, once the operator says yes (callConfirm.ts). */
-export async function placeCall() {
-  const peer = chat.open;
+/** Call `peer`, once the operator says yes (callConfirm.ts). */
+export async function callStation(peer: string) {
   if (!peer || !(await askToCall("call", peer))) return;
   await act(() => call({ type: "call", peer }));
 }
+/** Call the open conversation's station. */
+export const placeCall = () => callStation(chat.open);
 /** Call `peer` by itself when it is next heard, to send what is queued for it; or stop that. */
 export const setAutoConnect = (peer: string, on: boolean) => act(() => call({ type: "setAutoConnect", peer, on }));
 export const cancelCall = () => act(() => call({ type: "cancelCall" }));

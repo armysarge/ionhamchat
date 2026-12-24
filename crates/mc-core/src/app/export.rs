@@ -31,6 +31,8 @@ pub enum ChatRow {
         body: String,
         state: String,
         signature: Option<String>,
+        /// The station it goes or came through (relay/1).
+        via: Option<String>,
     },
     File {
         utc: String,
@@ -264,19 +266,23 @@ pub fn conversation_text(peer: &str, rows: &[ChatRow]) -> String {
     for r in rows {
         let when = utc(r.utc()).map(|u| u.text).unwrap_or_else(|| r.utc().to_string());
         let (outgoing, text) = match r {
-            ChatRow::Message { outgoing, body, state, signature, .. } => {
+            ChatRow::Message { outgoing, body, state, signature, via, .. } => {
                 let note = match state.as_str() {
                     "failed" | "uncertain" | "queued" => format!("  [{state}]"),
+                    "relay_waiting" => "  [waiting for a relay]".to_string(),
+                    "with_relay" => "  [with the relay, no receipt yet]".to_string(),
                     _ => String::new(),
                 };
                 // "Signed by": a signature says who, not when (owner, audit 2 D2).
                 let signed = match signature.as_deref() {
+                    Some("verified") if via.is_some() => format!("  [signed by {peer}]"),
                     Some("verified") => format!("  [link signed by {peer}]"),
                     Some("mismatch") => "  [signature does not match]".to_string(),
                     Some("noKey") => "  [signed, key not imported]".to_string(),
                     _ => String::new(),
                 };
-                (*outgoing, format!("{body}{note}{signed}"))
+                let relay = via.as_ref().map(|v| format!("  [through {v}]")).unwrap_or_default();
+                (*outgoing, format!("{body}{relay}{note}{signed}"))
             }
             ChatRow::File { outgoing, name, size, state, .. } => {
                 let dir = if *outgoing { "file sent" } else { "file received" };
@@ -484,6 +490,7 @@ mod tests {
             body: body.into(),
             state: "received".into(),
             signature: signature.map(String::from),
+            via: None,
         };
         let rows = vec![
             row("2026-12-12T10:00:00.000Z", "one", Some("verified")),
@@ -507,6 +514,7 @@ mod tests {
             body: String::new(),
             state: "received".into(),
             signature: None,
+            via: None,
         }];
         let text = conversation_text("ZS6ABC", &rows);
         assert!(text.contains("2026-11-23 10:15:30  ZS6ABC  \n"), "{text:?}");
@@ -528,6 +536,7 @@ mod tests {
                 body: "hello\nfrom Pretoria".into(),
                 state: "received".into(),
                 signature: None,
+                via: None,
             },
             ChatRow::Message {
                 utc: "2026-11-23T10:16:02.000Z".into(),
@@ -535,6 +544,7 @@ mod tests {
                 body: "hi there".into(),
                 state: "uncertain".into(),
                 signature: None,
+                via: None,
             },
         ];
         let text = conversation_text("ZS6ABC", &rows);

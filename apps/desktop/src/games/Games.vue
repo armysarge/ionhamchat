@@ -72,7 +72,7 @@ async function restore() {
       while (!closed && current() && c.messages) {
         const page = await call({ type: "history", peer: c.peer, beforeSeq, limit: PAGE });
         if (page.type !== "history") throw Error("Cannot read game history");
-        for (const row of page.messages) if (isGameRow(row) && !rows.has(row.seq)) rows.set(row.seq, row);
+        for (const row of page.messages) if (!row.relay && isGameRow(row) && !rows.has(row.seq)) rows.set(row.seq, row);
         if (page.messages.length < PAGE) break;
         if (beforeSeq !== null && page.messages[0].seq >= beforeSeq) throw Error("History cursor did not advance");
         beforeSeq = page.messages[0].seq;

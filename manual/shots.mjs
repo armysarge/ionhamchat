@@ -37,6 +37,9 @@ const chat = {
     { name: "propagation", view: "propagation", theme: "daylight", do: [["pick", ".prop-page select", "SIM6"]] },
     { name: "logbook", view: "logbook", theme: "daylight", do: [["click", "table.qsos tbody button.link"], ["wait", "!!document.querySelector('.logbook .qso-form')"]] },
     { name: "queued", view: "operate", theme: "daylight", setup: ["disconnect"], side: "chats", do: [["click", ".conv-row[data-callsign=SIM1] button.item"], ["wait", "!!document.querySelector('.queue-notice')"], ["set", "textarea.composer", "Good evening, are you on 40 m later?"], ["click", "button.send"], ["wait", "!!document.querySelector('.queue-notice .count')", "the queued message"]], clip: ".chat-pane" },
+    // Not connected still, from "queued": the button is off while linked with SIM1.
+    { name: "relay-send", view: "operate", theme: "daylight", do: [["set", "textarea.composer", "Net moved to 7090 kHz tonight, 73"], ["wait", "!!document.querySelector('button.via-relay-btn:not([disabled])')"], ["click", "button.via-relay-btn"], ["wait", "!!document.querySelector('.modal .relay-via')"], ["set", ".modal .relay-via", "SIM2"], ["wait", "!document.querySelector('.modal .relay-send').disabled"]], clip: ".modal", margin: 0, after: [...closeModal, ["set", "textarea.composer", ""]] },
+    { name: "settings-relay", ...tab("relay"), do: [["wait", "!!document.querySelector('.relay-settings .relay-who:not([disabled])')"]], clip: ".relay-settings" },
     { name: "settings-station", ...tab("station") },
     { name: "settings-notifications", ...tab("notifications"), clip: "#panel-notifications section.notifications" },
     { name: "settings-appearance", ...tab("appearance"), clip: "section[aria-labelledby=h-theme]" },

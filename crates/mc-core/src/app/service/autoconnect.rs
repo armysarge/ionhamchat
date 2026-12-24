@@ -16,6 +16,7 @@ fn joins_in(cmd: &AppCommand) -> bool {
         cmd,
         AppCommand::SendChat { .. }
             | AppCommand::RetryChat { .. }
+            | AppCommand::SendViaRelay { .. }
             | AppCommand::Typing { .. }
             | AppCommand::React { .. }
             | AppCommand::SendFile { .. }

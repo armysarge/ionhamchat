@@ -107,7 +107,9 @@
     "chats": "Conversas",
     "broadcasts": "Transmissões",
     "map": "Mapa",
-    "propagation": "Propagação"
+    "propagation": "Propagação",
+    "relay": "Retransmissão",
+    "relayDecide": "{n} mensagem espera sua decisão | {n} mensagens esperam sua decisão"
   },
   "modemLaunch": {
     "title": "Inicialização do modem",
@@ -380,7 +382,9 @@
       "delivered": "Entregue",
       "failed": "Falhou",
       "uncertain": "Entrega incerta",
-      "received": "Recebida"
+      "received": "Recebida",
+      "relay_waiting": "Aguardando a estação retransmissora",
+      "with_relay": "Com a estação retransmissora"
     },
     "sys": {
       "seconds": "{n} s",
@@ -541,7 +545,8 @@
       "modem": "Modem",
       "encryption": "Criptografia e assinatura",
       "computer": "Este computador",
-      "updates": "Atualizações"
+      "updates": "Atualizações",
+      "relay": "Retransmissão"
     },
     "setup": {
       "title": "Configuração guiada",
@@ -2319,5 +2324,105 @@
     "spotBand": "{band}: {n}",
     "spotsKey": "Contorno tracejado: um relatório desta estação foi recebido nesta banda nesta hora nas últimas 24 horas.",
     "cellSpot": "{band}, {hour}:00 UTC: {level}, informado pelo PSK Reporter para a estação consultada"
+  },
+  "relay": {
+    "cancel": "Cancelar",
+    "sendDirect": "Enviar diretamente",
+    "line": {
+      "received": "Por {via}",
+      "waiting": "Irá para {via} no próximo enlace",
+      "with": "{via} está com ela. Ainda não se sabe se chegou.",
+      "sent": "Por {via}",
+      "written": "Escrita {time}"
+    },
+    "signed": {
+      "verified": "Assinada por {peer}",
+      "noKey": "Assinada (chave não importada)",
+      "mismatch": "A assinatura não corresponde à chave de {peer}. Talvez {peer} não tenha escrito isto."
+    },
+    "receipt": {
+      "verified": "Confirmação assinada por {peer}",
+      "noKey": "Confirmação assinada (chave não importada)",
+      "mismatch": "A assinatura da confirmação não corresponde à chave de {peer}"
+    },
+    "state": {
+      "review": "Precisa da sua decisão",
+      "waiting": "Aguardando o próximo enlace",
+      "handed": "Repassada",
+      "delivered": "Entregue",
+      "refused": "Recusada",
+      "expired": "Tempo esgotado"
+    },
+    "detail": {
+      "notRelaying": "Essa estação não retransmite mensagens.",
+      "notAllowed": "Essa estação não retransmite mensagens suas.",
+      "full": "Essa estação já guarda o máximo de mensagens.",
+      "expired": "O tempo dela se esgotou.",
+      "badRoute": "Essa estação não pode repassá-la ao destino.",
+      "review": "O operador dela a lê primeiro.",
+      "accepted": "Ela a repassa.",
+      "encrypted": "Uma mensagem retransmitida não pode ir por um enlace criptografado.",
+      "refused": "O operador da estação retransmissora a recusou.",
+      "cancelled": "Você a cancelou.",
+      "noReceipt": "Nenhuma confirmação voltou a tempo. Pode ter chegado ou não.",
+      "badReceipt": "Uma confirmação voltou, mas a assinatura está errada.",
+      "differed": "A cópia que veio por retransmissão dizia outra coisa. Esta é a direta.",
+      "operator": "Você a recusou."
+    },
+    "refused": {
+      "encrypted": "A criptografia está ligada. Uma mensagem retransmitida não pode ser criptografada, porque a estação intermediária a lê.",
+      "linked": "Você está em enlace com esta estação: envie diretamente.",
+      "gone": "Ela não está mais aguardando."
+    },
+    "send": {
+      "button": "Enviar por outra estação",
+      "noPeer": "Abra uma conversa primeiro",
+      "title": "Enviar por outra estação",
+      "body": "Quando você não consegue alcançar {peer}, uma estação intermediária pode guardar sua mensagem e entregá-la. Ela sai no próximo enlace com essa estação; ninguém é chamado por você.",
+      "via": "Estação que a repassa",
+      "third": "Escolha uma terceira estação: nem você, nem a de destino.",
+      "hours": "Desistir após",
+      "hour": "{n} hora | {n} horas",
+      "bytes": "{used} de {max} bytes",
+      "open": "A estação intermediária pode lê-la. Ligue Assinar minhas mensagens para que o outro operador possa verificar que foi você quem a escreveu.",
+      "go": "Enviar",
+      "cancel": "Cancelar"
+    },
+    "page": {
+      "title": "Mensagens que estou levando",
+      "held": "{n} guardada | {n} guardadas",
+      "settings": "Configurações de retransmissão",
+      "body": "Mensagens que outras estações lhe deram para repassar. Elas saem quando você está em enlace com a próxima estação, seja quem for que chame. Você responde pelo que sua estação transmite, então leia-as.",
+      "off": "A retransmissão está desligada: nenhuma mensagem nova é aceita, e o que está guardado aqui fica até você ligá-la ou o tempo se esgotar.",
+      "empty": "Você não está levando nenhuma mensagem.",
+      "route": "{origin} → {destination}",
+      "textGone": "O texto não é guardado depois de concluído.",
+      "written": "Escrita {time}",
+      "from": "Veio de {peer}",
+      "next": "Vai em seguida para {peer}",
+      "until": "Guardada até {time}",
+      "pass": "Repassar",
+      "call": "Chamar {peer}",
+      "refuse": "Recusar"
+    },
+    "settings": {
+      "title": "Retransmitir mensagens de outros",
+      "body": "Quando duas estações não se ouvem mas ambas ouvem você, sua estação pode guardar a mensagem de uma e entregá-la à outra. Funciona com todos os modems. Desligado por padrão.",
+      "noStation": "Escolha uma estação primeiro.",
+      "on": "Retransmitir mensagens de outros",
+      "receiveOnly": "Somente recepção está ligado: sua estação não atende chamadas, então as mensagens só entram e saem quando você chama.",
+      "who": "Aceitar mensagens de",
+      "whoIs": {
+        "favourites": "Minhas favoritas",
+        "trusted": "Estações confiáveis com assinatura verificada",
+        "anyone": "Qualquer estação"
+      },
+      "ask": "Perguntar antes de repassar cada mensagem",
+      "askHint": "Você lê cada mensagem na página Retransmissão e escolhe Repassar ou Recusar.",
+      "askOff": "Sua estação repassa as mensagens sem mostrá-las antes. Você continua responsável pelo que ela transmite.",
+      "held": "Máximo de mensagens guardadas ao mesmo tempo",
+      "heldRange": "Entre 1 e {max} mensagens.",
+      "rules": "Verifique o que sua licença diz sobre repassar mensagens de outras estações antes de ligar."
+    }
   }
 }

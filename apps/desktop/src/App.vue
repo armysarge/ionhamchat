@@ -12,7 +12,7 @@ import { currentLocale, t } from "./i18n";
 import { setSpellLanguage } from "./spellState";
 import {
   activeProfile, app, gameRevision, badges, canAbort, chat, detail, selectProfile, forgetStation, discovery, linkPeer, mirror, modemLabel, modemState, modeWord, offerFile, onAppEvent, openPeer, reloadChat, reloadDiscovery,
-  reloadTransfers, session, snapshot, stopTimers, txWait, type ViewName,
+  relay, reloadRelay, reloadTransfers, session, snapshot, stopTimers, txWait, type ViewName,
 } from "./store";
 import Conversations from "./views/Conversations.vue";
 import MapView from "./views/Map.vue";
@@ -57,6 +57,8 @@ import { keepFitted } from "./headerFit";
 import { badgeText, type BadgeItem } from "./badges";
 import { away, noteInput, setAway, startExtras, stopExtras } from "./chatExtrasState";
 import { showDiagnostics } from "./buildKind";
+import Relay from "./views/Relay.vue";
+import { isHeld, toDecide } from "./relay";
 import { loadWizard, wizard, wizardLoaded } from "./wizardState";
 import Tour from "./components/Tour.vue";
 import TourOffer from "./components/TourOffer.vue";
@@ -78,6 +80,7 @@ const RAIL: RailItem[] = [
   { id: "operate", page: "operate", label: "nav.operate", icon: "M4 17a8 8 0 1 1 16 0M12 17l4-5M3 20h18" },
   { id: "chats", page: "operate", side: "chats", label: "nav.chats", icon: "M7 4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9l-5 3v-4a4 4 0 0 1-1-3V8a4 4 0 0 1 4-4Zm0 6h10M7 13h6" },
   { id: "files", page: "files", label: "nav.files", icon: "M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5" },
+  { id: "relay", page: "relay", label: "nav.relay", icon: "M3 6h11v9H3zM3 6l5.5 5L14 6M14 18h7m-3-3 3 3-3 3" },
   { id: "broadcasts", page: "broadcasts", label: "nav.broadcasts", icon: "M4 11v2a1 1 0 0 0 1 1h2l5 4V6L7 10H5a1 1 0 0 0-1 1Zm13-2a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11" },
   { id: "logbook", page: "logbook", label: "nav.logbook", icon: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Zm0 13a3 3 0 0 1 3-3h11M9 8h6" },
   { id: "games", page: "games", label: "nav.games", icon: "M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18M5 5l2 2m0-2L5 7" },
@@ -111,8 +114,10 @@ const atHome = computed(() => app.page === "operate" && viaOperate.value && !cha
 watch(() => chat.open, (now, before) => { if (before && !now) viaOperate.value = true; });
 // A link that starts while "Call?" is open answers it Cancel.
 watch(modemState, (s) => { if (callAsk.open && linkStarted(s)) answerCall(false); });
+/** Relay is on the rail while this station relays, or still holds a message. */
+const showRelay = computed(() => !!relay.settings?.on || relay.items.some(isHeld) || app.page === "relay");
 /** The rail as shown: Diagnostics only in development builds and pre-releases (owner, 1 Dec). */
-const railItems = computed(() => RAIL.filter((r) => r.id !== "diagnostics" || showDiagnostics(info.value)));
+const railItems = computed(() => RAIL.filter((r) => (r.id !== "diagnostics" || showDiagnostics(info.value)) && (r.id !== "relay" || showRelay.value)));
 /** The rail item for where the operator is. */
 function railOn(r: RailItem): boolean {
   if (r.id === "operate") return atHome.value;
@@ -269,7 +274,9 @@ const RAIL_BADGE: Partial<Record<string, { item: BadgeItem; words: string }>> = 
   broadcasts: { item: "broadcasts", words: "nav.broadcastsNew" },
   games: { item: "games", words: "nav.gamesNew" },
 };
-const railCount = (id: string) => (RAIL_BADGE[id] ? badges.count(RAIL_BADGE[id].item) : 0);
+/** Relay's counter is not news but work: the messages that wait for a yes or no. */
+const railCount = (id: string) => (id === "relay" ? toDecide(relay.items) : RAIL_BADGE[id] ? badges.count(RAIL_BADGE[id].item) : 0);
+const railWords = (id: string) => (id === "relay" ? "nav.relayDecide" : RAIL_BADGE[id]!.words);
 const where = computed(() => {
   const p = activeProfile.value;
   if (!p) return "";
@@ -397,6 +404,7 @@ watch(
       void reloadChat();
       void reloadDiscovery();
       void reloadTransfers();
+      void reloadRelay();
     }
   },
 );
@@ -584,7 +592,7 @@ onUnmounted(() => {
           {{ t(r.label) }}
           <!-- Keyed by its number: each new count pops in (owner, 1 Dec). -->
           <span v-if="railCount(r.id)" :id="`rail-${r.id}-new`" :key="railCount(r.id)" :class="['rail-badge', `rail-badge-${r.id}`]">
-            <span aria-hidden="true">{{ badgeText(railCount(r.id)) }}</span><span class="sr-only">{{ t(RAIL_BADGE[r.id]!.words, railCount(r.id)) }}</span>
+            <span aria-hidden="true">{{ badgeText(railCount(r.id)) }}</span><span class="sr-only">{{ t(railWords(r.id), railCount(r.id)) }}</span>
           </span>
         </button>
       </nav>
@@ -598,6 +606,7 @@ onUnmounted(() => {
         <Conversations v-else-if="app.page === 'conversations'" />
         <Games v-else-if="app.page === 'games' && activeProfile" :key="JSON.stringify([activeProfile.id,gameRevision])" :station="activeProfile" />
         <Files v-else-if="app.page === 'files'" />
+        <Relay v-else-if="app.page === 'relay'" />
         <Logbook v-else-if="app.page === 'logbook'" />
         <MapView v-else-if="app.page === 'map'" />
         <Propagation v-else-if="app.page === 'propagation'" />

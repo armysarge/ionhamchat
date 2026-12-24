@@ -155,3 +155,31 @@ test("clear starts afresh", () => {
   assert.equal(l.rows.length, 0);
   assert.equal(l.pttSince, null);
 });
+
+test("a message for a relay is listed once that station has it, as sent to it", () => {
+  const l = new OnAirLog();
+  const m = (state) => ({ id: "9", seq: 1, peer: "ZS1CCC", direction: "out", body: "73", state, createdUtc: T, receivedUtc: null, relay: { via: "ZS1RLY" } });
+  l.message(m("relay_waiting"), null, T);
+  l.message(m("queued"), null, T);
+  assert.equal(l.rows.length, 0);
+  l.message(m("with_relay"), "2300", "2026-12-01T15:00:00Z");
+  assert.equal(l.rows.length, 1);
+  assert.equal(l.rows[0].peer, "ZS1RLY");
+  assert.equal(l.rows[0].atUtc, "2026-12-01T15:00:00Z");
+  l.message(m("delivered"), "2300", T);
+  assert.equal(l.rows[0].status, "delivered");
+});
+
+test("a relayed message that ends unsent was never on air", () => {
+  const l = new OnAirLog();
+  const m = (id, state) => ({ id, seq: 1, peer: "ZS1CCC", direction: "out", body: "73", state, createdUtc: T, receivedUtc: null, relay: { via: "ZS1RLY" } });
+  for (const s of ["failed", "uncertain", "delivered"]) l.message(m(s, s), null, T);
+  assert.equal(l.rows.length, 0);
+});
+
+test("a message that came through a relay was heard from the relay", () => {
+  const l = new OnAirLog();
+  l.message({ id: "9", seq: 1, peer: "ZS1AAA", direction: "in", body: "73", state: "received", createdUtc: T, receivedUtc: T, relay: { via: "ZS1RLY" } }, null, T);
+  assert.equal(l.rows[0].peer, "ZS1RLY");
+  assert.equal(l.rows[0].dir, "rx");
+});
