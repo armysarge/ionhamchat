@@ -25,7 +25,7 @@
 <h2>On the air</h2>
 <p>You are responsible for everything your station sends. A few things to know before you connect the radio:</p>
 <ul>
-  <li><b>IonHamChat can transmit by itself.</b> While it is set to {{mode.answering}} it answers stations that call you. Periodic beacons, once you switch them on, also go out by themselves. Turn on {{mode.receiveOnly}} to stop it answering calls.</li>
+  <li><b>IonHamChat can transmit by itself.</b> While it is set to {{mode.answering}} it answers stations that call you. Periodic beacons, once you switch them on, also go out by themselves, and so do calls to a station you asked it to <a href="#when-heard">connect to when heard</a>. Turn on {{mode.receiveOnly}} to stop it answering calls and calling stations when heard.</li>
   <li><b>Use your radio's own transmit time-out</b> if it has one. When it keys the radio over CAT, IonHamChat sends the stop command after 60 seconds of transmitting. It cannot check that the radio obeyed, and it can do nothing if the computer freezes or sleeps.</li>
   <li><b>Messages go out in the clear</b> unless you set up encryption. Encrypting on amateur bands is illegal in most countries.</li>
 </ul>
@@ -239,7 +239,7 @@
 <h2>The spectrum and the On air list</h2>
 <p>The spectrum shows the sound coming from the radio, from 0 to 3 kHz, with a waterfall beside it. The button with the sliders changes its speed, colours, brightness and contrast.</p>
 <shot name="on-air" alt="The On air list with five live fields and the sent and heard items">What this station sent and heard since the app started.</shot>
-<p>The row at the top shows what is happening now, the transmit and receive modes, the signal-to-noise ratio, whether the channel is busy, and how much is waiting in the modem. {{onAir.pause}} holds the list still while you read.</p>
+<p>The row at the top shows what is happening now, the transmit and receive modes, the signal-to-noise ratio, whether the channel is busy, and how much is waiting in the modem. A message you queue for later appears in the list only when it is sent. {{onAir.pause}} holds the list still while you read.</p>
 
 <h2>The map</h2>
 <shot name="map" class="wide" alt="A world map with the stations heard as pins, joined to your station by lines">Dashed lines join stations you heard, solid lines stations you worked.</shot>
@@ -306,7 +306,7 @@
 
 <h2>Sending messages</h2>
 <shot name="chat" class="wide" alt="A chat with SIM1: sent messages marked Delivered, and replies">A connected chat. Type at the bottom and press Ctrl+Enter.</shot>
-<p>Enter starts a new line; <b>Ctrl+Enter</b> or {{composer.send}} sends. A message can be up to 4096 bytes, but short ones suit HF better. You can write while you are not connected: the message waits and goes out the next time you are linked with that station.</p>
+<p>Enter starts a new line; <b>Ctrl+Enter</b> or {{composer.send}} sends. A message can be up to 4096 bytes, but short ones suit HF better. You can write while you are not connected: a line above the message box says so, and the message waits until the next time you are linked with that station.</p>
 <table>
   <tr><th>{{transcript.status.queued}}</th><td>Waiting for a link with that station.</td></tr>
   <tr><th>{{transcript.status.submitting}}</th><td>Being handed to the modem.</td></tr>
@@ -316,6 +316,17 @@
   <tr><th>{{transcript.status.failed}}</th><td>It was not delivered.</td></tr>
 </table>
 <p>{{transcript.retry}} appears on uncertain and failed messages. It is safe to use: if the message did arrive the first time, the other station keeps one copy. Nothing uncertain is sent again by itself.</p>
+
+<h2 id="when-heard">Connecting when a station is heard</h2>
+<shot name="queued" alt="The line above the message box: not connected, messages are queued, and the switch to connect when the station is heard">A chat that is not connected, with a message waiting.</shot>
+<p>Turn on the switch above the message box to have the app call that station for you. When its CQ, beacon or station ID is next heard and messages are waiting, the app calls a few seconds later, as soon as the channel is clear, and sends them. <b>Your radio transmits by itself</b>, without asking first, so leave it on only where that is allowed and safe.</p>
+<ul>
+  <li>It is off until you turn it on, for each station separately, and off again when you close the app or change station or modem.</li>
+  <li>It calls at most three times, at least ten minutes apart, then turns itself off and says so in the chat. Stopping such a call yourself also turns it off.</li>
+  <li>It does not call while {{mode.receiveOnly}} is on or another link is up.</li>
+  <li>When the messages are sent and nothing has passed for two minutes, it hangs up. If you write something during that link, it stays up until you hang up.</li>
+</ul>
+<p>The modem must be able to report the stations it hears. With one that cannot, the chat says so instead of showing the switch: press {{operate.call}} yourself. Messages also go out if that station calls you.</p>
 
 <h2>Writing faster</h2>
 <shot name="macros" alt="The macros menu open above the message box">Macros, emoji and files are beside the message box.</shot>
@@ -455,6 +466,7 @@
 <h2>Calls and messages</h2>
 <table>
   <tr><th>A call is not answered</th><td>The other station may not hear you, may be in {{mode.receiveOnly}}, or may use another modem. Try <b>Ping</b> or another band.</td></tr>
+  <tr><th>Messages stay {{transcript.status.queued}}</th><td>You are not connected to that station. Press {{operate.call}}, or let the app <a href="#when-heard">connect when it is heard</a>.</td></tr>
   <tr><th>Nobody can call you</th><td>The top of the window must say {{mode.answering}}.</td></tr>
   <tr><th>CQ and beacons are greyed out</th><td>They work only while the modem is idle, and a CQ once a minute. Data2G, VARA HF and XARA HF do not have them.</td></tr>
   <tr><th>Always waiting for a clear channel</th><td>Widen the radio's receive filter to 2.4 kHz or more. If noise still holds the channel busy, use the <a href="#busy-detector">busy detector calibration</a>.</td></tr>
@@ -486,6 +498,7 @@
   <tr><th>Broadcast message</th><td>40 bytes, one a minute</td></tr>
   <tr><th>Beacon interval</th><td>15 to 60 minutes, 30 to start with</td></tr>
   <tr><th>Unanswered call</th><td>Ends after two minutes at most</td></tr>
+  <tr><th>Calls to a station when heard</th><td>At most three, ten minutes apart or more</td></tr>
   <tr><th>Incoming file</th><td>64 KiB to start with, up to 256 MiB</td></tr>
   <tr><th>Tune</th><td>Stops after 30 seconds</td></tr>
   <tr><th>Transmitting without a break</th><td>When keyed over CAT, the radio gets its stop command after 60 seconds</td></tr>

@@ -287,7 +287,7 @@
     "unknownApp": "Unknown app",
     "subtitle": "{app} · MCH/1 · {direction}",
     "settingUp": "Setting up the link",
-    "historyOnly": "Not connected · history only",
+    "historyOnly": "Not connected · messages are queued",
     "peers": "Peers",
     "call": "Call",
     "cancel": "Cancel",
@@ -317,6 +317,16 @@
     "send": "Send",
     "tooLong": "A message can be at most {max} bytes.",
     "attach": "Attach a file"
+  },
+  "queueNotice": {
+    "waiting": "Not connected to {peer}. Messages you send now are queued until you connect.",
+    "connecting": "Connecting to {peer}. Messages you send now go out once the link is up.",
+    "count": "{n} message is queued. | {n} messages are queued.",
+    "auto": "Connect when {peer} is next heard and send what is queued",
+    "autoOn": "Your radio will transmit by itself when a CQ, beacon or station ID from {peer} is heard. This stays on until the messages are sent or you close the app.",
+    "receiveOnly": "Paused: Receive only is on, so nothing is called by itself.",
+    "gaveUp": "{peer} was called {n} times and the messages are still queued, so this is off again.",
+    "cannotHear": "This modem does not report stations it hears, so press Call to connect. The messages also go out if {peer} calls you."
   },
   "conversations": {
     "title": "History",
@@ -349,7 +359,8 @@
     "footBusy": "Available once {peer} hangs up",
     "footCq": "Call CQ",
     "footBeacon": "Beacon now",
-    "heardTimes": "heard {n}× | heard {n}×"
+    "heardTimes": "heard {n}× | heard {n}×",
+    "autoConnect": "calls when heard"
   },
   "transcript": {
     "loadOlder": "Load older messages",

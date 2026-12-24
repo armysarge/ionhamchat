@@ -120,11 +120,13 @@ pub struct AppSnapshot {
     /// Mercury's tuning carrier (M3b).
     pub tune: TuneView,
     /// The next scheduled QSY, while the schedule is on (M3b).
-    pub schedule_next: Option<ScheduleNext>,
+    pub schedule_next: Option<Box<ScheduleNext>>,
     /// The QSY under way, if any (M3c B3).
     pub qsy: Option<QsyView>,
     /// "I'm away" (chat extras).
     pub away: super::extras::AwayView,
+    /// The stations to call when next heard, with what is queued for them.
+    pub auto_connect: Box<[super::autoconnect::AutoConnectStation]>,
     // Derived by the adapter, keyed by profile id. Never trusted from input.
     pub modem_capabilities: Box<std::collections::BTreeMap<String, mercury_adapter::ModemCapabilities>>,
     // The active station's current modem first, then saved alternatives.
@@ -167,6 +169,14 @@ pub enum AppCommand {
     /// Call a station; the session starts once it answers with MCH/1.
     Call {
         peer: String,
+    },
+    /// Call `peer` by itself when it is next heard (a CQ, beacon or station
+    /// ID), if messages are queued for it; or stop that. For this run only,
+    /// and off again once they are sent or after three calls in vain. Needs
+    /// a modem that hears stations outside a link.
+    SetAutoConnect {
+        peer: String,
+        on: bool,
     },
     /// Stop a call that has not been answered yet.
     CancelCall,
