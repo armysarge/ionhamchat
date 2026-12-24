@@ -36,6 +36,7 @@ const chat = {
     { name: "station-menu", view: "home", theme: "daylight", side: "heard", do: [["click", ".heard .row[data-callsign=SIM1] button.more"], ["wait", "!!document.querySelector('.station-menu button')"]], clip: ".station-menu", margin: 0, after: [["run", "document.querySelector('.station-menu button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); document.activeElement?.blur()"]] },
     { name: "propagation", view: "propagation", theme: "daylight", do: [["pick", ".prop-page select", "SIM6"]] },
     { name: "logbook", view: "logbook", theme: "daylight", do: [["click", "table.qsos tbody button.link"], ["wait", "!!document.querySelector('.logbook .qso-form')"]] },
+    { name: "queued", view: "operate", theme: "daylight", setup: ["disconnect"], side: "chats", do: [["click", ".conv-row[data-callsign=SIM1] button.item"], ["wait", "!!document.querySelector('.queue-notice')"], ["set", "textarea.composer", "Good evening, are you on 40 m later?"], ["click", "button.send"], ["wait", "!!document.querySelector('.queue-notice .count')", "the queued message"]], clip: ".chat-pane" },
     { name: "settings-station", ...tab("station") },
     { name: "settings-notifications", ...tab("notifications"), clip: "#panel-notifications section.notifications" },
     { name: "settings-appearance", ...tab("appearance"), clip: "section[aria-labelledby=h-theme]" },

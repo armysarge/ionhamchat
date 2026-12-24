@@ -244,6 +244,9 @@ export class Mirror {
       case "qsy":
         v.snapshot.qsy = ev.qsy;
         break;
+      case "autoConnect":
+        v.snapshot.autoConnect = ev.stations;
+        break;
       case "away":
         v.snapshot.away = ev.away;
         break;

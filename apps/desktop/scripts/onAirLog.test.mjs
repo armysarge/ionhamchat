@@ -52,17 +52,44 @@ test("the broadcast message gets its text from the core's line", () => {
   assert.equal(l.rows[0].text, "QRV on 20 m");
 });
 
+const LATER = "2026-12-01T13:30:00Z";
+const out = { id: "a1", peer: "ZS6XYZ", direction: "out", body: "hi", createdUtc: T, receivedUtc: null, state: "queued", seq: 1 };
+
+test("a queued message is not on the air: it is listed when it goes, at that time", () => {
+  const l = new OnAirLog();
+  l.message(out, null, T);
+  l.message({ ...out, state: "failed" }, null, T);
+  l.message({ ...out, state: "relay_waiting" }, null, T);
+  assert.equal(l.rows.length, 0);
+  l.message({ ...out, state: "submitting" }, "2300", LATER);
+  assert.equal(l.rows.length, 1);
+  assert.equal(l.rows[0].atUtc, LATER);
+  assert.equal(l.rows[0].mode, "2300");
+});
+
 test("a chat message is one row that follows its state", () => {
   const l = new OnAirLog();
-  const m = { id: "a1", peer: "ZS6XYZ", direction: "out", body: "hi", createdUtc: T, receivedUtc: null, state: "queued", seq: 1 };
-  l.message(m, "2300");
-  l.message({ ...m, state: "delivered" }, "2300");
+  l.message({ ...out, state: "submitting" }, "2300", T);
+  l.message({ ...out, state: "awaiting_receipt" }, "2300", T);
+  l.message({ ...out, state: "delivered" }, "2300", LATER);
   assert.equal(l.rows.length, 1);
   assert.equal(l.rows[0].status, "delivered");
-  assert.equal(l.rows[0].mode, "2300");
-  l.message({ ...m, direction: "in", state: "received", receivedUtc: T }, null);
+  assert.equal(l.rows[0].atUtc, T);
+  l.message({ ...out, direction: "in", state: "received", receivedUtc: T }, null, T);
   assert.equal(l.rows.length, 2);
   assert.equal(l.rows[0].dir, "rx");
+});
+
+test("a retried message keeps its first row and gets another once it goes again", () => {
+  const l = new OnAirLog();
+  l.message({ ...out, state: "submitting" }, null, T);
+  l.message({ ...out, state: "uncertain" }, null, T);
+  l.message(out, null, LATER);
+  assert.deepEqual(l.rows.map((r) => r.status), ["uncertain"]);
+  l.message({ ...out, state: "submitting" }, null, LATER);
+  l.message({ ...out, state: "delivered" }, null, LATER);
+  assert.deepEqual(l.rows.map((r) => r.status), ["delivered", "uncertain"]);
+  assert.equal(new Set(l.rows.map((r) => r.key)).size, 2);
 });
 
 test("a file shows its progress while it moves, and none once done", () => {
