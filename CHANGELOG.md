@@ -8,6 +8,14 @@
 - **Ignore busy for 2 hours** can now be used with these modems too.
 - **User manual:** how each modem decides that the channel is busy, and that the calibration is for Mercury only.
 
+### CQ and ping reach further
+
+- **CQ and Ping now go out on MFSK**, the slow, robust mode that beacons and broadcasts already use, so weaker stations can hear them. A CQ takes about 13 seconds instead of 4. A ping takes about two minutes instead of 40 seconds, and four to five when signals are weak, so IonHamChat now waits longer for the report. Ordinary calls still start on the faster mode.
+- **Weak links have more time to start:** up to four minutes instead of two. Links that only the slowest mode could carry were ended before they were ready.
+- Stations with beta 11 or earlier hear these CQs, but list the caller without its signal-to-noise ratio. They answer pings too, but on a weak signal they may hang up after two minutes, before the report.
+- This needs the built-in Mercury. If you run your own, CQ and Ping go out as before.
+- **User manual:** the mode of each transmission and how long it takes.
+
 ## 0.5.0-beta.11 — 23 December 2026
 
 ### safety checks

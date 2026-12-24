@@ -2183,7 +2183,7 @@
     },
     "ping": {
       "title": "Ping em {peer}?",
-      "body": "Faz uma chamada curta para saber como a estação ouve você e depois a encerra.",
+      "body": "Faz uma chamada curta para saber como a estação ouve você e depois a encerra. Com o Mercury leva cerca de dois minutos, ou mais quando os sinais são fracos.",
       "go": "Ping"
     },
     "dontAsk": "Não perguntar de novo",

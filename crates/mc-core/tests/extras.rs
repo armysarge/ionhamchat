@@ -275,6 +275,35 @@ async fn ping_reports_both_snrs_and_hangs_up() {
     assert_eq!(app.qsos().await, 0, "a ping is not a QSO");
 }
 
+fn calls(app: &App) -> Vec<String> {
+    app.net.log().into_iter().filter(|l| l.starts_with("A> CONNECT")).collect()
+}
+
+/// A ping calls on MFSK, the mode of beacons and broadcasts; an ordinary call
+/// does not, and neither does a ping through a Mercury without our patch.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_ping_calls_on_mfsk_and_a_call_does_not() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut a = app(dir.path(), 4.5, None).await;
+    let plain = format!("A> CONNECT {US} {PEER}");
+    // Nobody listens: each call ends unanswered.
+    let failed = |e: &AppEvent| matches!(e, AppEvent::CallFailed { .. }).then_some(());
+    a.call(AppCommand::Ping { peer: PEER.into() }).await.unwrap();
+    a.event(Duration::from_secs(10), ping_result).await.expect("the ping ended");
+    a.idle().await;
+    assert_eq!(calls(&a), [format!("{plain} MFSK")]);
+
+    a.call(AppCommand::Call { peer: PEER.into() }).await.unwrap();
+    a.event(Duration::from_secs(10), failed).await.expect("the call ended");
+    a.idle().await;
+    assert_eq!(calls(&a).len(), 2);
+    assert_eq!(calls(&a)[1], plain);
+
+    a.net.set_no_mfsk_calls(0, true);
+    app_pings(&mut a, dir.path()).await;
+    assert_eq!(calls(&a)[2..], [format!("{plain} MFSK"), plain]);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn ping_without_answer_hangs_up_after_the_answer_window() {
     let dir = tempfile::tempdir().unwrap();

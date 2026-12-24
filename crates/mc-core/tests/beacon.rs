@@ -261,7 +261,7 @@ mod scheduler {
         assert_eq!(s.deadline(), Some(t0 + 12 * MIN + 5 * MIN));
     }
 
-    const WINDOW: Duration = Duration::from_secs(15);
+    const WINDOW: Duration = mc_core::app::TRANSMIT_WINDOW;
 
     #[test]
     fn two_silent_beacons_in_a_row_hold_the_schedule_with_the_reason() {
@@ -991,7 +991,7 @@ mod service {
         for round in 1..=2 {
             done(&h, AppCommand::SendBroadcastMessage { text: "anyone there?".into() }).await;
             settle().await;
-            advance(Duration::from_secs(16)).await;
+            advance(mc_core::app::TRANSMIT_WINDOW + Duration::from_secs(1)).await;
             let mut outcomes = Vec::new();
             while let Ok(ev) = rx.try_recv() {
                 if let AppEvent::Broadcast { kind, outcome } = ev.event {
@@ -1121,7 +1121,7 @@ mod service {
         settle().await;
         let busy = conflict(h.call(AppCommand::SendBeaconNow).await);
         assert_eq!(busy, "not sent: a broadcast is still being sent");
-        advance(Duration::from_secs(16)).await;
+        advance(mc_core::app::TRANSMIT_WINDOW + Duration::from_secs(1)).await;
         assert_eq!(
             beacon_outcomes(&mut rx),
             [
@@ -1195,7 +1195,7 @@ mod service {
         done(&h, AppCommand::SetBeacon { on: true }).await;
         done(&h, AppCommand::SendBeaconNow).await;
         settle().await;
-        advance(Duration::from_secs(16)).await;
+        advance(mc_core::app::TRANSMIT_WINDOW + Duration::from_secs(1)).await;
         let silent = Some(NotConfirmedReason::BroadcastPortSilent);
         assert_eq!(
             beacon_outcomes(&mut rx),
@@ -1220,7 +1220,7 @@ mod service {
         settle().await;
         // The fake keys for 100 ms: let that happen before the window ends.
         advance(Duration::from_secs(1)).await;
-        advance(Duration::from_secs(15)).await;
+        advance(mc_core::app::TRANSMIT_WINDOW).await;
         assert_eq!(beacon_outcomes(&mut rx), [BroadcastOutcome::Submitted, BroadcastOutcome::Transmitted]);
         let log = activity_texts(&h).await;
         assert!(!log.iter().any(|t| t.contains("another program")), "{log:?}");

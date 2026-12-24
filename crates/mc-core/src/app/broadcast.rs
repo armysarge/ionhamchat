@@ -17,8 +17,9 @@ use ts_rs::TS;
 
 /// How long after submission the sender's evidence (PENDING…CANCELPENDING for
 /// a CQ, PTT ON then OFF for a beacon) may take before the broadcast is
-/// reported as not confirmed.
-pub const TRANSMIT_WINDOW: Duration = Duration::from_secs(15);
+/// reported as not confirmed. One MFSK frame is 13.1 s on the air, and all of
+/// them go out on MFSK; from the command to PTT OFF took 13.6 s in the lab.
+pub const TRANSMIT_WINDOW: Duration = Duration::from_secs(25);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -62,9 +63,9 @@ impl BroadcastKind {
 pub enum BroadcastOutcome {
     /// The modem took it.
     Submitted,
-    /// The sender's evidence followed within 15 s while idle.
+    /// The sender's evidence followed within [`TRANSMIT_WINDOW`] while idle.
     Transmitted,
-    /// No such evidence within 15 s, or the modem left idle first.
+    /// No such evidence within [`TRANSMIT_WINDOW`], or the modem left idle first.
     /// `reason`, when there is more to say than that.
     NotConfirmed { reason: Option<NotConfirmedReason> },
     /// Not sent, and not queued: `reason` says why, for the operator.
@@ -499,7 +500,7 @@ mod tests {
         t.start(BroadcastKind::Cq, t0);
         t.submitted(BroadcastKind::Cq);
         t.observe(&Observation::Pending);
-        assert!(t.expired(t0 + Duration::from_secs(14)).is_empty());
+        assert!(t.expired(t0 + TRANSMIT_WINDOW - Duration::from_secs(1)).is_empty());
         assert_eq!(t.deadline(), Some(t0 + TRANSMIT_WINDOW));
         assert_eq!(kinds(&t.expired(t0 + TRANSMIT_WINDOW)), [BroadcastOutcome::NOT_CONFIRMED]);
         assert!(!t.busy());

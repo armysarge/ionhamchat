@@ -221,7 +221,7 @@ async fn cq_is_transmitted_and_heard_by_peer() {
     assert_eq!(got, [BroadcastOutcome::Submitted, BroadcastOutcome::Transmitted]);
     let sent = cq_lines(&net);
     assert_eq!(sent.len(), 1, "{sent:?}");
-    assert!(sent[0].starts_with(&format!("A> CQFRAME {ME} ")), "{sent:?}");
+    assert_eq!(sent[0], format!("A> CQFRAME {ME} 2300 MFSK"), "on MFSK, as beacons and broadcasts");
     let st = wait_for(&mut rxb, 10, |e| match e {
         AppEvent::Heard { station } if station.callsign == ME => Some(station.clone()),
         _ => None,
@@ -230,6 +230,20 @@ async fn cq_is_transmitted_and_heard_by_peer() {
     assert_eq!(st.source, Some(HeardSource::Cq));
     let lines = broadcast_lines(&ha).await;
     assert!(lines.iter().any(|l| l.contains("CQ") && l.contains("transmitted")), "{lines:?}");
+}
+
+/// A Mercury without our MFSK patch (an operator's own) refuses the MFSK CQ:
+/// it goes out as before, once, and is reported as any other.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mercury_without_mfsk_calls_sends_the_plain_cq() {
+    let net = FakeNet::start().await;
+    net.set_no_mfsk_calls(0, true);
+    let dir = tempfile::tempdir().unwrap();
+    let (h, mut rx) = ready(dir.path(), existing(&net, ME, 0)).await;
+    h.call(AppCommand::SendCq).await.unwrap();
+    let (got, _) = outcomes(&mut rx, BroadcastKind::Cq).await;
+    assert_eq!(got, [BroadcastOutcome::Submitted, BroadcastOutcome::Transmitted]);
+    assert_eq!(cq_lines(&net), [format!("A> CQFRAME {ME} 2300 MFSK"), format!("A> CQFRAME {ME} 2300")]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

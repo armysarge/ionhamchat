@@ -32,6 +32,8 @@ struct Station {
     /// Report no monitored broadcast (fault injection).
     mute_reports: bool,
     mode_wrong: bool,
+    /// Without our MFSK patch: `CQFRAME … MFSK` and `CONNECT … MFSK` are WRONG.
+    no_mfsk_calls: bool,
     /// Answer `LISTEN ON` with WRONG (fault injection).
     listen_wrong: bool,
     /// Answer `LISTEN OFF` with WRONG (fault injection); the setting stays.
@@ -366,6 +368,11 @@ impl FakeNet {
         self.shared.lock().unwrap().st[i].tune.clone()
     }
 
+    /// Station `i` runs a Mercury without our MFSK patch.
+    pub fn set_no_mfsk_calls(&self, i: usize, on: bool) {
+        self.shared.lock().unwrap().st[i].no_mfsk_calls = on;
+    }
+
     pub fn set_mode_wrong(&self, i: usize, wrong: bool) {
         self.shared.lock().unwrap().st[i].mode_wrong = wrong;
     }
@@ -422,7 +429,7 @@ impl FakeNet {
         let to = 1 - from;
         send_line(&s, to, &format!("CQFRAME {call} {bw}"));
         if s.st[to].monitor {
-            send_line(&s, to, &format!("MONITOR DATAC16 CQ FROM={call} BW={bw} SNR=7.5"));
+            send_line(&s, to, &format!("MONITOR MFSK CQ FROM={call} BW={bw} SNR=7.5"));
         }
     }
 
@@ -632,12 +639,17 @@ async fn handle_command(net: &Arc<FakeNet>, i: usize, line: &str) {
             s.st[i].monitor = *v == "ON";
             send_line(&s, i, "OK");
         }
+        // Our 0003 patch: MFSK as the last word of either; without it WRONG.
+        ["CQFRAME" | "CONNECT", _, _, "MFSK"] if s.st[i].no_mfsk_calls => send_line(&s, i, "WRONG"),
         // As 1.9.27: a CQ carries its source coded, A-Z, 0-9 and '-', at most 15.
-        ["CQFRAME", c, _] if !Callsign::parse(c).is_ok_and(|c| c.can_cq()) => send_line(&s, i, "WRONG"),
-        ["CQFRAME", c, bw] => {
+        ["CQFRAME", c, _] | ["CQFRAME", c, _, "MFSK"] if !Callsign::parse(c).is_ok_and(|c| c.can_cq()) => {
+            send_line(&s, i, "WRONG")
+        }
+        ["CQFRAME", c, bw] | ["CQFRAME", c, bw, "MFSK"] => {
             send_line(&s, i, "OK");
             let (c, bw) = ((*c).to_string(), (*bw).to_string());
-            tokio::spawn(transmit_cq(net.clone(), i, c, bw));
+            let mode = if words.len() == 4 { "MFSK" } else { "DATAC16" };
+            tokio::spawn(transmit_cq(net.clone(), i, c, bw, mode));
         }
         // TNC.md BUSYDETECT: ON/OFF acknowledged, the bare query answers the state.
         ["BUSYDETECT", v @ ("ON" | "OFF")] => {
@@ -689,12 +701,12 @@ async fn handle_command(net: &Arc<FakeNet>, i: usize, line: &str) {
         [bw] if bw.starts_with("BW") => send_line(&s, i, "OK"),
         // As 1.9.27: a CALL carries MYCALL's primary coded, at most 14 (it
         // can still answer: an ACCEPT carries only CRC16s).
-        ["CONNECT", _, _]
+        ["CONNECT", _, _] | ["CONNECT", _, _, "MFSK"]
             if s.st[i].mycall.as_deref().is_some_and(|c| !Callsign::parse(c).is_ok_and(|c| c.can_call())) =>
         {
             send_line(&s, i, "WRONG")
         }
-        ["CONNECT", a, b] => {
+        ["CONNECT", a, b] | ["CONNECT", a, b, "MFSK"] => {
             send_line(&s, i, "OK");
             let (a, b) = ((*a).to_string(), (*b).to_string());
             let j = 1 - i;
@@ -881,7 +893,7 @@ fn end_session(s: &mut Shared, i: usize) {
 }
 
 /// One CQ on the air: PENDING, PTT window, delivery to the other side.
-async fn transmit_cq(net: Arc<FakeNet>, i: usize, call: String, bw: String) {
+async fn transmit_cq(net: Arc<FakeNet>, i: usize, call: String, bw: String, mode: &'static str) {
     let gap = || tokio::time::sleep(Duration::from_millis(50));
     gap().await;
     send_line(&net.shared.lock().unwrap(), i, "PENDING");
@@ -894,7 +906,7 @@ async fn transmit_cq(net: Arc<FakeNet>, i: usize, call: String, bw: String) {
         let j = 1 - i;
         send_line(&s, j, &format!("CQFRAME {call} {bw}"));
         if s.st[j].monitor {
-            send_line(&s, j, &format!("MONITOR DATAC16 CQ FROM={call} BW={bw} SNR=7.5"));
+            send_line(&s, j, &format!("MONITOR {mode} CQ FROM={call} BW={bw} SNR=7.5"));
         }
         send_line(&s, i, "PTT OFF");
     }

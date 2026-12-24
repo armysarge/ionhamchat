@@ -8,12 +8,13 @@ pub struct MonitorCq {
     pub snr_db: f32,
 }
 
-/// Parse the text after `MONITOR `: `DATAC16 CQ FROM=<call> BW=<bw> SNR=<dB>`.
+/// Parse the text after `MONITOR `: `<mode> CQ FROM=<call> BW=<bw> SNR=<dB>`,
+/// the mode being one a CQ goes out on: DATAC16, or an MFSK mode.
 /// Anything else is `None`. The callsign is not validated here; it is
 /// untrusted text from the air and the caller must run `Callsign::parse`.
 pub fn parse_cq(rest: &str) -> Option<MonitorCq> {
     let mut it = rest.split_whitespace();
-    if it.next()? != "DATAC16" || it.next()? != "CQ" {
+    if !matches!(it.next()?, "DATAC16" | "MFSK" | "MFSK500") || it.next()? != "CQ" {
         return None;
     }
     let from = it.next()?.strip_prefix("FROM=")?;

@@ -45,8 +45,10 @@ pub enum StationError {
 
 /// How long a session over a real Mercury waits for the peer's HELLO. M0
 /// measured the exchange at 23 s on BW2300 and 48.7 s on BW500 over virtual
-/// audio; a real channel adds retries. The simulator keeps the 5 s default.
-pub const RADIO_HELLO_TIMEOUT: Duration = Duration::from_secs(120);
+/// audio; a real channel adds retries. Where only MFSK gets through (24 Dec 2026,
+/// −10 to −1 dB) it took 87 to 190 s, so 120 s ended links that worked. The
+/// simulator keeps the 5 s default.
+pub const RADIO_HELLO_TIMEOUT: Duration = Duration::from_secs(240);
 
 #[derive(Clone, Debug)]
 pub struct StationConfig {
@@ -561,11 +563,21 @@ impl Station {
         Err(last.unwrap_or(StationError::Detached))
     }
 
-    /// Send one CQ frame and return on the modem's OK. Does not wait for
-    /// PENDING or the end of the transmission, so an incoming CONNECTED is
-    /// never consumed here.
+    /// Send one CQ frame and return on the modem's OK. On Mercury it goes out
+    /// on MFSK, like beacons and broadcasts; a Mercury without our patch
+    /// refuses that, and sends it on DATAC16. Does not wait for PENDING or the
+    /// end of the transmission, so an incoming CONNECTED is never consumed here.
     pub async fn cq(&mut self) -> Result<(), StationError> {
-        self.cmd(Command::CqFrame { source: self.cfg.callsign.clone(), bw: self.cfg.bandwidth }).await
+        let (source, bw) = (self.cfg.callsign.clone(), self.cfg.bandwidth);
+        if self.driver == ModemDriver::Mercury {
+            match self.cmd(Command::CqFrameMfsk { source: source.clone(), bw }).await {
+                Err(StationError::Wrong(_)) if source.can_cq() => {
+                    tracing::info!("this Mercury sends a CQ on DATAC16 only");
+                }
+                res => return res,
+            }
+        }
+        self.cmd(Command::CqFrame { source, bw }).await
     }
 
     /// Mercury's tuning carrier (M3b): a level, the query, or off. A WRONG
@@ -687,10 +699,35 @@ impl Station {
 
     /// Place a call and wait for CONNECTED (or DISCONNECTED = failed).
     pub async fn call(&mut self, peer: &Callsign, timeout: Duration) -> Result<ConnectInfo, StationError> {
+        self.place_call(peer, timeout, false).await
+    }
+
+    /// As [`Self::call`], calling on MFSK like beacons and broadcasts (a
+    /// ping). A Mercury without our patch, or another modem, calls as usual.
+    pub async fn call_on_mfsk(&mut self, peer: &Callsign, timeout: Duration) -> Result<ConnectInfo, StationError> {
+        let mfsk = self.driver == ModemDriver::Mercury;
+        self.place_call(peer, timeout, mfsk).await
+    }
+
+    async fn place_call(
+        &mut self,
+        peer: &Callsign,
+        timeout: Duration,
+        mfsk: bool,
+    ) -> Result<ConnectInfo, StationError> {
         // Anything still on the data port is from a link that has ended: it would
         // be read as the start of this one.
         self.discard_stale_data(Duration::from_millis(30)).await;
-        self.cmd(Command::Connect { mycall: self.cfg.callsign.clone(), theircall: peer.clone() }).await?;
+        let (mycall, theircall) = (self.cfg.callsign.clone(), peer.clone());
+        let on_mfsk = Command::ConnectMfsk { mycall: mycall.clone(), theircall: theircall.clone() };
+        let plain = Command::Connect { mycall, theircall };
+        match self.cmd(if mfsk { on_mfsk } else { plain.clone() }).await {
+            Err(StationError::Wrong(_)) if mfsk && self.cfg.callsign.can_call() => {
+                tracing::info!("this Mercury starts every call on DATAC16");
+                self.cmd(plain).await?;
+            }
+            res => res?,
+        }
         let ev = match self
             .wait_for("CONNECTED", timeout, |e| {
                 matches!(e, ControlEvent::Connected { .. } | ControlEvent::Disconnected)

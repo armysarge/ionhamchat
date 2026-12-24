@@ -32,6 +32,26 @@ async fn connect_pending_then_connected() {
     .await;
 }
 
+/// Our Mercury patch 0003: a call (a ping) on MFSK from its first CALL is
+/// answered by a station that knows nothing of it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_on_mfsk_is_answered() {
+    contract("a_call_on_mfsk_is_answered", Tag::Both, |t| async move {
+        let mut a = attach(&t.a, &t).await;
+        let mut b = attach(&t.b, &t).await;
+        for (x, call) in [(&a, &t.a.call), (&b, &t.b.call)] {
+            assert_eq!(x.client.command(&Command::MyCall(call.clone())).await, Ok(Ack::Ok));
+        }
+        assert_eq!(b.client.command(&Command::Listen(true)).await, Ok(Ack::Ok));
+        let connect = Command::ConnectMfsk { mycall: t.a.call.clone(), theircall: t.b.call.clone() };
+        assert_eq!(a.client.command(&connect).await, Ok(Ack::Ok));
+        for (x, on) in [(&mut a, "CONNECTED on A"), (&mut b, "CONNECTED on B")] {
+            next_event(x, t.arq_timeout(), on, |e| matches!(e, ControlEvent::Connected { .. })).await;
+        }
+    })
+    .await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn disconnect_gives_disconnected() {
     contract("disconnect_gives_disconnected", Tag::Both, |t| async move {
