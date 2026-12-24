@@ -12,6 +12,7 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 | Beta 8 | Released 21 December 2026 |
 | Beta 9 | [Released 22 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.9) |
 | Beta 10 | [Released 22 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.10) |
+| Beta 11 | [Released 23 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.11) |
 | 1.0 | February 2027 |
 
 ## Built so far
@@ -50,7 +51,7 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 - **Done:** **signed messages** (in 0.5.0-beta.4), so that field testing covers them: "Sign my messages" (off by default) signs each link once at its start and each broadcast with a second frame, with the station key encryption uses; signatures received are always checked against the trusted stations.
 - **Field testing on air** between two stations with real radios, including longer sessions on links of varying quality.
 - **Modem benchmark:** Mercury against VARA HF over the same simulated channels.
-- **Busy detector calibration:** measure the channel and suggest how loud a signal must be to count as busy, with manual settings too, for noisy locations. Mercury takes these settings by command since [Rhizomatica/mercury#781](https://github.com/Rhizomatica/mercury/pull/781) (merged 14 December 2026). Built (Settings → Modem → Busy detector); waits for the next Mercury release, which will carry the commands.
+- **Done:** **busy detector calibration** (in 0.5.0-beta.11): measure the channel and suggest how loud a signal must be to count as busy, with manual settings too, for noisy locations. It is under Settings → Modem → Busy detector and needs Mercury 1.9.29, which is built in. Not yet tried on real radio noise.
 
 ### New features, in planned order
 
