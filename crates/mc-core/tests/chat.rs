@@ -47,6 +47,11 @@ fn opts(root: &Path) -> AppOptions {
     AppOptions {
         sim_root: Some(root.to_path_buf()),
         stations_root: Some(root.join("stations")),
+        auto_connect_timing: Some(mc_core::app::AutoConnectTiming {
+            delay: Duration::from_millis(200),
+            spread: Duration::ZERO,
+            ..Default::default()
+        }),
         ..AppOptions::default()
     }
 }
