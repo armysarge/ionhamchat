@@ -10,6 +10,12 @@
 - When a broadcast is not seen to go out, the message now names the port to check, whichever modem you use.
 - **User manual:** the KISS port, and what to check when beacons are not heard.
 
+### chat
+
+- **A chat says when its messages are only queued.** While you are not connected to a station, a line above the message box says that what you send now waits until you connect, and how many messages are waiting.
+- **Connect when a station is next heard.** Switch it on in a chat and IonHamChat calls that station by itself when its CQ, beacon or station ID is heard, sends the queued messages, and hangs up once they are sent and the link has been quiet for two minutes. It is off until you turn it on, and off again after a restart. It makes at most three calls, at least ten minutes apart, and none while Receive only is on. It works with every modem.
+- Queued messages show in the On air list only when they are sent, with the time they were sent.
+
 ### channel
 
 - **The channel no longer says "Unknown" on a quiet frequency.** Mercury reports only when the channel becomes busy or clear, so the app could say "Unknown" for hours. It now says "Clear so far" until something is loud enough to count as busy, and "Modem not connected" when there is no modem.

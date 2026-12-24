@@ -2,6 +2,7 @@
 //! out (docs/02 §2–§3).
 
 mod audio;
+mod autoconnect;
 mod beacon;
 mod broadcast;
 mod broadcast_text;
@@ -42,6 +43,7 @@ mod wizard;
 
 pub use crate::macros::{expand, Expanded, MacroContext, MacroDef};
 pub use audio::{AudioDeviceView, AudioSettingsView, PREFERRED_SYSTEM};
+pub use autoconnect::{AutoConnectStation, AutoConnectTiming};
 pub use beacon::{
     beacon_payload, bytes_left, BeaconContentView, BeaconPrefs, BeaconScheduler, BeaconState, BeaconStatus, Tick,
     DEFAULT_INTERVAL_MIN, MAX_INTERVAL_MIN, MIN_INTERVAL_MIN, SILENT_HOLD,
