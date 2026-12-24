@@ -448,6 +448,7 @@
     "broadcast": "CQ, difusión y balizas",
     "tune": "Sintonía",
     "telemetry": "Telemetría",
+    "spectrum": "Espectro y cascada",
     "encryption": "Cifrado del enlace",
     "busyControl": "Control de detección de canal ocupado",
     "unsupported": "Este adaptador no admite esta función.",
@@ -1019,6 +1020,7 @@
     "hide": "Ocultar",
     "closed": "El espectro y la cascada están ocultos.",
     "unavailable": "Espectro no disponible: telemetría {link}.",
+    "pairedUnavailable": "Espectro: {link}",
     "spectrumAria": "Espectro: nivel de señal frente a frecuencia de audio",
     "waterfallAria": "Cascada: el espectro en el tiempo, lo más reciente arriba",
     "spectrumAxis": "dB frente a Hz de audio",
@@ -1338,6 +1340,31 @@
     "notConnected": "Mercury no está conectado. Tu elección se guarda y se aplica cuando se conecte.",
     "pending": "Hay una elección esperando a que Mercury se conecte.",
     "keep": "Guardar para cuando Mercury se conecte"
+  },
+  "spectrumSource": {
+    "title": "Espectro y cascada",
+    "intro": "{modem} tiene sus propios ajustes de sonido. Elige aquí de dónde toma IonHamChat la imagen de lo que oye la radio.",
+    "legend": "Mostrar el espectro",
+    "off": "No mostrar",
+    "modem": "Desde la página web propia de {modem}",
+    "modemHint": "Las aplicaciones de {modem} para Windows y Linux la tienen en el puerto 8080. Si inicias {modem} desde una línea de comandos, añade --ui-port 8080.",
+    "port": "Puerto de la página web",
+    "input": "Desde una entrada de sonido de este equipo",
+    "inputHint": "Elige la entrada que {modem} usa para la radio. IonHamChat solo escucha y no guarda nada.",
+    "device": "Entrada de sonido (desde la radio)",
+    "choose": "Elige una entrada de sonido",
+    "noInputs": "No se ha encontrado ninguna entrada de sonido en este equipo.",
+    "refresh": "Actualizar la lista",
+    "save": "Guardar",
+    "reconnects": "Al guardar se vuelve a conectar {modem}.",
+    "busy": "Termina la llamada o la transmisión antes de guardar.",
+    "up": "El espectro está llegando.",
+    "connecting": "Esperando el espectro.",
+    "lost": "Sin espectro: {reason}",
+    "howOff": "{modem} funciona sin espectro. Para verlo, elige de dónde viene.",
+    "howPage": "{modem} no responde en su página web. Activa la página en {modem} o elige una entrada de sonido.",
+    "howInput": "No llega nada de la entrada de sonido «{name}». Comprueba que está conectada o elige otra.",
+    "open": "Elegir el espectro"
   },
   "info": {
     "refused": {
@@ -1757,7 +1784,7 @@
       "unknown": "Módem no conectado",
       "off": "Desactivado"
     },
-    "noAudio": "Mercury no oye ningún sonido, así que no puede saber cuándo está ocupado el canal. Comprueba la entrada de sonido en Ajustes → Audio.",
+    "noAudio": "No hay ningún sonido en la entrada de sonido de la radio, así que un canal ocupado puede pasar inadvertido. Comprueba la entrada de sonido en Ajustes → Audio.",
     "queueEmpty": "Vacía",
     "none": "—",
     "col": {

@@ -281,9 +281,20 @@ mod system {
         d.description().ok().map(|x| x.name().to_string())
     }
 
+    /// The sound system the speakers are taken from. On Linux that is ALSA:
+    /// Mercury's devices are compared with these names, and a saved speaker
+    /// is one of them.
+    fn host() -> cpal::Host {
+        #[cfg(target_os = "linux")]
+        if let Ok(alsa) = cpal::host_from_id(cpal::HostId::Alsa) {
+            return alsa;
+        }
+        cpal::default_host()
+    }
+
     /// The output devices' names, and the default's.
     pub fn speakers() -> (Vec<String>, Option<String>) {
-        let host = cpal::default_host();
+        let host = host();
         let mut names: Vec<String> =
             host.output_devices().map(|ds| ds.filter_map(|d| name(&d)).collect()).unwrap_or_default();
         names.dedup();
@@ -292,7 +303,7 @@ mod system {
 
     /// Play `samples` (mono, at the rate `make` is given) on the device named `target`.
     pub fn play(target: &str, make: impl FnOnce(u32) -> Vec<f32>) -> Result<Duration, String> {
-        let host = cpal::default_host();
+        let host = host();
         let device = host
             .output_devices()
             .map_err(|e| e.to_string())?

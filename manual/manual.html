@@ -232,6 +232,7 @@
   <tr><th>CQ, beacons, broadcasts</th><td>Yes</td><td>Yes, <a href="#kiss-port">over the KISS port</a></td></tr>
   <tr><th><a href="#when-heard">Connect when a station is heard</a></th><td>Yes</td><td>Yes</td></tr>
   <tr><th>Tune</th><td>Yes, at a level you set</td><td>VARA HF and XARA HF: yes, at the modem's own transmit level. Data2G: no</td></tr>
+  <tr><th>Spectrum and waterfall</th><td>Yes</td><td>Yes, <a href="#spectrum-source">once you choose where it comes from</a>. XARA HF: by itself</td></tr>
   <tr><th><a href="#busy-modems">Busy detection</a></th><td>Yes, and you can adjust it</td><td>Yes, but only the modem itself controls it</td></tr>
   <tr><th>Encryption</th><td>Yes</td><td>No</td></tr>
 </table>
@@ -261,6 +262,14 @@
 
 <h2>The spectrum and the On air list</h2>
 <p>The spectrum shows the sound coming from the radio, from 0 to 3 kHz, with a waterfall beside it. The button with the sliders changes its speed, colours, brightness and contrast.</p>
+<p id="spectrum-source"><b>With Data2G, VARA HF and XARA HF</b> you choose where the spectrum comes from, under {{nav.settings}} → {{settings.tabs.audio}}:</p>
+<ul>
+  <li><b>The modem's own web page</b> (XARA HF only). This is the normal choice, and with XARA's Windows and Linux apps it works by itself. If you start XARA from a command line, add <code>--ui-port 8080</code>. During a link, the {{telemetry.title}} card also shows XARA's transmit and receive modes.</li>
+  <li><b>A sound input of this computer.</b> Choose the same input the modem uses for the radio. The modem and IonHamChat then both listen to it. IonHamChat only listens, and stores nothing. This works when the modem runs on this computer. If the modem says that it cannot open its sound card, choose {{spectrumSource.off}} and start the modem again.</li>
+  <li><b>{{spectrumSource.off}}.</b> Everything else works the same.</li>
+</ul>
+<shot name="spectrum-source" alt="The Spectrum and waterfall card for XARA HF: its own web page on port 8080, a sound input of this computer, or not shown">Where the spectrum comes from, with XARA HF.</shot>
+<p>Saving the choice reconnects the modem, so do it between calls. The sound itself, and the PTT, are still set up in the modem.</p>
 <shot name="on-air" alt="The On air list with five live fields and the sent and heard items">What this station sent and heard since the app started.</shot>
 <p>The row at the top shows what is happening now, the transmit and receive modes, the signal-to-noise ratio, whether the channel is busy, and how much is waiting in the modem. A message you queue for later appears in the list only when it is sent. {{onAir.pause}} holds the list still while you read.</p>
 <p>The channel field shows one of these:</p>
@@ -268,7 +277,7 @@
   <tr><th>{{onAir.channel.quiet}}</th><td>Since the modem connected, nothing has been loud enough to count as busy. The modem reports only changes, so a quiet channel can stay like this for hours. Your calls and CQs go out normally.</td></tr>
   <tr><th>{{onAir.channel.busy}}</th><td>The modem hears something loud enough to count. What you send <a href="#channel-busy">waits</a>.</td></tr>
   <tr><th>{{onAir.channel.clear}}</th><td>The channel was busy earlier and is clear again.</td></tr>
-  <tr><th>{{onAir.channel.noAudio}}</th><td>Mercury has heard no sound at all for 10 seconds, not even noise, so it cannot tell when the channel is busy. Nothing is held back: check the {{audioSettings.input}} before you transmit.</td></tr>
+  <tr><th>{{onAir.channel.noAudio}}</th><td>No sound at all has come from the radio for 10 seconds, not even noise, so a busy channel may not be noticed. Nothing is held back: check the {{audioSettings.input}} before you transmit. With Data2G, VARA HF and XARA HF this shows only while there is a spectrum.</td></tr>
   <tr><th>{{onAir.channel.off}}</th><td>{{modem.lbt}} is switched off. Only Mercury has this switch.</td></tr>
   <tr><th>{{onAir.channel.unknown}}</th><td>No modem is connected.</td></tr>
 </table>
@@ -466,7 +475,7 @@
   <tr><th>{{settings.tabs.profiles}}</th><td>Your stations, adding one, and running the setup guide again.</td></tr>
   <tr><th>{{settings.tabs.modem}}</th><td>What the modem supports, starting an external one, and for Mercury {{modem.lbt}} and the <a href="#busy-detector">busy detector</a>.</td></tr>
   <tr><th>{{settings.tabs.rig}}</th><td>Radio control, PTT, levels per band, the frequency list and the schedule.</td></tr>
-  <tr><th>{{settings.tabs.audio}}</th><td>The sound card to and from the radio.</td></tr>
+  <tr><th>{{settings.tabs.audio}}</th><td>The sound card to and from the radio. With Data2G, VARA HF and XARA HF: where the spectrum comes from.</td></tr>
   <tr><th>{{settings.tabs.beacon}}</th><td>What your beacon carries.</td></tr>
   <tr><th>{{settings.tabs.chat}}</th><td>Spelling, "is typing", asking before a call, and your away message.</td></tr>
   <tr><th>{{settings.tabs.files}}</th><td>The largest file to accept, the receive folder and the photo size.</td></tr>
@@ -489,6 +498,7 @@
 <h2>Nothing is received</h2>
 <table>
   <tr><th>The spectrum is flat and dark, or the channel says {{onAir.channel.noAudio}}</th><td>No sound is reaching the modem. Check the {{audioSettings.input}} under {{settings.tabs.audio}}, the cable, and the radio's data or USB output level. On Windows, check that apps may use the microphone.</td></tr>
+  <tr><th>There is no spectrum with Data2G, VARA HF or XARA HF</th><td>Under {{nav.settings}} → {{settings.tabs.audio}}, choose <a href="#spectrum-source">where it comes from</a>. The card there says what is wrong: XARA's web page does not answer, or the sound input is missing or used by a program that does not share it.</td></tr>
   <tr><th>{{strip.chooseSoundCard}}</th><td>The modem has no sound card yet. Click the message, choose one and press {{audioSettings.apply}}.</td></tr>
   <tr><th>Noise, but no stations</th><td>Check that the frequency and the sideband (upper) are the same as the other station's. A signal you see but cannot decode may be another mode.</td></tr>
 </table>

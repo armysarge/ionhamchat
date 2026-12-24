@@ -33,8 +33,11 @@ tauri-plugin-autostart = "=2.7.0"
 # Not installed under MC_DATA_DIR, where the lab runs several stations.
 tauri-plugin-single-instance = "=2.5.5"
 # App sounds (owner, 1 Dec), pinned: played on a speaker the operator picks,
-# never on a device Mercury uses for the radio (sounds.rs).
-cpal = "=0.18.2"
+# never on a device Mercury uses for the radio (sounds.rs). Also the radio's
+# sound input, listened to for a spectrum (sound_input.rs): on Linux through
+# PulseAudio or PipeWire, which share it with the modem as ALSA cannot. That
+# client is plain Rust; it needs no library at build or run time.
+cpal = { version = "=0.18.2", features = ["pulseaudio"] }
 # Updates (U1): checked once a day, signed with the owner's key, installed
 # only when the station is idle (updates.rs); pinned.
 tauri-plugin-updater = "=2.14.1"

@@ -46,6 +46,7 @@ fn main() {
         "sound_prefs_load",
         "sound_prefs_save",
         "sound_speakers",
+        "sound_inputs",
         "play_sound",
         "desktop_prefs_load",
         "desktop_prefs_save",

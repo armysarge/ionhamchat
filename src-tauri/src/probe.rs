@@ -61,9 +61,24 @@ mod tests {
     #[test]
     fn probe_leaves_paired_external_sockets_alone() {
         for modem in [
-            ModemTarget::Data2g { host: "localhost".into(), control_port: 8300, kiss_port: 8100 },
-            ModemTarget::VaraHf { host: "localhost".into(), control_port: 8300, kiss_port: 8100 },
-            ModemTarget::Xara { host: "localhost".into(), control_port: 8300, kiss_port: 8100 },
+            ModemTarget::Data2g {
+                host: "localhost".into(),
+                control_port: 8300,
+                kiss_port: 8100,
+                spectrum: Default::default(),
+            },
+            ModemTarget::VaraHf {
+                host: "localhost".into(),
+                control_port: 8300,
+                kiss_port: 8100,
+                spectrum: Default::default(),
+            },
+            ModemTarget::Xara {
+                host: "localhost".into(),
+                control_port: 8300,
+                kiss_port: 8100,
+                spectrum: Default::default(),
+            },
         ] {
             let mut p = profile_at("localhost", 8300);
             p.modem = modem;

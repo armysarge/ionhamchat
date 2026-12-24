@@ -9,6 +9,7 @@ mod devserver;
 mod links;
 mod portable;
 mod probe;
+mod sound_input;
 mod sounds;
 mod spectrum;
 mod spelling;
@@ -515,6 +516,13 @@ struct Speakers {
     radio: Vec<String>,
 }
 
+/// The sound inputs a spectrum can be made from (sound_input.rs). Lists them
+/// only: none is opened.
+#[tauri::command]
+async fn sound_inputs() -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(sound_input::names).await.map_err(|e| e.to_string())?
+}
+
 /// The speakers to choose from, each marked when it is the radio's.
 #[tauri::command]
 async fn sound_speakers(app: tauri::AppHandle, shell: tauri::State<'_, Shell>) -> Result<Speakers, String> {
@@ -708,6 +716,7 @@ fn start(app: &tauri::AppHandle) -> Result<Shell, Box<dyn std::error::Error>> {
         locks_dir: Some(locks_dir.clone()),
         // The simulator's SIM1 calls CQ and beacons, so Heard has stations without RF.
         sim_peer_broadcasts: true,
+        sound_inputs: Some(sound_input::inputs()),
         sim_rig: true,
         psk_endpoint: psk_endpoint(),
         ..AppOptions::default()
@@ -919,6 +928,7 @@ pub fn run() {
             sound_prefs_load,
             sound_prefs_save,
             sound_speakers,
+            sound_inputs,
             play_sound,
             desktop_prefs_load,
             desktop_prefs_save,

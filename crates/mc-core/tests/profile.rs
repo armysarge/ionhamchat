@@ -1,6 +1,6 @@
 //! SET-01 / SET-03 / RF-02: station profiles validate, normalise and persist.
 
-use mc_core::profile::{from_row, to_row, BuiltInPorts, FieldError, ModemTarget, StationProfile};
+use mc_core::profile::{from_row, to_row, BuiltInPorts, FieldError, ModemTarget, SpectrumSource, StationProfile};
 use mc_storage::Store;
 
 fn fields(errs: &[FieldError]) -> Vec<&str> {
@@ -352,11 +352,21 @@ fn data2g_profile_round_trip_and_port_bounds() {
     let mut p = StationProfile::new_existing("ZS6ABC");
     assert_eq!(from_row(&to_row(&p)).unwrap().modem.driver().adapter().name(), "Mercury");
     for port in [0, u16::MAX] {
-        p.modem = ModemTarget::Data2g { host: "localhost".into(), control_port: port, kiss_port: 8100 };
+        p.modem = ModemTarget::Data2g {
+            host: "localhost".into(),
+            control_port: port,
+            kiss_port: 8100,
+            spectrum: Default::default(),
+        };
         assert_eq!(fields(&p.validate().unwrap_err()), ["controlPort"]);
         assert!(from_row(&to_row(&p)).is_err());
     }
-    p.modem = ModemTarget::Data2g { host: " localhost ".into(), control_port: 8300, kiss_port: 8100 };
+    p.modem = ModemTarget::Data2g {
+        host: " localhost ".into(),
+        control_port: 8300,
+        kiss_port: 8100,
+        spectrum: Default::default(),
+    };
     let p = p.validate().unwrap();
     let row = to_row(&p);
     assert_eq!(row.host.as_deref(), Some("localhost"));
@@ -372,9 +382,9 @@ fn paired_modems_keep_a_kiss_port() {
     let mut p = StationProfile::new_existing("ZS6ABC");
     let modems = |kiss_port: u16| {
         [
-            ModemTarget::Data2g { host: host.clone(), control_port: 8300, kiss_port },
-            ModemTarget::VaraHf { host: host.clone(), control_port: 8300, kiss_port },
-            ModemTarget::Xara { host: host.clone(), control_port: 8300, kiss_port },
+            ModemTarget::Data2g { host: host.clone(), control_port: 8300, kiss_port, spectrum: Default::default() },
+            ModemTarget::VaraHf { host: host.clone(), control_port: 8300, kiss_port, spectrum: Default::default() },
+            ModemTarget::Xara { host: host.clone(), control_port: 8300, kiss_port, spectrum: Default::default() },
         ]
     };
     for (kept, default) in modems(8105).into_iter().zip(modems(8100)) {
@@ -393,4 +403,46 @@ fn paired_modems_keep_a_kiss_port() {
     let saved: ModemTarget =
         serde_json::from_str(r#"{"kind":"varaHf","host":"localhost","controlPort":8300}"#).unwrap();
     assert_eq!(saved, modems(8100)[1]);
+}
+
+/// Where a paired modem's spectrum comes from is kept with the station. One
+/// saved before there was a choice gets the modem's own where it has one.
+#[test]
+fn paired_modems_keep_where_their_spectrum_comes_from() {
+    let modem = |kind: &str, spectrum: SpectrumSource| {
+        let (host, control_port, kiss_port) = ("localhost".to_string(), 8300, 8100);
+        match kind {
+            "data2g" => ModemTarget::Data2g { host, control_port, kiss_port, spectrum },
+            "varaHf" => ModemTarget::VaraHf { host, control_port, kiss_port, spectrum },
+            _ => ModemTarget::Xara { host, control_port, kiss_port, spectrum },
+        }
+    };
+    let input = |name: &str| SpectrumSource::Input { name: name.into() };
+    let page = |port| SpectrumSource::Modem { port };
+    let mut p = StationProfile::new_existing("ZS6ABC");
+    for (kind, own) in [("data2g", SpectrumSource::Off), ("varaHf", SpectrumSource::Off), ("xara", page(8080))] {
+        // A name may hold the mark that divides the kept text.
+        for kept in [SpectrumSource::Off, input("Line: USB Codec"), input("off"), own.clone()] {
+            p.modem = modem(kind, kept);
+            let mut row = to_row(&p.validate().unwrap());
+            assert_eq!(from_row(&row).unwrap().modem, p.modem);
+            for unknown in [None, Some("later:thing".to_string()), Some("modem:nine".into())] {
+                row.telemetry_url = unknown;
+                assert_eq!(from_row(&row).unwrap().modem, modem(kind, own.clone()));
+            }
+        }
+        let old = format!(r#"{{"kind":"{kind}","host":"localhost","controlPort":8300}}"#);
+        assert_eq!(serde_json::from_str::<ModemTarget>(&old).unwrap(), modem(kind, own));
+
+        p.modem = modem(kind, input("  Line 1 "));
+        assert_eq!(p.validate().unwrap().modem, modem(kind, input("Line 1")));
+        let mut refused = vec![input(" "), input("a\nb"), input(&"x".repeat(257)), page(0), page(8100), page(8301)];
+        if kind != "xara" {
+            refused.push(page(8080));
+        }
+        for bad in refused {
+            p.modem = modem(kind, bad);
+            assert_eq!(fields(&p.validate().unwrap_err()), ["spectrum"], "{:?}", p.modem);
+        }
+    }
 }

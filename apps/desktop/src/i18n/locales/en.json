@@ -447,6 +447,7 @@
     "broadcast": "CQ, broadcasts and beacons",
     "tune": "Tune",
     "telemetry": "Telemetry",
+    "spectrum": "Spectrum and waterfall",
     "encryption": "Link encryption",
     "busyControl": "Busy detection control",
     "unsupported": "This adapter does not support this feature.",
@@ -1018,6 +1019,7 @@
     "hide": "Hide",
     "closed": "Spectrum and waterfall are hidden.",
     "unavailable": "Spectrum unavailable: telemetry {link}.",
+    "pairedUnavailable": "Spectrum: {link}",
     "spectrumAria": "Spectrum: signal level against audio frequency",
     "waterfallAria": "Waterfall: the spectrum over time, newest at the top",
     "spectrumAxis": "dB against audio Hz",
@@ -1337,6 +1339,31 @@
     "notConnected": "Mercury is not connected. Your choice is kept and applied when it connects.",
     "pending": "A choice is waiting for Mercury to connect.",
     "keep": "Save for when Mercury connects"
+  },
+  "spectrumSource": {
+    "title": "Spectrum and waterfall",
+    "intro": "{modem} keeps its own sound settings. Choose here where IonHamChat gets the picture of what the radio hears.",
+    "legend": "Show the spectrum",
+    "off": "Not shown",
+    "modem": "From {modem}'s own web page",
+    "modemHint": "{modem}'s Windows and Linux apps have it on port 8080. When you start {modem} from a command line, add --ui-port 8080.",
+    "port": "Web page port",
+    "input": "From a sound input of this computer",
+    "inputHint": "Choose the input {modem} uses for the radio. IonHamChat only listens, and stores nothing.",
+    "device": "Sound input (from the radio)",
+    "choose": "Choose a sound input",
+    "noInputs": "No sound input was found on this computer.",
+    "refresh": "Refresh the list",
+    "save": "Save",
+    "reconnects": "Saving reconnects {modem}.",
+    "busy": "Finish the call or transmission before you save.",
+    "up": "The spectrum is arriving.",
+    "connecting": "Waiting for the spectrum.",
+    "lost": "No spectrum: {reason}",
+    "howOff": "{modem} works without a spectrum. To see one, choose where it comes from.",
+    "howPage": "{modem} is not answering on its web page. Turn the page on in {modem}, or choose a sound input instead.",
+    "howInput": "Nothing is arriving from the sound input “{name}”. Check that it is connected, or choose another.",
+    "open": "Choose the spectrum"
   },
   "info": {
     "refused": {
@@ -1756,7 +1783,7 @@
       "unknown": "Modem not connected",
       "off": "Off"
     },
-    "noAudio": "Mercury hears no sound at all, so it cannot tell when the channel is busy. Check the sound input under Settings → Audio.",
+    "noAudio": "There is no sound at all on the radio's sound input, so a busy channel may not be noticed. Check the sound input under Settings → Audio.",
     "queueEmpty": "Empty",
     "none": "—",
     "col": {

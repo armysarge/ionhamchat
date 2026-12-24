@@ -189,7 +189,7 @@ fn id_of(side: usize, call: &str) -> (usize, String) {
 }
 
 /// A hangs up; the IDs that follow are on the air, A's then B's, one each,
-/// and B's comes about `other_after` after A's.
+/// and B's waits `other_after` from the end of the link.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_station_that_hangs_up_identifies_first() {
     let dir = tempfile::tempdir().unwrap();
@@ -197,9 +197,10 @@ async fn the_station_that_hangs_up_identifies_first() {
     connect(&a, &b).await;
     let t0 = Instant::now();
     a.h.call(AppCommand::Disconnect).await.unwrap();
-    let at_a = a.seen(t0, 15, "A's ID", |e| is_id(e, &BroadcastOutcome::Submitted)).await;
+    a.seen(t0, 15, "A's ID", |e| is_id(e, &BroadcastOutcome::Submitted)).await;
     let at_b = b.seen(t0, 15, "B's ID", |e| is_id(e, &BroadcastOutcome::Submitted)).await;
-    assert!(at_b >= at_a + Duration::from_secs(1) - JITTER, "B's ID came {:?} after A's", at_b - at_a);
+    // From the hang-up, not from A's ID: a busy computer can hold up A's ID, which B's clock does not wait for.
+    assert!(at_b >= t0 + Duration::from_secs(1), "B's ID came {:?} after A hung up", at_b - t0);
     b.seen(t0, 15, "B's ID on the air", |e| is_id(e, &BroadcastOutcome::Transmitted)).await;
     tokio::time::sleep(Duration::from_secs(2)).await; // nothing more follows
     assert_eq!(ids_on_air(&net), [id_of(0, A), id_of(1, B)]);

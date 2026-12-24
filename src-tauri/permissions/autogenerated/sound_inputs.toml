@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sound-inputs"
+description = "Enables the sound_inputs command without any pre-configured scope."
+commands.allow = ["sound_inputs"]
+
+[[permission]]
+identifier = "deny-sound-inputs"
+description = "Denies the sound_inputs command without any pre-configured scope."
+commands.deny = ["sound_inputs"]
