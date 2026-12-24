@@ -747,7 +747,9 @@
     "suppressed": "suppressed: {reason}",
     "channelLabel": "Channel",
     "channel": {
-      "unknown": "Channel occupancy unknown",
+      "unknown": "Modem not connected",
+      "quiet": "Clear so far",
+      "noAudio": "No sound",
       "clear": "Clear",
       "busy": "Busy",
       "off": "Off"
@@ -1737,11 +1739,14 @@
       "waiting": "Waiting for a clear channel: {what}"
     },
     "channel": {
+      "quiet": "Clear so far",
+      "noAudio": "No sound",
       "clear": "Clear",
       "busy": "Busy",
-      "unknown": "Unknown",
+      "unknown": "Modem not connected",
       "off": "Off"
     },
+    "noAudio": "Mercury hears no sound at all, so it cannot tell when the channel is busy. Check the sound input under Settings → Audio.",
     "queueEmpty": "Empty",
     "none": "—",
     "col": {

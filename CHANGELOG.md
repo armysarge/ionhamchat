@@ -1,5 +1,13 @@
 # Planning changes
 
+## Unreleased
+
+### channel
+
+- **The channel no longer says "Unknown" on a quiet frequency.** Mercury reports only when the channel becomes busy or clear, so the app could say "Unknown" for hours. It now says "Clear so far" until something is loud enough to count as busy, and "Modem not connected" when there is no modem.
+- **No sound:** if Mercury hears no sound at all for 10 seconds, not even noise, the channel says so and asks you to check the sound input.
+- **A channel that is busy while Mercury connects is now shown as busy.** The report could be lost, most easily when IonHamChat reconnected by itself, and your calls and CQs then did not wait.
+
 ## 0.5.0-beta.11 — 23 December 2026
 
 ### safety checks
