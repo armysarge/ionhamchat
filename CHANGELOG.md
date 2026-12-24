@@ -12,6 +12,7 @@
 
 ### chat
 
+- **A station's chat shows only what passed between you and that station.** Your CQs, beacons and station IDs went to everyone, and are no longer listed in every chat. CQs and beacons are under Broadcasts, and all of them are in the activity log.
 - **A chat says when its messages are only queued.** While you are not connected to a station, a line above the message box says that what you send now waits until you connect, and how many messages are waiting.
 - **Connect when a station is next heard.** Switch it on in a chat and IonHamChat calls that station by itself when its CQ, beacon or station ID is heard, sends the queued messages, and hangs up once they are sent and the link has been quiet for two minutes. It is off until you turn it on, and off again after a restart. It makes at most three calls, at least ten minutes apart, and none while Receive only is on. It works with every modem.
 - Queued messages show in the On air list only when they are sent, with the time they were sent.

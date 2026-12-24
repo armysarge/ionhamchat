@@ -612,12 +612,11 @@ mod tests {
         }
     }
 
-    /// The UI places "CQ transmitted" / "Beacon transmitted" / "Station ID
-    /// transmitted" rows in the transcript from these activity lines
-    /// (Transcript.vue, store.ts `transmitted`); only a transmitted broadcast
-    /// may match.
+    /// The Broadcasts page lists the CQs and beacons sent from these activity
+    /// lines (broadcastList.ts `sentBroadcasts`); only a transmitted broadcast
+    /// may match. The station ID's line keeps the same form.
     #[test]
-    fn transmitted_lines_keep_the_wording_the_transcript_reads() {
+    fn transmitted_lines_keep_the_wording_the_broadcasts_page_reads() {
         let reads = |line: &str| {
             let l = line.to_lowercase();
             ["cq transmitted", "beacon transmitted", "station id transmitted"].iter().any(|p| l.starts_with(p))
