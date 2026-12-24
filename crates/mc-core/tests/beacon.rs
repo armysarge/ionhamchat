@@ -503,7 +503,7 @@ mod service {
         let b = beacon(&h).await;
         assert!(!b.active && !b.preferred);
         assert_eq!((b.interval_min, b.include_grid), (30, true));
-        assert_eq!((b.next_due_utc, b.last_utc, b.channel), (None, None, ChannelState::Unknown));
+        assert_eq!((b.next_due_utc, b.last_utc, b.channel), (None, None, ChannelState::Quiet));
         assert!(b.suppressed.is_some(), "off, and it says so");
         advance(40 * MIN).await;
         assert_eq!(sent(&net), 0, "nothing is sent unless asked for");
@@ -615,13 +615,13 @@ mod service {
     }
 
     #[tokio::test(flavor = "current_thread")]
-    async fn channel_unknown_until_first_busy_line() {
+    async fn channel_clear_so_far_until_the_first_busy_line() {
         let net = FakeNet::start().await;
         net.set_listen_mode(1, mercury_adapter::kiss::BROADCAST_MODE);
         let dir = tempfile::tempdir().unwrap();
         let (h, _rx) = ready(dir.path(), profile(&net, None)).await;
         tokio::time::pause();
-        assert_eq!(beacon(&h).await.channel, ChannelState::Unknown);
+        assert_eq!(beacon(&h).await.channel, ChannelState::Quiet);
         net.send_control(0, "BUSY OFF");
         settle().await;
         assert_eq!(beacon(&h).await.channel, ChannelState::Clear);
@@ -718,7 +718,7 @@ mod service {
         done(&h, AppCommand::SetBusyDetect { on: false }).await;
         assert_eq!(beacon(&h).await.channel, ChannelState::Off);
         done(&h, AppCommand::SetBusyDetect { on: true }).await;
-        assert_eq!(beacon(&h).await.channel, ChannelState::Unknown);
+        assert_eq!(beacon(&h).await.channel, ChannelState::Quiet);
     }
 
     #[tokio::test(flavor = "current_thread")]
