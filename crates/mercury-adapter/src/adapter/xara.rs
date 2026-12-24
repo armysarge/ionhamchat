@@ -18,7 +18,8 @@ impl ModemAdapter for Xara {
             connected_chat: true,
             files: true,
             broadcast: true,
-            tune: false,
+            tune: true,
+            tune_level: false,
             telemetry: false,
             encryption: false,
             busy_control: false,
@@ -74,6 +75,7 @@ impl ModemAdapter for Xara {
                 | Connect { .. }
                 | Disconnect
                 | Abort
+                | Tune(_)
         )
         .then(|| cmd.wire())
     }

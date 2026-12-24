@@ -1,5 +1,6 @@
 //! CQ, beacons and broadcasts on Data2G, VARA HF and XARA: one test for all
 //! three, against a modem that answers and reports as each of them does.
+use super::vara_hf::snapshot;
 use super::*;
 use mc_core::app::{BroadcastKind, BroadcastOutcome, HeardStation};
 use mercury_adapter::kiss::{encode, Decoder, KissFrame};
@@ -8,6 +9,9 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 
 const MODEMS: [ModemDriver; 3] = [ModemDriver::Data2g, ModemDriver::VaraHf, ModemDriver::Xara];
+
+/// The transmit level set in the modem, which nothing may change.
+const OWN_LEVEL: &str = "-7";
 
 /// The KISS command for a payload to everyone. Data2G's names the port it
 /// opened for us, here 3.
@@ -68,6 +72,9 @@ async fn control(
             _ if cmd.starts_with("BCAST") => "WRONG\r".into(),
             _ if cmd.starts_with("MYCALL ") => format!("OK\rREGISTERED {}\r", &cmd[7..]),
             _ if cmd.starts_with("CQFRAME ") => format!("OK\r{}", cq_sent(driver)),
+            "TUNE ?" if driver != ModemDriver::Data2g => format!("TUNE {OWN_LEVEL}\r"),
+            "TUNE OFF" => "OK\rPTT OFF\r".into(),
+            _ if cmd.starts_with("TUNE ") => "OK\rPTT ON\r".into(),
             _ => "OK\r".into(),
         };
         let _ = log.send(cmd);
@@ -165,6 +172,41 @@ impl Modem {
 
     async fn frame_sent(&mut self) -> KissFrame {
         tokio::time::timeout(common::secs(10), self.sent.recv()).await.expect("a frame in time").unwrap()
+    }
+}
+
+/// `TUNE <dB>` also sets the level of everything VARA HF and XARA send later,
+/// so Tune gives them back the level they say they have.
+#[tokio::test]
+async fn tune_keys_the_modem_at_its_own_level() {
+    for driver in [ModemDriver::VaraHf, ModemDriver::Xara] {
+        let mut m = modem(driver).await;
+        let snap = snapshot(&m.app.h).await;
+        assert_eq!(snap.tune.supported, Some(true), "{driver:?}");
+        while m.commands.try_recv().is_ok() {}
+        m.app.h.call(AppCommand::Tune { on: true }).await.unwrap();
+        // It may wait for a clear channel first.
+        m.wait("Tune on", |e| matches!(e, AppEvent::Tune { tune } if tune.active).then_some(())).await;
+        let err = m.app.h.call(AppCommand::SetTuneLevel { dbfs: -20.0 }).await.unwrap_err();
+        assert!(matches!(&err, AppError::Conflict { message } if message.contains("in the modem")), "{err:?}");
+        m.app.h.call(AppCommand::Tune { on: false }).await.unwrap();
+        m.wait("Tune off", |e| matches!(e, AppEvent::Tune { tune } if !tune.active).then_some(())).await;
+        let mut sent = Vec::new();
+        while let Ok(c) = m.commands.try_recv() {
+            sent.push(c);
+        }
+        assert_eq!(sent, ["TUNE ?", "TUNE -7", "TUNE OFF"], "{driver:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_modem_without_tune_says_so() {
+    let mut m = modem(ModemDriver::Data2g).await;
+    assert_eq!(snapshot(&m.app.h).await.tune.supported, Some(false));
+    let err = m.app.h.call(AppCommand::Tune { on: true }).await.unwrap_err();
+    assert!(matches!(&err, AppError::Conflict { message } if message.contains("Data2G has no command")), "{err:?}");
+    while let Ok(c) = m.commands.try_recv() {
+        assert!(!c.starts_with("TUNE"), "{c}");
     }
 }
 
@@ -287,6 +329,25 @@ async fn data2g_without_a_broadcast_port_still_calls_cq() {
 /// port 10 above its control port: every kind of broadcast, both ways.
 /// `ION_EVERYONE_LAB` names the modem, `ION_EVERYONE_PORTS` the two control
 /// ports (`18300,18400` when absent).
+/// Against one real host: Tune starts and stops. Its log shows the PTT, and
+/// `TUNE ?` afterwards the transmit level it was started with.
+#[tokio::test]
+#[ignore = "requires a VARA HF or XARA host whose transmitter may be keyed"]
+async fn tune_on_a_real_modem() {
+    let port = std::env::var("ION_TUNE_PORT").expect("ION_TUNE_PORT: the control port").parse().unwrap();
+    let (host, kiss_port) = ("127.0.0.1".to_string(), port + 10);
+    let mut p = StationProfile::new_existing("K1ABC");
+    p.modem = ModemTarget::Xara { host, control_port: port, kiss_port };
+    let root = tempfile::tempdir().unwrap();
+    let mut a = start(&root.path().join("app.db"), root.path(), Some(p)).await;
+    assert_eq!(snapshot(&a.h).await.tune.supported, Some(true));
+    for on in [true, false] {
+        a.h.call(AppCommand::Tune { on }).await.unwrap();
+        while !matches!(next(&mut a.rx, 20).await, AppEvent::Tune { tune } if tune.active == on) {}
+        tokio::time::sleep(Duration::from_secs(3)).await;
+    }
+}
+
 #[tokio::test]
 #[ignore = "requires two isolated hosts of one modem connected by virtual audio"]
 async fn everyone_audio_loopback() {

@@ -68,7 +68,7 @@ pub const TX_LEVEL_TOLERANCE: f32 = 0.01;
 /// How long each step of the Settings link test may take.
 pub const RIG_TEST_TIMEOUT: Duration = Duration::from_secs(3);
 
-/// IonHamChat stops Tune after this (RIG-05); Mercury's own stop is 60 s.
+/// IonHamChat stops Tune after this (RIG-05); the modem's own stop is 60 s.
 pub const TUNE_LIMIT: Duration = Duration::from_secs(30);
 
 /// Highest frequency a rig change may ask for (6 m tops out at 54 MHz).
@@ -1519,17 +1519,22 @@ impl App {
     }
 
     /// What stops Tune now, if anything: the rig gate, and whether this
-    /// Mercury can tune at all.
+    /// modem can tune at all.
     pub(super) fn tune_checks(&self) -> Result<(), AppError> {
         rig_gate(self.activity(), &self.rig.policy, &RigChange::Tune, self.attached()).map_err(refused)?;
         match self.rig.tune.supported {
             Some(true) => Ok(()),
-            Some(false) => Err(conflict("this Mercury has no TUNE: update Mercury to tune from IonHamChat".into())),
+            Some(false) => Err(conflict(match self.active_profile().map(|p| p.modem.driver()) {
+                Some(d) if !d.adapter().capabilities().tune => {
+                    format!("{} has no command to tune with: use the radio's own tune function", d.adapter().name())
+                }
+                _ => "this Mercury has no TUNE: update Mercury to tune from IonHamChat".into(),
+            })),
             None => Err(conflict("not yet: the modem has not said whether it can tune".into())),
         }
     }
 
-    /// Key Mercury's tuning carrier, its checks passed.
+    /// Key the modem's tuning carrier, its checks passed.
     pub(super) fn start_tune(&mut self) -> Result<CommandOk, AppError> {
         let (_, level) = self.band_tune_level();
         self.command_modem(ModemCmd::Tune(TuneArg::Level(level)))?;
@@ -1549,6 +1554,9 @@ impl App {
     pub(super) fn set_tune_level(&mut self, dbfs: f32) -> Result<CommandOk, AppError> {
         if !self.rig.tune.active {
             return Err(conflict("Tune is not on".into()));
+        }
+        if self.active_profile().is_some_and(|p| !p.modem.capabilities().tune_level) {
+            return Err(conflict("this modem tunes at its own transmit level: change it in the modem".into()));
         }
         if !dbfs.is_finite() || !(TUNE_RANGE.0..=TUNE_RANGE.1).contains(&dbfs) {
             let m = format!("Tune level must be {} to {} dBFS", TUNE_RANGE.0, TUNE_RANGE.1);

@@ -258,6 +258,7 @@ impl ModemAdapter for Example {
             files: false,
             broadcast: false,
             tune: false,
+            tune_level: false,
             telemetry: false,
             encryption: false,
             busy_control: false,

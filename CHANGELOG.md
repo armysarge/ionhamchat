@@ -10,6 +10,12 @@
 - When a broadcast is not seen to go out, the message now names the port to check, whichever modem you use.
 - **User manual:** the KISS port, and what to check when beacons are not heard.
 
+### Tune with VARA HF and XARA HF
+
+- **Tune now works with VARA HF and XARA HF**, with the same 30-second stop as with Mercury. It runs at the transmit level set in the modem and leaves that level as it is.
+- Data2G has no command to tune with, so the Tune button stays hidden there. Use the radio's own tune function.
+- The TX and Tune levels are shown only with Mercury, the one modem that takes them from IonHamChat.
+
 ### channel
 
 - **The channel no longer says "Unknown" on a quiet frequency.** Mercury reports only when the channel becomes busy or clear, so the app could say "Unknown" for hours. It now says "Clear so far" until something is loud enough to count as busy, and "Modem not connected" when there is no modem.

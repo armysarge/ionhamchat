@@ -105,8 +105,8 @@ pub enum Command {
     BusyDebounce(u16),
     BusyHang(u16),
     Monitor(bool),
-    /// Mercury's tuning carrier (TNC.md "TUNE"): a 1 kHz tone at a level in
-    /// dBFS, its query, or off. Mercury stops it by itself after 60 s.
+    /// The modem's tuning carrier (Mercury's TNC.md "TUNE"): a steady tone at a
+    /// level in dBFS, its query, or off. The modem stops it by itself after 60 s.
     Tune(TuneArg),
     /// `ENCRYPT ON|OFF` (1.9.27): for the sessions this client makes and
     /// answers, until it reconnects.
@@ -129,6 +129,11 @@ impl Eq for TuneArg {}
 impl TuneArg {
     /// The tuning levels Mercury accepts, dBFS.
     pub const RANGE: (f32, f32) = (-60.0, 0.0);
+
+    /// A level as a modem reports it; `None` outside [`TuneArg::RANGE`].
+    pub fn parse_level(text: &str) -> Option<f32> {
+        text.parse().ok().filter(|db| (Self::RANGE.0..=Self::RANGE.1).contains(db))
+    }
 }
 
 impl Command {

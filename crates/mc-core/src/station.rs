@@ -24,6 +24,8 @@ pub enum StationError {
     Command(#[from] mercury_adapter::CommandError),
     #[error("modem refused {0}")]
     Wrong(String),
+    #[error("the modem did not say at which level it transmits")]
+    NoTuneLevel,
     #[error("not attached")]
     Detached,
     #[error("control connection lost")]
@@ -301,6 +303,8 @@ pub struct Station {
     listen_mode: Option<u8>,
     /// The KISS command broadcasts go under; `None` until the modem names one.
     broadcast_command: Option<u8>,
+    /// The modem's last answer to `TUNE ?`.
+    tune_level: Option<f32>,
     /// The encryption switch last sent with `ENCRYPT` (`None`: never sent).
     encrypt: Option<bool>,
     /// With the switch on: false once Mercury said it cannot encrypt.
@@ -343,6 +347,7 @@ impl Station {
             observer: None,
             listen_mode: None,
             broadcast_command: None,
+            tune_level: None,
             stale_bytes_discarded: 0,
             stale_tx_purged: 0,
             _lock: lock,
@@ -426,6 +431,10 @@ impl Station {
             Ack::BroadcastPort(port) => {
                 // KISS: the port goes in the high half of the command byte.
                 self.broadcast_command = Some(port << 4);
+                Ok(())
+            }
+            Ack::Tune(level) => {
+                self.tune_level = level;
                 Ok(())
             }
             Ack::Wrong => Err(StationError::Wrong(wire.trim_end().into())),
@@ -633,10 +642,20 @@ impl Station {
         self.cmd(Command::CqFrame { source: self.cfg.callsign.clone(), bw: self.cfg.bandwidth }).await
     }
 
-    /// Mercury's tuning carrier (M3b): a level, the query, or off. A WRONG
+    /// The modem's tuning carrier (M3b): a level, the query, or off. A WRONG
     /// is `StationError::Wrong` (no TUNE, out of range, or a link is up).
+    /// A modem whose TUNE would change its transmit level for good is asked
+    /// for that level first, and tunes at it instead of the one given.
     pub async fn tune(&mut self, arg: mercury_adapter::TuneArg) -> Result<(), StationError> {
-        self.cmd(Command::Tune(arg)).await
+        use mercury_adapter::TuneArg;
+        let own_level = matches!(arg, TuneArg::Level(_)) && !self.driver.adapter().capabilities().tune_level;
+        if !own_level {
+            return self.cmd(Command::Tune(arg)).await;
+        }
+        self.tune_level = None;
+        self.cmd(Command::Tune(TuneArg::Query)).await?;
+        let level = self.tune_level.ok_or(StationError::NoTuneLevel)?;
+        self.cmd(Command::Tune(TuneArg::Level(level))).await
     }
 
     /// Give Mercury the busy detector's settings; false if it refused them

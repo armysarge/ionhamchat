@@ -765,17 +765,18 @@ pub struct RigTestStep {
     pub detail: String,
 }
 
-/// Mercury's tuning carrier as the UI shows it (M3b, RIG-05).
+/// The modem's tuning carrier as the UI shows it (M3b, RIG-05).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct TuneView {
-    /// Does this Mercury have TUNE: `null` until it answers after attach.
+    /// Does this modem have TUNE: `null` until it answers after attach.
     pub supported: Option<bool>,
     pub active: bool,
     /// When IonHamChat stops it, while it is on.
     pub ends_utc: Option<String>,
-    /// The level it runs at, dBFS at the sound card.
+    /// The level it runs at, dBFS at the sound card; not used with a modem
+    /// that tunes at its own (`ModemCapabilities::tune_level`).
     pub level_dbfs: f32,
 }
 
