@@ -82,7 +82,8 @@ adifMode: string,
 /**
  * Mercury's busy detector, "Listen before transmit" (owner, 24 Nov: on by
  * default): Mercury reports the channel Clear or Busy; IonHamChat waits
- * for clear before it transmits.
+ * for clear before it transmits. Always on for a modem that manages its
+ * own busy detection.
  */
 busyDetect: boolean, 
 /**
