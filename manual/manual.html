@@ -216,7 +216,7 @@
 </table>
 <p>Both stations need the same modem. To add one, go to {{nav.settings}} → {{settings.tabs.profiles}}, choose it under {{profile.externalModem}} and fill in its ports.</p>
 <ul>
-  <li><b>{{profile.existingTitle}}.</b> Needs Mercury 1.9.27 or newer. {{profile.check}} tries each port and sends nothing. Keep it off any network you do not control.</li>
+  <li><b>{{profile.existingTitle}}.</b> Needs Mercury 1.9.27 or newer, and 1.9.29 for the <a href="#busy-detector">busy detector settings</a>. {{profile.check}} tries each port and sends nothing. Keep it off any network you do not control.</li>
   <li><b>Data2G, VARA HF and XARA HF.</b> Start the modem yourself and set up its sound and PTT there. Keep both of its ports free for IonHamChat.</li>
 </ul>
 <p>IonHamChat can start an external modem on this computer for you: {{nav.settings}} → {{settings.tabs.modem}} → {{modemLaunch.title}}.</p>
@@ -265,7 +265,34 @@
 
 <h2>When the channel is busy</h2>
 <p>Mercury listens before it transmits. If the channel is busy, your call, CQ, broadcast or tune waits, and a line at the top says so with two buttons: {{wait.sendNow}} and {{wait.cancel}}. After two minutes the app gives up. A beacon waits until the channel has been clear for a minute.</p>
-<p>If noise alone keeps the channel busy, first set the radio's receive filter to 2.4 kHz or wider. {{wait.ignore}} stops the waiting for a while: use it only when you have listened and know that nobody is there. The setting itself is {{nav.settings}} → {{settings.tabs.modem}} → {{modem.lbt}}.</p>
+<p>If noise alone keeps the channel busy, first set the radio's receive filter to 2.4 kHz or wider. {{wait.ignore}} stops the waiting for a while: use it only when you have listened and know that nobody is there. If it keeps happening, <a href="#busy-detector">measure your noise</a>. To switch listening on or off altogether, go to {{nav.settings}} → {{settings.tabs.modem}} → {{modem.lbt}}.</p>
+
+<h2 id="busy-detector">Busy detector calibration</h2>
+<p>The busy detector is the part of Mercury that decides whether the channel is in use. At a noisy location plain noise can look like a station, and then every call and CQ waits. IonHamChat can measure your noise for a minute and suggest settings that suit it.</p>
+<p><b>Use it when</b> the channel often reads {{onAir.channel.busy}} on the {{nav.operate}} page although you hear nobody, and a receive filter of 2.4 kHz or wider has not helped. If your calls and CQs go out normally, you do not need it: Mercury's own values are fine.</p>
+<p>This needs Mercury 1.9.29 or newer. The built-in one is new enough. If you run an older Mercury yourself, the values are saved but not used, and the app says so.</p>
+<div class="note warn"><b>Tested on simulated noise only.</b> The suggestions have not been tried on real radio noise yet. Take them as a starting point, and keep listening to the frequency yourself before you transmit.</div>
+<ol>
+  <li>Tune to a frequency you normally use, with no station on it. Leave the antenna, filter and receive level as you operate with them.</li>
+  <li>Go to {{nav.settings}} → {{settings.tabs.modem}} → {{busyTuning.title}} and press {{busyTuning.measure}}. The station must be idle.</li>
+  <li>Wait for a minute and do not transmit. Measuring only listens. {{busyTuning.stop}} ends it early.</li>
+  <li>Read the suggestion. Press {{busyTuning.use}} to save it, or {{busyTuning.dismiss}} to keep what you had. Nothing changes until you choose.</li>
+  <li>Look at the line at the bottom. <i>{{busyTuning.taken}}</i> means that the new values are in use.</li>
+</ol>
+<shot name="busy-detector" alt="The Busy detector card: the measured noise and suggested values, with sliders for threshold, hysteresis, debounce and hang below">A finished measurement of simulated noise. Your own numbers will be different.</shot>
+<h3>What the result means</h3>
+<p>The first number says how far the noise rises above its own quiet level, nearly all of the time. The higher it is, the more uneven your noise, with crackles or peaks that can pass for a signal. The suggested threshold can be lower than this number, because peaks too short to count are left out. The sliders keep showing your present values until you use the suggestion. The other values are the detector's settings. Here they are with Mercury's own values:</p>
+<table>
+  <tr><th>{{busyTuning.field.thresholdDb|n=10}}</th><td>How far a signal must stand out above the noise before the channel is busy. A higher value ignores more noise, but also more weak stations, so you could transmit over one.</td></tr>
+  <tr><th>{{busyTuning.field.hysteresisDb|n=3}}</th><td>How far the signal must drop below the threshold before the channel can be clear again. It stops the reading from flickering.</td></tr>
+  <tr><th>{{busyTuning.field.debounceMs|n=300}}</th><td>How long a signal must last before it counts. A higher value ignores longer static crashes. The measurement leaves this one as you set it.</td></tr>
+  <tr><th>{{busyTuning.field.hangMs|n=1500}}</th><td>How long it must stay quiet before the channel is clear. The measurement suggests a shorter time if crashes come too often for a long quiet spell.</td></tr>
+</table>
+<ul>
+  <li><b>If it says that something steady was on the channel</b>, a station may have been measured as if it were noise. Do not use that suggestion: wait until the channel is clear, or move to another frequency, and press {{busyTuning.again}}.</li>
+  <li><b>If it says "Not measured"</b>, the same line gives the reason: no spectrum from Mercury, no sound from the radio, or a call or transmission in between.</li>
+</ul>
+<p>You can also move the sliders yourself and press {{busyTuning.save}}. To go back, press {{busyTuning.defaults}} and then {{busyTuning.save}}. The values are kept for each station and sent to Mercury every time it connects. Measure again when your noise changes, for example on another band or with another antenna.</p>
 
 <h1>Chatting</h1>
 <h2>Calling a station</h2>
@@ -382,7 +409,7 @@
 <table>
   <tr><th>{{settings.tabs.station}}</th><td>Your name, locator, radio and antenna; what you share; PSK Reporter; closing records automatically; macros.</td></tr>
   <tr><th>{{settings.tabs.profiles}}</th><td>Your stations, adding one, and running the setup guide again.</td></tr>
-  <tr><th>{{settings.tabs.modem}}</th><td>What the modem supports, starting an external one, and {{modem.lbt}}.</td></tr>
+  <tr><th>{{settings.tabs.modem}}</th><td>What the modem supports, starting an external one, {{modem.lbt}} and the <a href="#busy-detector">busy detector</a>.</td></tr>
   <tr><th>{{settings.tabs.rig}}</th><td>Radio control, PTT, levels per band, the frequency list and the schedule.</td></tr>
   <tr><th>{{settings.tabs.audio}}</th><td>The sound card to and from the radio.</td></tr>
   <tr><th>{{settings.tabs.beacon}}</th><td>What your beacon carries.</td></tr>
@@ -413,6 +440,7 @@
 <h2>The radio does not transmit</h2>
 <table>
   <tr><th>It does not key</th><td>Check the {{rigSettings.pttMethod}}, port and speed under {{settings.tabs.rig}}. Another program using the same serial port keeps IonHamChat out: close it.</td></tr>
+  <tr><th>Mercury did not take the PTT setting</th><td>You find this line under {{activity.title}}, at the end of the {{session.tabSession}} tab beside a chat. Mercury could not open the PTT port or device, and IonHamChat stopped after two tries. Check that the device is plugged in and that no other program uses it, then save the settings under {{settings.tabs.rig}} again.</td></tr>
   <tr><th>It keys, but with no power</th><td>Choose the radio's sound card as {{audioSettings.output}}, and set the radio to its data mode. In a voice mode it sends the microphone.</td></tr>
   <tr><th>{{strip.pttFault}}</th><td>The modem and the radio disagree about transmitting. Look at the radio at once. If it is transmitting, unkey it by hand.</td></tr>
   <tr><th>{{strip.pttCheckOff}}</th><td>The radio does not report whether it is transmitting, so the app cannot check it. It still works, but watch the radio yourself.</td></tr>
@@ -429,7 +457,7 @@
   <tr><th>A call is not answered</th><td>The other station may not hear you, may be in {{mode.receiveOnly}}, or may use another modem. Try <b>Ping</b> or another band.</td></tr>
   <tr><th>Nobody can call you</th><td>The top of the window must say {{mode.answering}}.</td></tr>
   <tr><th>CQ and beacons are greyed out</th><td>They work only while the modem is idle, and a CQ once a minute. Data2G, VARA HF and XARA HF do not have them.</td></tr>
-  <tr><th>Always waiting for a clear channel</th><td>Widen the radio's receive filter to 2.4 kHz or more. See <i>When the channel is busy</i>.</td></tr>
+  <tr><th>Always waiting for a clear channel</th><td>Widen the radio's receive filter to 2.4 kHz or more. If noise still holds the channel busy, use the <a href="#busy-detector">busy detector calibration</a>.</td></tr>
   <tr><th>{{transcript.status.uncertain}}</th><td>The link ended before the receipt came. Connect again and press {{transcript.retry}}.</td></tr>
 </table>
 <h2>The modem and the app</h2>

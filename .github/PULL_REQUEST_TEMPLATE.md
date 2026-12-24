@@ -12,6 +12,7 @@
 - [ ] A bug fix has a test that failed before the fix
 - [ ] Anything that relies on Mercury has a contract test in `crates/mercury-contract`
 - [ ] New screen text is in all four language files (English is the source)
+- [ ] The user manual (`manual/manual.html` and the PDF) covers what users will notice, or nothing they see has changed
 - [ ] No new dependency, or the reason is given below
 - [ ] Nothing here needs a real radio to test; if it was tried on a real radio, say which and what happened
 

@@ -24,6 +24,8 @@ writeFileSync(join(data, "desktop.json"), JSON.stringify({ checkUpdates: false }
 // The Mercury and Hamlib a release ships (lab/release/approved-modem.txt).
 const mercury = readFileSync(new URL("../lab/release/approved-modem.txt", import.meta.url), "utf8").match(/^mercury v(\S+)/gm).at(-1).replace("mercury v", "");
 process.env.MC_BUNDLE_DIR = fakeBundle(exe, data, mercury);
+// Made-up noise for the busy detector to measure.
+process.env.MC_FAKE_NOISE = "1";
 const app = launch(exe, data, String(list.port));
 
 const taken = [];
@@ -96,6 +98,9 @@ try {
   // Filled in for the picture only: Save is never pressed, so no port is opened.
   await act(s, [["pick", "select.rig-freq-control", "catFile"], ["wait", "[...(document.querySelector('select.rig-radio')?.options ?? [])].some((o) => o.value === 'Icom IC-7300')", "the built-in radios"], ["pick", "select.rig-radio", "Icom IC-7300"], ["set", "input.rig-serial-port", "COM3"], ["pick", "select.rig-baud", "115200"]]);
   await shot("rig-builtin", { clip: ".rig-settings fieldset.box:has(select.rig-radio)" });
+  // A measurement takes a minute.
+  await act(s, [...tab("modem"), ["click", ".busy-tuning button.busy-measure"], ["pause", 45000], ["wait", "!!document.querySelector('.busy-tuning .result')", "the busy detector's suggestion"]]);
+  await shot("busy-detector", { clip: ".busy-tuning", height: 900 });
   await act(s, [...tab("encryption"), ["click", ".station-key button.create-key"], ["wait", "!!document.querySelector('.station-key .fingerprint')", "the station's key"]]);
   await shot("encryption", { clip: "#panel-encryption section.encryption", height: 900 });
 

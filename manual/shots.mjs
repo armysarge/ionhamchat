@@ -60,6 +60,6 @@ const files = (photo) => ({
 
 export const simulatorRuns = (photo) => [chat, files(photo)];
 /** The setup guide's pictures (scripts/manual-setup-shots.mjs). */
-export const setupRun = { ...SIZE, port: 9372, names: ["guide-welcome", "guide-station", "guide-modem", "guide-audio", "guide-rig", "guide-operate", "guide-computer", "strip", "modem-menu", "rig-builtin", "rig-hamlib", "frequency-list", "encryption"] };
+export const setupRun = { ...SIZE, port: 9372, names: ["guide-welcome", "guide-station", "guide-modem", "guide-audio", "guide-rig", "guide-operate", "guide-computer", "strip", "modem-menu", "rig-builtin", "rig-hamlib", "busy-detector", "frequency-list", "encryption"] };
 /** Every picture the manual may use. */
 export const allShots = [...chat.shots.map((s) => s.name), ...files("").shots.map((s) => s.name), ...setupRun.names];
