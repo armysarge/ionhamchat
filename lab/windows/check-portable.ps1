@@ -72,7 +72,9 @@ try {
   Check "P3 a second start ends by itself" (Wait-For { $again.Process.HasExited } 15)
   Check "P3 the first is still running" (-not $first.Process.HasExited)
 
-  Copy-Item $dir (Join-Path $work "b") -Recurse -Exclude data
+  # Not data: the running copy holds its files open.
+  New-Item -ItemType Directory (Join-Path $work "b") | Out-Null
+  Get-ChildItem $dir | Where-Object Name -ne "data" | Copy-Item -Destination (Join-Path $work "b") -Recurse
   $said = Refusal (Join-Path $work "b\IonHamChat-Portable.exe")
   Check "P4 another portable copy refuses" ($said -match "already running") $said
   New-Item -ItemType Directory (Join-Path $work "c") | Out-Null
