@@ -28,7 +28,7 @@ import {
   visibleBoxes,
   blankNumbers,
 } from "../rigForm";
-import { activeProfile, snapshot } from "../store";
+import { activeProfile, modemCapabilities, snapshot } from "../store";
 import { markUnsaved } from "../unsavedForms";
 import BandLevelsEditor from "./BandLevels.vue";
 import FrequencyListEditor from "./FrequencyListEditor.vue";
@@ -392,7 +392,7 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
             </select>
           </label>
           <div class="buttons">
-            <button class="rig-ptt-test" :title="t('rigSettings.pttTestHint')" :disabled="tuning" @click="pttTest(true)">{{ t("rigSettings.pttTest") }}</button>
+            <button class="rig-ptt-test" :title="t(modemCapabilities?.tune === false ? 'features.unsupported' : 'rigSettings.pttTestHint')" :disabled="tuning || modemCapabilities?.tune === false" @click="pttTest(true)">{{ t("rigSettings.pttTest") }}</button>
             <button class="rig-ptt-stop" :disabled="!tuning" @click="pttTest(false)">{{ t("rigSettings.pttStop") }}</button>
           </div>
           <p class="muted small">{{ t("rigSettings.pttHint") }}</p>
@@ -630,7 +630,7 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
       </div>
     </div>
   </section>
-  <BandLevelsEditor v-if="activeProfile && !basic" />
+  <BandLevelsEditor v-if="activeProfile && !basic && modemCapabilities?.tuneLevel !== false" />
   <FrequencyListEditor v-if="activeProfile && !basic" class="span-all" />
   <p v-if="basic" class="muted small later-in-settings span-all">{{ t("rigSettings.laterInSettings") }}</p>
   <ScheduleEditor v-if="activeProfile && !basic" :initial="schedule" />

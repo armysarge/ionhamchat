@@ -36,6 +36,7 @@ impl ModemAdapter for Data2g {
             files: true,
             broadcast: true,
             tune: false,
+            tune_level: false,
             telemetry: false,
             encryption: false,
             busy_control: false,

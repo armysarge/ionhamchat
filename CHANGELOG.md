@@ -10,6 +10,12 @@
 - When a broadcast is not seen to go out, the message now names the port to check, whichever modem you use.
 - **User manual:** the KISS port, and what to check when beacons are not heard.
 
+### Tune with VARA HF and XARA HF
+
+- **Tune now works with VARA HF and XARA HF**, with the same 30-second stop as with Mercury. It runs at the transmit level set in the modem and leaves that level as it is.
+- Data2G has no command to tune with, so the Tune button stays hidden there. Use the radio's own tune function.
+- The TX and Tune levels are shown only with Mercury, the one modem that takes them from IonHamChat.
+
 ### chat
 
 - **A station's chat shows only what passed between you and that station.** Your CQs, beacons and station IDs went to everyone, and are no longer listed in every chat. CQs and beacons are under Broadcasts, and all of them are in the activity log.

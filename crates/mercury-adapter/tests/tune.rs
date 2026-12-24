@@ -14,6 +14,16 @@ fn tune_wire_forms() {
 }
 
 #[test]
+fn only_a_real_level_is_taken() {
+    for (text, level) in [("-5", Some(-5.0)), ("0", Some(0.0)), ("-12.5", Some(-12.5))] {
+        assert_eq!(TuneArg::parse_level(text), level);
+    }
+    for text in ["", "ON", "3", "-61", "nan", "-inf"] {
+        assert_eq!(TuneArg::parse_level(text), None, "{text}");
+    }
+}
+
+#[test]
 fn the_query_answer_parses() {
     assert_eq!(parse_event("TUNE -20"), ControlEvent::Tune("-20".into()));
     assert_eq!(parse_event("TUNE -12.5"), ControlEvent::Tune("-12.5".into()));

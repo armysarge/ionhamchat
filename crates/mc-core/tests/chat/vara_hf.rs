@@ -41,6 +41,7 @@ async fn test_vara_hf_startup(old_link: bool) {
             ("CHAT ON", "BUSY ON\rOK\rBUSY OFF\r"),
             ("LISTEN OFF", "OK\r"),
             ("BW2300", "OK\r"),
+            ("TUNE ?", "TUNE -5\r"),
             ("LISTEN ON", "OK\r"),
         ]);
         for (command, response) in commands {
@@ -62,8 +63,8 @@ async fn test_vara_hf_startup(old_link: bool) {
         panic!("expected snapshot")
     };
     let caps = snapshot.modem_capabilities[&app.id];
-    assert!(caps.connected_chat && caps.files && caps.broadcast);
-    assert!(!caps.tune && !caps.telemetry && !caps.encryption && !caps.busy_control);
+    assert!(caps.connected_chat && caps.files && caps.broadcast && caps.tune);
+    assert!(!caps.tune_level && !caps.telemetry && !caps.encryption && !caps.busy_control);
     shutdown.send(()).unwrap();
     contract.await.unwrap();
 }
@@ -148,7 +149,7 @@ async fn listen_before_transmit_off_for_mercury_leaves_vara_hf_listening() {
     assert!(!snapshot(&app.h).await.busy_detect, "still off for Mercury");
 }
 
-async fn snapshot(h: &AppHandle) -> AppSnapshot {
+pub(super) async fn snapshot(h: &AppHandle) -> AppSnapshot {
     match h.call(AppCommand::Snapshot).await.unwrap() {
         CommandOk::Snapshot(s) => s,
         other => panic!("expected snapshot, got {other:?}"),

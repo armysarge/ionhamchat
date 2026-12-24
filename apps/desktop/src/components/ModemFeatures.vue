@@ -7,8 +7,10 @@ const { t } = useI18n();
 const features = computed<Record<string, boolean>>(() => {
   const caps = modemCapabilities.value;
   if (!caps) return {};
+  // Who sets Tune's level is not a feature of its own.
+  const { tuneLevel: _, ...shown } = caps;
   return {
-    ...caps,
+    ...shown,
     tune: caps.tune && snapshot.value?.tune?.supported !== false,
     files: caps.files && session.value?.files !== false,
   };

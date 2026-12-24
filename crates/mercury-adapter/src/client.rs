@@ -7,7 +7,7 @@
 //!   ack timeout. A timed-out command poisons the client until re-attach,
 //!   because its effect is unknown (docs/02 §3).
 
-use crate::command::Command;
+use crate::command::{Command, TuneArg};
 use crate::control::{ControlEvent, LineParser};
 use crate::ModemDriver;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -74,7 +74,7 @@ pub enum CommandError {
     Closed,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Ack {
     Ok,
     Wrong,
@@ -82,6 +82,8 @@ pub enum Ack {
     Busy,
     /// `BCAST PORT <n>`: the KISS port opened for broadcasts.
     BroadcastPort(u8),
+    /// `TUNE <level>`, the answer to `TUNE ?`; `None` if it is not a level.
+    Tune(Option<f32>),
 }
 
 /// Events delivered by the control reader.
@@ -184,8 +186,7 @@ impl TncClient {
                             ControlEvent::Wrong => Some(Ack::Wrong),
                             ControlEvent::SessionBusy => Some(Ack::Busy),
                             ControlEvent::BroadcastPort(n) => Some(Ack::BroadcastPort(n)),
-                            // `TUNE ?` is answered with its level, not OK.
-                            ControlEvent::Tune(_) => Some(Ack::Ok),
+                            ControlEvent::Tune(ref level) => Some(Ack::Tune(TuneArg::parse_level(level))),
                             _ => None,
                         };
                         if let Some(a) = ack {

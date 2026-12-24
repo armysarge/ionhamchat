@@ -147,7 +147,8 @@ pub enum ModemCmd {
 /// What became of a TUNE command (M3b).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TuneResult {
-    /// The answer to the `TUNE ?` probe: false is an older Mercury.
+    /// The answer to the `TUNE ?` probe: false is an older Mercury, or a
+    /// modem without the command.
     Supported(bool),
     Started,
     Stopped,
@@ -1040,7 +1041,7 @@ async fn simulator(
 /// Turn listening on after attach or recovery (D18). One attempt, never
 /// retried: a refusal leaves the modem Ready with the reason shown, and the
 /// next successful recovery tries again.
-/// Does this Mercury have TUNE (M3b)? An older one answers WRONG. Asked
+/// Does this modem have TUNE (M3b)? An older Mercury answers WRONG. Asked
 /// while attaching, so the answer is in before Ready.
 async fn probe_tune(st: &mut Station, r: &Reporter) {
     let supported = match st.tune(TuneArg::Query).await {
@@ -1362,7 +1363,7 @@ async fn serve(
                     (arg, Err(e)) => TuneResult::Refused {
                         off: arg == TuneArg::Off,
                         why: match e {
-                            StationError::Wrong(w) => format!("Mercury answered WRONG to {w}"),
+                            StationError::Wrong(w) => format!("{} answered WRONG to {w}", st.driver().adapter().name()),
                             e => e.to_string(),
                         },
                     },

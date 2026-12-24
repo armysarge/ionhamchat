@@ -159,7 +159,7 @@
   <li><b>Changing frequency.</b> Point at a digit and turn the mouse wheel, or press the up and down arrows. You can also type a frequency: 7.105 (MHz), 7105 (kHz) or 7105000 (Hz), then Enter.</li>
   <li><b>Band and mode</b> are buttons when the radio is linked. The band button lists your saved frequencies on that band.</li>
   <li><b>{{strip.freqListPick}}</b> picks from your frequency list.</li>
-  <li><b>{{strip.tune}}</b> transmits a steady carrier for an antenna tuner. It asks first, and stops by itself after 30 seconds.</li>
+  <li><b>{{strip.tune}}</b> transmits a steady carrier for an antenna tuner. It asks first, and stops by itself after 30 seconds. Data2G has no command for it, so the button is not shown there: use your radio's own tune function.</li>
   <li><b>{{strip.rig}}</b> opens the VFO, split, power, transmit level and meters, as far as your radio supports them.</li>
   <li>The list with your callsign switches between your stations, if you have more than one.</li>
 </ul>
@@ -168,7 +168,7 @@
 <h1>Sound, radio and modem</h1>
 <h2>Sound levels</h2>
 <p>Change the sound card under {{nav.settings}} → {{settings.tabs.audio}}. IonHamChat keeps the new choice only if the modem can open it.</p>
-<p>The transmit level is set per band under {{nav.settings}} → {{settings.tabs.rig}} → {{bandLevels.title}}, or with {{strip.rig}} in the station panel. Watch the ALC meter on your radio while you press {{strip.tune}} into a dummy load, and lower the level if ALC goes beyond what your radio's manual allows for data. Too much drive makes the signal wide and hard to decode.</p>
+<p>The transmit level is set per band under {{nav.settings}} → {{settings.tabs.rig}} → {{bandLevels.title}}, or with {{strip.rig}} in the station panel. Watch the ALC meter on your radio while you press {{strip.tune}} into a dummy load, and lower the level if ALC goes beyond what your radio's manual allows for data. Too much drive makes the signal wide and hard to decode. With Data2G, VARA HF and XARA HF, set the transmit level in the modem itself.</p>
 
 <h2 id="radio">Radio control and PTT</h2>
 <p>Everything is under {{nav.settings}} → {{settings.tabs.rig}}. Two choices matter most: how IonHamChat reads and sets the frequency, and how the modem keys the radio.</p>
@@ -212,7 +212,7 @@
   <tr><th>File transfers</th><td>Yes</td><td>Yes</td></tr>
   <tr><th>CQ, beacons, broadcasts</th><td>Yes</td><td>Yes, <a href="#kiss-port">over the KISS port</a></td></tr>
   <tr><th><a href="#when-heard">Connect when a station is heard</a></th><td>Yes</td><td>Yes</td></tr>
-  <tr><th>Tune</th><td>Yes</td><td>No</td></tr>
+  <tr><th>Tune</th><td>Yes, at a level you set</td><td>VARA HF and XARA HF: yes, at the modem's own transmit level. Data2G: no</td></tr>
   <tr><th><a href="#busy-modems">Busy detection</a></th><td>Yes, and you can adjust it</td><td>Yes, but only the modem itself controls it</td></tr>
   <tr><th>Encryption</th><td>Yes</td><td>No</td></tr>
 </table>

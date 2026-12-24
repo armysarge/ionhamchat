@@ -22,6 +22,9 @@ pub struct ModemCapabilities {
     /// CQ, beacons and messages to everyone, sent and heard.
     pub broadcast: bool,
     pub tune: bool,
+    /// The app sets Tune's level. False: Tune runs at the modem's own level,
+    /// because its TUNE would change that for everything sent afterwards.
+    pub tune_level: bool,
     pub telemetry: bool,
     pub encryption: bool,
     pub busy_control: bool,
@@ -145,6 +148,21 @@ mod tests {
             assert_eq!(a.broadcast_capacity(mode), Some(WRAPPED_CAPACITY), "{driver:?}");
             let opens = a.optional_setup(true).iter().any(|c| matches!(c, Command::BroadcastOpen(_)));
             assert_eq!(a.kiss_command().is_none(), opens, "{driver:?}: a port is asked for exactly when it needs one");
+        }
+    }
+
+    /// Data2G has no command that keys a steady tone.
+    #[test]
+    fn every_modem_that_can_tune_does() {
+        use crate::TuneArg::{Level, Off, Query};
+        for driver in ALL {
+            let a = driver.adapter();
+            assert_eq!(a.capabilities().tune, driver != ModemDriver::Data2g, "{driver:?}");
+            assert_eq!(a.capabilities().tune_level, driver == ModemDriver::Mercury, "{driver:?}");
+            for (arg, wire) in [(Query, "TUNE ?\r"), (Level(-5.0), "TUNE -5\r"), (Off, "TUNE OFF\r")] {
+                let want = a.capabilities().tune.then_some(wire);
+                assert_eq!(a.encode(&Command::Tune(arg)).as_deref(), want, "{driver:?}");
+            }
         }
     }
 
