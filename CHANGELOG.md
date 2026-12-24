@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### channel
+
+- **The channel no longer says "Unknown" on a quiet frequency.** Mercury reports only when the channel becomes busy or clear, so the app could say "Unknown" for hours. It now says "Clear so far" until something is loud enough to count as busy, and "Modem not connected" when there is no modem.
+- **No sound:** if Mercury hears no sound at all for 10 seconds, not even noise, the channel says so and asks you to check the sound input.
+- **A channel that is busy while Mercury connects is now shown as busy.** The report could be lost, most easily when IonHamChat reconnected by itself, and your calls and CQs then did not wait.
+
 ### busy detection with Data2G, VARA HF and XARA HF
 
 - **Switching "Listen before transmit" off for Mercury no longer affects the other modems.** It stayed off after you switched to Data2G, VARA HF or XARA HF, so IonHamChat ignored their busy signal and could transmit over another station, with no switch on screen to turn it back on. IonHamChat now always waits when these modems say that the channel is busy.

@@ -555,3 +555,25 @@ async fn switching_the_detector_off_sends_what_waits() {
     eventually(1, "the CQ, nothing to wait for", || cqs(&net) == 1).await;
     assert_eq!(snap(&h).await.beacon.channel, ChannelState::Off);
 }
+
+/// Mercury says `BUSY ON` once, soon after its detector is switched on, which
+/// can be before the app is Ready: a channel in use from before the attach (or
+/// a re-attach) must still read busy, and hold what is sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_channel_busy_from_before_the_attach_reads_busy() {
+    let (dir, net) = (tempfile::tempdir().unwrap(), FakeNet::start().await);
+    net.set_channel_in_use(0, true);
+    let (h, mut rx) = ready(dir.path(), &net).await;
+    let is_busy = |s: &AppSnapshot| matches!(s.beacon.channel, ChannelState::Busy { .. });
+    assert!(is_busy(&snap(&h).await), "after the attach: {:?}", snap(&h).await.beacon.channel);
+
+    net.kill_client(0);
+    until_state(&mut rx, ModemState::Recovering).await;
+    // Idle: recovery waits about 20 s for a teardown frame that never keys.
+    wait_for(&mut rx, 60, |e| matches!(e, AppEvent::ModemState { state: ModemState::Listening, .. }).then_some(()))
+        .await;
+    assert!(is_busy(&snap(&h).await), "after the re-attach: {:?}", snap(&h).await.beacon.channel);
+    h.call(AppCommand::SendCq).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(cqs(&net), 0, "it waits for the channel");
+}

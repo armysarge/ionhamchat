@@ -58,6 +58,13 @@ async fn simulator_profile_reaches_ready() {
     let c = next(&mut rx).await;
     assert_eq!(c.event, AppEvent::ModemState { state: ModemState::Ready, detail: Some("simulator".into()) });
     assert!(a.generation >= 1 && b.generation == a.generation && c.generation == a.generation);
+    // With a modem attached the channel is no longer unknown.
+    let q = next(&mut rx).await;
+    assert!(
+        matches!(&q.event, AppEvent::Beacon { status } if status.channel == mc_core::app::ChannelState::Quiet),
+        "{:?}",
+        q.event
+    );
     // Listening is on by default (D18): it follows Ready at once.
     let d = next(&mut rx).await;
     assert_eq!(d.event, AppEvent::ModemState { state: ModemState::Listening, detail: None });

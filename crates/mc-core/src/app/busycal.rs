@@ -43,6 +43,36 @@ const STEADY: (f32, u64) = (10.0, 2000);
 /// One look at the channel: when (ms), and how far its loudest band was over the floor (dB).
 type Sample = (u64, f32);
 
+/// The passband's mean level in each [`BAND_HZ`] band (dB), quietest first;
+/// `None` for a spectrum without a usable passband.
+fn bands(s: &Spectrum) -> Option<Vec<f32>> {
+    let bins = &s.bins;
+    let hz_per_bin = f32::from(s.sample_rate / 2) / bins.len() as f32;
+    if bins.is_empty() || hz_per_bin <= 0.0 {
+        return None;
+    }
+    let bin = |hz: i32| ((hz as f32 / hz_per_bin) as usize).min(bins.len() - 1);
+    let (lo, hi) = (bin(PASSBAND_HZ.0), bin(PASSBAND_HZ.1));
+    if hi <= lo {
+        return None;
+    }
+    let width = ((BAND_HZ / hz_per_bin + 0.5) as usize).max(1);
+    let mut bands: Vec<f32> = bins[lo..=hi]
+        .chunks(width)
+        .map(|b| {
+            let power: f64 = b.iter().map(|db| 10f64.powf(f64::from(*db) / 10.0)).sum();
+            (10.0 * (power / b.len() as f64 + 1e-30).log10()) as f32
+        })
+        .collect();
+    bands.sort_by(f32::total_cmp);
+    Some(bands)
+}
+
+/// Whether a spectrum holds no sound at all; an unusable one does not say.
+pub(super) fn is_silent(s: &Spectrum) -> bool {
+    bands(s).and_then(|b| b.last().copied()).is_some_and(|peak| peak < SILENCE_DB)
+}
+
 /// The passband's level over its noise floor, as Mercury's detector sees it.
 #[derive(Debug, Default)]
 pub struct Meter {
@@ -53,25 +83,7 @@ impl Meter {
     /// The loudest band's height over the noise floor; `None` for a spectrum
     /// that holds no audio.
     pub fn excess(&mut self, s: &Spectrum) -> Option<f32> {
-        let bins = &s.bins;
-        let hz_per_bin = f32::from(s.sample_rate / 2) / bins.len() as f32;
-        if bins.is_empty() || hz_per_bin <= 0.0 {
-            return None;
-        }
-        let bin = |hz: i32| ((hz as f32 / hz_per_bin) as usize).min(bins.len() - 1);
-        let (lo, hi) = (bin(PASSBAND_HZ.0), bin(PASSBAND_HZ.1));
-        if hi <= lo {
-            return None;
-        }
-        let width = ((BAND_HZ / hz_per_bin + 0.5) as usize).max(1);
-        let mut bands: Vec<f32> = bins[lo..=hi]
-            .chunks(width)
-            .map(|b| {
-                let power: f64 = b.iter().map(|db| 10f64.powf(f64::from(*db) / 10.0)).sum();
-                (10.0 * (power / b.len() as f64 + 1e-30).log10()) as f32
-            })
-            .collect();
-        bands.sort_by(f32::total_cmp);
+        let bands = bands(s)?;
         let (peak, quartile) = (*bands.last()?, bands[bands.len() / 4]);
         if !peak.is_finite() || peak < SILENCE_DB {
             return None;
