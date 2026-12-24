@@ -193,6 +193,10 @@ fn parse_cq_rejects_other_monitor_lines() {
     let ok = parse_cq("DATAC16 CQ FROM=ZS6ABC BW=2300 SNR=7.5").unwrap();
     assert_eq!((ok.from.as_str(), ok.bw.as_str(), ok.snr_db), ("ZS6ABC", "2300", 7.5));
     assert_eq!(parse_cq("DATAC16 CQ FROM=A BW=500 SNR=-3").unwrap().snr_db, -3.0);
+    for mode in ["MFSK", "MFSK500"] {
+        let cq = parse_cq(&format!("{mode} CQ FROM=ZS6ABC BW=2300 SNR=-9.5")).unwrap();
+        assert_eq!((cq.from.as_str(), cq.snr_db), ("ZS6ABC", -9.5), "{mode}");
+    }
     for bad in [
         "",
         "DATAC16 CQ",

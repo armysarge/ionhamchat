@@ -27,9 +27,11 @@ impl ModemAdapter for Mercury {
                 | Public(_)
                 | Bw(_)
                 | Connect { .. }
+                | ConnectMfsk { .. }
                 | Disconnect
                 | Abort
                 | CqFrame { .. }
+                | CqFrameMfsk { .. }
                 | Mode(_)
                 | BusyDetect(_)
                 | BusyThreshold(_)

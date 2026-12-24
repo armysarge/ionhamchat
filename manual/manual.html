@@ -237,7 +237,7 @@
 <p>Click a station to open its chat. That sends nothing. The star marks a favourite, and you get a notification when one is heard.</p>
 <p>Right-click a station, or press the three dots beside it, for more:</p>
 <shot name="station-menu" class="small" alt="The menu of one station: open chat, call, ping, suggest a QSY, star and export">What you can do with one station.</shot>
-<p><b>Ping</b> makes a short call to ask how the other station hears you, shows the report for both directions, and hangs up. It transmits, so it asks first.</p>
+<p><b>Ping</b> makes a short call to ask how the other station hears you, shows the report for both directions, and hangs up. It transmits, so it asks first. With Mercury the call goes out on the same robust mode as a beacon, so it gets through where faster modes do not. That makes it slow: allow about two minutes for the report, and up to five when signals are weak.</p>
 <div class="note">Heard is not the same as reachable. A station you hear may not hear you, or may be in {{mode.receiveOnly}}.</div>
 
 <h2>The spectrum and the On air list</h2>
@@ -265,7 +265,7 @@
 <p>{{propagation.lookup}} shows who received a station in the last 24 hours. It is off until you switch on {{psk.lookupSwitch}} under {{nav.settings}} → {{settings.tabs.station}}, and it sends only the callsign you ask about.</p>
 
 <h1>Making yourself heard</h1>
-<p>The three buttons on the {{nav.operate}} page reach everyone who is listening. No station confirms them, so the app never says that a broadcast was received. They need Mercury, and they go out only while the modem is idle.</p>
+<p>The three buttons on the {{nav.operate}} page reach everyone who is listening. No station confirms them, so the app never says that a broadcast was received. They work with every modem, and go out only while the modem is idle. With Mercury, all three use its most robust mode, MFSK, which weak stations can still read, and one transmission takes about 13 seconds.</p>
 <h2>Calling CQ</h2>
 <p>Press {{home.cqTitle}}. It goes out at once, or as soon as the channel is clear. You can send one CQ a minute. If you want stations to reach you, make sure the top of the window says {{mode.answering}}.</p>
 <h2>Broadcasting a message</h2>
@@ -490,7 +490,7 @@
 </table>
 <h2>Calls and messages</h2>
 <table>
-  <tr><th>A call is not answered</th><td>The other station may not hear you, may be in {{mode.receiveOnly}}, or may use another modem. Try <b>Ping</b> or another band.</td></tr>
+  <tr><th>A call is not answered</th><td>The other station may not hear you, may be in {{mode.receiveOnly}}, or may use another modem. Try <b>Ping</b>, which calls on Mercury's most robust mode, or another band.</td></tr>
   <tr><th>Messages stay {{transcript.status.queued}}</th><td>You are not connected to that station. Press {{operate.call}}, or let the app <a href="#when-heard">connect when it is heard</a>.</td></tr>
   <tr><th>Nobody can call you</th><td>The top of the window must say {{mode.answering}}.</td></tr>
   <tr><th>CQ and beacons are greyed out</th><td>They work only while the modem is idle, and a CQ once a minute.</td></tr>

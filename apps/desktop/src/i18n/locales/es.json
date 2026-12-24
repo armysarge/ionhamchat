@@ -2198,7 +2198,7 @@
     },
     "ping": {
       "title": "¿Ping a {peer}?",
-      "body": "Hace una llamada corta para saber cómo le oyen y luego la termina.",
+      "body": "Hace una llamada corta para saber cómo le oyen y luego la termina. Con Mercury tarda unos dos minutos, o más si las señales son débiles.",
       "go": "Ping"
     },
     "dontAsk": "No volver a preguntar",

@@ -2198,7 +2198,7 @@
     },
     "ping": {
       "title": "Ping {peer} ?",
-      "body": "Cela fait un court appel pour savoir comment la station vous reçoit, puis y met fin.",
+      "body": "Cela fait un court appel pour savoir comment la station vous reçoit, puis y met fin. Avec Mercury, il faut environ deux minutes, ou plus si les signaux sont faibles.",
       "go": "Ping"
     },
     "dontAsk": "Ne plus demander",

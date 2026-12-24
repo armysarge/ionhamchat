@@ -1280,8 +1280,14 @@ async fn serve(
             Idle::Cmd(Some(ModemCmd::Call(peer, ping))) => {
                 // The actor has already reported Calling.
                 r.send(ReportKind::CallTaken).await;
+                let call = async {
+                    match ping {
+                        true => st.call_on_mfsk(&peer, CALL_TIMEOUT).await,
+                        false => st.call(&peer, CALL_TIMEOUT).await,
+                    }
+                };
                 let res = tokio::select! {
-                    res = st.call(&peer, CALL_TIMEOUT) => Calling::Answered(res),
+                    res = call => Calling::Answered(res),
                     c = call_interrupted(&mut cmds, r) => c,
                 };
                 match res {
