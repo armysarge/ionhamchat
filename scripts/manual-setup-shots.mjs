@@ -104,6 +104,14 @@ try {
   await act(s, [...tab("encryption"), ["click", ".station-key button.create-key"], ["wait", "!!document.querySelector('.station-key .fingerprint')", "the station's key"]]);
   await shot("encryption", { clip: "#panel-encryption section.encryption", height: 900 });
 
+  // XARA HF with nothing on its ports: only its settings are pictured. With its web page
+  // chosen, no sound input of this computer is listed.
+  await act(s, [...tab("profiles"), ["wait", "!!document.querySelector('#panel-profiles select[name=externalModem]')"],
+    ["pick", "#panel-profiles select[name=externalModem]", "xara"], ["set", "#panel-profiles form.existing input[name=controlPort]", "18660"], ["set", "#panel-profiles form.existing input[name=kissPort]", "18670"],
+    ["click", "#panel-profiles form.existing button[type=submit]"], ["wait", "document.querySelector('.modem-picker')?.textContent.includes('XARA HF')", "the station with XARA HF"],
+    ...tab("audio"), ["wait", "!!document.querySelector('.spectrum-settings .spectrum-port')", "where the spectrum comes from"]]);
+  await shot("spectrum-source", { clip: ".spectrum-settings" });
+
   const missing = list.names.filter((n) => !taken.includes(n));
   if (missing.length) throw new Error(`not taken: ${missing.join(", ")}`);
 } catch (e) {

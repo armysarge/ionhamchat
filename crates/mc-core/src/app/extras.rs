@@ -6,7 +6,10 @@ use std::time::Duration;
 use ts_rs::TS;
 
 /// How long a ping waits: for the SNR answer once linked, and in all from the
-/// call command (VarAC caps a ping at 80 s; ours allows for Mercury's call attempts).
+/// call command. A ping calls on MFSK, 14 s a frame: over real Mercury modems
+/// (24 Dec 2026) the report came after 112 to 118 s on a strong signal, and 230
+/// to 276 s at −10 to −1 dB, of which up to 57 s after the link came up. The
+/// whole also covers the two minutes a call may wait for a clear channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PingWindows {
     pub answer: Duration,
@@ -15,7 +18,7 @@ pub struct PingWindows {
 
 impl Default for PingWindows {
     fn default() -> Self {
-        PingWindows { answer: Duration::from_secs(30), whole: Duration::from_secs(90) }
+        PingWindows { answer: Duration::from_secs(120), whole: Duration::from_secs(420) }
     }
 }
 
