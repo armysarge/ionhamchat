@@ -9,7 +9,10 @@
   window.pending = [];
   window.sent = [];
   window.__TAURI_INTERNALS__ = {
-    invoke: (_, { cmd }) => {
+    invoke: (name, args) => {
+      // Not a command of the core: what the scenario put in window.shell.
+      if (name !== "app_call") return Promise.resolve(window.shell?.[name]);
+      const { cmd } = args;
       window.sent.push(cmd);
       if (["discardPrepared", "selectProfile"].includes(cmd.type)) return Promise.resolve({ type: "done" });
       return new Promise((resolve, reject) => window.pending.push({ cmd, resolve, reject }));

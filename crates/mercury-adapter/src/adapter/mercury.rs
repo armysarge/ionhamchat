@@ -14,6 +14,7 @@ impl ModemAdapter for Mercury {
             tune: true,
             tune_level: true,
             telemetry: true,
+            spectrum: true,
             encryption: true,
             busy_control: true,
         }

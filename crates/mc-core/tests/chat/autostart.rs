@@ -23,7 +23,12 @@ async fn vara_autostarts_saved_local_modem() {
     );
     std::fs::write(modem.join("VARA.ini"), ini).unwrap();
     let mut profile = StationProfile::new_existing("N0AAA");
-    profile.modem = ModemTarget::VaraHf { host: "127.0.0.1".into(), control_port: port, kiss_port: 8100 };
+    profile.modem = ModemTarget::VaraHf {
+        host: "127.0.0.1".into(),
+        control_port: port,
+        kiss_port: 8100,
+        spectrum: Default::default(),
+    };
     let launch = ModemLaunch { executable: modem.join("VARA.exe").to_str().unwrap().into(), args: vec![] };
     check(root.path(), port, profile, launch).await;
 }
@@ -61,7 +66,12 @@ async fn data2g_autostarts_saved_local_modem() {
         "CABLE-A Input",
     ];
     let mut profile = StationProfile::new_existing("N0AAA");
-    profile.modem = ModemTarget::Data2g { host: "127.0.0.1".into(), control_port: port, kiss_port: 8100 };
+    profile.modem = ModemTarget::Data2g {
+        host: "127.0.0.1".into(),
+        control_port: port,
+        kiss_port: 8100,
+        spectrum: Default::default(),
+    };
     let launch = ModemLaunch { executable, args: args.map(String::from).to_vec() };
     check(root.path(), port, profile, launch).await;
 }

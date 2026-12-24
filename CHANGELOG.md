@@ -16,6 +16,15 @@
 - Data2G has no command to tune with, so the Tune button stays hidden there. Use the radio's own tune function.
 - The TX and Tune levels are shown only with Mercury, the one modem that takes them from IonHamChat.
 
+### Spectrum with VARA HF, XARA HF and Data2G
+
+- **The spectrum and waterfall now work with VARA HF, XARA HF and Data2G.** Choose where they come from under Settings → Audio.
+- **XARA HF** shows its own spectrum, and its transmit and receive modes during a link, without setting anything up. They come from its web page, on port 8080 unless you change it.
+- **VARA HF and Data2G** give other programs no spectrum they can use, so IonHamChat makes one from the sound input that you choose: the one the modem hears the radio on. IonHamChat only listens to it, and stores nothing. This works with XARA HF too.
+- If the web page or the sound input goes away, the Operate page says so, and the spectrum returns by itself. Chat, calls and files carry on.
+- With a spectrum, these modems also get the "No sound" warning for the channel.
+- **User manual:** where the spectrum comes from with each modem, and what to do when there is none.
+
 ### channel
 
 - **The channel no longer says "Unknown" on a quiet frequency.** Mercury reports only when the channel becomes busy or clear, so the app could say "Unknown" for hours. It now says "Clear so far" until something is loud enough to count as busy, and "Modem not connected" when there is no modem.

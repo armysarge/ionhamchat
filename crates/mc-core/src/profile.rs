@@ -51,6 +51,49 @@ fn kiss_port() -> u16 {
     KISS_PORT
 }
 
+/// Where the spectrum and waterfall come from with Data2G, VARA HF or XARA.
+/// Mercury sends its own with its telemetry.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(tag = "from", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum SpectrumSource {
+    /// None is shown.
+    #[default]
+    Off,
+    /// The modem's own, from its web page on this port (XARA only).
+    Modem { port: u16 },
+    /// Made from this sound input of this computer: the one the modem hears
+    /// the radio on.
+    Input { name: String },
+}
+
+impl SpectrumSource {
+    /// XARA's Windows and Linux apps always serve their page here.
+    fn xara() -> SpectrumSource {
+        SpectrumSource::Modem { port: mercury_adapter::xara_page::PORT }
+    }
+
+    /// As kept in the profile's `telemetry_url`, which these modems have no
+    /// other use for.
+    fn to_column(&self) -> String {
+        match self {
+            SpectrumSource::Off => "off".into(),
+            SpectrumSource::Modem { port } => format!("modem:{port}"),
+            SpectrumSource::Input { name } => format!("input:{name}"),
+        }
+    }
+
+    /// `None` when nothing (or nothing known) is kept: the modem's default.
+    fn from_column(text: Option<&str>) -> Option<SpectrumSource> {
+        match text?.split_once(':') {
+            None => (text == Some("off")).then_some(SpectrumSource::Off),
+            Some(("modem", port)) => port.parse().ok().map(|port| SpectrumSource::Modem { port }),
+            Some(("input", name)) => Some(SpectrumSource::Input { name: name.into() }),
+            Some(_) => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -62,6 +105,8 @@ pub enum ModemTarget {
         control_port: u16,
         #[serde(default = "kiss_port")]
         kiss_port: u16,
+        #[serde(default)]
+        spectrum: SpectrumSource,
     },
     /// External VARA HF also uses the port immediately after control for data.
     VaraHf {
@@ -69,6 +114,8 @@ pub enum ModemTarget {
         control_port: u16,
         #[serde(default = "kiss_port")]
         kiss_port: u16,
+        #[serde(default)]
+        spectrum: SpectrumSource,
     },
     /// External XARA in HF mode. Data uses the port immediately after control.
     Xara {
@@ -76,6 +123,8 @@ pub enum ModemTarget {
         control_port: u16,
         #[serde(default = "kiss_port")]
         kiss_port: u16,
+        #[serde(default = "SpectrumSource::xara")]
+        spectrum: SpectrumSource,
     },
     /// A Mercury the operator runs (SET-03).
     Existing {
@@ -148,6 +197,8 @@ fn info_max(field: &str) -> usize {
 }
 const HOST_MAX: usize = 253;
 const TELEMETRY_URL_MAX: usize = 256;
+/// The longest name of a sound input, as the system lists it.
+const INPUT_NAME_MAX: usize = 256;
 
 /// Why a (trimmed, non-empty) telemetry address is refused, if it is: it must
 /// be exactly `ws://host:port/path` (Mercury's plain WebSocket; no TLS, no
@@ -187,6 +238,24 @@ fn telemetry_url_error(url: &str) -> Option<&'static str> {
         None
     } else {
         Some(SHAPE)
+    }
+}
+
+/// Normalise where the spectrum comes from, and say why it is refused, if it
+/// is. `taken`: the modem's other ports.
+fn spectrum_error(source: &mut SpectrumSource, xara: bool, taken: [u16; 3]) -> Option<&'static str> {
+    match source {
+        SpectrumSource::Off => None,
+        SpectrumSource::Modem { .. } if !xara => Some("This modem has no spectrum of its own"),
+        SpectrumSource::Modem { port: 0 } => Some("Port must be 1–65535"),
+        SpectrumSource::Modem { port } => {
+            taken.contains(port).then_some("Must differ from the control, data and KISS ports")
+        }
+        SpectrumSource::Input { name } => {
+            *name = name.trim().to_string();
+            let bad = name.is_empty() || name.chars().count() > INPUT_NAME_MAX || name.chars().any(char::is_control);
+            bad.then_some("Choose a sound input from the list")
+        }
     }
 }
 
@@ -293,6 +362,17 @@ impl StationProfile {
                 errors.push(err("kissPort", "Must differ from the control and data ports"));
             }
         }
+        let xara = matches!(p.modem, ModemTarget::Xara { .. });
+        if let ModemTarget::Data2g { control_port, kiss_port, spectrum, .. }
+        | ModemTarget::VaraHf { control_port, kiss_port, spectrum, .. }
+        | ModemTarget::Xara { control_port, kiss_port, spectrum, .. } = &mut p.modem
+        {
+            if let Some(why) =
+                spectrum_error(spectrum, xara, [*control_port, control_port.saturating_add(1), *kiss_port])
+            {
+                errors.push(err("spectrum", why));
+            }
+        }
         if let ModemTarget::Data2g { host, .. }
         | ModemTarget::VaraHf { host, .. }
         | ModemTarget::Xara { host, .. }
@@ -369,15 +449,30 @@ fn builtin_port_errors(ports: &BuiltInPorts, errors: &mut Vec<FieldError>) {
 
 pub fn to_row(p: &StationProfile) -> ProfileRow {
     let (kind, host, control_port, data_port, broadcast_port, telemetry_url) = match &p.modem {
-        ModemTarget::Data2g { host, control_port, kiss_port } => {
-            ("data2g", Some(host.clone()), Some(*control_port), control_port.checked_add(1), Some(*kiss_port), None)
-        }
-        ModemTarget::Xara { host, control_port, kiss_port } => {
-            ("xara", Some(host.clone()), Some(*control_port), control_port.checked_add(1), Some(*kiss_port), None)
-        }
-        ModemTarget::VaraHf { host, control_port, kiss_port } => {
-            ("vara_hf", Some(host.clone()), Some(*control_port), control_port.checked_add(1), Some(*kiss_port), None)
-        }
+        ModemTarget::Data2g { host, control_port, kiss_port, spectrum } => (
+            "data2g",
+            Some(host.clone()),
+            Some(*control_port),
+            control_port.checked_add(1),
+            Some(*kiss_port),
+            Some(spectrum.to_column()),
+        ),
+        ModemTarget::Xara { host, control_port, kiss_port, spectrum } => (
+            "xara",
+            Some(host.clone()),
+            Some(*control_port),
+            control_port.checked_add(1),
+            Some(*kiss_port),
+            Some(spectrum.to_column()),
+        ),
+        ModemTarget::VaraHf { host, control_port, kiss_port, spectrum } => (
+            "vara_hf",
+            Some(host.clone()),
+            Some(*control_port),
+            control_port.checked_add(1),
+            Some(*kiss_port),
+            Some(spectrum.to_column()),
+        ),
         ModemTarget::Existing { host, control_port, data_port, broadcast_port, telemetry_url } => (
             "existing",
             Some(host.clone()),
@@ -442,6 +537,7 @@ pub fn from_row(r: &ProfileRow) -> Result<StationProfile, FieldError> {
                 .filter(|port| (1..u16::MAX).contains(port))
                 .ok_or_else(|| err("controlPort", "Invalid XARA port"))?,
             kiss_port: r.broadcast_port.unwrap_or(KISS_PORT),
+            spectrum: SpectrumSource::from_column(r.telemetry_url.as_deref()).unwrap_or_else(SpectrumSource::xara),
         },
         "vara_hf" => ModemTarget::VaraHf {
             host: r.host.clone().unwrap_or_default(),
@@ -450,6 +546,7 @@ pub fn from_row(r: &ProfileRow) -> Result<StationProfile, FieldError> {
                 .filter(|port| (1..u16::MAX).contains(port))
                 .ok_or_else(|| err("controlPort", "Invalid VARA HF port"))?,
             kiss_port: r.broadcast_port.unwrap_or(KISS_PORT),
+            spectrum: SpectrumSource::from_column(r.telemetry_url.as_deref()).unwrap_or_default(),
         },
         "data2g" => ModemTarget::Data2g {
             host: r.host.clone().unwrap_or_default(),
@@ -458,6 +555,7 @@ pub fn from_row(r: &ProfileRow) -> Result<StationProfile, FieldError> {
                 .filter(|port| (1..u16::MAX).contains(port))
                 .ok_or_else(|| err("controlPort", "Invalid Data2G port"))?,
             kiss_port: r.broadcast_port.unwrap_or(KISS_PORT),
+            spectrum: SpectrumSource::from_column(r.telemetry_url.as_deref()).unwrap_or_default(),
         },
         "simulator" => ModemTarget::Simulator,
         "builtin" => {
@@ -516,13 +614,30 @@ impl ModemTarget {
         }
     }
 
+    /// Where the spectrum comes from; `None` with Mercury, which sends it
+    /// with its telemetry.
+    pub fn spectrum_source(&self) -> Option<&SpectrumSource> {
+        match self {
+            Self::Data2g { spectrum, .. } | Self::VaraHf { spectrum, .. } | Self::Xara { spectrum, .. } => {
+                Some(spectrum)
+            }
+            Self::Existing { .. } | Self::BuiltIn { .. } | Self::Simulator => None,
+        }
+    }
+
     pub fn capabilities(&self) -> mercury_adapter::ModemCapabilities {
         let mut caps = self.driver().adapter().capabilities();
         if let Self::Existing { telemetry_url, .. } = self {
             caps.telemetry = telemetry_url.is_some();
         }
+        if let Some(spectrum) = self.spectrum_source() {
+            caps.telemetry = matches!(spectrum, SpectrumSource::Modem { .. });
+            caps.spectrum = *spectrum != SpectrumSource::Off;
+        } else {
+            caps.spectrum = caps.telemetry;
+        }
         if matches!(self, Self::Simulator) {
-            caps.telemetry = false;
+            (caps.telemetry, caps.spectrum) = (false, false);
         }
         caps
     }

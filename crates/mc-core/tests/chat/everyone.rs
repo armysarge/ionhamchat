@@ -3,7 +3,9 @@
 use super::vara_hf::snapshot;
 use super::*;
 use mc_core::app::{BroadcastKind, BroadcastOutcome, HeardStation};
+use mc_core::profile::SpectrumSource;
 use mercury_adapter::kiss::{encode, Decoder, KissFrame};
+use mercury_adapter::sound::SoundInputs;
 use mercury_adapter::ModemDriver;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
@@ -34,8 +36,8 @@ fn cq_sent(driver: ModemDriver) -> &'static str {
 }
 
 /// A modem's three ports.
-struct Modem {
-    app: App,
+pub(super) struct Modem {
+    pub(super) app: App,
     /// Lines the modem says on its control port, unasked.
     says: mpsc::Sender<String>,
     commands: mpsc::UnboundedReceiver<String>,
@@ -106,6 +108,16 @@ async fn kiss(listener: TcpListener, sent: mpsc::UnboundedSender<KissFrame>, mut
 }
 
 async fn modem_answering(driver: ModemDriver, bcast_open: &'static str) -> Modem {
+    modem_showing(driver, bcast_open, SpectrumSource::Off, None).await
+}
+
+/// One with its spectrum from `spectrum`, whose sound inputs open as `inputs` says.
+pub(super) async fn modem_showing(
+    driver: ModemDriver,
+    bcast_open: &'static str,
+    spectrum: SpectrumSource,
+    inputs: Option<SoundInputs>,
+) -> Modem {
     let (control_port, data) = bind_host_ports().await;
     let port = control_port.local_addr().unwrap().port();
     let kiss_listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
@@ -123,13 +135,14 @@ async fn modem_answering(driver: ModemDriver, bcast_open: &'static str) -> Modem
     let host = "127.0.0.1".to_string();
     let mut p = StationProfile::new_existing("ZS6ABC");
     p.modem = match driver {
-        ModemDriver::Data2g => ModemTarget::Data2g { host, control_port: port, kiss_port },
-        ModemDriver::VaraHf => ModemTarget::VaraHf { host, control_port: port, kiss_port },
-        ModemDriver::Xara => ModemTarget::Xara { host, control_port: port, kiss_port },
+        ModemDriver::Data2g => ModemTarget::Data2g { host, control_port: port, kiss_port, spectrum },
+        ModemDriver::VaraHf => ModemTarget::VaraHf { host, control_port: port, kiss_port, spectrum },
+        ModemDriver::Xara => ModemTarget::Xara { host, control_port: port, kiss_port, spectrum },
         ModemDriver::Mercury => panic!("Mercury has tests of its own"),
     };
     let root = tempfile::tempdir().unwrap();
-    let app = start(&root.path().join("app.db"), root.path(), Some(p)).await;
+    let options = AppOptions { sound_inputs: inputs, ..opts(root.path()) };
+    let app = start_with_options(&root.path().join("app.db"), options, Some(p)).await;
     Modem { app, says, commands, hears, sent, _root: root }
 }
 
@@ -337,7 +350,7 @@ async fn tune_on_a_real_modem() {
     let port = std::env::var("ION_TUNE_PORT").expect("ION_TUNE_PORT: the control port").parse().unwrap();
     let (host, kiss_port) = ("127.0.0.1".to_string(), port + 10);
     let mut p = StationProfile::new_existing("K1ABC");
-    p.modem = ModemTarget::Xara { host, control_port: port, kiss_port };
+    p.modem = ModemTarget::Xara { host, control_port: port, kiss_port, spectrum: Default::default() };
     let root = tempfile::tempdir().unwrap();
     let mut a = start(&root.path().join("app.db"), root.path(), Some(p)).await;
     assert_eq!(snapshot(&a.h).await.tune.supported, Some(true));
@@ -357,9 +370,9 @@ async fn everyone_audio_loopback() {
         let (host, control_port) = ("127.0.0.1".to_string(), port.parse::<u16>().unwrap());
         let kiss_port = control_port + 10;
         match std::env::var("ION_EVERYONE_LAB").as_deref() {
-            Ok("data2g") => ModemTarget::Data2g { host, control_port, kiss_port },
-            Ok("varaHf") => ModemTarget::VaraHf { host, control_port, kiss_port },
-            Ok("xara") => ModemTarget::Xara { host, control_port, kiss_port },
+            Ok("data2g") => ModemTarget::Data2g { host, control_port, kiss_port, spectrum: Default::default() },
+            Ok("varaHf") => ModemTarget::VaraHf { host, control_port, kiss_port, spectrum: Default::default() },
+            Ok("xara") => ModemTarget::Xara { host, control_port, kiss_port, spectrum: Default::default() },
             other => panic!("ION_EVERYONE_LAB must be data2g, varaHf or xara, not {other:?}"),
         }
     };

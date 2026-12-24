@@ -141,6 +141,11 @@ real XARA 0.1.2 programs heard each other's CQ, beacon and broadcast on clean
 virtual audio, both ways. VARA HF was checked only against its known replies,
 not with the program itself.
 
+The spectrum and waterfall work with all three as well. XARA HF gives its own.
+For VARA HF and Data2G, IonHamChat makes one from the sound input the modem
+uses, opened beside the modem. A real XARA 0.1.2 program and IonHamChat shared
+one input on Linux with PipeWire.
+
 ### Remaining modem work
 
 1. **Qualify VARA HF on air.** Check on-air calls, PTT release on real

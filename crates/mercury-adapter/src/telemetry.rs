@@ -444,8 +444,13 @@ pub fn jitter(step: Duration) -> Duration {
     step.mul_f64(0.8 + 0.2 * unit)
 }
 
-/// Open a plain `ws://` connection to Mercury, bounded in time and size.
-async fn dial_ws(url: String) -> Result<(Conn, Option<Outbox>), String> {
+async fn dial_mercury(url: String) -> Result<(HeardConn, Option<Outbox>), String> {
+    let (conn, outbox) = dial_ws(url, "Mercury").await?;
+    Ok((mercury_conn(conn), outbox))
+}
+
+/// Open a plain `ws://` connection to `modem`, bounded in time and size.
+pub(crate) async fn dial_ws(url: String, modem: &'static str) -> Result<(Conn, Option<Outbox>), String> {
     let cfg = WebSocketConfig::default().max_message_size(Some(MAX_WS_MESSAGE)).max_frame_size(Some(MAX_WS_MESSAGE));
     let connect = tokio_tungstenite::connect_async_with_config(url.as_str(), Some(cfg), false);
     let (ws, _) = match tokio::time::timeout(DIAL_TIMEOUT, connect).await {
@@ -461,16 +466,52 @@ async fn dial_ws(url: String) -> Result<(Conn, Option<Outbox>), String> {
             .with(|t: String| async move { Ok::<_, tokio_tungstenite::tungstenite::Error>(Message::text(t)) })
             .sink_map_err(|e| e.to_string()),
     );
-    let frames = read.filter_map(|m| async move {
+    let frames = read.filter_map(move |m| async move {
         match m {
             Ok(Message::Text(t)) => Some(Ok(Frame::Text(t.as_str().to_string()))),
             Ok(Message::Binary(b)) => Some(Ok(Frame::Binary(b.to_vec()))),
-            Ok(Message::Close(_)) => Some(Err("closed by Mercury".to_string())),
+            Ok(Message::Close(_)) => Some(Err(format!("closed by {modem}"))),
             Ok(_) => None,
             Err(e) => Some(Err(e.to_string())),
         }
     });
     Ok((Box::pin(frames), Some(outbox)))
+}
+
+/// What one frame of a modem's side link says.
+#[derive(Debug, Default)]
+pub(crate) struct Heard {
+    pub msg: Option<TelemetryMsg>,
+    pub spectrum: Option<Spectrum>,
+    /// It shows that the link is healthy: it moves the silence deadline on
+    /// and resets the backoff.
+    pub alive: bool,
+}
+
+/// One frame from Mercury. Garbage is dropped; only good telemetry counts.
+fn read_mercury(frame: Frame) -> Heard {
+    match frame {
+        Frame::Text(t) => {
+            let msg = match parse_event(&t) {
+                Ok(Some(Event::Status(st))) => TelemetryMsg::Status(st),
+                Ok(Some(Event::RadioList(rl))) => TelemetryMsg::RadioList(rl),
+                Ok(Some(Event::PttAnswer { ok })) => TelemetryMsg::PttAnswer { ok },
+                Ok(Some(Event::Audio(a))) => TelemetryMsg::Audio(a),
+                _ => return Heard::default(),
+            };
+            Heard { alive: matches!(msg, TelemetryMsg::Status(_)), msg: Some(msg), spectrum: None }
+        }
+        // Spectrum alone is no healthy link: only a status resets the backoff
+        // (audit L22).
+        Frame::Binary(b) => Heard { spectrum: Spectrum::decode(&b).ok(), ..Heard::default() },
+    }
+}
+
+/// A side link's frames as they were read, then its end.
+pub(crate) type HeardConn = Pin<Box<dyn Stream<Item = Result<Heard, String>> + Send>>;
+
+fn mercury_conn(conn: Conn) -> HeardConn {
+    Box::pin(conn.map(|f| f.map(read_mercury)))
 }
 
 /// The telemetry client: one task, which connects, reads, and reconnects on
@@ -486,7 +527,7 @@ impl TelemetryClient {
         out: mpsc::Sender<TelemetryMsg>,
         spectrum: watch::Sender<Option<Arc<Spectrum>>>,
     ) -> AbortHandle {
-        tokio::spawn(run(move || dial_ws(url.clone()), None, out, spectrum, jitter)).abort_handle()
+        tokio::spawn(run(MERCURY, move || dial_mercury(url.clone()), None, out, spectrum, jitter)).abort_handle()
     }
 
     /// As [`TelemetryClient::spawn`], also sending the commands from `cmds`.
@@ -496,7 +537,7 @@ impl TelemetryClient {
         spectrum: watch::Sender<Option<Arc<Spectrum>>>,
         cmds: mpsc::Receiver<TelemetryCmd>,
     ) -> AbortHandle {
-        tokio::spawn(run(move || dial_ws(url.clone()), Some(cmds), out, spectrum, jitter)).abort_handle()
+        tokio::spawn(run(MERCURY, move || dial_mercury(url.clone()), Some(cmds), out, spectrum, jitter)).abort_handle()
     }
 
     /// As [`TelemetryClient::spawn`], with the connection and the jitter
@@ -513,9 +554,9 @@ impl TelemetryClient {
     {
         let dial = move || {
             let f = dial();
-            async move { f.await.map(|c| (c, None)) }
+            async move { f.await.map(|c| (mercury_conn(c), None)) }
         };
-        tokio::spawn(run(dial, None, out, spectrum, jitter)).abort_handle()
+        tokio::spawn(run(MERCURY, dial, None, out, spectrum, jitter)).abort_handle()
     }
 }
 
@@ -538,7 +579,20 @@ async fn next_cmd(cmds: &mut Option<mpsc::Receiver<TelemetryCmd>>) -> TelemetryC
     std::future::pending().await
 }
 
-async fn run<D, F>(
+/// The far end of a side link, for the reasons it is lost.
+#[derive(Clone, Copy)]
+pub(crate) struct Side {
+    pub(crate) name: &'static str,
+    /// What shows that it is alive.
+    pub(crate) sends: &'static str,
+}
+
+const MERCURY: Side = Side { name: "Mercury", sends: "status" };
+
+/// Keep a side link to `side` open: dial, read until it ends or goes silent,
+/// then dial again on [`BACKOFF`].
+pub(crate) async fn run<D, F>(
+    side: Side,
     mut dial: D,
     mut cmds: Option<mpsc::Receiver<TelemetryCmd>>,
     out: mpsc::Sender<TelemetryMsg>,
@@ -546,7 +600,7 @@ async fn run<D, F>(
     mut jitter: impl FnMut(Duration) -> Duration,
 ) where
     D: FnMut() -> F,
-    F: Future<Output = Result<(Conn, Option<Outbox>), String>>,
+    F: Future<Output = Result<(HeardConn, Option<Outbox>), String>>,
 {
     let mut step = 0usize;
     let mut said = Said::Connecting;
@@ -561,11 +615,11 @@ async fn run<D, F>(
                 if out.send(TelemetryMsg::Link(TelemetryLink::Up)).await.is_err() {
                     return;
                 }
-                // Only a valid status moves this deadline on.
-                let mut status_due = tokio::time::Instant::now() + SILENCE;
+                // Only a frame that shows a healthy link moves this on.
+                let mut alive_due = tokio::time::Instant::now() + SILENCE;
                 let reason = loop {
                     let frame = tokio::select! {
-                        f = tokio::time::timeout_at(status_due, conn.next()) => f,
+                        f = tokio::time::timeout_at(alive_due, conn.next()) => f,
                         cmd = next_cmd(&mut cmds) => {
                             let sent = match outbox.as_mut() {
                                 Some(o) => o.send(cmd.json()).await,
@@ -582,40 +636,21 @@ async fn run<D, F>(
                         }
                     };
                     match frame {
-                        Err(_) => break format!("no status from Mercury for {} s", SILENCE.as_secs()),
-                        Ok(None) => break "closed by Mercury".to_string(),
+                        Err(_) => break format!("no {} from {} for {} s", side.sends, side.name, SILENCE.as_secs()),
+                        Ok(None) => break format!("closed by {}", side.name),
                         Ok(Some(Err(e))) => break e,
-                        // Garbage is dropped; only good telemetry counts.
-                        Ok(Some(Ok(Frame::Text(t)))) => match parse_event(&t) {
-                            Ok(Some(Event::Status(st))) => {
+                        Ok(Some(Ok(heard))) => {
+                            if heard.alive {
                                 step = 0;
-                                status_due = tokio::time::Instant::now() + SILENCE;
-                                if out.send(TelemetryMsg::Status(st)).await.is_err() {
-                                    return;
-                                }
+                                alive_due = tokio::time::Instant::now() + SILENCE;
                             }
-                            Ok(Some(Event::RadioList(rl))) => {
-                                if out.send(TelemetryMsg::RadioList(rl)).await.is_err() {
-                                    return;
-                                }
-                            }
-                            Ok(Some(Event::PttAnswer { ok })) => {
-                                if out.send(TelemetryMsg::PttAnswer { ok }).await.is_err() {
-                                    return;
-                                }
-                            }
-                            Ok(Some(Event::Audio(a))) => {
-                                if out.send(TelemetryMsg::Audio(a)).await.is_err() {
-                                    return;
-                                }
-                            }
-                            _ => {}
-                        },
-                        Ok(Some(Ok(Frame::Binary(b)))) => {
-                            // Spectrum alone is no healthy link: only a status
-                            // resets the backoff (audit L22).
-                            if let Ok(s) = Spectrum::decode(&b) {
+                            if let Some(s) = heard.spectrum {
                                 spectrum.send_replace(Some(Arc::new(s)));
+                            }
+                            if let Some(m) = heard.msg {
+                                if out.send(m).await.is_err() {
+                                    return;
+                                }
                             }
                         }
                     }
@@ -637,7 +672,7 @@ async fn run<D, F>(
             tokio::select! {
                 _ = tokio::time::sleep_until(until) => break,
                 _ = next_cmd(&mut cmds) => {
-                    let reason = "telemetry is not connected to Mercury".to_string();
+                    let reason = format!("telemetry is not connected to {}", side.name);
                     if out.send(TelemetryMsg::CommandFailed { reason }).await.is_err() {
                         return;
                     }

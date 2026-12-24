@@ -23,7 +23,9 @@ pub mod kiss;
 pub mod monitor;
 pub mod rigctl;
 pub mod serial;
+pub mod sound;
 pub mod telemetry;
+pub mod xara_page;
 
 pub use busy::BusySettings;
 pub use client::{

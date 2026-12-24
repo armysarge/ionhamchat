@@ -10,7 +10,8 @@ fn base_port() -> u16 {
 
 fn profile(call: &str, control_port: u16) -> StationProfile {
     let mut p = StationProfile::new_existing(call);
-    p.modem = ModemTarget::Xara { host: "127.0.0.1".into(), control_port, kiss_port: 8100 };
+    p.modem =
+        ModemTarget::Xara { host: "127.0.0.1".into(), control_port, kiss_port: 8100, spectrum: Default::default() };
     p
 }
 

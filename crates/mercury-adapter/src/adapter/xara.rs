@@ -20,7 +20,8 @@ impl ModemAdapter for Xara {
             broadcast: true,
             tune: true,
             tune_level: false,
-            telemetry: false,
+            telemetry: true,
+            spectrum: true,
             encryption: false,
             busy_control: false,
         }

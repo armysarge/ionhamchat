@@ -26,6 +26,9 @@ pub struct ModemCapabilities {
     /// because its TUNE would change that for everything sent afterwards.
     pub tune_level: bool,
     pub telemetry: bool,
+    /// A spectrum and waterfall. Every modem can have one: Mercury and XARA
+    /// send their own, and the app can make one from the radio's sound.
+    pub spectrum: bool,
     pub encryption: bool,
     pub busy_control: bool,
 }
@@ -164,6 +167,11 @@ mod tests {
                 assert_eq!(a.encode(&Command::Tune(arg)).as_deref(), want, "{driver:?}");
             }
         }
+    }
+
+    #[test]
+    fn every_modem_can_show_a_spectrum() {
+        assert!(ALL.iter().all(|d| d.adapter().capabilities().spectrum));
     }
 
     #[test]
