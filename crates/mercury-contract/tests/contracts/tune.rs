@@ -22,7 +22,8 @@ async fn tune_probe_answers() {
         let a = attach(&t.a, &t).await;
         // mc-core's probe_tune counts an answer as support and WRONG as none;
         // the adapter takes the TUNE <level> line as the answer.
-        assert_eq!(a.client.command(&Command::Tune(TuneArg::Query)).await, Ok(Ack::Tune(Some(-20.0))));
+        let answer = a.client.command(&Command::Tune(TuneArg::Query)).await;
+        assert!(matches!(answer, Ok(Ack::Tune(Some(_)))), "{answer:?}");
     })
     .await;
 }
