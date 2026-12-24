@@ -8,7 +8,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { describeError } from "../api";
-import { statusKey } from "../updates";
+import { manualHintKey, statusKey } from "../updates";
 import { checkNow, installNow, setUpdateChecks, startUpdates, update } from "../updateState";
 import Switch from "./Switch.vue";
 
@@ -66,7 +66,7 @@ async function releasePage() {
           <button v-if="!update.canInstall && update.state === 'available'" type="button" class="update-release-page" @click="releasePage">{{ t("updates.releasePage") }}</button>
         </div>
         <p v-if="update.canInstall && update.state === 'ready'" class="muted small">{{ t("updates.installHint") }}</p>
-        <p v-if="!update.canInstall && update.state === 'available'" class="muted small">{{ t("updates.linuxHint") }}</p>
+        <p v-if="!update.canInstall && update.state === 'available'" class="muted small">{{ t(manualHintKey(update)) }}</p>
       </template>
     </template>
     <p v-if="error" class="err small" role="alert">{{ error }}</p>

@@ -7,6 +7,7 @@ mod appearance;
 mod desktop;
 mod devserver;
 mod links;
+mod portable;
 mod probe;
 mod sounds;
 mod spectrum;
@@ -421,10 +422,13 @@ fn want_single_instance(mc_data_dir: Option<&std::ffi::OsStr>) -> bool {
     mc_data_dir.is_none()
 }
 
-/// The sign-in entry's name: the lab's never takes the installed app's.
-fn autostart_name(mc_data_dir: Option<&std::ffi::OsStr>) -> &'static str {
+/// The sign-in entry's name: the lab's never takes the installed app's,
+/// nor does a portable copy's.
+fn autostart_name(mc_data_dir: Option<&std::ffi::OsStr>, portable: bool) -> &'static str {
     if mc_data_dir.is_some() {
         "IonHamChat lab"
+    } else if portable {
+        "IonHamChat portable"
     } else {
         // Preserve the existing OS sign-in registration across upgrades.
         "MercuryChat"
@@ -688,7 +692,11 @@ fn start(app: &tauri::AppHandle) -> Result<Shell, Box<dyn std::error::Error>> {
         }
     };
     // Endpoint locks ignore MC_DATA_DIR so lab instances on one machine share them.
-    let locks_dir = app.path().app_local_data_dir()?.join("locks");
+    // A portable copy leaves nothing there; the single-instance guard covers it.
+    let locks_dir = match portable::data_dir() {
+        Some(d) => d.join("locks"),
+        None => app.path().app_local_data_dir()?.join("locks"),
+    };
     std::fs::create_dir_all(&locks_dir)?;
     let startup::Prepared { root, db_path, schema, store, log, lock } = p;
     let bundle = builtin_bundle();
@@ -725,9 +733,13 @@ fn start(app: &tauri::AppHandle) -> Result<Shell, Box<dyn std::error::Error>> {
 }
 
 /// The data root. Lab mode (MOD-02): MC_DATA_DIR gives each instance its own.
+/// A portable copy keeps it in its own folder.
 fn data_root(app: &tauri::AppHandle) -> Result<PathBuf, Box<dyn std::error::Error>> {
-    Ok(match std::env::var_os("MC_DATA_DIR") {
-        Some(d) => PathBuf::from(d),
+    if let Some(d) = std::env::var_os("MC_DATA_DIR") {
+        return Ok(PathBuf::from(d));
+    }
+    Ok(match portable::data_dir() {
+        Some(d) => d.to_path_buf(),
         None => app.path().app_data_dir()?,
     })
 }
@@ -763,7 +775,7 @@ fn boot_steps(app: tauri::AppHandle) {
     let current = app.package_info().version.to_string();
     let enabled = data_root(&app).map(|root| desktop::load(&root).check_updates).unwrap_or(true);
     let dir = data_root(&app).unwrap_or_default();
-    app.manage(updates::Updates::new(dir, current, enabled));
+    app.manage(updates::Updates::new(dir, current, enabled, portable::data_dir().is_some()));
     if failure.is_none() {
         updates::spawn(app.clone());
     }
@@ -831,10 +843,20 @@ pub fn run() {
     if std::env::args().skip(1).any(|a| a == "--version" || a == "-V") {
         let (text, ok) = version_text(builtin_bundle().as_ref());
         print!("{text}");
+        if let Some(dir) = portable::data_dir() {
+            println!("portable: {}", dir.display());
+        }
         std::process::exit(if ok { 0 } else { 1 });
     }
     STARTED.get_or_init(Instant::now);
     let lab = std::env::var_os("MC_DATA_DIR");
+    let context = tauri::generate_context!();
+    let id = context.config().identifier.clone();
+    if let Some(why) = portable::refusal(&id, want_single_instance(lab.as_deref())) {
+        portable::tell(&why);
+        std::process::exit(1);
+    }
+    portable::register_notifications(&id);
     let mut builder = tauri::Builder::default();
     // First, as the plugin asks: a second launch shows this copy and exits (A1).
     if want_single_instance(lab.as_deref()) {
@@ -845,7 +867,7 @@ pub fn run() {
         .plugin(
             tauri_plugin_autostart::Builder::new()
                 .args([desktop::AUTOSTART_ARG])
-                .app_name(autostart_name(lab.as_deref()))
+                .app_name(autostart_name(lab.as_deref(), portable::data_dir().is_some()))
                 .build(),
         )
         // Desktop notifications (M3a Task 12b): the window may only send one,
@@ -911,7 +933,7 @@ pub fn run() {
             windows::splash_status,
             windows::quit_app
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while running IonHamChat")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
@@ -1024,7 +1046,8 @@ mod instance_tests {
     /// The lab's sign-in entry never takes the installed app's name.
     #[test]
     fn autostart_name_differs_in_the_lab() {
-        assert_eq!(super::autostart_name(None), "MercuryChat");
-        assert_eq!(super::autostart_name(Some(OsStr::new("E:/lab/a"))), "IonHamChat lab");
+        assert_eq!(super::autostart_name(None, false), "MercuryChat");
+        assert_eq!(super::autostart_name(None, true), "IonHamChat portable");
+        assert_eq!(super::autostart_name(Some(OsStr::new("E:/lab/a")), false), "IonHamChat lab");
     }
 }

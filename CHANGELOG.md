@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### portable copy for Windows
+
+- **IonHamChat for Windows also comes as a portable zip.** Extract it and start `IonHamChat-Portable.exe`: nothing is installed, the modem is included, and your data stays in the same folder, apart from an installed copy's.
+- The portable copy tells you when a new version is out. To update, copy the new files over the old ones; your data is kept.
+- **Starting a second copy of IonHamChat from another folder now says that one is already running**, and where. Before, the running copy's window came up instead.
+- **User manual:** how to use, update and move the portable copy.
+
 ### CQ, beacons and broadcasts with every modem
 
 - **Data2G, VARA HF and XARA HF can now call CQ, send beacons and broadcasts, and list the stations they hear**, as Mercury does. Your station also identifies itself after a link with these modems.

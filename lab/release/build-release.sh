@@ -4,6 +4,7 @@
 #      and Hamlib releases; owner, 23 Nov), Linux and Windows, plus their source.
 #      resolve-release.sh chooses them once and asks you first (M1);
 #   2. the Windows NSIS installer (per-user, the modem in modem\);
+#      and the portable zip with the same program and modem;
 #   3. the .deb (Ubuntu 22.04 build, the modem in /usr/lib/mercurychat);
 #   4. the Arch package (the .deb's files, repackaged);
 #   5. THIRD-PARTY.md at the bundle's versions, IonHamChat's source zip, and
@@ -73,6 +74,8 @@ MC_BUNDLE_MANIFEST="$wb/MANIFEST.sha256" cargo tauri build --bundles nsis \
   --config "{\"build\":{\"beforeBuildCommand\":\"\"},\"bundle\":{\"resources\":{\"$wb/\":\"modem/\"}}}" \
   -- --no-default-features   # no simulator in a release (M5 §5.6)
 cp target/release/bundle/nsis/*.exe "$out/"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File lab/windows/make-portable.ps1 \
+  -Exe target/release/mercurychat.exe -Modem "$wb" -Version "$version" -Out "$out"
 
 # ---- 3. the .deb
 MSYS_NO_PATHCONV=1 docker run --rm -v "$(win "$repo"):/src:ro" -v "$(win "$bundle/linux-amd64"):/bundle:ro" \

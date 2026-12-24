@@ -49,9 +49,17 @@ webkit2gtk = "=2.0.2"
 # needed. The version Tauri's tray icon already uses.
 libloading = "=0.7.4"
 
-# Windows' own spelling service (spelling.rs). The version Tauri itself uses.
+# Windows' own spelling service (spelling.rs) and the portable copy's checks
+# before the first window (portable.rs). The version Tauri itself uses.
 [target.'cfg(windows)'.dependencies]
-windows = { version = "=0.62.2", features = ["Win32_Globalization", "Win32_System_Com"] }
+windows = { version = "=0.62.2", features = [
+  "Win32_Foundation",
+  "Win32_Globalization",
+  "Win32_System_Com",
+  "Win32_System_Registry",
+  "Win32_System_Threading",
+  "Win32_UI_WindowsAndMessaging",
+] }
 
 [features]
 # The simulator (fake Mercury pair, SIM1) for development, tests, the window

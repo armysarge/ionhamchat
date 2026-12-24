@@ -54,10 +54,11 @@ IonHamChat is the new name for MercuryChat. Existing station data and settings c
 ## Download
 
 - **Windows:** \`IonHamChat_${version}_x64-setup.exe\`. This installer is not code-signed yet, so Windows may warn about an "unknown publisher": choose "More info", then "Run anyway", after you have checked the download (see below).
+- **Windows, without installing:** \`IonHamChat_${version}_x64-portable.zip\`. Extract the whole zip and start \`IonHamChat-Portable.exe\`. It keeps its data in its own folder, apart from an installed copy. It is not code-signed either.
 - **Debian and Ubuntu:** the \`.deb\` file.
 - **Arch Linux:** the \`.pkg.tar.zst\` file.
 
-**Updates:** On Windows, IonHamChat updates itself from this version. Once a day it asks GitHub whether a newer version is out (the request carries nothing about you), downloads it, and installs it when you press Install now or when you quit, and only while your station is idle. On Linux it tells you a new version is out. You can turn the daily check off under Settings → Updates. If you have 0.5.0-beta.2 or older, install this version by hand, once.
+**Updates:** On Windows, IonHamChat updates itself from this version. Once a day it asks GitHub whether a newer version is out (the request carries nothing about you), downloads it, and installs it when you press Install now or when you quit, and only while your station is idle. On Linux, and in the portable copy, it tells you a new version is out. You can turn the daily check off under Settings → Updates. If you have 0.5.0-beta.2 or older, install this version by hand, once.
 
 ## What is new
 
