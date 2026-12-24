@@ -211,7 +211,8 @@
   <tr><th>Chat with receipts</th><td>Yes</td><td>Yes</td></tr>
   <tr><th>File transfers</th><td>Yes</td><td>Yes</td></tr>
   <tr><th>CQ, beacons, broadcasts</th><td>Yes</td><td>No: call a station directly</td></tr>
-  <tr><th>Tune and busy detection</th><td>Yes</td><td>No</td></tr>
+  <tr><th>Tune</th><td>Yes</td><td>No</td></tr>
+  <tr><th><a href="#busy-modems">Busy detection</a></th><td>Yes, and you can adjust it</td><td>Yes, but only the modem itself controls it</td></tr>
   <tr><th>Encryption</th><td>Yes</td><td>No</td></tr>
 </table>
 <p>Both stations need the same modem. To add one, go to {{nav.settings}} → {{settings.tabs.profiles}}, choose it under {{profile.externalModem}} and fill in its ports.</p>
@@ -264,10 +265,22 @@
 <p>A beacon carries your callsign and, if you like, your locator. Under {{nav.settings}} → {{settings.tabs.beacon}} you can add your name, QTH and a status line. The page shows how much room is left.</p>
 
 <h2>When the channel is busy</h2>
-<p>Mercury listens before it transmits. If the channel is busy, your call, CQ, broadcast or tune waits, and a line at the top says so with two buttons: {{wait.sendNow}} and {{wait.cancel}}. After two minutes the app gives up. A beacon waits until the channel has been clear for a minute.</p>
-<p>If noise alone keeps the channel busy, first set the radio's receive filter to 2.4 kHz or wider. {{wait.ignore}} stops the waiting for a while: use it only when you have listened and know that nobody is there. If it keeps happening, <a href="#busy-detector">measure your noise</a>. To switch listening on or off altogether, go to {{nav.settings}} → {{settings.tabs.modem}} → {{modem.lbt}}.</p>
+<p>The modem listens to the channel and tells IonHamChat when it is busy. Your call, CQ, broadcast or tune then waits until the channel has been clear for 3 seconds, and a line at the top says so with two buttons: {{wait.sendNow}} and {{wait.cancel}}. After two minutes the app gives up. A beacon waits until the channel has been clear for a minute.</p>
+<p>If noise alone keeps the channel busy, first set the radio's receive filter to 2.4 kHz or wider. {{wait.ignore}} stops the waiting for a while: use it only when you have listened and know that nobody is there. It ends after 2 hours, or when you switch to another station or modem. With Mercury, if it keeps happening, <a href="#busy-detector">measure your noise</a>.</p>
+<p>To switch listening on or off altogether with Mercury, go to {{nav.settings}} → {{settings.tabs.modem}} → {{modem.lbt}}. The other modems do not have this switch: IonHamChat always waits when they say that the channel is busy, whatever you chose for Mercury.</p>
+
+<h2 id="busy-modems">How each modem hears a busy channel</h2>
+<p>Each modem decides for itself what counts as busy, so two modems can disagree about the same channel. With all of them, listen on the frequency and look at the waterfall, if your modem or radio has one, before you call.</p>
+<table>
+  <tr><th>Mercury</th><td>Compares the loudest part of the audio, in slices 150 Hz wide, with the noise level. Any signal that is strong enough counts, whatever its mode. Uneven noise can count too. It is the only modem whose detector you can adjust from IonHamChat.</td></tr>
+  <tr><th>XARA HF</th><td>Looks for a narrow peak that stands out from the rest, or for the tone pattern of a VARA-type signal. It learns the shape of your radio's noise by itself while the channel is clear. The channel stays busy for about 1.5 seconds after the last signal.</td></tr>
+  <tr><th>Data2G</th><td>Listens for other Data2G signals and for Morse station IDs. Noise rarely makes it busy, but it can miss other modes, such as voice, FT8 or VARA. Check the frequency yourself before every call.</td></tr>
+  <tr><th>VARA HF</th><td>Tells IonHamChat only whether the channel is busy or clear. Its makers do not publish how it decides.</td></tr>
+</table>
+<p class="small">From the source code of Mercury {{=mercury}}, XARA 0.1.2 and Data2G 0.6.2. Other versions may differ.</p>
 
 <h2 id="busy-detector">Busy detector calibration</h2>
+<p>This is for Mercury only, built in or external. Data2G, VARA HF and XARA HF do not let IonHamChat change their detectors, so the card is not shown for them.</p>
 <p>The busy detector is the part of Mercury that decides whether the channel is in use. At a noisy location plain noise can look like a station, and then every call and CQ waits. IonHamChat can measure your noise for a minute and suggest settings that suit it.</p>
 <p><b>Use it when</b> the channel often reads {{onAir.channel.busy}} on the {{nav.operate}} page although you hear nobody, and a receive filter of 2.4 kHz or wider has not helped. If your calls and CQs go out normally, you do not need it: Mercury's own values are fine.</p>
 <p>This needs Mercury 1.9.29 or newer. The built-in one is new enough. If you run an older Mercury yourself, the values are saved but not used, and the app says so.</p>
@@ -420,7 +433,7 @@
 <table>
   <tr><th>{{settings.tabs.station}}</th><td>Your name, locator, radio and antenna; what you share; PSK Reporter; closing records automatically; macros.</td></tr>
   <tr><th>{{settings.tabs.profiles}}</th><td>Your stations, adding one, and running the setup guide again.</td></tr>
-  <tr><th>{{settings.tabs.modem}}</th><td>What the modem supports, starting an external one, {{modem.lbt}} and the <a href="#busy-detector">busy detector</a>.</td></tr>
+  <tr><th>{{settings.tabs.modem}}</th><td>What the modem supports, starting an external one, and for Mercury {{modem.lbt}} and the <a href="#busy-detector">busy detector</a>.</td></tr>
   <tr><th>{{settings.tabs.rig}}</th><td>Radio control, PTT, levels per band, the frequency list and the schedule.</td></tr>
   <tr><th>{{settings.tabs.audio}}</th><td>The sound card to and from the radio.</td></tr>
   <tr><th>{{settings.tabs.beacon}}</th><td>What your beacon carries.</td></tr>
@@ -469,7 +482,7 @@
   <tr><th>Messages stay {{transcript.status.queued}}</th><td>You are not connected to that station. Press {{operate.call}}, or let the app <a href="#when-heard">connect when it is heard</a>.</td></tr>
   <tr><th>Nobody can call you</th><td>The top of the window must say {{mode.answering}}.</td></tr>
   <tr><th>CQ and beacons are greyed out</th><td>They work only while the modem is idle, and a CQ once a minute. Data2G, VARA HF and XARA HF do not have them.</td></tr>
-  <tr><th>Always waiting for a clear channel</th><td>Widen the radio's receive filter to 2.4 kHz or more. If noise still holds the channel busy, use the <a href="#busy-detector">busy detector calibration</a>.</td></tr>
+  <tr><th>Always waiting for a clear channel</th><td>Widen the radio's receive filter to 2.4 kHz or more. If noise still holds the channel busy, use the <a href="#busy-detector">busy detector calibration</a> with Mercury, or {{wait.ignore}} with another modem once you have listened.</td></tr>
   <tr><th>{{transcript.status.uncertain}}</th><td>The link ended before the receipt came. Connect again and press {{transcript.retry}}.</td></tr>
 </table>
 <h2>The modem and the app</h2>

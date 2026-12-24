@@ -8,6 +8,12 @@
 - **Connect when a station is next heard.** Switch it on in a chat and IonHamChat calls that station by itself when its CQ, beacon or station ID is heard, sends the queued messages, and hangs up once they are sent and the link has been quiet for two minutes. It is off until you turn it on, and off again after a restart. It makes at most three calls, at least ten minutes apart, and none while Receive only is on. It works with every modem that reports heard stations; with the others the chat tells you to press Call.
 - Queued messages show in the On air list only when they are sent, with the time they were sent.
 
+### busy detection with Data2G, VARA HF and XARA HF
+
+- **Switching "Listen before transmit" off for Mercury no longer affects the other modems.** It stayed off after you switched to Data2G, VARA HF or XARA HF, so IonHamChat ignored their busy signal and could transmit over another station, with no switch on screen to turn it back on. IonHamChat now always waits when these modems say that the channel is busy.
+- **Ignore busy for 2 hours** can now be used with these modems too.
+- **User manual:** how each modem decides that the channel is busy, and that the calibration is for Mercury only.
+
 ## 0.5.0-beta.11 — 23 December 2026
 
 ### safety checks

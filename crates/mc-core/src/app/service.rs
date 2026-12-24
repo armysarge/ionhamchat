@@ -335,7 +335,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         app.discovery.set_psk(p.spot_sender());
     }
     app.discovery.set_trusted_keys(crate::signing::TrustedKeys::new(app.modem_opts.stations_root.as_deref()));
-    // The stored "Listen before transmit" choice, also with no profile selected.
+    // "Listen before transmit", also with no profile selected.
     app.modem_opts.busy_detect = app.busy_detect();
     app.channel.restart(app.modem_opts.busy_detect, tokio::time::Instant::now());
     let spectrum = app.modem_opts.spectrum.0.subscribe();
@@ -2494,8 +2494,13 @@ impl App {
         v
     }
 
-    /// "Listen before transmit": on unless the operator turned it off.
+    /// "Listen before transmit": on unless the operator turned it off. The
+    /// switch is Mercury's: a modem that manages its own busy detection does
+    /// not show it, so its BUSY lines always count.
     fn busy_detect(&self) -> bool {
+        if self.active_profile().is_some_and(|p| !p.modem.capabilities().busy_control) {
+            return true;
+        }
         self.store.setting(BUSY_DETECT_SETTING).ok().flatten().is_none_or(|v| v != "false")
     }
 

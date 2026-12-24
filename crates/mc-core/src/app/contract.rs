@@ -89,7 +89,8 @@ pub struct AppSnapshot {
     pub adif_mode: String,
     /// Mercury's busy detector, "Listen before transmit" (owner, 24 Nov: on by
     /// default): Mercury reports the channel Clear or Busy; IonHamChat waits
-    /// for clear before it transmits.
+    /// for clear before it transmits. Always on for a modem that manages its
+    /// own busy detection.
     pub busy_detect: bool,
     /// The busy detector's settings for the active profile, and their calibration.
     pub busy_tuning: Box<super::busycal::BusyTuningView>,
