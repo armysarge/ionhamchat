@@ -7,12 +7,15 @@
 // shell forwards spectra at most 5 a second (set_waterfall_visible); closing
 // it, hiding the window or losing telemetry stops forwarding and drawing. With
 // no telemetry it shows the link's state and draws nothing: there is never
-// synthetic data. Under reduced motion it redraws at most once a second.
+// synthetic data. With the other modems the same feed is XARA's own spectrum or
+// one made from the radio's sound input, chosen under Settings → Audio. Under reduced motion it redraws at most once a second.
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { claimSpectrum } from "../spectrumDemand";
-import { session, snapshot } from "../store";
+import { settingsTabRequest } from "../builtin";
+import { isPairedModem, pairedModemNames } from "../modems";
+import { activeProfile, app, session, snapshot } from "../store";
 import { bandEdges, bandwidthHz, CENTRE_HZ, resample, ticks, windowBins, xOf } from "../spectrumView";
 import { adjust, BRIGHTNESS, CONTRAST, type Look, PALETTES, paletteLut, readLook, rowEvery, SPEEDS } from "../waterfallLook";
 
@@ -74,6 +77,21 @@ let frames = 0;
 
 const link = computed(() => snapshot.value?.telemetry.link.type ?? "unconfigured");
 const up = computed(() => link.value === "up");
+const paired = computed(() => (isPairedModem(activeProfile.value?.modem) ? activeProfile.value.modem : null));
+const status = computed(() => t(paired.value ? "waterfall.pairedUnavailable" : "waterfall.unavailable", { link: t(`telemetry.link.${link.value}`) }));
+/** What to do about a missing spectrum. */
+const how = computed(() => {
+  const m = paired.value;
+  if (!m) return t(link.value === "unconfigured" ? "waterfall.howUnconfigured" : "waterfall.howLost");
+  const modem = pairedModemNames[m.kind];
+  if (m.spectrum.from === "off") return t("spectrumSource.howOff", { modem });
+  if (link.value === "connecting") return t("spectrumSource.connecting");
+  return m.spectrum.from === "modem" ? t("spectrumSource.howPage", { modem }) : t("spectrumSource.howInput", { name: m.spectrum.name });
+});
+function chooseSource() {
+  settingsTabRequest.value = "audio";
+  app.page = "settings";
+}
 // After `up`: the watch reads it at once (declared later, it threw on mount).
 const lookShown = computed(() => props.large && open.value && up.value);
 watch(lookShown, (v) => {
@@ -339,7 +357,7 @@ const AXIS_DB = [-20, -70, -120];
       <div :class="['panels', { idle: !up }]" :data-drawing="String(drawing)">
         <figure class="panel" :title="t('waterfall.spectrumAxis')">
           <canvas ref="spectrumCanvas" class="spectrum-canvas" role="img" :aria-label="t('waterfall.spectrumAria')"></canvas>
-          <span v-if="!up" class="idle-note muted small wf-status" role="status">{{ t("waterfall.unavailable", { link: t(`telemetry.link.${link}`) }) }}</span>
+          <span v-if="!up" class="idle-note muted small wf-status" role="status">{{ status }}</span>
           <span class="y mono" aria-hidden="true"><span v-for="d in AXIS_DB" :key="d">{{ d }}</span></span>
           <span class="x mono" aria-hidden="true"><span v-for="hz in AXIS_KHZ" :key="hz">{{ hz }}</span></span>
         </figure>
@@ -348,10 +366,13 @@ const AXIS_DB = [-20, -70, -120];
           <span class="x mono" aria-hidden="true"><span v-for="hz in AXIS_KHZ" :key="hz">{{ hz }}</span></span>
         </figure>
       </div>
-      <p v-if="!up" class="muted small wf-how">{{ t(link === "unconfigured" ? "waterfall.howUnconfigured" : "waterfall.howLost") }}</p>
+      <p v-if="!up" class="muted small wf-how">
+        {{ how }}
+        <button v-if="paired" type="button" class="quiet small wf-choose" @click="chooseSource">{{ t("spectrumSource.open") }}</button>
+      </p>
       <p v-if="error" class="err small" role="alert">{{ error }}</p>
     </div>
-    <p v-else class="muted small closed-note" :title="up ? undefined : t(link === 'unconfigured' ? 'waterfall.howUnconfigured' : 'waterfall.howLost')">{{ up ? t("waterfall.closed") : t("strip.telemetryUnavailable") }}</p>
+    <p v-else class="muted small closed-note" :title="up ? undefined : how">{{ up || paired ? t("waterfall.closed") : t("strip.telemetryUnavailable") }}</p>
   </div>
 </template>
 
@@ -361,6 +382,7 @@ const AXIS_DB = [-20, -70, -120];
 .waterfall { display: flex; align-items: center; gap: var(--space); min-width: 0; height: 100%; }
 .head { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .waterfall:not(.open) { flex-direction: row; }
+.wf-how { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space); margin: 6px 0 0; }
 .closed-note, .wf-status { margin: 0; white-space: nowrap; }
 .panels { display: flex; gap: 6px; }
 .panels.idle canvas { opacity: 0.55; }

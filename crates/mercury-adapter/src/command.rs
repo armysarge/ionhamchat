@@ -87,9 +87,21 @@ pub enum Command {
         mycall: Callsign,
         theircall: Callsign,
     },
+    /// `CONNECT` with every CALL on MFSK, the mode of beacons and broadcasts,
+    /// the first one too (Mercury with our 0003 patch; another answers WRONG).
+    ConnectMfsk {
+        mycall: Callsign,
+        theircall: Callsign,
+    },
     Disconnect,
     Abort,
     CqFrame {
+        source: Callsign,
+        bw: Bandwidth,
+    },
+    /// A CQ on MFSK, as [`Command::ConnectMfsk`]: about 13 s on the air
+    /// instead of 3.3 s on DATAC16.
+    CqFrameMfsk {
         source: Callsign,
         bw: Bandwidth,
     },
@@ -105,8 +117,8 @@ pub enum Command {
     BusyDebounce(u16),
     BusyHang(u16),
     Monitor(bool),
-    /// Mercury's tuning carrier (TNC.md "TUNE"): a 1 kHz tone at a level in
-    /// dBFS, its query, or off. Mercury stops it by itself after 60 s.
+    /// The modem's tuning carrier (Mercury's TNC.md "TUNE"): a steady tone at a
+    /// level in dBFS, its query, or off. The modem stops it by itself after 60 s.
     Tune(TuneArg),
     /// `ENCRYPT ON|OFF` (1.9.27): for the sessions this client makes and
     /// answers, until it reconnects.
@@ -129,6 +141,11 @@ impl Eq for TuneArg {}
 impl TuneArg {
     /// The tuning levels Mercury accepts, dBFS.
     pub const RANGE: (f32, f32) = (-60.0, 0.0);
+
+    /// A level as a modem reports it; `None` outside [`TuneArg::RANGE`].
+    pub fn parse_level(text: &str) -> Option<f32> {
+        text.parse().ok().filter(|db| (Self::RANGE.0..=Self::RANGE.1).contains(db))
+    }
 }
 
 impl Command {
@@ -145,9 +162,11 @@ impl Command {
             Command::Public(b) => format!("PUBLIC {}", on(*b)),
             Command::Bw(bw) => format!("BW{}", bw.token()),
             Command::Connect { mycall, theircall } => format!("CONNECT {mycall} {theircall}"),
+            Command::ConnectMfsk { mycall, theircall } => format!("CONNECT {mycall} {theircall} MFSK"),
             Command::Disconnect => "DISCONNECT".into(),
             Command::Abort => "ABORT".into(),
             Command::CqFrame { source, bw } => format!("CQFRAME {source} {}", bw.token()),
+            Command::CqFrameMfsk { source, bw } => format!("CQFRAME {source} {} MFSK", bw.token()),
             Command::Mode(m) => format!("MODE {m}"),
             Command::BusyDetect(b) => format!("BUSYDETECT {}", on(*b)),
             Command::BusyThreshold(db) => format!("BUSYTHRESHOLD {db}"),
@@ -197,7 +216,11 @@ mod tests {
     fn wire_forms() {
         let a = Callsign::parse("AAAA").unwrap();
         let b = Callsign::parse("BBBB").unwrap();
-        assert_eq!(Command::Connect { mycall: a.clone(), theircall: b }.wire(), "CONNECT AAAA BBBB\r");
+        assert_eq!(Command::Connect { mycall: a.clone(), theircall: b.clone() }.wire(), "CONNECT AAAA BBBB\r");
+        assert_eq!(Command::ConnectMfsk { mycall: a.clone(), theircall: b }.wire(), "CONNECT AAAA BBBB MFSK\r");
+        let bw = Bandwidth::Bw2300;
+        assert_eq!(Command::CqFrame { source: a.clone(), bw }.wire(), "CQFRAME AAAA 2300\r");
+        assert_eq!(Command::CqFrameMfsk { source: a.clone(), bw }.wire(), "CQFRAME AAAA 2300 MFSK\r");
         assert_eq!(Command::Bw(Bandwidth::Bw500).wire(), "BW500\r");
         assert_eq!(Command::Listen(false).wire(), "LISTEN OFF\r");
         assert_eq!(Command::MyCall(a).wire(), "MYCALL AAAA\r");

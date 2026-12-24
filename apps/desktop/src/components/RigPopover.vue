@@ -6,6 +6,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { currentBand, refusalText, rigRefusal, rigSet, rigUi, rigView, setBandLevels, setTuneLevel, tuneView } from "../rig";
+import { modemCapabilities } from "../store";
 import Popover from "./Popover.vue";
 
 defineProps<{ open: boolean; anchor: HTMLElement | null }>();
@@ -18,6 +19,8 @@ const vfos = ["VFOA", "VFOB"];
 const power = computed(() => Math.round((rigView.value?.rfPower?.value ?? 0) * 100));
 const levels = computed(() => (currentBand.value ? rigUi.levels[currentBand.value] : undefined) ?? { txGainDb: 0, tuneDbfs: -20 });
 const tuneLevel = computed(() => (tuneView.value?.active ? tuneView.value.levelDbfs : levels.value.tuneDbfs));
+/** Only Mercury takes a TX and a Tune level from here: the others have their own. */
+const levelsHere = computed(() => modemCapabilities.value?.tuneLevel !== false);
 const keyed = computed(() => rigView.value?.ptt === "on");
 const meters = computed(() => rigView.value?.meters ?? null);
 const txResult = computed(() => {
@@ -65,17 +68,18 @@ const num = (e: Event) => Number((e.target as HTMLInputElement).value);
       <input class="rf-power" type="range" min="0" max="100" step="1" :value="power" :disabled="!!why('rfPower')" :title="why('rfPower')" @change="setPower(num($event))" />
       <span class="mono value">{{ t("rigPanel.percent", { pct: power }) }}</span>
     </label>
-    <label class="row">
+    <label v-if="levelsHere" class="row">
       <span>{{ currentBand ? t("rigPanel.txLevel", { band: currentBand }) : t("rigPanel.txLevelNoBand") }}</span>
       <input class="tx-level" type="range" min="-20" max="20" step="0.5" :value="levels.txGainDb" :disabled="!currentBand || !!why('txLevel')" :title="why('txLevel')" @change="setTx(num($event))" />
       <span class="mono value">{{ t("rigPanel.db", { db: levels.txGainDb.toFixed(1) }) }}</span>
     </label>
-    <p v-if="txResult" class="muted tx-result">{{ txResult }}</p>
-    <label class="row">
+    <p v-if="levelsHere && txResult" class="muted tx-result">{{ txResult }}</p>
+    <label v-if="levelsHere" class="row">
       <span>{{ t("rigPanel.tuneLevel") }}</span>
       <input class="tune-level" type="range" min="-60" max="0" step="1" :value="tuneLevel" :disabled="!tuneView?.active && !currentBand" @change="setTuneDb(num($event))" />
       <span class="mono value">{{ t("rigPanel.dbfs", { db: tuneLevel.toFixed(0) }) }}</span>
     </label>
+    <p v-if="!levelsHere" class="muted small modem-levels">{{ t("rigPanel.modemLevels") }}</p>
     <div class="meters" role="group" :aria-label="t('rigPanel.meters')">
       <template v-if="keyed && meters">
         <span v-if="meters.swr" class="mono">{{ t("rigPanel.swr", { value: meters.swr.value.toFixed(1) }) }}</span>
@@ -92,5 +96,5 @@ const num = (e: Event) => Number((e.target as HTMLInputElement).value);
 .row { display: grid; grid-template-columns: 9em 1fr auto; align-items: center; gap: 8px; }
 .value { min-width: 6ch; text-align: right; }
 .meters { display: flex; gap: 12px; }
-.tx-result, .rig-panel-error { margin: 0; }
+.tx-result, .modem-levels, .rig-panel-error { margin: 0; }
 </style>

@@ -34,7 +34,7 @@
 <p>The pictures come from the app itself, running on a practice station with no radio. N0CALL and SIM1 to SIM6 are made-up callsigns. Your own screens will show your callsign, your radio and a live spectrum. The words <b class="ui">in this style</b> are labels you will find on the screen.</p>
 
 <h1>Installing</h1>
-<p>Download IonHamChat from its releases page: <a href="https://github.com/armysarge/ionhamchat/releases">github.com/armysarge/ionhamchat/releases</a>. Everything is in one file, the modem and Hamlib included.</p>
+<p>Download IonHamChat from its releases page: <a href="https://github.com/armysarge/ionhamchat/releases">github.com/armysarge/ionhamchat/releases</a>. Each download is one file with everything in it, the modem and Hamlib included.</p>
 
 <h2>Windows</h2>
 <ol>
@@ -42,6 +42,23 @@
   <li>Run it. It installs for your own Windows account, so it does not need an administrator.</li>
   <li>The installer is not code-signed yet, so Windows may warn about an unknown publisher. Check the download first (see below), then choose <b>More info</b> and <b>Run anyway</b>.</li>
 </ol>
+
+<h2 id="portable">Windows, without installing</h2>
+<p>The portable copy runs from a folder of its own, for example on a USB stick. It has the same features as the installed app.</p>
+<ol>
+  <li>Download the file ending in <code>_x64-portable.zip</code>.</li>
+  <li>Right-click it, choose <b>Extract All</b>, and pick a folder you can save files in, not Program Files.</li>
+  <li>Open the extracted folder and start <code>IonHamChat-Portable.exe</code>. Windows may warn about it, as it does for the installer.</li>
+</ol>
+<p>A few things to know:</p>
+<ul>
+  <li>Your stations, messages, logbook and settings are in the <code>data</code> folder beside the program. An installed copy has its own data, and the two never mix.</li>
+  <li>Only one copy of IonHamChat runs at a time, because two cannot share the modem and the radio. If another is running, the second one says so and closes.</li>
+  <li>It needs Microsoft's WebView2, which is part of Windows 11 and of most Windows 10 computers. If it is missing, a message says where to get it.</li>
+  <li>Sound card and serial port choices belong to the computer. Check them under {{nav.settings}} when you move to another one.</li>
+  <li>Anyone who has the folder can read your messages, so look after the USB stick.</li>
+  <li>Outside its folder it leaves only its name in the Windows registry, so that notifications work, and an entry for starting with the computer if you switch that on. Switch that off before you move or delete the folder.</li>
+</ul>
 
 <h2>Debian and Ubuntu</h2>
 <p>The package is made for Ubuntu 22.04 and 24.04 and Debian 12, on 64-bit Intel and AMD computers. Download the <code>.deb</code> file, open a terminal in that folder and install it with its full name:</p>
@@ -62,6 +79,7 @@
 <p>Once a day IonHamChat asks GitHub whether a newer version is out. The request carries nothing about you or your station.</p>
 <ul>
   <li><b>On Windows</b> it downloads the new version and tells you when it is ready. Press {{updates.installNow}}, or leave it: it installs when you quit, as long as the station is idle.</li>
+  <li><b>The portable copy</b> only tells you. Download the new zip and quit IonHamChat. Then copy everything in the zip's <code>IonHamChat-Portable</code> folder into your own, replacing the files. Your <code>data</code> folder is kept.</li>
   <li><b>On Linux</b> it only tells you. Install the new package over the old one.</li>
 </ul>
 <p>To check by hand, or to switch the daily check off, go to {{nav.settings}} → {{settings.tabs.updates}}. Your stations, chats, logbook and settings are kept when you update.</p>
@@ -69,9 +87,10 @@
 <h2>Where your data is kept</h2>
 <table class="compact">
   <tr><th>Windows</th><td><code>%APPDATA%\org.mercurychat.desktop</code></td></tr>
+  <tr><th>Windows, portable</th><td><code>data</code>, beside <code>IonHamChat-Portable.exe</code></td></tr>
   <tr><th>Linux</th><td><code>~/.local/share/org.mercurychat.desktop</code></td></tr>
 </table>
-<p>The folder keeps the app's old name so that nothing is lost on an update. To make a backup, quit IonHamChat and copy the whole folder. It holds your messages and, if you made one, your private key, so keep the copy somewhere safe.</p>
+<p>An installed copy's folder keeps the app's old name so that nothing is lost on an update. To make a backup, quit IonHamChat and copy the whole folder. It holds your messages and, if you made one, your private key, so keep the copy somewhere safe.</p>
 
 <h1>First setup</h1>
 <p>The first start opens a guide with eight short steps. {{wizard.next}} and {{wizard.back}} move between them, and {{wizard.skip}} leaves one for later. If you close the app halfway, the guide carries on where you stopped. You can run it again from {{nav.settings}} → {{settings.tabs.profiles}} → {{settings.setup.run}}; your stations and history are kept.</p>
@@ -160,7 +179,7 @@
   <li><b>Changing frequency.</b> Point at a digit and turn the mouse wheel, or press the up and down arrows. You can also type a frequency: 7.105 (MHz), 7105 (kHz) or 7105000 (Hz), then Enter.</li>
   <li><b>Band and mode</b> are buttons when the radio is linked. The band button lists your saved frequencies on that band.</li>
   <li><b>{{strip.freqListPick}}</b> picks from your frequency list.</li>
-  <li><b>{{strip.tune}}</b> transmits a steady carrier for an antenna tuner. It asks first, and stops by itself after 30 seconds.</li>
+  <li><b>{{strip.tune}}</b> transmits a steady carrier for an antenna tuner. It asks first, and stops by itself after 30 seconds. Data2G has no command for it, so the button is not shown there: use your radio's own tune function.</li>
   <li><b>{{strip.rig}}</b> opens the VFO, split, power, transmit level and meters, as far as your radio supports them.</li>
   <li>The list with your callsign switches between your stations, if you have more than one.</li>
 </ul>
@@ -169,7 +188,7 @@
 <h1>Sound, radio and modem</h1>
 <h2>Sound levels</h2>
 <p>Change the sound card under {{nav.settings}} → {{settings.tabs.audio}}. IonHamChat keeps the new choice only if the modem can open it.</p>
-<p>The transmit level is set per band under {{nav.settings}} → {{settings.tabs.rig}} → {{bandLevels.title}}, or with {{strip.rig}} in the station panel. Watch the ALC meter on your radio while you press {{strip.tune}} into a dummy load, and lower the level if ALC goes beyond what your radio's manual allows for data. Too much drive makes the signal wide and hard to decode.</p>
+<p>The transmit level is set per band under {{nav.settings}} → {{settings.tabs.rig}} → {{bandLevels.title}}, or with {{strip.rig}} in the station panel. Watch the ALC meter on your radio while you press {{strip.tune}} into a dummy load, and lower the level if ALC goes beyond what your radio's manual allows for data. Too much drive makes the signal wide and hard to decode. With Data2G, VARA HF and XARA HF, set the transmit level in the modem itself.</p>
 
 <h2 id="radio">Radio control and PTT</h2>
 <p>Everything is under {{nav.settings}} → {{settings.tabs.rig}}. Two choices matter most: how IonHamChat reads and sets the frequency, and how the modem keys the radio.</p>
@@ -213,7 +232,8 @@
   <tr><th>File transfers</th><td>Yes</td><td>Yes</td></tr>
   <tr><th>CQ, beacons, broadcasts</th><td>Yes</td><td>Yes, <a href="#kiss-port">over the KISS port</a></td></tr>
   <tr><th><a href="#when-heard">Connect when a station is heard</a></th><td>Yes</td><td>Yes</td></tr>
-  <tr><th>Tune</th><td>Yes</td><td>No</td></tr>
+  <tr><th>Tune</th><td>Yes, at a level you set</td><td>VARA HF and XARA HF: yes, at the modem's own transmit level. Data2G: no</td></tr>
+  <tr><th>Spectrum and waterfall</th><td>Yes</td><td>Yes, <a href="#spectrum-source">once you choose where it comes from</a>. XARA HF: by itself</td></tr>
   <tr><th><a href="#busy-modems">Busy detection</a></th><td>Yes, and you can adjust it</td><td>Yes, but only the modem itself controls it</td></tr>
   <tr><th>Encryption</th><td>Yes</td><td>No</td></tr>
 </table>
@@ -238,11 +258,19 @@
 <p>Click a station to open its chat. That sends nothing. The star marks a favourite, and you get a notification when one is heard.</p>
 <p>Right-click a station, or press the three dots beside it, for more:</p>
 <shot name="station-menu" class="small" alt="The menu of one station: open chat, call, ping, suggest a QSY, star and export">What you can do with one station.</shot>
-<p><b>Ping</b> makes a short call to ask how the other station hears you, shows the report for both directions, and hangs up. It transmits, so it asks first.</p>
+<p><b>Ping</b> makes a short call to ask how the other station hears you, shows the report for both directions, and hangs up. It transmits, so it asks first. With Mercury the call goes out on the same robust mode as a beacon, so it gets through where faster modes do not. That makes it slow: allow about two minutes for the report, and up to five when signals are weak.</p>
 <div class="note">Heard is not the same as reachable. A station you hear may not hear you, or may be in {{mode.receiveOnly}}.</div>
 
 <h2>The spectrum and the On air list</h2>
 <p>The spectrum shows the sound coming from the radio, from 0 to 3 kHz, with a waterfall beside it. The button with the sliders changes its speed, colours, brightness and contrast.</p>
+<p id="spectrum-source"><b>With Data2G, VARA HF and XARA HF</b> you choose where the spectrum comes from, under {{nav.settings}} → {{settings.tabs.audio}}:</p>
+<ul>
+  <li><b>The modem's own web page</b> (XARA HF only). This is the normal choice, and with XARA's Windows and Linux apps it works by itself. If you start XARA from a command line, add <code>--ui-port 8080</code>. During a link, the {{telemetry.title}} card also shows XARA's transmit and receive modes.</li>
+  <li><b>A sound input of this computer.</b> Choose the same input the modem uses for the radio. The modem and IonHamChat then both listen to it. IonHamChat only listens, and stores nothing. This works when the modem runs on this computer. If the modem says that it cannot open its sound card, choose {{spectrumSource.off}} and start the modem again.</li>
+  <li><b>{{spectrumSource.off}}.</b> Everything else works the same.</li>
+</ul>
+<shot name="spectrum-source" alt="The Spectrum and waterfall card for XARA HF: its own web page on port 8080, a sound input of this computer, or not shown">Where the spectrum comes from, with XARA HF.</shot>
+<p>Saving the choice reconnects the modem, so do it between calls. The sound itself, and the PTT, are still set up in the modem.</p>
 <shot name="on-air" alt="The On air list with five live fields and the sent and heard items">What this station sent and heard since the app started.</shot>
 <p>The row at the top shows what is happening now, the transmit and receive modes, the signal-to-noise ratio, whether the channel is busy, and how much is waiting in the modem. A message you queue for later appears in the list only when it is sent. {{onAir.pause}} holds the list still while you read.</p>
 <p>The channel field shows one of these:</p>
@@ -250,7 +278,7 @@
   <tr><th>{{onAir.channel.quiet}}</th><td>Since the modem connected, nothing has been loud enough to count as busy. The modem reports only changes, so a quiet channel can stay like this for hours. Your calls and CQs go out normally.</td></tr>
   <tr><th>{{onAir.channel.busy}}</th><td>The modem hears something loud enough to count. What you send <a href="#channel-busy">waits</a>.</td></tr>
   <tr><th>{{onAir.channel.clear}}</th><td>The channel was busy earlier and is clear again.</td></tr>
-  <tr><th>{{onAir.channel.noAudio}}</th><td>Mercury has heard no sound at all for 10 seconds, not even noise, so it cannot tell when the channel is busy. Nothing is held back: check the {{audioSettings.input}} before you transmit.</td></tr>
+  <tr><th>{{onAir.channel.noAudio}}</th><td>No sound at all has come from the radio for 10 seconds, not even noise, so a busy channel may not be noticed. Nothing is held back: check the {{audioSettings.input}} before you transmit. With Data2G, VARA HF and XARA HF this shows only while there is a spectrum.</td></tr>
   <tr><th>{{onAir.channel.off}}</th><td>{{modem.lbt}} is switched off. Only Mercury has this switch.</td></tr>
   <tr><th>{{onAir.channel.unknown}}</th><td>No modem is connected.</td></tr>
 </table>
@@ -266,7 +294,7 @@
 <p>{{propagation.lookup}} shows who received a station in the last 24 hours. It is off until you switch on {{psk.lookupSwitch}} under {{nav.settings}} → {{settings.tabs.station}}, and it sends only the callsign you ask about.</p>
 
 <h1>Making yourself heard</h1>
-<p>The three buttons on the {{nav.operate}} page reach everyone who is listening. No station confirms them, so the app never says that a broadcast was received. They need Mercury, and they go out only while the modem is idle.</p>
+<p>The three buttons on the {{nav.operate}} page reach everyone who is listening. No station confirms them, so the app never says that a broadcast was received. They work with every modem, and go out only while the modem is idle. With Mercury, all three use its most robust mode, MFSK, which weak stations can still read, and one transmission takes about 13 seconds.</p>
 <h2>Calling CQ</h2>
 <p>Press {{home.cqTitle}}. It goes out at once, or as soon as the channel is clear. You can send one CQ a minute. If you want stations to reach you, make sure the top of the window says {{mode.answering}}.</p>
 <h2>Broadcasting a message</h2>
@@ -473,7 +501,7 @@
   <tr><th>{{settings.tabs.profiles}}</th><td>Your stations, adding one, and running the setup guide again.</td></tr>
   <tr><th>{{settings.tabs.modem}}</th><td>What the modem supports, starting an external one, and for Mercury {{modem.lbt}} and the <a href="#busy-detector">busy detector</a>.</td></tr>
   <tr><th>{{settings.tabs.rig}}</th><td>Radio control, PTT, levels per band, the frequency list and the schedule.</td></tr>
-  <tr><th>{{settings.tabs.audio}}</th><td>The sound card to and from the radio.</td></tr>
+  <tr><th>{{settings.tabs.audio}}</th><td>The sound card to and from the radio. With Data2G, VARA HF and XARA HF: where the spectrum comes from.</td></tr>
   <tr><th>{{settings.tabs.beacon}}</th><td>What your beacon carries.</td></tr>
   <tr><th>{{settings.tabs.chat}}</th><td>Spelling, "is typing", asking before a call, and your away message.</td></tr>
   <tr><th>{{settings.tabs.files}}</th><td>The largest file to accept, the receive folder and the photo size.</td></tr>
@@ -497,6 +525,7 @@
 <h2>Nothing is received</h2>
 <table>
   <tr><th>The spectrum is flat and dark, or the channel says {{onAir.channel.noAudio}}</th><td>No sound is reaching the modem. Check the {{audioSettings.input}} under {{settings.tabs.audio}}, the cable, and the radio's data or USB output level. On Windows, check that apps may use the microphone.</td></tr>
+  <tr><th>There is no spectrum with Data2G, VARA HF or XARA HF</th><td>Under {{nav.settings}} → {{settings.tabs.audio}}, choose <a href="#spectrum-source">where it comes from</a>. The card there says what is wrong: XARA's web page does not answer, or the sound input is missing or used by a program that does not share it.</td></tr>
   <tr><th>{{strip.chooseSoundCard}}</th><td>The modem has no sound card yet. Click the message, choose one and press {{audioSettings.apply}}.</td></tr>
   <tr><th>Noise, but no stations</th><td>Check that the frequency and the sideband (upper) are the same as the other station's. A signal you see but cannot decode may be another mode.</td></tr>
 </table>
@@ -517,7 +546,7 @@
 </table>
 <h2>Calls and messages</h2>
 <table>
-  <tr><th>A call is not answered</th><td>The other station may not hear you, may be in {{mode.receiveOnly}}, or may use another modem. Try <b>Ping</b> or another band.</td></tr>
+  <tr><th>A call is not answered</th><td>The other station may not hear you, may be in {{mode.receiveOnly}}, or may use another modem. Try <b>Ping</b>, which calls on Mercury's most robust mode, or another band.</td></tr>
   <tr><th>Messages stay {{transcript.status.queued}}</th><td>You are not connected to that station. Press {{operate.call}}, or let the app <a href="#when-heard">connect when it is heard</a>.</td></tr>
   <tr><th>Nobody can call you</th><td>The top of the window must say {{mode.answering}}.</td></tr>
   <tr><th>CQ and beacons are greyed out</th><td>They work only while the modem is idle, and a CQ once a minute.</td></tr>

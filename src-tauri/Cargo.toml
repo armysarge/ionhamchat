@@ -33,8 +33,11 @@ tauri-plugin-autostart = "=2.7.0"
 # Not installed under MC_DATA_DIR, where the lab runs several stations.
 tauri-plugin-single-instance = "=2.5.5"
 # App sounds (owner, 1 Dec), pinned: played on a speaker the operator picks,
-# never on a device Mercury uses for the radio (sounds.rs).
-cpal = "=0.18.2"
+# never on a device Mercury uses for the radio (sounds.rs). Also the radio's
+# sound input, listened to for a spectrum (sound_input.rs): on Linux through
+# PulseAudio or PipeWire, which share it with the modem as ALSA cannot. That
+# client is plain Rust; it needs no library at build or run time.
+cpal = { version = "=0.18.2", features = ["pulseaudio"] }
 # Updates (U1): checked once a day, signed with the owner's key, installed
 # only when the station is idle (updates.rs); pinned.
 tauri-plugin-updater = "=2.14.1"
@@ -49,9 +52,17 @@ webkit2gtk = "=2.0.2"
 # needed. The version Tauri's tray icon already uses.
 libloading = "=0.7.4"
 
-# Windows' own spelling service (spelling.rs). The version Tauri itself uses.
+# Windows' own spelling service (spelling.rs) and the portable copy's checks
+# before the first window (portable.rs). The version Tauri itself uses.
 [target.'cfg(windows)'.dependencies]
-windows = { version = "=0.62.2", features = ["Win32_Globalization", "Win32_System_Com"] }
+windows = { version = "=0.62.2", features = [
+  "Win32_Foundation",
+  "Win32_Globalization",
+  "Win32_System_Com",
+  "Win32_System_Registry",
+  "Win32_System_Threading",
+  "Win32_UI_WindowsAndMessaging",
+] }
 
 [features]
 # The simulator (fake Mercury pair, SIM1) for development, tests, the window

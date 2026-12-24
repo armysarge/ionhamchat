@@ -92,6 +92,9 @@ pub struct AppOptions {
     pub locks_dir: Option<PathBuf>,
     /// HELLO wait over a real Mercury; `None` is `station::RADIO_HELLO_TIMEOUT`.
     pub radio_hello_timeout: Option<std::time::Duration>,
+    /// Opens this computer's sound inputs, for a spectrum with modems that
+    /// send none; `None`: none can be opened.
+    pub sound_inputs: Option<mercury_adapter::sound::SoundInputs>,
     /// The simulator's SIM1 calls CQ and beacons, and the simulator opens its
     /// broadcast port (the desktop app turns this on; default off).
     pub sim_peer_broadcasts: bool,
@@ -154,6 +157,7 @@ impl Default for AppOptions {
             stations_root: None,
             locks_dir: None,
             radio_hello_timeout: None,
+            sound_inputs: None,
             sim_peer_broadcasts: false,
             sim_rig: false,
             tune_limit: None,
@@ -286,6 +290,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             radio_hello_timeout: opts.radio_hello_timeout,
             slot: Default::default(),
             spectrum: Default::default(),
+            sound_inputs: opts.sound_inputs,
             sim_peer_broadcasts: opts.sim_peer_broadcasts,
             sim_rig: opts.sim_rig,
             files: Default::default(),
@@ -2064,7 +2069,7 @@ impl App {
         self.broadcast_silent = false;
         self.reopen_port = false;
         self.listen_mode = ListenMode::default();
-        let telemetry = target.as_ref().is_some_and(|p| p.modem.capabilities().telemetry);
+        let telemetry = target.as_ref().is_some_and(|p| p.modem.capabilities().spectrum);
         self.telemetry.reset(telemetry);
         // Beacons are armed for one run: a new modem or profile starts disarmed (RF-02).
         self.beacon.select(target.as_ref().map(|p| p.id.clone()), &self.store);
@@ -2313,7 +2318,11 @@ impl App {
             ReportKind::SimRig(addr) => self.rig_sim(addr),
             ReportKind::Telemetry(msg) => {
                 self.rig_telemetry_msg(&msg);
-                self.audio_telemetry_msg(&msg);
+                // Mercury takes its sound settings on this link. XARA's page and
+                // the app's own sound input take no commands.
+                if self.rig.tele_tx.is_some() {
+                    self.audio_telemetry_msg(&msg);
+                }
                 let line = self.telemetry.on_msg(msg, tokio::time::Instant::now());
                 // Ruling P2: the gate prefers telemetry's live listen mode.
                 self.listen_mode.set_live(self.telemetry.live_listen_mode());

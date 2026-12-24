@@ -17,8 +17,10 @@ export interface UpdateStatus {
   state: UpdateState;
   version: string | null;
   lastCheckUtc: string | null;
-  /** This build installs updates itself (Windows); elsewhere it is a notice. */
+  /** This copy installs updates itself (installed on Windows); elsewhere it is a notice. */
   canInstall: boolean;
+  /** A portable copy: updated by copying the new files over it. */
+  portable: boolean;
   enabled: boolean;
   error: string | null;
 }
@@ -28,7 +30,12 @@ export function statusKey(s: UpdateStatus): string | null {
   return s.state === "idle" ? null : `updates.state.${s.state}`;
 }
 
-/** The notice shows a downloaded update (Windows) or a new version (Linux),
+/** How to install a version this copy does not install itself. */
+export function manualHintKey(s: UpdateStatus): string {
+  return s.portable ? "updates.portableHint" : "updates.linuxHint";
+}
+
+/** The notice shows a downloaded update (Windows) or a new version (Linux, portable),
  *  unless Later was chosen for that version. */
 export function noticeShown(s: UpdateStatus, dismissed: string | null): boolean {
   if (!s.version || s.version === dismissed) return false;

@@ -15,8 +15,10 @@ impl ModemAdapter for VaraHf {
             // VARA sends BUFFER updates as the transmit queue drains.
             files: true,
             broadcast: true,
-            tune: false,
+            tune: true,
+            tune_level: false,
             telemetry: false,
+            spectrum: true,
             encryption: false,
             busy_control: false,
         }
@@ -66,7 +68,10 @@ impl ModemAdapter for VaraHf {
 
     fn encode(&self, cmd: &Command) -> Option<String> {
         use Command::*;
-        matches!(cmd, ChatOn | CqFrame { .. } | MyCall(_) | Listen(_) | Bw(_) | Connect { .. } | Disconnect | Abort)
-            .then(|| cmd.wire())
+        matches!(
+            cmd,
+            ChatOn | CqFrame { .. } | MyCall(_) | Listen(_) | Bw(_) | Connect { .. } | Disconnect | Abort | Tune(_)
+        )
+        .then(|| cmd.wire())
     }
 }

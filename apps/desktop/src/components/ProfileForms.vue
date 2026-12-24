@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isPairedModem, type PairedModemKind } from "../modems";
+import { isPairedModem, type PairedModemKind, spectrumFor } from "../modems";
 // Make a station profile and use it (M5 §5.1): the built-in Mercury
 // (recommended: IonHamChat starts its own Mercury and rigctld), my own
 // Mercury at host:port, or the simulator in development builds. The core
@@ -199,7 +199,13 @@ function useFreeSet() {
 
 function existingModem(): StationProfile["modem"] {
   const v = ex.value;
-  if (externalKind.value !== "existing") return { kind: externalKind.value, host: v.host, controlPort: Number(v.controlPort), kissPort: Number(v.kissPort) };
+  if (externalKind.value !== "existing") {
+    const modem = { kind: externalKind.value, host: v.host, controlPort: Number(v.controlPort), kissPort: Number(v.kissPort) };
+    const snap = snapshot.value;
+    // Its spectrum is chosen under Audio, and stays as it was for this modem.
+    const known = [activeProfile.value?.modem, ...(snap?.stationModems ?? []), ...(snap?.profiles.map((p) => p.modem) ?? [])];
+    return { ...modem, spectrum: spectrumFor(modem, known) };
+  }
   return {
     kind: "existing",
     host: v.host,
@@ -328,7 +334,7 @@ async function checkExisting() {
         <label class="kport">{{ t("profile.kissPort") }} <input v-model.number="ex.kissPort" name="kissPort" class="mono" type="number" min="1" max="65535" /></label>
       </div>
       <p class="muted small">{{ t(adjacentDataPort ? "profile.kissHint" : "profile.optionalHint") }}</p>
-      <template v-for="f in ['host', 'controlPort', 'dataPort', 'broadcastPort', 'kissPort', 'telemetryUrl', 'modemKind', 'name', 'grid']" :key="f">
+      <template v-for="f in ['host', 'controlPort', 'dataPort', 'broadcastPort', 'kissPort', 'spectrum', 'telemetryUrl', 'modemKind', 'name', 'grid']" :key="f">
         <span v-if="errors['ex.' + f]" class="field-error">{{ errors["ex." + f] }}</span>
       </template>
       <ul v-if="!adjacentDataPort && checks" class="endpoint-results small" role="status">

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### portable copy for Windows
+
+- **IonHamChat for Windows also comes as a portable zip.** Extract it and start `IonHamChat-Portable.exe`: nothing is installed, the modem is included, and your data stays in the same folder, apart from an installed copy's.
+- The portable copy tells you when a new version is out. To update, copy the new files over the old ones; your data is kept.
+- **Starting a second copy of IonHamChat from another folder now says that one is already running**, and where. Before, the running copy's window came up instead.
+- **User manual:** how to use, update and move the portable copy.
+
 ### CQ, beacons and broadcasts with every modem
 
 - **Data2G, VARA HF and XARA HF can now call CQ, send beacons and broadcasts, and list the stations they hear**, as Mercury does. Your station also identifies itself after a link with these modems.
@@ -9,6 +16,21 @@
 - With Data2G, IonHamChat stations share a broadcast group of their own, so other programs' traffic stays out of your list.
 - When a broadcast is not seen to go out, the message now names the port to check, whichever modem you use.
 - **User manual:** the KISS port, and what to check when beacons are not heard.
+
+### Tune with VARA HF and XARA HF
+
+- **Tune now works with VARA HF and XARA HF**, with the same 30-second stop as with Mercury. It runs at the transmit level set in the modem and leaves that level as it is.
+- Data2G has no command to tune with, so the Tune button stays hidden there. Use the radio's own tune function.
+- The TX and Tune levels are shown only with Mercury, the one modem that takes them from IonHamChat.
+
+### Spectrum with VARA HF, XARA HF and Data2G
+
+- **The spectrum and waterfall now work with VARA HF, XARA HF and Data2G.** Choose where they come from under Settings → Audio.
+- **XARA HF** shows its own spectrum, and its transmit and receive modes during a link, without setting anything up. They come from its web page, on port 8080 unless you change it.
+- **VARA HF and Data2G** give other programs no spectrum they can use, so IonHamChat makes one from the sound input that you choose: the one the modem hears the radio on. IonHamChat only listens to it, and stores nothing. This works with XARA HF too.
+- If the web page or the sound input goes away, the Operate page says so, and the spectrum returns by itself. Chat, calls and files carry on.
+- With a spectrum, these modems also get the "No sound" warning for the channel.
+- **User manual:** where the spectrum comes from with each modem, and what to do when there is none.
 
 ### chat
 
@@ -28,6 +50,14 @@
 - **Switching "Listen before transmit" off for Mercury no longer affects the other modems.** It stayed off after you switched to Data2G, VARA HF or XARA HF, so IonHamChat ignored their busy signal and could transmit over another station, with no switch on screen to turn it back on. IonHamChat now always waits when these modems say that the channel is busy.
 - **Ignore busy for 2 hours** can now be used with these modems too.
 - **User manual:** how each modem decides that the channel is busy, and that the calibration is for Mercury only.
+
+### CQ and ping reach further
+
+- **CQ and Ping now go out on MFSK**, the slow, robust mode that beacons and broadcasts already use, so weaker stations can hear them. A CQ takes about 13 seconds instead of 4. A ping takes about two minutes instead of 40 seconds, and four to five when signals are weak, so IonHamChat now waits longer for the report. Ordinary calls still start on the faster mode.
+- **Weak links have more time to start:** up to four minutes instead of two. Links that only the slowest mode could carry were ended before they were ready.
+- Stations with beta 11 or earlier hear these CQs, but list the caller without its signal-to-noise ratio. They answer pings too, but on a weak signal they may hang up after two minutes, before the report.
+- This needs the built-in Mercury. If you run your own, CQ and Ping go out as before.
+- **User manual:** the mode of each transmission and how long it takes.
 
 ### relay
 

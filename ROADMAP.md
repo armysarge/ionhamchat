@@ -25,7 +25,7 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 - **Files:** consent before receiving, compression, photo shrinking and a checksum on every received file.
 - **Live readings:** SNR, transmit or receive, queued bytes, throughput, audio health and the radio's frequency.
 - **Languages:** English, Spanish, French and Brazilian Portuguese.
-- **Packaging:** a built-in Mercury modem, a first-run wizard, a diagnostics file, a Windows installer, and `.deb` and Arch packages.
+- **Packaging:** a built-in Mercury modem, a first-run wizard, a diagnostics file, a Windows installer and a portable zip, and `.deb` and Arch packages.
 - **Updates and the tray:** automatic updates on Windows (a notice on Linux), start when you sign in, and keep running in the tray.
 - **Audits:** a security audit before the first beta, and a bug audit whose fixes are all in 0.5.0-beta.3.
 
@@ -140,6 +140,11 @@ with Data2G, VARA HF and XARA HF too. Two real Data2G 0.6.2 programs and two
 real XARA 0.1.2 programs heard each other's CQ, beacon and broadcast on clean
 virtual audio, both ways. VARA HF was checked only against its known replies,
 not with the program itself.
+
+The spectrum and waterfall work with all three as well. XARA HF gives its own.
+For VARA HF and Data2G, IonHamChat makes one from the sound input the modem
+uses, opened beside the modem. A real XARA 0.1.2 program and IonHamChat shared
+one input on Linux with PipeWire.
 
 ### Remaining modem work
 

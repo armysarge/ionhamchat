@@ -770,6 +770,13 @@
   "url": "https://github.com/zeenix/endi"
  },
  {
+  "name": "enum-primitive-derive",
+  "version": "0.3.0",
+  "licence": "MIT",
+  "kind": "rust",
+  "url": "https://gitlab.com/cardoe/enum-primitive-derive.git"
+ },
+ {
   "name": "enumflags2",
   "version": "0.7.12",
   "licence": "MIT OR Apache-2.0",
@@ -922,6 +929,13 @@
   "licence": "MIT OR Apache-2.0",
   "kind": "rust",
   "url": "https://github.com/al8n/fs4-rs"
+ },
+ {
+  "name": "futures",
+  "version": "0.3.34",
+  "licence": "MIT OR Apache-2.0",
+  "kind": "rust",
+  "url": "https://github.com/rust-lang/futures-rs"
  },
  {
   "name": "futures-channel",
@@ -2245,6 +2259,13 @@
   "licence": "MIT OR Apache-2.0",
   "kind": "rust",
   "url": "https://github.com/dtolnay/proc-macro2"
+ },
+ {
+  "name": "pulseaudio",
+  "version": "0.3.2",
+  "licence": "MIT",
+  "kind": "rust",
+  "url": "https://github.com/colinmarc/pulseaudio-rs"
  },
  {
   "name": "pxfm",

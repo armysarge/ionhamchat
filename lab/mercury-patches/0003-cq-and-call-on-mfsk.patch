@@ -1,0 +1,288 @@
+# IonHamChat's own: CQFRAME and CONNECT take MFSK as a last word, so that a CQ and a
+# ping go out on the mode beacons and broadcasts use (MERCURY_MODE_MFSK, 1 kHz) from the
+# first frame. Without the word nothing changes; a Mercury without this patch answers WRONG
+# to it, and IonHamChat then sends the plain command.
+# Also pads the CQ to the mode's frame: read_action_frames refused the 14 bytes on MFSK and
+# the CQ went out on the control mode, also from a station with arq:mfsk_tx_only.
+# On top of 0001 and 0002, for v1.9.29 (43e752c), 24 Dec 2026. Not proposed upstream yet.
+diff --git a/data_interfaces/tcp_interfaces.c b/data_interfaces/tcp_interfaces.c
+index f3bf8cff..f8314d5a 100644
+--- a/data_interfaces/tcp_interfaces.c
++++ b/data_interfaces/tcp_interfaces.c
+@@ -1380,7 +1380,8 @@ static void execute_control_command(char *buffer)
+ 
+     if (command_args(buffer, "CONNECT"))
+     {
+-        /* CONNECT <mycall> <remote>, and nothing after.  The digipeated form,
++        /* CONNECT <mycall> <remote> [MFSK], and nothing after.  MFSK sends
++         * every CALL on the 1 kHz MFSK.  The digipeated form,
+          * CONNECT <mycall> <remote> VIA <v1> [v2], is WRONG: Mercury has no
+          * relay.  It used to be answered OK and connected direct, the path
+          * dropped without a word. */
+@@ -1398,7 +1399,8 @@ static void execute_control_command(char *buffer)
+          * over-long one used to be cut to 15 characters, a different
+          * station): the called station goes as a CRC16, and words[1] is only
+          * echoed back in CONNECTED.  The CALL carries MYCALL's primary. */
+-        if (n != 3)
++        cmd.flag = n == 4 && !strcmp(words[3], "MFSK");
++        if (n != 3 && !cmd.flag)
+         {
+             reply_wrong(received);
+             return;
+@@ -1422,12 +1424,15 @@ static void execute_control_command(char *buffer)
+ 
+     if (command_args(buffer, "CQFRAME"))
+     {
+-        /* CQFRAME <call> <bw>, the bandwidth mandatory and nothing after it
+-         * (extra words used to be ignored). */
++        /* CQFRAME <call> <bw> [MFSK], the bandwidth mandatory and nothing
++         * else after it (extra words used to be ignored).  MFSK sends it on
++         * the 1 kHz MFSK instead of the control mode. */
+         memset(&cmd, 0, sizeof(cmd));
+         cmd.type = ARQ_CMD_SEND_CQ;
+         char words[CMD_MAX_WORDS][ARQ_EVENT_TEXT_MAX];
+-        if (split_words(buffer, words) != 3 ||
++        int n = split_words(buffer, words);
++        cmd.flag = n == 4 && !strcmp(words[3], "MFSK");
++        if ((n != 3 && !cmd.flag) ||
+             !callsign_encodable(words[1], CQ_FRAME_MAX_CALLSIGN))
+         {
+             reply_wrong(received);
+diff --git a/datalink_arq/arq.c b/datalink_arq/arq.c
+index 2e1a83e9..f8a7bdf7 100644
+--- a/datalink_arq/arq.c
++++ b/datalink_arq/arq.c
+@@ -1323,6 +1323,7 @@ static void handle_cmd(const arq_cmd_msg_t *msg)
+         snprintf(g_connect_src, CALLSIGN_MAX_SIZE, "%s", msg->arg0);
+         g_host_told = false;   /* a new session: its end is owed a notice */
+         arq_conn.session_bw = 0;
++        atomic_store(&arq_call_on_mfsk, msg->flag ? 1 : 0);
+         pthread_mutex_unlock(&g_conn_lock);
+         /* The FSM defers a CONNECT that arrives while the previous session is
+          * ending, and then skips that session's teardown callback -- which is
+@@ -1387,9 +1388,20 @@ static void handle_cmd(const arq_cmd_msg_t *msg)
+         }
+ 
+         pthread_mutex_lock(&g_sess_lock);
+-        /* On the floor from a station that transmits only MFSK: a
++        /* On MFSK when the host asked for it (CQFRAME ... MFSK), and on the
++         * floor from a station that transmits only MFSK: a
+          * listener routes it by its packet type off any decoder. */
+-        int cq_mode = ARQ_TX_MFSK_ONLY ? arq_floor_mode(bw_hz) : g_sess.control_mode;
++        int cq_mode = msg->flag ? MERCURY_MODE_MFSK
++                    : ARQ_TX_MFSK_ONLY ? arq_floor_mode(bw_hz) : g_sess.control_mode;
++        /* Padded to the mode's frame, as the FSM's send_frame does: the modem
++         * takes a frame of no other size on it (read_action_frames), and sent
++         * the 14 bytes on the control mode instead. */
++        const arq_mode_timing_t *tm = arq_protocol_mode_timing(cq_mode);
++        if (tm && n < tm->payload_bytes)
++        {
++            memset(frame + n, 0, (size_t)(tm->payload_bytes - n));
++            n = tm->payload_bytes;
++        }
+         /* Hold g_sess_lock across the call so that g_sess.pending_burst_frames
+          * is protected — the event loop also holds this lock during dispatch. */
+         cb_send_tx_frame(PACKET_TYPE_ARQ_CQ, cq_mode, (size_t)n, frame, 0);
+diff --git a/datalink_arq/arq_fsm.c b/datalink_arq/arq_fsm.c
+index 602d45a0..1cf7efeb 100644
+--- a/datalink_arq/arq_fsm.c
++++ b/datalink_arq/arq_fsm.c
+@@ -359,6 +359,10 @@ static int session_tx_read(arq_session_t *sess, uint8_t *buf, size_t len)
+ int arq_call_carrier(const arq_session_t *sess)
+ {
+     if (!sess) return ARQ_CONTROL_MODE;
++    /* The host asked for it (CONNECT ... MFSK), at any bandwidth: every
++     * listener decodes it, and the callee answers on the CALL's carrier. */
++    if (atomic_load(&arq_call_on_mfsk))
++        return MERCURY_MODE_MFSK;
+     /* A station that can only transmit MFSK calls on MFSK from the first
+      * CALL: its fast DATAC16 slots would never reach the peer, so its
+      * rotation starts where the others' does after them, without the
+@@ -609,6 +613,8 @@ static void send_call_accept(arq_session_t *sess, bool is_accept)
+         {
+             if (is_accept)
+                 HLOGI(LOG_COMP, "ACCEPT on the MFSK floor");
++            else if (atomic_load(&arq_call_on_mfsk))
++                HLOGI(LOG_COMP, "CALL on MFSK (the host asked for it)");
+             else if (mode == MERCURY_MODE_MFSK_N32 && arq_floor_mode(arq_get_bw()) != mode)
+                 HLOGI(LOG_COMP, "CALL on the 500 Hz MFSK (deep floor: the wider CALLs went unanswered)");
+             else
+diff --git a/datalink_arq/arq_protocol.c b/datalink_arq/arq_protocol.c
+index ae1afb07..8caf1aa4 100644
+--- a/datalink_arq/arq_protocol.c
++++ b/datalink_arq/arq_protocol.c
+@@ -19,6 +19,7 @@
+ /* Runtime-configurable retry counts, initialised from compile-time defaults */
+ _Atomic int arq_call_retry_slots       = ARQ_CALL_RETRY_SLOTS_DEFAULT;
+ _Atomic int arq_call_fast_slots        = ARQ_CALL_FAST_SLOTS_DEFAULT;
++_Atomic int arq_call_on_mfsk           = 0;
+ _Atomic int arq_accept_retry_slots     = ARQ_ACCEPT_RETRY_SLOTS_DEFAULT;
+ _Atomic int arq_disconnect_retry_slots = ARQ_DISCONNECT_RETRY_SLOTS_DEFAULT;
+ _Atomic int arq_silence_fallback_s    = ARQ_SILENCE_FALLBACK_S_DEFAULT;
+diff --git a/datalink_arq/arq_protocol.h b/datalink_arq/arq_protocol.h
+index ab1e591e..1cca1209 100644
+--- a/datalink_arq/arq_protocol.h
++++ b/datalink_arq/arq_protocol.h
+@@ -203,6 +203,10 @@ extern _Atomic int arq_disconnect_retry_slots;
+ extern _Atomic int arq_tx_mfsk_only;
+ #define ARQ_TX_MFSK_ONLY atomic_load(&arq_tx_mfsk_only)
+ 
++/* The last CONNECT asked for MFSK (CONNECT <mycall> <remote> MFSK): every CALL
++ * of that call goes on the 1 kHz MFSK (MERCURY_MODE_MFSK), the first one too. */
++extern _Atomic int arq_call_on_mfsk;
++
+ /* Runtime-configurable CALL/ACCEPT retry interval in seconds (set via CALLINT
+  * TCP command).  0.0 = use compiled default (7.0s).  Minimum enforced: 4.0s.
+  * Only affects CALL/ACCEPT retry scheduling during connection setup; the
+diff --git a/docs/TNC.md b/docs/TNC.md
+index 62e772e4..c3c91b0e 100644
+--- a/docs/TNC.md
++++ b/docs/TNC.md
+@@ -443,11 +443,15 @@ begins at 0 dB.
+ Initiate an ARQ connection to a remote station.
+ 
+ ```
+-CONNECT <mycall> <theircall>\r
++CONNECT <mycall> <theircall> [MFSK]\r
+ ```
+ 
++With `MFSK` every `CALL` of this call goes on the 1 kHz MFSK, the first one
++too, at any bandwidth: about 13 s each instead of 3.3 s, for a path that may
++be too weak for DATAC16.
++
+ **Response:** `OK\r` if the command was accepted, `WRONG\r` on error,
+-including anything after `<theircall>` and a callsign longer than 15
++including anything else after `<theircall>` and a callsign longer than 15
+ characters (it used to be cut short, which named a different station).
+ The `CALL` carries [`MYCALL`](#mycall)'s primary callsign; `<mycall>` is
+ reported back in `CONNECTED`.  When the last `MYCALL` gave a primary a
+@@ -475,14 +479,15 @@ CONNECT AAAA BBBB\r
+ 
+ ### CQFRAME
+ 
+-Transmit a compact CQ frame on the control mode (DATAC16).
++Transmit a compact CQ frame on the control mode (DATAC16), or with `MFSK` on
++the 1 kHz MFSK (about 13 s on the air, for weaker signals).
+ 
+ ```
+-CQFRAME <sourcecall> <bandwidth>\r
++CQFRAME <sourcecall> <bandwidth> [MFSK]\r
+ ```
+ 
+ `<bandwidth>` must be one of `500`, `2300`, or `2750`; it is not optional,
+-and nothing may follow it.  `<sourcecall>` is coded into the CQ frame over the
++and nothing but `MFSK` may follow it.  `<sourcecall>` is coded into the CQ frame over the
+ same alphabet as [`MYCALL`](#mycall)'s primary (`A`–`Z`, digits and `-`);
+ a CQ has room for 15 characters, one more than a `CALL`.
+ 
+diff --git a/tests/data_interfaces/test_tcp_interfaces.c b/tests/data_interfaces/test_tcp_interfaces.c
+index 4a836b84..5f4a96db 100644
+--- a/tests/data_interfaces/test_tcp_interfaces.c
++++ b/tests/data_interfaces/test_tcp_interfaces.c
+@@ -1819,6 +1819,46 @@ void test_cmd_connect(void)
+     TEST_ASSERT_EQUAL_INT(ARQ_CMD_CONNECT, captured_cmd.type);
+     TEST_ASSERT_EQUAL_STRING("SRC1", captured_cmd.arg0);
+     TEST_ASSERT_EQUAL_STRING("DST1", captured_cmd.arg1);
++    TEST_ASSERT_FALSE(captured_cmd.flag);
++}
++
++/* CONNECT and CQFRAME take MFSK as their last word; any other is WRONG. */
++void test_cmd_connect_and_cqframe_on_mfsk(void)
++{
++    char call[] = "CONNECT SRC1 DST1 MFSK";
++    execute_control_command(call);
++    assert_ok_response();
++    TEST_ASSERT_EQUAL_INT(ARQ_CMD_CONNECT, captured_cmd.type);
++    TEST_ASSERT_EQUAL_STRING("DST1", captured_cmd.arg1);
++    TEST_ASSERT_TRUE(captured_cmd.flag);
++
++    tcp_write_call_count = 0;
++    char cq[] = "CQFRAME CALL1 2300 MFSK";
++    execute_control_command(cq);
++    assert_ok_response();
++    TEST_ASSERT_EQUAL_INT(ARQ_CMD_SEND_CQ, captured_cmd.type);
++    TEST_ASSERT_EQUAL_INT(2300, captured_cmd.value);
++    TEST_ASSERT_TRUE(captured_cmd.flag);
++
++    static const char *bad[] = { "CONNECT SRC1 DST1 DATAC16", "CONNECT SRC1 DST1 MFSK X",
++                                 "CONNECT SRC1 MFSK", "CQFRAME CALL1 2300 X",
++                                 "CQFRAME CALL1 2300 MFSK X", "CQFRAME CALL1 MFSK" };
++    int taken = captured_cmd_count;
++    for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++)
++    {
++        char cmd[64];
++        snprintf(cmd, sizeof(cmd), "%s", bad[i]);
++        tcp_write_call_count = 0;
++        execute_control_command(cmd);
++        if (i == 2)     /* two callsigns, the second one "MFSK" */
++        {
++            TEST_ASSERT_FALSE(captured_cmd.flag);
++            taken++;
++            continue;
++        }
++        TEST_ASSERT_EQUAL_STRING_LEN_MESSAGE("WRONG\r", (char *)last_tcp_write_buf, 6, bad[i]);
++    }
++    TEST_ASSERT_EQUAL_INT(taken, captured_cmd_count);
+ }
+ 
+ void test_cmd_disconnect(void)
+@@ -1839,6 +1879,7 @@ void test_cmd_cqframe(void)
+     TEST_ASSERT_EQUAL_INT(ARQ_CMD_SEND_CQ, captured_cmd.type);
+     TEST_ASSERT_EQUAL_STRING("CALL1", captured_cmd.arg0);
+     TEST_ASSERT_EQUAL_INT(2300, captured_cmd.value);
++    TEST_ASSERT_FALSE(captured_cmd.flag);
+ }
+ 
+ void test_cmd_p2p(void)
+@@ -3659,6 +3700,7 @@ int main(void)
+     RUN_TEST(test_cmd_retries_trailing_junk);
+     RUN_TEST(test_cmd_callint_with_equals);
+     RUN_TEST(test_cmd_connect);
++    RUN_TEST(test_cmd_connect_and_cqframe_on_mfsk);
+     RUN_TEST(test_cmd_disconnect);
+     RUN_TEST(test_cmd_cqframe);
+     RUN_TEST(test_cmd_p2p);
+diff --git a/tests/datalink_arq/test_arq_fsm.c b/tests/datalink_arq/test_arq_fsm.c
+index 5205c1db..9a7c899a 100644
+--- a/tests/datalink_arq/test_arq_fsm.c
++++ b/tests/datalink_arq/test_arq_fsm.c
+@@ -1706,6 +1706,31 @@ void test_wide_caller_also_calls_on_the_500_hz_mfsk(void)
+     arq_conn.bw = 0;
+ }
+ 
++/* CONNECT ... MFSK: every CALL on the 1 kHz MFSK from the first, at any
++ * bandwidth, also to a callee that scans and from a station that transmits
++ * only MFSK; the next plain CONNECT starts on the control mode again. */
++void test_call_on_mfsk_when_the_host_asks(void)
++{
++    sess.control_mode = FREEDV_MODE_DATAC16;
++    atomic_store(&arq_call_on_mfsk, 1);
++    int bws[] = { ARQ_BANDWIDTH_NARROW_HZ, ARQ_BANDWIDTH_FULL_HZ, ARQ_BANDWIDTH_TACTICAL_HZ };
++    for (size_t b = 0; b < 3; b++) {
++        arq_conn.bw = bws[b];
++        for (int i = 0; i < 8; i++) {
++            sess.call_sends_done = i;
++            atomic_store(&arq_call_scanning, i & 1);
++            atomic_store(&arq_tx_mfsk_only, (i >> 1) & 1);
++            TEST_ASSERT_EQUAL_INT(MERCURY_MODE_MFSK, arq_call_carrier(&sess));
++        }
++    }
++    atomic_store(&arq_call_scanning, 0);
++    atomic_store(&arq_tx_mfsk_only, 0);
++    atomic_store(&arq_call_on_mfsk, 0);
++    sess.call_sends_done = 0;
++    TEST_ASSERT_EQUAL_INT(FREEDV_MODE_DATAC16, arq_call_carrier(&sess));
++    arq_conn.bw = 0;
++}
++
+ /* arq:call_mfsk500 off: wider than 500 Hz, the CALLs after the fast ones are
+  * the floor and the control mode in turn, as in 1.9.24 -- none on the 500 Hz
+  * MFSK, which a scanning callee never catches.  At 500 Hz nothing changes. */
+@@ -5315,6 +5340,7 @@ int main(void)
+     RUN_TEST(test_narrow_listener_answers_short_control_on_datac16);
+     RUN_TEST(test_repeat_on_control_mode_is_answered_on_the_floor);
+     RUN_TEST(test_wide_caller_also_calls_on_the_500_hz_mfsk);
++    RUN_TEST(test_call_on_mfsk_when_the_host_asks);
+     RUN_TEST(test_call_mfsk500_off_alternates_floor_and_control_mode);
+     RUN_TEST(test_call_scanning_carriers);
+     RUN_TEST(test_call_scanning_cadence_and_count);

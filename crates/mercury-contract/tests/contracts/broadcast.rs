@@ -66,6 +66,34 @@ async fn cqframe_and_monitor_lines_parse() {
     .await;
 }
 
+/// Our Mercury patch 0003: a CQ on MFSK, the mode beacons and broadcasts use,
+/// and heard as such. (Its 14 bytes once went out on DATAC16 all the same.)
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cq_on_mfsk_is_heard_on_mfsk() {
+    contract("a_cq_on_mfsk_is_heard_on_mfsk", Tag::Both, |t| async move {
+        let a = attach(&t.a, &t).await;
+        let mut b = attach(&t.b, &t).await;
+        for x in [&a, &b] {
+            assert_eq!(x.client.command(&Command::Mode(kiss::BROADCAST_MODE)).await, Ok(Ack::Ok));
+        }
+        assert_eq!(b.client.command(&Command::Monitor(true)).await, Ok(Ack::Ok));
+        let cq = Command::CqFrameMfsk { source: t.a.call.clone(), bw: Bandwidth::Bw2300 };
+        assert_eq!(a.client.command(&cq).await, Ok(Ack::Ok));
+        let ev = next_event(
+            &mut b,
+            t.arq_timeout(),
+            "MONITOR MFSK CQ on B",
+            |e| matches!(e, ControlEvent::Monitor(m) if m.contains(" CQ ")),
+        )
+        .await;
+        let ControlEvent::Monitor(rest) = ev else { unreachable!() };
+        assert!(rest.starts_with("MFSK "), "{rest:?}");
+        assert_eq!(parse_cq(&rest).expect("a readable CQ").from, t.a.call.as_str());
+        assert_eq!(b.client.command(&Command::Monitor(false)).await, Ok(Ack::Ok));
+    })
+    .await;
+}
+
 /// What the latest-broadcasts list rests on: a wrapped broadcast arrives
 /// byte-exact with its command, and with MONITOR on, the receiver also gets a
 /// BCAST_DATA report with the S/N, close enough in time to be paired with it.

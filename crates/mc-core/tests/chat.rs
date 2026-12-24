@@ -612,6 +612,8 @@ use file_lab::audio_file;
 mod autostart;
 #[path = "chat/relay.rs"]
 mod relay;
+#[path = "chat/spectrum.rs"]
+mod spectrum;
 #[path = "chat/vara_hf.rs"]
 mod vara_hf;
 #[path = "chat/xara.rs"]

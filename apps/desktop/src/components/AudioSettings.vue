@@ -2,13 +2,16 @@
 // Settings → Audio (M3b.1 design §6): Mercury's sound system, input, output
 // and input channel, as Mercury lists them on its UI link (it needs -G).
 // Apply sends them to Mercury, which restarts its audio and saves the choice
-// only if that works; its verdict arrives in the activity log.
+// only if that works; its verdict arrives in the activity log. The other modems
+// keep their own sound settings: with them, the spectrum is chosen here.
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { call, describeError } from "../api";
 import type { AudioSettingsView } from "../bindings/AudioSettingsView";
 import { activeProfile } from "../store";
 import { builtinSystems } from "../builtin";
+import { isPairedModem } from "../modems";
+import SpectrumSettings from "./SpectrumSettings.vue";
 
 const { t } = useI18n();
 const CHANNELS = ["left", "right", "stereo"] as const;
@@ -33,6 +36,7 @@ const sent = ref(false);
 let applied: { system: string; input: string; output: string; channel: string } | null = null;
 
 async function refresh() {
+  if (isPairedModem(activeProfile.value?.modem)) return; // it has no such settings to give
   try {
     const r = await call({ type: "audioSettings" });
     if (r.type !== "audio") return;
@@ -88,7 +92,8 @@ async function apply() {
 </script>
 
 <template>
-  <section class="card stack audio-settings span-all" aria-labelledby="h-audio">
+  <SpectrumSettings v-if="isPairedModem(activeProfile?.modem)" />
+  <section v-else class="card stack audio-settings span-all" aria-labelledby="h-audio">
     <h2 id="h-audio">{{ t("audioSettings.title") }}</h2>
     <p v-if="!activeProfile" class="muted">{{ t("audioSettings.noStation") }}</p>
     <p v-else-if="!view?.available && !view?.canChoose" class="muted audio-unavailable">{{ t("waterfall.howLost") }}</p>

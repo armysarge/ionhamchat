@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { BLOCKERS, UPDATE_STATES, blockerOf, coreStoppedReason, noticeShown, statusKey } from "../src/updates.ts";
+import { BLOCKERS, UPDATE_STATES, blockerOf, coreStoppedReason, manualHintKey, noticeShown, statusKey } from "../src/updates.ts";
 
 const status = (over) => ({
   current: "0.5.0-beta.2",
@@ -12,6 +12,7 @@ const status = (over) => ({
   version: null,
   lastCheckUtc: null,
   canInstall: true,
+  portable: false,
   enabled: true,
   error: null,
   ...over,
@@ -31,6 +32,13 @@ test("on Windows the notice waits until the update is downloaded", () => {
 
 test("on Linux a new version is a notice at once", () => {
   assert.equal(noticeShown(status({ state: "available", version: "0.5.0-beta.3", canInstall: false }), null), true);
+});
+
+test("a portable copy is told how to update by hand", () => {
+  const portable = status({ state: "available", version: "0.5.0-beta.3", canInstall: false, portable: true });
+  assert.equal(noticeShown(portable, null), true);
+  assert.equal(manualHintKey(portable), "updates.portableHint");
+  assert.equal(manualHintKey(status({ canInstall: false })), "updates.linuxHint");
 });
 
 test("Later hides the notice for that version only", () => {

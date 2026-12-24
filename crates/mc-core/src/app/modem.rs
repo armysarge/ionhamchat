@@ -12,7 +12,7 @@ use super::broadcast::{broadcast_gate, BroadcastKind, GateRefusal};
 use super::builtin::{BuiltInRun, BuiltInStart, StartError, Supervisor};
 use super::chat::ChatMessage;
 use super::events::{LinkState, ModemDetail, ModemState, SessionDirection, SessionInfo};
-use crate::profile::{ModemTarget, StationProfile};
+use crate::profile::{ModemTarget, SpectrumSource, StationProfile};
 use crate::session::relay::RelayEvent;
 use crate::session::{PeerMsg, SessionCommand, SessionEnd, SessionEvent};
 use crate::station::{ConnectInfo, Observation, Station, StationConfig, StationError, StationRequest};
@@ -20,7 +20,9 @@ use mc_storage::{SessionRow, Store};
 use mch_protocol::ObjectId;
 use mercury_adapter::broadcast::{BroadcastAbort, BroadcastPort};
 use mercury_adapter::kiss::KissFrame;
+use mercury_adapter::sound::{self, SoundInputs};
 use mercury_adapter::telemetry::{Spectrum, TelemetryClient, TelemetryCmd, TelemetryLink, TelemetryMsg};
+use mercury_adapter::xara_page;
 use mercury_adapter::{BusySettings, Callsign, Command, CommandError, Endpoint, ModemDriver, TuneArg};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -45,6 +47,8 @@ pub struct ModemOptions {
     pub slot: Arc<tokio::sync::Mutex<()>>,
     /// Where the modem's telemetry client publishes the latest spectrum.
     pub spectrum: SpectrumFeed,
+    /// Opens this computer's sound inputs (the desktop app gives it).
+    pub sound_inputs: Option<SoundInputs>,
     /// The simulator opens its broadcast port and its SIM1 calls CQ and
     /// beacons after attach and every minute (the desktop app; tests that
     /// pin event sequences leave it off).
@@ -152,7 +156,8 @@ pub enum ModemCmd {
 /// What became of a TUNE command (M3b).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TuneResult {
-    /// The answer to the `TUNE ?` probe: false is an older Mercury.
+    /// The answer to the `TUNE ?` probe: false is an older Mercury, or a
+    /// modem without the command.
     Supported(bool),
     Started,
     Stopped,
@@ -547,6 +552,8 @@ impl Broadcast {
 /// after attach; it never affects the TNC connection or a session, and it
 /// dies with the task (the spectrum is cleared and, if the actor still
 /// follows this task, the link reported lost).
+///
+/// XARA's page and the sound input stand in for it with the other modems.
 struct Telemetry {
     client: AbortHandle,
     forward: tokio::task::JoinHandle<()>,
@@ -555,18 +562,33 @@ struct Telemetry {
 }
 
 impl Telemetry {
-    fn start(url: String, spectrum: &SpectrumFeed, r: &Reporter) -> Telemetry {
+    /// `None` when there is none to follow.
+    fn start(source: SideLink, opts: &ModemOptions, r: &Reporter) -> Option<Telemetry> {
         let (tx, mut rx) = mpsc::channel(64);
-        let (cmd_tx, cmd_rx) = mpsc::channel(8);
-        let client = TelemetryClient::spawn_commanded(url, tx, spectrum.0.clone(), cmd_rx);
-        let _ = r.tx.try_send(ModemReport { generation: r.generation, kind: ReportKind::TelemetryCmds(cmd_tx) });
+        let spectrum = opts.spectrum.0.clone();
+        let client = match source {
+            SideLink::Off => return None,
+            SideLink::Mercury(url) => {
+                let (cmd_tx, cmd_rx) = mpsc::channel(8);
+                let kind = ReportKind::TelemetryCmds(cmd_tx);
+                let _ = r.tx.try_send(ModemReport { generation: r.generation, kind });
+                TelemetryClient::spawn_commanded(url, tx, spectrum.clone(), cmd_rx)
+            }
+            SideLink::Xara { host, port } => xara_page::spawn(&host, port, tx, spectrum.clone()),
+            SideLink::Sound(name) => {
+                // Without a shell there is nothing to open: said as a lost link.
+                let none = || SoundInputs(Arc::new(|_| Err("this build cannot open a sound input".into())));
+                let inputs = opts.sound_inputs.clone().unwrap_or_else(none);
+                sound::spawn(inputs, name, tx, spectrum.clone())
+            }
+        };
         let fwd = r.clone();
         let forward = tokio::spawn(async move {
             while let Some(m) = rx.recv().await {
                 fwd.send(ReportKind::Telemetry(m)).await;
             }
         });
-        Telemetry { client, forward, spectrum: spectrum.0.clone(), r: r.clone() }
+        Some(Telemetry { client, forward, spectrum, r: r.clone() })
     }
 }
 
@@ -649,18 +671,23 @@ async fn run(
     let mut forwarders = Forwarders::default();
     let driver = profile.modem.driver();
     match profile.modem.clone() {
-        ModemTarget::Data2g { host, control_port, kiss_port }
-        | ModemTarget::VaraHf { host, control_port, kiss_port }
-        | ModemTarget::Xara { host, control_port, kiss_port } => {
+        ModemTarget::Data2g { host, control_port, kiss_port, spectrum }
+        | ModemTarget::VaraHf { host, control_port, kiss_port, spectrum }
+        | ModemTarget::Xara { host, control_port, kiss_port, spectrum } => {
             let Some(data_port) = control_port.checked_add(1) else {
                 return r.fault(format!("Invalid {} control port", driver.adapter().name())).await;
             };
-            let t =
-                Target { driver, host, control_port, data_port, broadcast_port: Some(kiss_port), telemetry_url: None };
+            let side = match spectrum {
+                SpectrumSource::Off => SideLink::Off,
+                SpectrumSource::Modem { port } => SideLink::Xara { host: host.clone(), port },
+                SpectrumSource::Input { name } => SideLink::Sound(name),
+            };
+            let t = Target { driver, host, control_port, data_port, broadcast_port: Some(kiss_port), side };
             attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, Duration::ZERO, switches).await
         }
         ModemTarget::Existing { host, control_port, data_port, broadcast_port, telemetry_url } => {
-            let t = Target { driver, host, control_port, data_port, broadcast_port, telemetry_url };
+            let side = telemetry_url.map_or(SideLink::Off, SideLink::Mercury);
+            let t = Target { driver, host, control_port, data_port, broadcast_port, side };
             let patience = if handed_over { HANDOVER_ATTACH } else { Duration::ZERO };
             attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, patience, switches).await
         }
@@ -677,7 +704,7 @@ async fn run(
                 control_port: ports.control,
                 data_port: ports.control.wrapping_add(1),
                 broadcast_port: Some(ports.broadcast),
-                telemetry_url: Some(format!("ws://127.0.0.1:{}/websocket", ports.ui)),
+                side: SideLink::Mercury(format!("ws://127.0.0.1:{}/websocket", ports.ui)),
             };
             // Mercury may still see the start check's connection for a moment.
             attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, HANDOVER_ATTACH, switches).await;
@@ -697,7 +724,22 @@ struct Target {
     control_port: u16,
     data_port: u16,
     broadcast_port: Option<u16>,
-    telemetry_url: Option<String>,
+    side: SideLink,
+}
+
+/// Where the spectrum, and what else the modem tells beside its TNC ports,
+/// comes from.
+enum SideLink {
+    Off,
+    /// Mercury's telemetry, at this address.
+    Mercury(String),
+    /// XARA's web page.
+    Xara {
+        host: String,
+        port: u16,
+    },
+    /// This computer's sound input of this name: a spectrum only.
+    Sound(String),
 }
 
 /// Attach to a real modem (MOD-02's endpoint lock held throughout), open
@@ -715,7 +757,7 @@ async fn attach(
     patience: Duration,
     switches: Switches,
 ) {
-    let Target { driver, host, control_port, data_port, broadcast_port, telemetry_url } = t;
+    let Target { driver, host, control_port, data_port, broadcast_port, side } = t;
     let _lock = match &opts.locks_dir {
         Some(dir) => match crate::lock::lock_endpoint(dir, &host, control_port) {
             Ok(l) => Some(l),
@@ -777,7 +819,7 @@ async fn attach(
         _ = stopped(&mut cmds, r) => return,
     }
     tracing::debug!("attach: broadcast port open");
-    let _telemetry = telemetry_url.map(|url| Telemetry::start(url, &opts.spectrum, r));
+    let _telemetry = Telemetry::start(side, opts, r);
     let mut station = station;
     if driver.adapter().capabilities().tune {
         probe_tune(&mut station, r).await;
@@ -1048,7 +1090,7 @@ async fn simulator(
 /// Turn listening on after attach or recovery (D18). One attempt, never
 /// retried: a refusal leaves the modem Ready with the reason shown, and the
 /// next successful recovery tries again.
-/// Does this Mercury have TUNE (M3b)? An older one answers WRONG. Asked
+/// Does this modem have TUNE (M3b)? An older Mercury answers WRONG. Asked
 /// while attaching, so the answer is in before Ready.
 async fn probe_tune(st: &mut Station, r: &Reporter) {
     let supported = match st.tune(TuneArg::Query).await {
@@ -1287,8 +1329,14 @@ async fn serve(
             Idle::Cmd(Some(ModemCmd::Call(peer, ping))) => {
                 // The actor has already reported Calling.
                 r.send(ReportKind::CallTaken).await;
+                let call = async {
+                    match ping {
+                        true => st.call_on_mfsk(&peer, CALL_TIMEOUT).await,
+                        false => st.call(&peer, CALL_TIMEOUT).await,
+                    }
+                };
                 let res = tokio::select! {
-                    res = st.call(&peer, CALL_TIMEOUT) => Calling::Answered(res),
+                    res = call => Calling::Answered(res),
                     c = call_interrupted(&mut cmds, r) => c,
                 };
                 match res {
@@ -1370,7 +1418,7 @@ async fn serve(
                     (arg, Err(e)) => TuneResult::Refused {
                         off: arg == TuneArg::Off,
                         why: match e {
-                            StationError::Wrong(w) => format!("Mercury answered WRONG to {w}"),
+                            StationError::Wrong(w) => format!("{} answered WRONG to {w}", st.driver().adapter().name()),
                             e => e.to_string(),
                         },
                     },

@@ -8,4 +8,14 @@ export type ModemCapabilities = { connectedChat: boolean, files: boolean,
 /**
  * CQ, beacons and messages to everyone, sent and heard.
  */
-broadcast: boolean, tune: boolean, telemetry: boolean, encryption: boolean, busyControl: boolean, };
+broadcast: boolean, tune: boolean, 
+/**
+ * The app sets Tune's level. False: Tune runs at the modem's own level,
+ * because its TUNE would change that for everything sent afterwards.
+ */
+tuneLevel: boolean, telemetry: boolean, 
+/**
+ * A spectrum and waterfall. Every modem can have one: Mercury and XARA
+ * send their own, and the app can make one from the radio's sound.
+ */
+spectrum: boolean, encryption: boolean, busyControl: boolean, };

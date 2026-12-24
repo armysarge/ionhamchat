@@ -56,9 +56,15 @@ fn target(driver: ModemDriver, port: u16) -> ModemTarget {
     let host = "127.0.0.1".to_string();
     match driver {
         ModemDriver::Mercury => existing(port).modem,
-        ModemDriver::Data2g => ModemTarget::Data2g { host, control_port: port, kiss_port: 8100 },
-        ModemDriver::VaraHf => ModemTarget::VaraHf { host, control_port: port, kiss_port: 8100 },
-        ModemDriver::Xara => ModemTarget::Xara { host, control_port: port, kiss_port: 8100 },
+        ModemDriver::Data2g => {
+            ModemTarget::Data2g { host, control_port: port, kiss_port: 8100, spectrum: Default::default() }
+        }
+        ModemDriver::VaraHf => {
+            ModemTarget::VaraHf { host, control_port: port, kiss_port: 8100, spectrum: Default::default() }
+        }
+        ModemDriver::Xara => {
+            ModemTarget::Xara { host, control_port: port, kiss_port: 8100, spectrum: Default::default() }
+        }
     }
 }
 

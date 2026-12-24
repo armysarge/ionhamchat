@@ -398,7 +398,7 @@
   if (mineCard) mineCard.classList.add("yours");
 
   const classify = (name) => {
-    if (/\.(exe|msi)$/i.test(name)) return "windows";
+    if (/\.(exe|msi)$|-portable\.zip$/i.test(name)) return "windows";
     if (/\.deb$/i.test(name)) return "debian";
     if (/\.pkg\.tar\.(zst|xz|gz)$/i.test(name)) return "arch";
     return null;
@@ -429,6 +429,8 @@
 
     const byOs = { windows: [], debian: [], arch: [] };
     relse.assets.forEach((a) => { const k = classify(a.name); if (k) byOs[k].push(a); });
+    // The installer comes first: the big download button takes the first file.
+    byOs.windows.sort((a, b) => /\.zip$/i.test(a.name) - /\.zip$/i.test(b.name));
     Object.keys(byOs).forEach((k) => {
       const box = $(`[data-files="${k}"]`);
       box.textContent = "";

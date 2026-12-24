@@ -12,7 +12,9 @@ impl ModemAdapter for Mercury {
             files: true,
             broadcast: true,
             tune: true,
+            tune_level: true,
             telemetry: true,
+            spectrum: true,
             encryption: true,
             busy_control: true,
         }
@@ -26,9 +28,11 @@ impl ModemAdapter for Mercury {
                 | Public(_)
                 | Bw(_)
                 | Connect { .. }
+                | ConnectMfsk { .. }
                 | Disconnect
                 | Abort
                 | CqFrame { .. }
+                | CqFrameMfsk { .. }
                 | Mode(_)
                 | BusyDetect(_)
                 | BusyThreshold(_)
