@@ -150,7 +150,7 @@ const scenarios = {
   async spectrum_source_is_saved_with_the_modem() {
     const Audio = (await import("/src/components/AudioSettings.vue")).default;
     const xara = { kind: "xara", host: "127.0.0.1", controlPort: 8300, kissPort: 8100, spectrum: { from: "modem", port: 8080 } };
-    window.shell = { sound_inputs: ["Line 1", "USB Codec"] };
+    window.shell = { sound_inputs: ["Line 1", "USB Codec"], modem_sound_input: "Line 1" };
     snap.tune = { active: false, supported: true };
     snap.profiles[0].modem = xara;
     snap.telemetry = { link: { type: "lost", sinceUtc: "", reason: "refused" } };
@@ -159,6 +159,10 @@ const scenarios = {
     await tick();
     const $ = (s) => document.querySelector(s);
     const before = { port: $(".spectrum-port").value, state: $(".spectrum-state").textContent, mercury: !!$(".audio-settings"), save: $(".spectrum-save").disabled };
+    $(".from-auto").click();
+    await tick();
+    await tick();
+    const found = $(".spectrum-found").textContent;
     $(".from-input").click();
     await tick();
     const unchosen = $(".spectrum-save").disabled;
@@ -181,7 +185,7 @@ const scenarios = {
     $(".refresh-inputs").click();
     await tick();
     await tick();
-    return { before, unchosen, list, keyed, sent, gone: $(".spectrum-input").selectedOptions[0].textContent };
+    return { before, found, unchosen, list, keyed, sent, gone: $(".spectrum-input").selectedOptions[0].textContent };
   },
 
   async send_dialog_follows_file_and_link(peer) {
@@ -224,7 +228,7 @@ const expected = {
   },
   spectrum_source_is_saved_with_the_modem: {
     before: { port: "8080", state: "No spectrum: refused", mercury: false, save: true },
-    unchosen: true, list: ["", "Line 1", "USB Codec"], keyed: true,
+    found: "XARA HF is using: Line 1", unchosen: true, list: ["", "Line 1", "USB Codec"], keyed: true,
     sent: [{ type: "switchModem", profileId: "1", modem: {
       kind: "xara", host: "127.0.0.1", controlPort: 8300, kissPort: 8100, spectrum: { from: "input", name: "USB Codec" } } }],
     gone: "USB Codec (not connected)",

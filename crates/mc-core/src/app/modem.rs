@@ -20,7 +20,7 @@ use mc_storage::{SessionRow, Store};
 use mch_protocol::ObjectId;
 use mercury_adapter::broadcast::{BroadcastAbort, BroadcastPort};
 use mercury_adapter::kiss::KissFrame;
-use mercury_adapter::sound::{self, SoundInputs};
+use mercury_adapter::sound::{self, SoundInputs, SoundSource};
 use mercury_adapter::telemetry::{Spectrum, TelemetryClient, TelemetryCmd, TelemetryLink, TelemetryMsg};
 use mercury_adapter::xara_page;
 use mercury_adapter::{BusySettings, Callsign, Command, CommandError, Endpoint, ModemDriver, TuneArg};
@@ -575,11 +575,13 @@ impl Telemetry {
                 TelemetryClient::spawn_commanded(url, tx, spectrum.clone(), cmd_rx)
             }
             SideLink::Xara { host, port } => xara_page::spawn(&host, port, tx, spectrum.clone()),
-            SideLink::Sound(name) => {
+            SideLink::Sound(source) => {
                 // Without a shell there is nothing to open: said as a lost link.
-                let none = || SoundInputs(Arc::new(|_| Err("this build cannot open a sound input".into())));
+                const NONE: &str = "this build cannot open a sound input";
+                let none =
+                    || SoundInputs { open: Arc::new(|_| Err(NONE.into())), used_by: Arc::new(|_| Err(NONE.into())) };
                 let inputs = opts.sound_inputs.clone().unwrap_or_else(none);
-                sound::spawn(inputs, name, tx, spectrum.clone())
+                sound::spawn(inputs, source, tx, spectrum.clone())
             }
         };
         let fwd = r.clone();
@@ -680,7 +682,8 @@ async fn run(
             let side = match spectrum {
                 SpectrumSource::Off => SideLink::Off,
                 SpectrumSource::Modem { port } => SideLink::Xara { host: host.clone(), port },
-                SpectrumSource::Input { name } => SideLink::Sound(name),
+                SpectrumSource::Input { name } => SideLink::Sound(SoundSource::Named(name)),
+                SpectrumSource::Auto => SideLink::Sound(SoundSource::OfModem { host: host.clone(), control_port }),
             };
             let t = Target { driver, host, control_port, data_port, broadcast_port: Some(kiss_port), side };
             attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, Duration::ZERO, switches).await
@@ -738,8 +741,8 @@ enum SideLink {
         host: String,
         port: u16,
     },
-    /// This computer's sound input of this name: a spectrum only.
-    Sound(String),
+    /// A sound input of this computer: a spectrum only.
+    Sound(SoundSource),
 }
 
 /// Attach to a real modem (MOD-02's endpoint lock held throughout), open

@@ -16,7 +16,8 @@ const OPENED: &str = "BCAST PORT 3\r";
 
 type Blocks = mpsc::Sender<Result<Vec<f32>, String>>;
 
-/// Sound inputs of which only `Line 1` exists; the newest one's sound end is
+/// Sound inputs of which only `Line 1` exists, which every modem on this
+/// computer uses; the newest one's sound end is
 /// left in the slot.
 fn inputs() -> (SoundInputs, Arc<Mutex<Option<Blocks>>>) {
     let slot = Arc::new(Mutex::new(None));
@@ -29,7 +30,8 @@ fn inputs() -> (SoundInputs, Arc<Mutex<Option<Blocks>>>) {
         *kept.lock().unwrap() = Some(tx);
         Ok(SoundStream { rate: RATE, blocks, keep: Box::new(()) })
     };
-    (SoundInputs(Arc::new(open)), slot)
+    let used_by = |port| if port > 0 { Ok("Line 1".into()) } else { Err("no modem".into()) };
+    (SoundInputs { open: Arc::new(open), used_by: Arc::new(used_by) }, slot)
 }
 
 async fn link(app: &App, what: &str, want: impl Fn(&TelemetryLinkView) -> bool) -> TelemetryView {
@@ -73,37 +75,46 @@ fn pitch(s: &Spectrum) -> f64 {
 }
 
 #[tokio::test]
+async fn every_paired_modem_shows_the_sound_of_its_own_input() {
+    for driver in [ModemDriver::Data2g, ModemDriver::VaraHf, ModemDriver::Xara] {
+        shows_the_sound(driver, SpectrumSource::Auto).await;
+    }
+}
+
+#[tokio::test]
 async fn every_paired_modem_shows_the_sound_of_the_chosen_input() {
     for driver in [ModemDriver::Data2g, ModemDriver::VaraHf, ModemDriver::Xara] {
-        let (sound, slot) = inputs();
-        let source = SpectrumSource::Input { name: "Line 1".into() };
-        let m = modem_showing(driver, OPENED, source, Some(sound)).await;
-        let feed = || {
-            if let Some(tx) = slot.lock().unwrap().as_ref() {
-                let _ = tx.try_send(Ok(tone(1500.0, 0.1, RATE, RATE as usize / 5)));
-            }
-        };
-        let hz = loudest(&m.app, feed).await;
-        assert!((hz - 1500.0).abs() < 8.0, "{driver:?}: {hz} Hz");
-        let view = link(&m.app, "up", up).await;
-        // Only the sound is known: Mercury's own readings stay empty, and the
-        // app offers no settings of a modem that takes none.
-        assert_eq!((view.audio, view.tx_mode, view.listen_mode), (None, None, None), "{driver:?}");
-
-        // The input goes away: said, and the last picture is not left standing.
-        let gone = slot.lock().unwrap().take().unwrap();
-        gone.send(Err("the sound input was unplugged".into())).await.unwrap();
-        link(&m.app, "lost", |l| matches!(l, TelemetryLinkView::Lost { reason, .. } if reason.contains("unplugged")))
-            .await;
-        assert!(m.app.h.spectrum().borrow().is_none(), "{driver:?}");
-        // It comes back by itself, and the modem was never disturbed.
-        link(&m.app, "back", |l| {
-            feed();
-            up(l)
-        })
-        .await;
-        assert_eq!(snapshot(&m.app.h).await.modem, ModemState::Listening);
+        shows_the_sound(driver, SpectrumSource::Input { name: "Line 1".into() }).await;
     }
+}
+
+async fn shows_the_sound(driver: ModemDriver, source: SpectrumSource) {
+    let (sound, slot) = inputs();
+    let m = modem_showing(driver, OPENED, source, Some(sound)).await;
+    let feed = || {
+        if let Some(tx) = slot.lock().unwrap().as_ref() {
+            let _ = tx.try_send(Ok(tone(1500.0, 0.1, RATE, RATE as usize / 5)));
+        }
+    };
+    let hz = loudest(&m.app, feed).await;
+    assert!((hz - 1500.0).abs() < 8.0, "{driver:?}: {hz} Hz");
+    let view = link(&m.app, "up", up).await;
+    // Only the sound is known: Mercury's own readings stay empty, and the
+    // app offers no settings of a modem that takes none.
+    assert_eq!((view.audio, view.tx_mode, view.listen_mode), (None, None, None), "{driver:?}");
+
+    // The input goes away: said, and the last picture is not left standing.
+    let gone = slot.lock().unwrap().take().unwrap();
+    gone.send(Err("the sound input was unplugged".into())).await.unwrap();
+    link(&m.app, "lost", |l| matches!(l, TelemetryLinkView::Lost { reason, .. } if reason.contains("unplugged"))).await;
+    assert!(m.app.h.spectrum().borrow().is_none(), "{driver:?}");
+    // It comes back by itself, and the modem was never disturbed.
+    link(&m.app, "back", |l| {
+        feed();
+        up(l)
+    })
+    .await;
+    assert_eq!(snapshot(&m.app.h).await.modem, ModemState::Listening);
 }
 
 #[tokio::test]
@@ -117,7 +128,7 @@ async fn an_input_that_cannot_open_leaves_the_modem_working() {
 }
 
 #[tokio::test]
-async fn no_spectrum_is_shown_unless_one_is_chosen() {
+async fn no_spectrum_is_shown_when_none_is_wanted() {
     let m = modem_showing(ModemDriver::Data2g, OPENED, SpectrumSource::Off, Some(inputs().0)).await;
     assert_eq!(snapshot(&m.app.h).await.telemetry.link, TelemetryLinkView::Unconfigured);
 }

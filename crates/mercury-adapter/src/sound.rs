@@ -2,13 +2,16 @@
 //! (VARA HF, Data2G, and XARA HF without its web page). The shell opens the
 //! sound input, so this crate has no sound dependency: it takes mono samples,
 //! turns them into the same [`Spectrum`] Mercury sends, and reopens the input
-//! on the telemetry backoff when it goes away. It only listens.
+//! on the telemetry backoff when it goes away. It only listens. The input is
+//! the one chosen, or the one the modem is found to be using.
 
 use crate::telemetry::{jitter, run, Heard, HeardConn, Outbox, Side, Spectrum, TelemetryMsg, DIAL_TIMEOUT};
 use futures_util::stream;
 use std::any::Any;
-use std::f64::consts::{PI, TAU};
+use std::f64::consts::TAU;
+use std::net::{ToSocketAddrs, UdpSocket};
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::sync::{mpsc, watch};
 use tokio::task::AbortHandle;
 
@@ -24,6 +27,8 @@ const RATES: std::ops::RangeInclusive<u32> = 6000..=384_000;
 /// Mercury measures against a scale on which a full-scale tone reads +26 dB.
 /// The same sound then looks the same whichever modem is in use.
 pub(crate) const MERCURY_SCALE_DB: f64 = 26.0;
+/// How often the modem's own input is looked up again while it is listened to.
+const LOOK_AGAIN: Duration = Duration::from_secs(10);
 
 /// An open sound input: mono samples from -1 to 1 as they arrive, or why it
 /// ended. Dropping it closes the input.
@@ -37,9 +42,40 @@ pub struct SoundStream {
 /// Opens a sound input by name, or says why not. It may block.
 pub type OpenSound = dyn Fn(&str) -> Result<SoundStream, String> + Send + Sync;
 
-/// How the shell opens a sound input.
+/// The sound input in use by the program on this computer that listens on a
+/// TCP port, or why it is not known. It may block.
+pub type FindSound = dyn Fn(u16) -> Result<String, String> + Send + Sync;
+
+/// How the shell opens sound inputs, and finds the one a modem uses.
 #[derive(Clone)]
-pub struct SoundInputs(pub Arc<OpenSound>);
+pub struct SoundInputs {
+    pub open: Arc<OpenSound>,
+    pub used_by: Arc<FindSound>,
+}
+
+impl SoundInputs {
+    /// The sound input used by the modem with this control port. Blocks.
+    pub fn of_modem(&self, host: &str, control_port: u16) -> Result<String, String> {
+        if !this_computer(host) {
+            return Err("the modem runs on another computer".into());
+        }
+        (self.used_by)(control_port)
+    }
+}
+
+/// Only an address of this computer can be bound.
+fn this_computer(host: &str) -> bool {
+    (host, 0).to_socket_addrs().is_ok_and(|mut found| found.any(|a| UdpSocket::bind(a).is_ok()))
+}
+
+/// Which sound input to listen to.
+#[derive(Debug, Clone)]
+pub enum SoundSource {
+    /// The one of this name.
+    Named(String),
+    /// The one the modem with this control port is using.
+    OfModem { host: String, control_port: u16 },
+}
 
 impl std::fmt::Debug for SoundInputs {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -140,41 +176,66 @@ fn fft(x: &mut [(f32, f32)], twiddles: &[(f32, f32)]) {
     }
 }
 
-async fn dial(inputs: SoundInputs, name: String) -> Result<(HeardConn, Option<Outbox>), String> {
-    let open = tokio::task::spawn_blocking(move || (inputs.0)(&name));
-    let sound = match tokio::time::timeout(DIAL_TIMEOUT, open).await {
+/// Resolves once the modem is found to use another input than `name`. While
+/// its input is not known (it may close it to transmit), nothing changes.
+async fn moved(inputs: SoundInputs, source: SoundSource, name: String) -> String {
+    let SoundSource::OfModem { host, control_port } = source else { return std::future::pending().await };
+    loop {
+        tokio::time::sleep(LOOK_AGAIN).await;
+        let (inputs, host) = (inputs.clone(), host.clone());
+        let now = tokio::task::spawn_blocking(move || inputs.of_modem(&host, control_port)).await;
+        if now.is_ok_and(|n| n.is_ok_and(|n| n != name)) {
+            return "the modem changed its sound input".into();
+        }
+    }
+}
+
+async fn dial(inputs: SoundInputs, source: SoundSource) -> Result<(HeardConn, Option<Outbox>), String> {
+    let (with, which) = (inputs.clone(), source.clone());
+    let open = tokio::task::spawn_blocking(move || {
+        let name = match which {
+            SoundSource::Named(name) => name,
+            SoundSource::OfModem { host, control_port } => with.of_modem(&host, control_port)?,
+        };
+        (with.open)(&name).map(|sound| (sound, name))
+    });
+    let (sound, name) = match tokio::time::timeout(DIAL_TIMEOUT, open).await {
         Err(_) => return Err(format!("the sound input did not open within {} s", DIAL_TIMEOUT.as_secs())),
         Ok(Err(_)) => return Err("the sound input could not be opened".into()),
         Ok(Ok(opened)) => opened?,
     };
     let analyser = Analyser::new(sound.rate).ok_or_else(|| format!("{} samples a second is not usable", sound.rate))?;
-    let conn = stream::unfold((sound, analyser), |(mut sound, mut analyser)| async move {
-        let heard = match sound.blocks.recv().await? {
-            Ok(block) => Ok(Heard { msg: None, spectrum: analyser.feed(&block), alive: !block.is_empty() }),
-            Err(why) => Err(why),
+    let moved = Box::pin(moved(inputs, source, name));
+    let conn = stream::unfold((sound, analyser, moved), |(mut sound, mut analyser, mut moved)| async move {
+        let heard = tokio::select! {
+            block = sound.blocks.recv() => match block? {
+                Ok(block) => Ok(Heard { msg: None, spectrum: analyser.feed(&block), alive: !block.is_empty() }),
+                Err(why) => Err(why),
+            },
+            why = &mut moved => Err(why),
         };
-        Some((heard, (sound, analyser)))
+        Some((heard, (sound, analyser, moved)))
     });
     Ok((Box::pin(conn), None))
 }
 
-/// Listen to the sound input `name` until aborted. Link changes go to `out`;
-/// each spectrum replaces the one in `spectrum`, which is cleared whenever
-/// the input is lost.
+/// Listen to the sound input until aborted. Link changes go to `out`; each
+/// spectrum replaces the one in `spectrum`, which is cleared whenever the
+/// input is lost.
 pub fn spawn(
     inputs: SoundInputs,
-    name: String,
+    source: SoundSource,
     out: mpsc::Sender<TelemetryMsg>,
     spectrum: watch::Sender<Option<Arc<Spectrum>>>,
 ) -> AbortHandle {
-    let dial = move || dial(inputs.clone(), name.clone());
+    let dial = move || dial(inputs.clone(), source.clone());
     tokio::spawn(run(SIDE, dial, None, out, spectrum, jitter)).abort_handle()
 }
 
 /// A steady tone, for fakes and tests.
 #[cfg(any(test, feature = "fake"))]
 pub fn tone(hz: f64, level: f64, rate: u32, samples: usize) -> Vec<f32> {
-    (0..samples).map(|i| (level * (2.0 * PI * hz * i as f64 / f64::from(rate)).sin()) as f32).collect()
+    (0..samples).map(|i| (level * (TAU * hz * i as f64 / f64::from(rate)).sin()) as f32).collect()
 }
 
 #[cfg(test)]
@@ -232,6 +293,60 @@ mod tests {
             let n = sound.chunks(block).filter_map(|b| a.feed(b)).count();
             assert!((17..=20).contains(&n), "{n} in 4 s from blocks of {block}");
         }
+    }
+
+    #[test]
+    fn only_this_computers_addresses_are_its_own() {
+        for host in ["127.0.0.1", "localhost", "::1"] {
+            assert!(this_computer(host) || host == "::1", "{host}");
+        }
+        for host in ["192.0.2.1", "2001:db8::1"] {
+            assert!(!this_computer(host), "{host}");
+        }
+    }
+
+    /// The next thing heard within `secs` of the (paused) clock.
+    async fn next(conn: &mut HeardConn, secs: u64) -> Option<Result<Heard, String>> {
+        use futures_util::StreamExt;
+        tokio::time::timeout(Duration::from_secs(secs), conn.next()).await.ok()?
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_modems_own_input_is_followed_when_it_changes() {
+        use std::sync::Mutex;
+        type Used = Result<&'static str, &'static str>;
+        let used: Arc<Mutex<Used>> = Arc::new(Mutex::new(Ok("Radio 1")));
+        let opened = Arc::new(Mutex::new(Vec::new()));
+        let (now, log) = (used.clone(), opened.clone());
+        let inputs = SoundInputs {
+            open: Arc::new(move |name| {
+                log.lock().unwrap().push(name.to_string());
+                let (tx, blocks) = mpsc::channel(4);
+                Ok(SoundStream { rate: 48_000, blocks, keep: Box::new(tx) })
+            }),
+            used_by: Arc::new(move |port| {
+                assert_eq!(port, 8300);
+                now.lock().unwrap().map(String::from).map_err(String::from)
+            }),
+        };
+        let modem = |host: &str| SoundSource::OfModem { host: host.into(), control_port: 8300 };
+        let (mut conn, _) = dial(inputs.clone(), modem("127.0.0.1")).await.unwrap();
+        assert!(next(&mut conn, 60).await.is_none(), "the same input is left alone");
+        *used.lock().unwrap() = Err("not known now");
+        assert!(next(&mut conn, 60).await.is_none(), "nor is it given up while the modem's is not known");
+        *used.lock().unwrap() = Ok("Radio 2");
+        let ended = next(&mut conn, 60).await.expect("ends").expect_err("a reason");
+        assert!(ended.contains("changed"), "{ended}");
+        let _again = dial(inputs.clone(), modem("127.0.0.1")).await.unwrap();
+        assert_eq!(*opened.lock().unwrap(), ["Radio 1", "Radio 2"]);
+
+        // One picked by name stays, whatever the modem uses.
+        let (mut conn, _) = dial(inputs.clone(), SoundSource::Named("Radio 1".into())).await.unwrap();
+        assert!(next(&mut conn, 60).await.is_none());
+        // Another computer's sound cannot be heard: nothing is opened.
+        let refused = dial(inputs, modem("192.0.2.1")).await.err().expect("refused");
+        assert!(refused.contains("another computer"), "{refused}");
+        assert_eq!(opened.lock().unwrap().len(), 3);
     }
 
     #[test]

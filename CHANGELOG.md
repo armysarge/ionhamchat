@@ -25,9 +25,10 @@
 
 ### Spectrum with VARA HF, XARA HF and Data2G
 
-- **The spectrum and waterfall now work with VARA HF, XARA HF and Data2G.** Choose where they come from under Settings → Audio.
-- **XARA HF** shows its own spectrum, and its transmit and receive modes during a link, without setting anything up. They come from its web page, on port 8080 unless you change it.
-- **VARA HF and Data2G** give other programs no spectrum they can use, so IonHamChat makes one from the sound input that you choose: the one the modem hears the radio on. IonHamChat only listens to it, and stores nothing. This works with XARA HF too.
+- **The spectrum and waterfall now work with VARA HF, XARA HF and Data2G**, without setting anything up. Settings → Audio shows where they come from, and lets you change it.
+- **XARA HF** shows its own spectrum, and its transmit and receive modes during a link. They come from its web page, on port 8080 unless you change it.
+- **VARA HF and Data2G** give other programs no spectrum they can use, so IonHamChat makes one from the sound input the modem hears the radio on. It asks Windows or Linux which input that is, and follows when you change it in the modem. IonHamChat only listens to it, and stores nothing. This works with XARA HF too.
+- If the modem runs on another computer, or its input cannot be found, choose the sound input yourself or leave the spectrum off.
 - If the web page or the sound input goes away, the Operate page says so, and the spectrum returns by itself. Chat, calls and files carry on.
 - With a spectrum, these modems also get the "No sound" warning for the channel.
 - **User manual:** where the spectrum comes from with each modem, and what to do when there is none.

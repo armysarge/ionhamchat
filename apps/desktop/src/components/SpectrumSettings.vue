@@ -2,8 +2,9 @@
 // Settings → Audio with VARA HF, XARA HF or Data2G: they keep their own sound
 // settings, so what is chosen here is only where the spectrum comes from.
 // XARA has one on its web page; for the others, and as another way for XARA,
-// the app listens to the sound input the modem uses. The choice is part of
-// the station's modem settings, so saving it attaches to the modem again.
+// the app listens to the sound input the modem uses, which it finds by itself
+// while the modem runs on this computer. The choice is part of the station's
+// modem settings, so saving it attaches to the modem again.
 import { invoke } from "@tauri-apps/api/core";
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -17,11 +18,13 @@ const modem = computed(() => (isPairedModem(activeProfile.value?.modem) ? active
 const name = computed(() => (modem.value ? pairedModemNames[modem.value.kind] : ""));
 const link = computed(() => snapshot.value?.telemetry.link ?? null);
 
-const from = ref<SpectrumSource["from"]>("off");
+const from = ref<SpectrumSource["from"]>("auto");
 const port = ref<number | "">(XARA_PAGE_PORT);
 const input = ref("");
 /** The sound inputs of this computer; null until asked. */
 const inputs = ref<string[] | null>(null);
+/** The input the modem uses, or why it is not known; null until asked. */
+const found = ref<{ name: string } | { reason: string } | null>(null);
 const error = ref("");
 const busy = ref(false);
 
@@ -45,10 +48,21 @@ async function refresh() {
 }
 onMounted(refresh);
 
+/** Look for the modem's own input, when that is what is chosen. */
+async function find() {
+  const m = modem.value;
+  if (!m || from.value !== "auto") return;
+  const answer = await invoke<string>("modem_sound_input", { host: m.host, controlPort: m.controlPort })
+    .then((name) => ({ name }), (e) => ({ reason: describeError(e) }));
+  if (m === modem.value || JSON.stringify(m) === JSON.stringify(modem.value)) found.value = answer;
+}
+// Again whenever the spectrum comes or goes: the modem was started, or stopped.
+watch(() => JSON.stringify([from.value, modem.value?.kind, modem.value?.host, modem.value?.controlPort, link.value?.type]), find, { immediate: true });
+
 const wanted = computed<SpectrumSource>(() => {
   if (from.value === "modem") return { from: "modem", port: Number(port.value) };
   if (from.value === "input") return { from: "input", name: input.value };
-  return { from: "off" };
+  return { from: from.value === "auto" ? "auto" : "off" };
 });
 const changed = computed(() => JSON.stringify(wanted.value) !== JSON.stringify(modem.value?.spectrum));
 const complete = computed(() => from.value !== "input" || input.value !== "");
@@ -81,6 +95,13 @@ async function save() {
             <p class="muted small">{{ t("spectrumSource.modemHint", { modem: name }) }}</p>
           </div>
         </template>
+        <label class="source"><input v-model="from" type="radio" name="spectrum-from" value="auto" class="from-auto" /> {{ t("spectrumSource.auto", { modem: name }) }}</label>
+        <div v-if="from === 'auto'" class="detail stack">
+          <p v-if="found && 'name' in found" class="small spectrum-found" role="status">{{ t("spectrumSource.found", { modem: name, name: found.name }) }}</p>
+          <p v-else-if="found" class="warn small spectrum-found" role="status">{{ t("spectrumSource.notFound", { modem: name, reason: found.reason }) }}</p>
+          <p class="muted small">{{ t("spectrumSource.autoHint", { modem: name }) }}</p>
+          <div><button type="button" class="quiet small find-input" @click="find">{{ t("spectrumSource.find") }}</button></div>
+        </div>
         <label class="source"><input v-model="from" type="radio" name="spectrum-from" value="input" class="from-input" /> {{ t("spectrumSource.input") }}</label>
         <div v-if="from === 'input'" class="detail stack">
           <label class="field">
