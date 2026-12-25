@@ -1,0 +1,112 @@
+# Temporary: a portable test build and the beta 12 pictures. This branch is not merged.
+name: test-build
+on: push
+permissions:
+  contents: read
+jobs:
+  modem:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Fetch the approved modem sources
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash lab/release/resolve-release.sh "$RUNNER_TEMP/resolved" --approve "hamlib=4.7.2 mercury=43e752c6ff27" < /dev/null
+      - name: Build the modem for Windows
+        run: |
+          docker build -q -f lab/docker/Dockerfile -t mercurychat-lab:m0 lab/docker
+          out="$RUNNER_TEMP/modem"; mkdir -p "$out"
+          docker run --rm -v "$PWD/lab/docker:/scripts:ro" -v "$PWD/lab:/pins:ro" -v "$PWD/lab/mercury-patches:/patches:ro" \
+            -v "$RUNNER_TEMP/resolved:/resolved:ro" -v "$out:/out" mercurychat-lab:m0 bash /scripts/build-bundle.sh --latest windows-x64
+          test -f "$out/windows-x64/MANIFEST.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: modem
+          path: ${{ runner.temp }}/modem/
+          retention-days: 1
+
+  portable:
+    needs: modem
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 22, package-manager-cache: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: modem
+          path: ${{ runner.temp }}/modem
+      # Between beta 11 and beta 12, so the finished beta 12 is offered as an update.
+      - name: Version of the test build
+        run: sed -i 's/0\.5\.0-beta\.12/0.5.0-beta.11.1/' Cargo.toml Cargo.lock src-tauri/tauri.conf.json package.json package-lock.json apps/desktop/package.json apps/desktop/package-lock.json
+      - run: |
+          npm --prefix apps/desktop ci
+          npm --prefix apps/desktop run build
+      - name: Rust as pinned in lab/docker/Dockerfile.app
+        shell: bash
+        run: |
+          v=$(sed -n 's/.*--default-toolchain \([0-9][0-9.]*\).*/\1/p' lab/docker/Dockerfile.app)
+          test -n "$v"
+          rustup toolchain install "$v" --profile minimal
+          rustup default "$v"
+          rustc --version
+      - name: Build the app (no simulator)
+        run: |
+          export MC_BUNDLE_MANIFEST="$(cygpath -m "$RUNNER_TEMP/modem/windows-x64")/MANIFEST.sha256"
+          cargo build --release --locked -p mercurychat --no-default-features --features tauri/custom-protocol
+          if grep -aq "SIM1 station notes" target/release/mercurychat.exe; then echo "FAIL simulator inside" >&2; exit 1; fi
+          pwsh -File lab/windows/make-portable.ps1 -Exe target/release/mercurychat.exe \
+            -Modem "$(cygpath -w "$RUNNER_TEMP/modem/windows-x64")" -Out "$(cygpath -w "$RUNNER_TEMP/out")" -Version 0.5.0-beta.11.1
+          sha256sum "$RUNNER_TEMP"/out/*.zip
+      - name: Check the portable copy
+        shell: pwsh
+        run: ./lab/windows/check-portable.ps1 -Zip (Get-Item "$env:RUNNER_TEMP/out/*.zip").FullName
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: IonHamChat-test-build
+          path: ${{ runner.temp }}/out/
+          retention-days: 14
+
+  pictures:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 22, package-manager-cache: false }
+      - run: npm --prefix apps/desktop ci
+      - run: npm --prefix apps/desktop run build
+      - name: Rust as pinned in lab/docker/Dockerfile.app
+        shell: bash
+        run: |
+          v=$(sed -n 's/.*--default-toolchain \([0-9][0-9.]*\).*/\1/p' lab/docker/Dockerfile.app)
+          test -n "$v"
+          rustup toolchain install "$v" --profile minimal
+          rustup default "$v"
+          rustc --version
+      - run: cargo build -p mercury-adapter --bins
+      - run: cargo build -p mercurychat --features tauri/custom-protocol
+      # Every run uses this one port: the policy is per program, so the runs go one by one.
+      - name: Open the WebView2 DevTools port for the app
+        run: |
+          $key = "HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name "mercurychat.exe" -Value "--remote-debugging-port=9371" -PropertyType String -Force | Out-Null
+          (Get-Content manual/shots.mjs) -replace 'port: 937[23]', 'port: 9371' | Set-Content manual/shots.mjs
+      - name: The README and website pictures
+        run: node scripts/screenshots.mjs target/debug/mercurychat.exe shots
+      - name: The manual
+        if: always()
+        run: node scripts/manual.mjs target/debug/mercurychat.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: beta-12-pictures
+          path: |
+            shots/
+            target/manual/shots/
+            manual/IonHamChat-manual.pdf
+          retention-days: 14

@@ -51,8 +51,9 @@ if (!noShots) {
   // The picture "sent" in the file window: one of the app's own screenshots.
   const photo = join(work, "shack.png");
   copyFileSync(join(root, "design", "screenshots", "operate-light.png"), photo);
-  const runs = simulatorRuns(photo).map(({ env, ...list }, i) => run("screenshots.mjs", `run-${i}.json`, list, env));
-  const ended = await Promise.allSettled([...runs, run("manual-setup-shots.mjs", "setup.json", setupRun)]);
+  const ended = [];
+  for (const [i, { env, ...list }] of simulatorRuns(photo).entries()) ended.push(...await Promise.allSettled([run("screenshots.mjs", `run-${i}.json`, list, env)]));
+  ended.push(...await Promise.allSettled([run("manual-setup-shots.mjs", "setup.json", setupRun)]));
   const failed = ended.filter((r) => r.status === "rejected");
   if (failed.length) {
     for (const f of failed) console.error(f.reason.message);
