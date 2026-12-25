@@ -661,8 +661,7 @@ header > .grow { flex: 1; align-self: stretch; }
 /* Only a detail gives way (its ellipsis); the state itself keeps its room. */
 header > .state { flex: none; }
 header > .state:has(> .detail) { flex: 0 1 auto; min-width: 0; }
-header[data-fit~="1"] > .state { flex: none; }
-.utc { margin-right: var(--space); }
+header[data-fit~="2"] > .state { flex: none; }
 .brand { display: flex; align-items: center; gap: var(--space); font-weight: 650; }
 .mark { display: block; -webkit-user-drag: none; }
 .alpha { color: var(--warning); border: 1px solid currentColor; border-radius: 999px; padding: 0 8px; }
@@ -688,7 +687,12 @@ header[data-fit~="1"] > .state { flex: none; }
 .mode-word { font-weight: 600; color: var(--success); }
 .mode-word.rx { color: var(--warning); }
 .toggle-sidebar { display: none; position: relative; }
+<<<<<<< HEAD
 .help-toggle { flex: none; width: 32px; padding: 0; border-color: transparent; }
+=======
+/* Its own padding is room enough: a full header needs the gaps. */
+.help-toggle { flex: none; width: 32px; padding: 0; margin: 0 calc(var(--space) * -1); border-color: transparent; }
+>>>>>>> beta-12-final-pictures
 .toggle-badge { position: static; margin-left: 4px; }
 .scrim { display: none; }
 .state {
@@ -741,21 +745,23 @@ header[data-fit~="1"] > .state { flex: none; }
 /* What still does not fit goes, least needed first (headerFit.ts sets the steps):
    the widths below suit a plain header, and a full one needs more room. The
    window's buttons, the switches and the modem's state always stay. */
-header[data-fit~="1"] .detail,
-header[data-fit~="2"] :is(.utc, .alpha),
-header[data-fit~="3"] .station-pill .chips,
-header[data-fit~="5"] :deep(.encryption-switch .word),
-header[data-fit~="5"] :deep(.broadcast-toggle .label),
-header[data-fit~="6"] :is(.station-pill .divider, .pill-freq),
-header[data-fit~="7"] .beacon-in,
-header[data-fit~="8"] .mode-word,
-header[data-fit~="9"] .brand b,
-header[data-fit~="10"] .mark { display: none; }
+header[data-fit~="1"] .alpha,
+header[data-fit~="2"] .detail,
+header[data-fit~="3"] .utc,
+header[data-fit~="4"] .station-pill .chips,
+header[data-fit~="6"] :deep(.encryption-switch .word),
+header[data-fit~="6"] :deep(.broadcast-toggle .label),
+header[data-fit~="7"] :is(.station-pill .divider, .pill-freq),
+header[data-fit~="8"] .beacon-in,
+header[data-fit~="9"] .mode-word,
+header[data-fit~="10"] .brand b,
+header[data-fit~="11"] .mark { display: none; }
 /* The countdown keeps its icon and its time; the words are in its tooltip. */
-header[data-fit~="4"] .beacon-in > span { font-size: 0; }
-header[data-fit~="4"] .beacon-in b { font-size: calc(12px * var(--font-scale)); }
-header[data-fit~="4"] { gap: var(--space); }
-header[data-fit~="10"] { gap: 4px; }
+header[data-fit~="5"] .beacon-in > span { font-size: 0; }
+header[data-fit~="5"] .beacon-in b { font-size: calc(12px * var(--font-scale)); }
+header[data-fit~="5"] { gap: var(--space); }
+header[data-fit~="11"] { gap: 4px; }
+header[data-fit~="11"] .help-toggle { margin: 0; }
 @media (max-width: 1279px) {
   .station-pill .chips { display: none; }
 }

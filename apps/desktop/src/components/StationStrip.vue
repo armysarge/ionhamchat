@@ -196,6 +196,12 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
             <option v-for="e in rigUi.entries" :key="e.id" :value="e.id" :disabled="!!freqRefusal">{{ entryLabel(e) }}</option>
             <option :value="ADD_FREQ" class="add-freq">{{ t("strip.freqListAdd") }}</option>
           </select>
+<<<<<<< HEAD
+=======
+          <select data-help="profile-switch" class="profile-switch small" :value="activeProfile?.id ?? ''" :aria-label="t('strip.profile')" :disabled="stationSwitchBlocked" :title="t(stationSwitchBlocked ? 'switching.busy' : 'strip.profile')" @change="pickStation">
+            <option v-for="p in snapshot?.profiles ?? []" :key="p.id" :value="p.id">{{ p.callsign }} · {{ p.modem.kind === "xara" ? t("profile.xara") : p.modem.kind === "varaHf" ? t("profile.varaHf") : p.modem.kind === "data2g" ? t("profile.data2g") : p.modem.kind === "simulator" ? t("settings.simulator") : p.modem.kind === "builtIn" ? t("settings.builtIn") : t("profile.existingTitle") }}</option>
+          </select>
+>>>>>>> beta-12-final-pictures
         </div>
       </div>
 
