@@ -184,7 +184,7 @@ async function openChat(call_: string) {
 </script>
 
 <template>
-  <section class="map-page" :aria-label="t('map.title')">
+  <section data-help="map" class="map-page" :aria-label="t('map.title')">
     <header class="bar">
       <h1>{{ t("map.title") }}</h1>
       <label class="small">

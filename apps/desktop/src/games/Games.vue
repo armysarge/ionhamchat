@@ -142,7 +142,7 @@ async function retry(g: Match) {
 }
 </script>
 <template>
-  <section class="games">
+  <section data-help="games" class="games">
     <h2>{{ t("nav.games") }}</h2>
     <InviteForm :disabled="locked" @busy="sending = $event" @invited="invited" />
     <p v-if="error" role="alert">

@@ -13,12 +13,12 @@ const startReceiveOnly = ref(false);
 </script>
 
 <template>
-  <div class="welcome">
+  <div data-help="add-station" class="welcome">
     <div class="intro stack">
       <h1>{{ t("welcome.title") }}</h1>
       <p class="muted">{{ t("welcome.intro") }}</p>
       <p class="muted">{{ t("welcome.answersAuto") }}</p>
-      <label class="switch-row start-rx">
+      <label data-help="answer-choice" class="switch-row start-rx">
         <span>{{ t("welcome.startReceiveOnly") }}</span>
         <Switch input-class="start-receive-only" warn :checked="startReceiveOnly" @change="startReceiveOnly = ($event.target as HTMLInputElement).checked" />
       </label>

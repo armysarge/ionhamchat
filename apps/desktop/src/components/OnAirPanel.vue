@@ -98,7 +98,7 @@ function result(r: AirRow): string {
 </script>
 
 <template>
-  <section class="card on-air" aria-labelledby="on-air-title">
+  <section data-help="on-air" class="card on-air" aria-labelledby="on-air-title">
     <div class="head">
       <h2 id="on-air-title">{{ t("onAir.title") }}</h2>
       <span class="muted small">{{ t("onAir.hint") }}</span>
@@ -124,7 +124,7 @@ function result(r: AirRow): string {
         <dt>{{ t("onAir.live.snr") }}</dt>
         <dd class="mono">{{ snrNow }}</dd>
       </div>
-      <div :class="['cell', 'channel', channel]">
+      <div data-help="channel" :class="['cell', 'channel', channel]">
         <dt>{{ t("onAir.live.channel") }}</dt>
         <!-- Ignore busy sits by the channel it overrides (wait-for-clear design). -->
         <dd><span class="state">{{ t(`onAir.channel.${channel}`) }}</span><IgnoreBusy /></dd>

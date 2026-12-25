@@ -27,7 +27,7 @@ const time = (utc: string) => utc.slice(11, 19);
 </script>
 
 <template>
-  <section class="card activity" aria-labelledby="h-activity">
+  <section data-help="activity" class="card activity" aria-labelledby="h-activity">
     <button id="h-activity" class="head quiet" :aria-expanded="open" aria-controls="activity-lines" @click="open = !open">
       <span class="label">{{ t("activity.title") }}</span>
       <span class="muted small">{{ t("activity.count", discovery.activity.length) }}</span>

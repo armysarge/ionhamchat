@@ -55,7 +55,7 @@ async function saveIt() {
 </script>
 
 <template>
-  <section class="card stack diagnostics-file" aria-labelledby="h-diag-file">
+  <section data-help="diagnostics-file" class="card stack diagnostics-file" aria-labelledby="h-diag-file">
     <h2 id="h-diag-file">{{ t("diagnostics.file.title") }}</h2>
     <p class="muted small">{{ t("diagnostics.file.body") }}</p>
     <div v-if="!entries"><button class="diag-preview" :disabled="busy" @click="preview">{{ t("diagnostics.file.prepare") }}</button></div>

@@ -61,7 +61,7 @@ async function save() {
 </script>
 
 <template>
-  <section v-if="activeProfile" class="card stack" aria-labelledby="h-files">
+  <section data-help="file-settings" v-if="activeProfile" class="card stack" aria-labelledby="h-files">
     <h2 id="h-files">{{ t("files.settings.title") }}</h2>
     <form v-if="loaded" class="file-settings stack" novalidate @submit.prevent="save">
       <label class="stack">

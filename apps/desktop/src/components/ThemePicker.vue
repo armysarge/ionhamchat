@@ -135,7 +135,7 @@ async function chooseFile(e: Event) {
 </script>
 
 <template>
-  <section class="card stack" aria-labelledby="h-theme">
+  <section data-help="theme" class="card stack" aria-labelledby="h-theme">
     <h2 id="h-theme">{{ t("theme.title") }}</h2>
     <div class="swatches" role="radiogroup" :aria-label="t('theme.pickerAria')">
       <button

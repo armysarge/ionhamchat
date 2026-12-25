@@ -46,7 +46,7 @@ async function releasePage() {
 </script>
 
 <template>
-  <section class="card stack updates" aria-labelledby="h-updates">
+  <section data-help="updates" class="card stack updates" aria-labelledby="h-updates">
     <h2 id="h-updates">{{ t("updates.title") }}</h2>
     <template v-if="update">
       <label class="switch-row">

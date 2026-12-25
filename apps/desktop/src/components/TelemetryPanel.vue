@@ -24,7 +24,7 @@ const mhz = (hz: number) => (hz / 1e6).toFixed(6).replace(/(\.\d{3})(\d{3})$/, "
 </script>
 
 <template>
-  <section class="card stack telemetry" aria-labelledby="h-telemetry">
+  <section data-help="telemetry" class="card stack telemetry" aria-labelledby="h-telemetry">
     <span id="h-telemetry" class="label">{{ t("telemetry.title") }}</span>
     <template v-if="tel">
       <div class="stat link">

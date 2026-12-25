@@ -21,6 +21,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as localeMod from "../src/i18n/locale.ts";
 const { LOCALES, resolveLocale } = localeMod;
+import { HELP } from "../src/help.ts";
 import { LOGO_KEYS, PRESETS, TOKEN_KEYS } from "../src/themes/presets.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -236,6 +237,8 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
   };
   /** Values the dynamic keys `${prefix}${x}` can take, from the app's own lists. */
   const dynamic = {
+    // The question mark's topics that have words of their own (help.ts).
+    "help.text.": () => ["nothing", ...Object.keys(HELP).filter((id) => !HELP[id].text)],
     "games.": () => ["T", "C", "B", "I", "F", "W", "rescued", "hungry", "storm", "won", "lost", "draw", "declined", "resigned", "forfeit"],
     "theme.name.": () => PRESETS.map((p) => p.id),
     "theme.token.": () => TOKEN_KEYS.filter((k) => k !== "scrim" && k !== "shadow" && !LOGO_KEYS.includes(k)),

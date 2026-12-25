@@ -82,7 +82,7 @@ async function save() {
 </script>
 
 <template>
-  <section v-if="modem" class="card stack spectrum-settings span-all" aria-labelledby="h-spectrum">
+  <section data-help="spectrum-source" v-if="modem" class="card stack spectrum-settings span-all" aria-labelledby="h-spectrum">
     <h2 id="h-spectrum">{{ t("spectrumSource.title") }}</h2>
     <p class="muted small">{{ t("spectrumSource.intro", { modem: name }) }}</p>
     <form class="stack" @submit.prevent="save">

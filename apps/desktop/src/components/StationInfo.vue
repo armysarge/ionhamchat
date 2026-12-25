@@ -104,7 +104,7 @@ async function save() {
 </script>
 
 <template>
-  <form v-if="activeProfile" class="card stack station-info" aria-labelledby="h-station-info" @submit.prevent="save" @input="status = ''">
+  <form data-help="station-details" v-if="activeProfile" class="card stack station-info" aria-labelledby="h-station-info" @submit.prevent="save" @input="status = ''">
     <h2 id="h-station-info">{{ t("stationInfo.title", { callsign: activeProfile.callsign }) }}</h2>
     <p class="muted small">{{ t("stationInfo.intro") }}</p>
     <div class="fields">
@@ -122,7 +122,7 @@ async function save() {
       <span class="saved small ok" role="status">{{ status }}</span>
     </div>
   </form>
-  <section v-if="activeProfile" class="card stack share" aria-labelledby="h-share">
+  <section data-help="share" v-if="activeProfile" class="card stack share" aria-labelledby="h-share">
     <h2 id="h-share">{{ t("stationInfo.share.title") }}</h2>
     <p class="muted small">{{ t("stationInfo.share.intro") }}</p>
     <div class="ticks">

@@ -79,7 +79,7 @@ const subtitle = computed(() => {
 
 <template>
   <div :class="['operate', { 'panel-hidden': wide && panelHidden }]">
-    <section class="chat-pane" :aria-label="t('operate.conversationAria')">
+    <section data-help="operate" class="chat-pane" :aria-label="t('operate.conversationAria')">
       <div v-if="peer" class="peer-header">
         <div class="who">
           <h1 class="mono">{{ peer }}</h1>
@@ -87,7 +87,7 @@ const subtitle = computed(() => {
           <LinkSecurity v-if="live" />
           <LinkSignature v-if="live" />
         </div>
-        <div class="actions row">
+        <div data-help="call" class="actions row">
           <button v-if="modemState === 'calling'" class="quiet" @click="cancelCall">{{ t("operate.cancel") }}</button>
           <button v-else-if="!inSession" class="primary" :disabled="!canCall || !chat.open" @click="placeCall">{{ t("operate.call") }}</button>
           <button
@@ -99,9 +99,9 @@ const subtitle = computed(() => {
           <!-- Abort (owner, 24 Nov: hide it): only while a disconnect is still draining, the way out of a stuck close. -->
           <button v-if="modemState === 'draining'" class="abort danger" :disabled="!canAbort" @click="abort">{{ t("operate.abort") }}</button>
           <ChatGameButton />
-          <button class="toggle-session quiet" :aria-pressed="panelShown" @click="toggleSession">{{ t("operate.qsoRecord") }}</button>
+          <button data-help="qso" class="toggle-session quiet" :aria-pressed="panelShown" @click="toggleSession">{{ t("operate.qsoRecord") }}</button>
           <button
-            class="more quiet"
+            data-help="station-menu" class="more quiet"
             aria-haspopup="menu"
             :aria-label="t('stationMenu.more', { callsign: peer })"
             :title="t('stationMenu.more', { callsign: peer })"
@@ -109,10 +109,10 @@ const subtitle = computed(() => {
           >…</button>
         </div>
       </div>
-      <p v-if="fileMoving && modemState !== 'draining'" id="disconnect-cancels" class="muted small disconnect-note">{{ t("operate.disconnectCancelsFile") }}</p>
+      <p data-help="call" v-if="fileMoving && modemState !== 'draining'" id="disconnect-cancels" class="muted small disconnect-note">{{ t("operate.disconnectCancelsFile") }}</p>
       <!-- With or without a conversation open: the link is what matters. -->
       <IdNotice v-if="inSession" />
-      <ol v-if="progress" class="progress small" :aria-label="t('operate.progressAria')">
+      <ol data-help="call-progress" v-if="progress" class="progress small" :aria-label="t('operate.progressAria')">
         <li v-for="s in STEPS" :key="s" :class="{ done: reached(s), now: s === progress }">
           <!-- Waiting for a clear channel, with Send now; Cancel is the header's. -->
           <WaitNotice v-if="s === 'calling' && callWaiting" :kinds="['call']" :cancel="false" />

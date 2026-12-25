@@ -9,6 +9,7 @@ import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { describeError } from "../api";
 import { builtin } from "../builtin";
+import { openManual } from "../helpState";
 import { startTour } from "../tourState";
 import { canAbort } from "../store";
 
@@ -39,7 +40,7 @@ const CREDITS = ["mercury", "hamlib", "dseg"] as const;
 </script>
 
 <template>
-  <section class="card stack about" aria-labelledby="h-about">
+  <section data-help="about" class="card stack about" aria-labelledby="h-about">
     <h2 id="h-about">{{ t("about.title") }}</h2>
     <p class="name">
       <b>IonHamChat</b>
@@ -57,6 +58,10 @@ const CREDITS = ["mercury", "hamlib", "dseg"] as const;
     <div class="row take-tour">
       <button type="button" class="start-tour" :disabled="canAbort" :title="canAbort ? t('tour.aboutBusy') : undefined" @click="startTour">{{ t("tour.about") }}</button>
       <span class="muted small">{{ t("tour.aboutHint") }}</span>
+    </div>
+    <div class="row">
+      <button type="button" class="open-manual" @click="openManual()">{{ t("help.openManual") }}</button>
+      <span class="muted small">{{ t("help.about") }}</span>
     </div>
     <h3>{{ t("about.credits") }}</h3>
     <ul class="credits small">

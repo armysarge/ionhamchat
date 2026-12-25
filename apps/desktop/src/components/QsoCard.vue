@@ -27,7 +27,7 @@ const bandwidth = computed(() => {
 </script>
 
 <template>
-  <section v-if="shown && qso" class="card stack qso-card" aria-labelledby="h-qso">
+  <section data-help="qso" v-if="shown && qso" class="card stack qso-card" aria-labelledby="h-qso">
     <div class="head">
       <h3 id="h-qso" class="qso-title">{{ t("qso.titleWith") }} <span class="mono qso-peer">{{ qso.peer }}</span></h3>
       <span :class="['qso-state', 'small', qso.state === 'final' ? 'final' : 'draft']">{{ t(qso.state === "final" ? "qso.state.final" : "qso.state.draft") }}</span>

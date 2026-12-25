@@ -24,7 +24,7 @@ async function toggle(e: Event) {
 </script>
 
 <template>
-  <section class="stack signing" aria-labelledby="h-signing">
+  <section data-help="signing" class="stack signing" aria-labelledby="h-signing">
     <h3 id="h-signing" class="label">{{ t("signing.title") }}</h3>
     <p class="muted small">{{ t("signing.body") }}</p>
     <label class="switch-row">

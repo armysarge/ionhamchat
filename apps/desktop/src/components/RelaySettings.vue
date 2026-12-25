@@ -37,7 +37,7 @@ function saveHeld() {
 </script>
 
 <template>
-  <section class="card stack relay-settings" aria-labelledby="h-relay">
+  <section data-help="relay-settings" class="card stack relay-settings" aria-labelledby="h-relay">
     <h2 id="h-relay">{{ t("relay.settings.title") }}</h2>
     <p class="muted small">{{ t("relay.settings.body") }}</p>
     <p v-if="!activeProfile" class="muted">{{ t("relay.settings.noStation") }}</p>

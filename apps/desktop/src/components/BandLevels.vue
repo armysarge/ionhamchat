@@ -21,7 +21,7 @@ async function change(band: string, field: "txGainDb" | "tuneDbfs", e: Event) {
 </script>
 
 <template>
-  <section class="card stack band-levels" aria-labelledby="h-band-levels">
+  <section data-help="band-levels" class="card stack band-levels" aria-labelledby="h-band-levels">
     <h2 id="h-band-levels">{{ t("bandLevels.title") }}</h2>
     <p class="muted small">{{ t("bandLevels.hint") }}</p>
     <div class="cols">

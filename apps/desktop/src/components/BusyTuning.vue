@@ -65,7 +65,7 @@ const useSuggestion = (s: BusySettings) =>
 </script>
 
 <template>
-  <section class="card stack busy-tuning" aria-labelledby="h-busy-tuning">
+  <section data-help="busy-detector" class="card stack busy-tuning" aria-labelledby="h-busy-tuning">
     <h2 id="h-busy-tuning">{{ t("busyTuning.title") }}</h2>
     <p class="muted small">{{ t("busyTuning.intro") }}</p>
 

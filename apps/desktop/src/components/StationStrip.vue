@@ -175,22 +175,22 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
 <template>
   <div class="strip-host">
   <!-- The station panel (owner, 23 Nov: no permanent bar): it drops from the header's station pill, which opens and closes it. -->
-  <section v-show="open" id="station-panel" ref="panel" class="strip" :aria-label="t('strip.aria')">
+  <section data-help="station-panel" v-show="open" id="station-panel" ref="panel" class="strip" :aria-label="t('strip.aria')">
     <div class="groups">
       <div class="group station">
-        <div class="freq">
+        <div data-help="frequency" class="freq">
           <FreqDigits :hz="shownFreq?.hz ?? null" :age-ms="shownFreq?.ageMs ?? null" :editable="rigUp" :refusal="freqRefusal" @tune="tuneFreq" />
-          <select class="profile-switch small" :value="activeProfile?.id ?? ''" :aria-label="t('strip.profile')" :disabled="stationSwitchBlocked" :title="t(stationSwitchBlocked ? 'switching.busy' : 'strip.profile')" @change="pickStation">
+          <select data-help="profile-switch" class="profile-switch small" :value="activeProfile?.id ?? ''" :aria-label="t('strip.profile')" :disabled="stationSwitchBlocked" :title="t(stationSwitchBlocked ? 'switching.busy' : 'strip.profile')" @change="pickStation">
             <option v-for="p in snapshot?.profiles ?? []" :key="p.id" :value="p.id">{{ p.callsign }} · {{ p.modem.kind === "xara" ? t("profile.xara") : p.modem.kind === "varaHf" ? t("profile.varaHf") : p.modem.kind === "data2g" ? t("profile.data2g") : p.modem.kind === "simulator" ? t("settings.simulator") : p.modem.kind === "builtIn" ? t("settings.builtIn") : t("profile.existingTitle") }}</option>
           </select>
         </div>
         <div class="tags small">
-          <button v-if="rigUp" ref="bandBtn" class="tag chip-btn band-chip mono" :aria-expanded="bandOpen" :title="t('strip.bandMenu', { band: bandName })" @click="bandOpen = !bandOpen">{{ bandName }}</button>
+          <button v-if="rigUp" ref="bandBtn" data-help="band-mode" class="tag chip-btn band-chip mono" :aria-expanded="bandOpen" :title="t('strip.bandMenu', { band: bandName })" @click="bandOpen = !bandOpen">{{ bandName }}</button>
           <span v-else class="tag mono">{{ bandName }}</span>
-          <button v-if="rigUp && rigView?.caps?.modes.length" ref="modeBtn" class="tag chip-btn mode-chip mono" :aria-expanded="modeOpen" :title="modeRefusal || t('strip.modeMenu')" :disabled="!!modeRefusal" @click="modeOpen = !modeOpen">{{ mode ?? t("strip.noMode") }}</button>
+          <button v-if="rigUp && rigView?.caps?.modes.length" ref="modeBtn" data-help="band-mode" class="tag chip-btn mode-chip mono" :aria-expanded="modeOpen" :title="modeRefusal || t('strip.modeMenu')" :disabled="!!modeRefusal" @click="modeOpen = !modeOpen">{{ mode ?? t("strip.noMode") }}</button>
           <span v-else class="tag mono">{{ mode ?? t("strip.noMode") }}</span>
           <span class="tag mono">{{ bandwidth }}</span>
-          <select v-if="rigConfigured" class="freq-list small" value="" :aria-label="t('strip.freqList')" :title="freqRefusal || t('strip.freqList')" @change="onListPick">
+          <select v-if="rigConfigured" data-help="frequency-pick" class="freq-list small" value="" :aria-label="t('strip.freqList')" :title="freqRefusal || t('strip.freqList')" @change="onListPick">
             <option value="">{{ t("strip.freqListPick") }}</option>
             <!-- While the rig cannot be tuned only the frequencies are off: adding one still works. -->
             <option v-for="e in rigUi.entries" :key="e.id" :value="e.id" :disabled="!!freqRefusal">{{ entryLabel(e) }}</option>
@@ -202,17 +202,17 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
       <div class="group actions">
         <div class="buttons">
           <!-- While a gap runs its time takes the label's place: a longer button would push Tune off the row at 768 px (send gaps). -->
-          <button v-if="modemCapabilities?.broadcast !== false" class="cq small" :disabled="!activeProfile || !idle || !!discovery.onAir || !!txWait || !!gapLeftFor('cq')" :title="gapTitle('cq') || t('strip.idleOnly')" :aria-label="gapLeftFor('cq') ? t('strip.gapLabel', { label: t('strip.cq'), time: gapLeftFor('cq') }) : undefined" @click="sendCq"><span :class="{ covered: !!gapLeftFor('cq') }">{{ t("strip.cq") }}</span><GapTime kind="cq" cover /></button>
-          <button v-if="modemCapabilities?.broadcast !== false" class="beacon-now small" :disabled="!activeProfile || !idle || !!discovery.onAir || !!txWait || !!gapLeftFor('beacon')" :title="gapTitle('beacon') || t('strip.idleOnly')" :aria-label="gapLeftFor('beacon') ? t('strip.gapLabel', { label: t('strip.beaconNow'), time: gapLeftFor('beacon') }) : undefined" @click="sendBeaconNow"><span :class="{ covered: !!gapLeftFor('beacon') }">{{ t("strip.beaconNow") }}</span><GapTime kind="beacon" cover /></button>
-          <button v-if="activeProfile && modemCapabilities?.tune !== false && tuneView?.supported !== false" ref="tuneBtn" :class="['tune', 'small', { danger: tuneView?.active }]" :disabled="!!tuneRefusal" :title="tuneRefusal || (tuneWaiting ? t('strip.tuneWaitingTitle') : t('strip.tuneTitle'))" @click="onTune">{{ tuneLabel }}</button>
+          <button v-if="modemCapabilities?.broadcast !== false" data-help="cq" class="cq small" :disabled="!activeProfile || !idle || !!discovery.onAir || !!txWait || !!gapLeftFor('cq')" :title="gapTitle('cq') || t('strip.idleOnly')" :aria-label="gapLeftFor('cq') ? t('strip.gapLabel', { label: t('strip.cq'), time: gapLeftFor('cq') }) : undefined" @click="sendCq"><span :class="{ covered: !!gapLeftFor('cq') }">{{ t("strip.cq") }}</span><GapTime kind="cq" cover /></button>
+          <button v-if="modemCapabilities?.broadcast !== false" data-help="beacons" class="beacon-now small" :disabled="!activeProfile || !idle || !!discovery.onAir || !!txWait || !!gapLeftFor('beacon')" :title="gapTitle('beacon') || t('strip.idleOnly')" :aria-label="gapLeftFor('beacon') ? t('strip.gapLabel', { label: t('strip.beaconNow'), time: gapLeftFor('beacon') }) : undefined" @click="sendBeaconNow"><span :class="{ covered: !!gapLeftFor('beacon') }">{{ t("strip.beaconNow") }}</span><GapTime kind="beacon" cover /></button>
+          <button v-if="activeProfile && modemCapabilities?.tune !== false && tuneView?.supported !== false" data-help="tune" ref="tuneBtn" :class="['tune', 'small', { danger: tuneView?.active }]" :disabled="!!tuneRefusal" :title="tuneRefusal || (tuneWaiting ? t('strip.tuneWaitingTitle') : t('strip.tuneTitle'))" @click="onTune">{{ tuneLabel }}</button>
           <!-- "I'm away" (chat extras): an incoming link hears the away message; answering is unchanged. -->
-          <button v-if="activeProfile" class="away-toggle small" :aria-pressed="away.on" :title="t('extras.away.toggleTitle')" @click="setAway(!away.on)">{{ t(away.on ? "extras.away.back" : "extras.away.go") }}</button>
-          <button v-if="rigConfigured" ref="moreBtn" class="rig-more small" :aria-expanded="moreOpen" :title="t('strip.rigMore')" @click="moreOpen = !moreOpen">{{ t("strip.rig") }}</button>
+          <button v-if="activeProfile" data-help="away" class="away-toggle small" :aria-pressed="away.on" :title="t('extras.away.toggleTitle')" @click="setAway(!away.on)">{{ t(away.on ? "extras.away.back" : "extras.away.go") }}</button>
+          <button v-if="rigConfigured" ref="moreBtn" data-help="rig-panel" class="rig-more small" :aria-expanded="moreOpen" :title="t('strip.rigMore')" @click="moreOpen = !moreOpen">{{ t("strip.rig") }}</button>
           <span v-if="next" class="mono small next-beacon">{{ t("strip.nextBeacon", { time: next }) }}</span>
           <span v-else-if="beacon?.active && beacon.suppressed" class="warn small next-beacon line" :title="t('beacon.suppressed', { reason: beacon.suppressed })">{{ t("beacon.suppressed", { reason: beacon.suppressed }) }}</span>
           <span v-else class="muted small next-beacon">{{ t("beacon.off") }}</span>
         </div>
-        <div class="status small">
+        <div data-help="notice" class="status small">
           <WaitNotice compact class="strip-wait" :kinds="ALL_WAITS" />
           <button v-if="builtinDetail?.kind === 'chooseSoundCard'" type="button" class="builtin-note link warn line" @click="openAudio">{{ t("strip.chooseSoundCard") }}</button>
           <span v-else-if="builtinDetail?.kind === 'startingMercury'" class="builtin-note muted line" role="status">{{ t("strip.startingMercury") }}</span>
@@ -229,14 +229,14 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
         </div>
       </div>
     </div>
-    <Popover :open="bandOpen" :anchor="bandBtn" :label="t('strip.bandMenu', { band: bandName })" @close="bandOpen = false">
+    <Popover help="band-mode" :open="bandOpen" :anchor="bandBtn" :label="t('strip.bandMenu', { band: bandName })" @close="bandOpen = false">
       <button v-for="e in bandEntries" :key="e.id" class="quiet small menu-item" :disabled="!!freqRefusal" :title="freqRefusal" @click="pickEntry(e.id)">{{ entryLabel(e) }}</button>
       <p v-if="!bandEntries.length" class="muted menu-empty">{{ t("strip.bandEmpty") }}</p>
     </Popover>
-    <Popover :open="modeOpen" :anchor="modeBtn" :label="t('strip.modeMenu')" @close="modeOpen = false">
+    <Popover help="band-mode" :open="modeOpen" :anchor="modeBtn" :label="t('strip.modeMenu')" @close="modeOpen = false">
       <button v-for="m in rigView?.caps?.modes ?? []" :key="m" :class="['quiet', 'small', 'menu-item', 'mono', { current: m === mode }]" @click="pickMode(m)">{{ m }}</button>
     </Popover>
-    <Popover :open="confirmOpen" :anchor="tuneBtn" :label="t('strip.tune')" @close="confirmOpen = false">
+    <Popover help="tune" :open="confirmOpen" :anchor="tuneBtn" :label="t('strip.tune')" @close="confirmOpen = false">
       <p class="menu-empty">{{ t("strip.tuneConfirm") }}</p>
       <div class="confirm-buttons">
         <button class="danger small tune-confirm" @click="confirmTune">{{ t("strip.tuneConfirmYes") }}</button>
@@ -249,7 +249,7 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
     </button>
   </section>
   <!-- With the panel closed, what needs the operator's eye still shows: a sound card to choose, Mercury stopped, a PTT fault, a refused rig command. -->
-  <p v-if="!open && alerting" class="strip-alerts small">
+  <p data-help="notice" v-if="!open && alerting" class="strip-alerts small">
     <button v-if="builtinDetail?.kind === 'chooseSoundCard'" type="button" class="link warn alert-sound-card" @click="openAudio">{{ t("strip.chooseSoundCard") }}</button>
     <span v-else-if="stoppedShown && builtinDetail?.kind === 'mercuryStopped'" class="err line alert-mercury-stopped" role="alert" :title="builtinDetail.reason">{{ t("strip.mercuryStopped", { reason: summaryLine(builtinDetail.reason) }) }}</span>
     <span v-if="fault" class="chip ptt-fault alert-ptt-fault" role="alert" :title="t('strip.pttFaultTitle')">{{ t("strip.pttFault") }}</span>

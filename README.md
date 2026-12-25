@@ -29,6 +29,7 @@ Founded by ZS6SHZ. Updates: [releases](https://github.com/armysarge/ionhamchat/r
 - **Rig control:** the bundled or your own Hamlib `rigctld`, FLRig, or built-in CAT control with importable command files (Icom IC-7300, Yaesu FT-991A and Kenwood TS-590S/SG included). Built-in CAT control sends the radio its stop command after 60 seconds of transmitting; it does not check that the radio obeyed. That cannot help if the computer freezes or sleeps, or IonHamChat crashes, so also turn on your radio's own transmit time-out if it has one.
 - **Station tools:** QSO logging with ADIF and CSV export, QSY proposals, SNR and station information requests, macros, history search and notifications.
 - **Setup:** a built-in Mercury modem or your own, a first-run wizard and a diagnostics file.
+- **Help inside the app:** a question mark button explains whatever you click next without pressing it, and the user manual opens beside what you are doing.
 - **Languages:** English, Spanish, French and Brazilian Portuguese.
 
 ## At a glance
@@ -58,7 +59,7 @@ IonHamChat should feel like the chat apps people already use every day: a conver
 | When | What |
 | --- | --- |
 | **Public beta**, out since 6 December 2026 | Windows and Linux: chat, discovery, files, rig control, logging, signed messages and turn-based games. The latest is [0.5.0-beta.11](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.11) (23 December 2026), with stricter checks on imported CAT files, busy detector calibration, spell check corrections and a user manual. The security and optimization audit is done; a clean install test on a fresh Windows machine is still open. |
-| **1.0**, February 2027 | On-air field testing (including encryption and signed messages), a benchmark against VARA HF, remote station control and a mobile app, mail, relaying messages through other stations, a GPS link for the map, other integrations, frequency slots, help inside the app, Raspberry Pi support and an SDR tuner page. |
+| **1.0**, February 2027 | On-air field testing (including encryption and signed messages), a benchmark against VARA HF, remote station control and a mobile app, mail, relaying messages through other stations, a GPS link for the map, other integrations, frequency slots, Raspberry Pi support and an SDR tuner page. |
 | **More modems** | Data2G shipped in beta 7, VARA HF in beta 8 and XARA HF in beta 9. JS8Call, for slow weak-signal text chat, is planned. See the [modem roadmap](ROADMAP.md#more-modems). |
 | **Later** | Ideas with no date yet: VHF and UHF on FM, and Winlink. |
 

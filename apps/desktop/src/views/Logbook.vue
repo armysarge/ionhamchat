@@ -115,11 +115,11 @@ async function exportNow() {
 </script>
 
 <template>
-  <div class="logbook">
+  <div data-help="logbook" class="logbook">
     <h1>{{ t("logbook.title") }}</h1>
     <p class="muted small">{{ t("logbook.intro") }}</p>
     <p v-if="logbook.error" class="err" role="alert">{{ logbook.error }}</p>
-    <div class="export-bar" role="group" :aria-label="t('logbook.export.aria')">
+    <div data-help="logbook-export" class="export-bar" role="group" :aria-label="t('logbook.export.aria')">
       <label>
         {{ t("logbook.export.format") }}
         <select v-model="format" class="export-format">
@@ -170,7 +170,7 @@ async function exportNow() {
           </tbody>
         </table>
       </div>
-      <section v-if="chosen" ref="editor" class="card stack editor" :aria-label="t('logbook.editAria', { peer: chosen.peer })">
+      <section data-help="qso" v-if="chosen" ref="editor" class="card stack editor" :aria-label="t('logbook.editAria', { peer: chosen.peer })">
         <span class="label">{{ t("logbook.editTitle", { peer: chosen.peer, start: when(chosen.startUtc) }) }}</span>
         <p v-if="held" class="err small" role="status">
           {{ t("logbook.unsaved") }}

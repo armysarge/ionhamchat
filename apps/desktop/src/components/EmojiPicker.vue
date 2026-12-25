@@ -25,7 +25,7 @@ function pick(e: string) {
 </script>
 
 <template>
-  <div ref="root" class="emoji" @keydown.esc="open = false">
+  <div data-help="emoji" ref="root" class="emoji" @keydown.esc="open = false">
     <button type="button" class="quiet icon-btn" :aria-expanded="open" :title="t('emoji.open')" :aria-label="t('emoji.open')" @click="toggle">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5a4 4 0 0 0 7 0M9 9.5h.01M15 9.5h.01" /></svg>
     </button>

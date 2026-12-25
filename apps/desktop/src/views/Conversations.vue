@@ -23,7 +23,7 @@ onUnmounted(() => document.removeEventListener("keydown", onKey));
 
 <template>
   <div class="conversations">
-    <section class="history" :aria-label="t('conversations.history')">
+    <section data-help="old-chats" class="history" :aria-label="t('conversations.history')">
       <div class="row head">
         <h1 class="mono">{{ chat.open || t("conversations.history") }}</h1>
         <span class="grow"></span>

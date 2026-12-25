@@ -33,7 +33,7 @@ async function releasePage() {
 </script>
 
 <template>
-  <div v-if="shown && update" class="banner info update-notice" role="status">
+  <div data-help="updates" v-if="shown && update" class="banner info update-notice" role="status">
     <span>{{ t(update.canInstall ? "updates.notice.ready" : "updates.notice.available", { version: update.version }) }}</span>
     <button v-if="update.canInstall" type="button" class="primary update-notice-install" :disabled="busy" @click="install">{{ t("updates.installNow") }}</button>
     <button v-else type="button" class="update-notice-page" @click="releasePage">{{ t("updates.releasePage") }}</button>

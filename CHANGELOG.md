@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### help inside the app
+
+- **A question mark at the top right explains anything on the screen.** Click it, or press F1, and then click what you need help with. That click only shows the help: it presses nothing, changes nothing and sends nothing. It also works on buttons that are switched off, in the setup guide, and with the keyboard alone.
+- **The whole user manual is now inside the app**, under Manual on the left. You can search it, and it stays open beside what you are doing. It needs no internet, and it is always the manual of the version you have.
+- Each explanation leads to its place in the manual.
+- The explanations are in all four languages; the Spanish, French and Portuguese ones are machine drafts. The manual is in English, with the buttons named as your app shows them.
+- **User manual:** a new part, "Help inside the app".
+
 ### portable copy for Windows
 
 - **IonHamChat for Windows also comes as a portable zip.** Extract it and start `IonHamChat-Portable.exe`: nothing is installed, the modem is included, and your data stays in the same folder, apart from an installed copy's.
@@ -66,6 +74,8 @@
 - **Carry messages for others** (Settings → Relay). Off by default. To start with, only your favourites can hand you messages, and each one waits on the new Relay page until you pass it on or refuse it. IonHamChat never places a call for a relayed message by itself.
 - It works with Mercury, VARA HF, XARA HF and Data2G. Both other stations need a version with relaying.
 - A relayed message is up to 1000 bytes and is never encrypted, because the station in between reads it. With "Sign my messages" on, the other operator can check who wrote it.
+- Some countries have rules about passing on messages for others: check your licence conditions before you relay.
+- Tested with simulated stations only, not on the air.
 
 ### lists
 

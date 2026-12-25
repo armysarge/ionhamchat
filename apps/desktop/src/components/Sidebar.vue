@@ -21,7 +21,7 @@ function opened() {
 </script>
 
 <template>
-  <aside class="sidebar" :data-side="app.sideTab" :aria-label="t('sidebar.label')">
+  <aside :data-help="app.sideTab === 'chats' ? 'chats' : 'heard'" class="sidebar" :data-side="app.sideTab" :aria-label="t('sidebar.label')">
     <div class="head">
       <h2 id="side-title" class="side-title">{{ t(app.sideTab === "chats" ? "sidebar.chats" : "sidebar.heard") }}</h2>
       <span class="grow"></span>
