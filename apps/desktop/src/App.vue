@@ -687,12 +687,8 @@ header[data-fit~="2"] > .state { flex: none; }
 .mode-word { font-weight: 600; color: var(--success); }
 .mode-word.rx { color: var(--warning); }
 .toggle-sidebar { display: none; position: relative; }
-<<<<<<< HEAD
-.help-toggle { flex: none; width: 32px; padding: 0; border-color: transparent; }
-=======
 /* Its own padding is room enough: a full header needs the gaps. */
 .help-toggle { flex: none; width: 32px; padding: 0; margin: 0 calc(var(--space) * -1); border-color: transparent; }
->>>>>>> beta-12-final-pictures
 .toggle-badge { position: static; margin-left: 4px; }
 .scrim { display: none; }
 .state {

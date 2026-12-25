@@ -41,7 +41,7 @@ jobs:
           path: ${{ runner.temp }}/modem
       # Between beta 11 and beta 12, so the finished beta 12 is offered as an update.
       - name: Version of the test build
-        run: sed -i 's/0\.5\.0-beta\.12/0.5.0-beta.11.2/' Cargo.toml Cargo.lock src-tauri/tauri.conf.json package.json package-lock.json apps/desktop/package.json apps/desktop/package-lock.json
+        run: sed -i 's/0\.5\.0-beta\.12/0.5.0-beta.11.3/' Cargo.toml Cargo.lock src-tauri/tauri.conf.json package.json package-lock.json apps/desktop/package.json apps/desktop/package-lock.json
       - run: |
           npm --prefix apps/desktop ci
           npm --prefix apps/desktop run build
@@ -59,7 +59,7 @@ jobs:
           cargo build --release --locked -p mercurychat --no-default-features --features tauri/custom-protocol
           if grep -aq "SIM1 station notes" target/release/mercurychat.exe; then echo "FAIL simulator inside" >&2; exit 1; fi
           pwsh -File lab/windows/make-portable.ps1 -Exe target/release/mercurychat.exe \
-            -Modem "$(cygpath -w "$RUNNER_TEMP/modem/windows-x64")" -Out "$(cygpath -w "$RUNNER_TEMP/out")" -Version 0.5.0-beta.11.2
+            -Modem "$(cygpath -w "$RUNNER_TEMP/modem/windows-x64")" -Out "$(cygpath -w "$RUNNER_TEMP/out")" -Version 0.5.0-beta.11.3
           sha256sum "$RUNNER_TEMP"/out/*.zip
       - name: Check the portable copy
         shell: pwsh
@@ -94,9 +94,16 @@ jobs:
         run: |
           $key = "HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
           New-Item -Path $key -Force | Out-Null
-          New-ItemProperty -Path $key -Name "mercurychat.exe" -Value "--remote-debugging-port=9371 --lang=en-GB" -PropertyType String -Force | Out-Null
+          New-ItemProperty -Path $key -Name "mercurychat.exe" -Value "--remote-debugging-port=9371" -PropertyType String -Force | Out-Null
           (Get-Content manual/shots.mjs) -replace 'port: 937[23]', 'port: 9371' | Set-Content manual/shots.mjs
+      - name: Dates as on a South African computer
+        run: Set-Culture en-ZA
+      - name: The header at every width
+        run: |
+          node lab/windows/header-check.mjs target/debug/mercurychat.exe "$env:RUNNER_TEMP/header-data" header 9371
+          exit $LASTEXITCODE
       - name: The README and website pictures
+        if: always()
         run: node scripts/screenshots.mjs target/debug/mercurychat.exe shots
       - name: The manual
         if: always()
@@ -107,6 +114,7 @@ jobs:
           name: beta-12-pictures
           path: |
             shots/
+            header/
             target/manual/shots/
             manual/IonHamChat-manual.pdf
             manual/pictures/

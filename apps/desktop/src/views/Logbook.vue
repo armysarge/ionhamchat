@@ -170,11 +170,7 @@ async function exportNow() {
           </tbody>
         </table>
       </div>
-<<<<<<< HEAD
       <section data-help="qso" v-if="chosen" ref="editor" class="card stack editor" :aria-label="t('logbook.editAria', { peer: chosen.peer })">
-=======
-      <section data-help="qso" v-if="chosen" class="card stack editor" :aria-label="t('logbook.editAria', { peer: chosen.peer })">
->>>>>>> beta-12-final-pictures
         <span class="label">{{ t("logbook.editTitle", { peer: chosen.peer, start: when(chosen.startUtc) }) }}</span>
         <p v-if="held" class="err small" role="status">
           {{ t("logbook.unsaved") }}
