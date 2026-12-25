@@ -32,7 +32,7 @@ async function choose(value: string) {
 </script>
 
 <template>
-  <label class="lang">
+  <label data-help="language" class="lang">
     {{ t("appearance.language") }}
     <select class="ui-language" :value="language" @change="choose(($event.target as HTMLSelectElement).value)">
       <option v-for="l in languages" :key="l.value" :value="l.value">{{ l.label }}</option>

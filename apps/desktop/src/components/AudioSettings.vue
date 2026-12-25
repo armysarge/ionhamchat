@@ -93,7 +93,7 @@ async function apply() {
 
 <template>
   <SpectrumSettings v-if="isPairedModem(activeProfile?.modem)" />
-  <section v-else class="card stack audio-settings span-all" aria-labelledby="h-audio">
+  <section data-help="audio" v-else class="card stack audio-settings span-all" aria-labelledby="h-audio">
     <h2 id="h-audio">{{ t("audioSettings.title") }}</h2>
     <p v-if="!activeProfile" class="muted">{{ t("audioSettings.noStation") }}</p>
     <p v-else-if="!view?.available && !view?.canChoose" class="muted audio-unavailable">{{ t("waterfall.howLost") }}</p>

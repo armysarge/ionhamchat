@@ -40,7 +40,7 @@ const full = computed(() => (wait.value ? t("wait.line", { what: what.value, tim
 </script>
 
 <template>
-  <div v-if="wait" :class="['wait-notice', { compact }]">
+  <div data-help="waiting" v-if="wait" :class="['wait-notice', { compact }]">
     <!-- Read out once: the ticking time is hidden from screen readers, and the compact copy is not a second status. -->
     <i18n-t keypath="wait.line" tag="span" scope="global" class="line" :role="compact ? undefined : 'status'" :title="compact ? full : undefined">
       <template #what>{{ what }}</template>

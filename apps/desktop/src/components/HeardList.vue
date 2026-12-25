@@ -88,7 +88,7 @@ async function pick(h: HeardStation) {
       </select>
     </div>
     <p v-if="discoveryError.star" class="err small" role="alert">{{ discoveryError.star }}</p>
-    <section v-if="extras.suggestion" class="card stack small qsy-suggestion" role="status" aria-live="polite">
+    <section data-help="qsy" v-if="extras.suggestion" class="card stack small qsy-suggestion" role="status" aria-live="polite">
       <p>{{ t("qsy.suggested", { peer: extras.suggestion.from, freq: describeTuning(extras.suggestion.candidates[0]) }) }}</p>
       <p class="muted">{{ t("qsy.suggestionOnly") }}</p>
       <div class="row">
@@ -100,7 +100,7 @@ async function pick(h: HeardStation) {
       <p v-if="tuned" class="ok">{{ t("qsy.tunedListening") }}</p>
       <p v-if="extras.error && !suggesting" class="err" role="alert">{{ extras.error }}</p>
     </section>
-    <section v-if="suggesting" class="card stack small qsy-suggest">
+    <section data-help="qsy" v-if="suggesting" class="card stack small qsy-suggest">
       <p class="label">{{ t("qsy.suggestTitle", { peer: suggesting }) }}</p>
       <QsyPropose :to="suggesting" @done="suggesting = ''" />
       <p v-if="extras.error" class="err" role="alert">{{ extras.error }}</p>
@@ -139,14 +139,14 @@ async function pick(h: HeardStation) {
           <span v-else-if="extrasUi.pinging === h.callsign" class="line small muted ping-result" role="status">{{ t("extras.ping.running", { callsign: h.callsign }) }}</span>
         </button>
         <button
-          class="more quiet"
+          data-help="station-menu" class="more quiet"
           aria-haspopup="menu"
           :aria-label="t('stationMenu.more', { callsign: h.callsign })"
           :title="t('stationMenu.more', { callsign: h.callsign })"
           @click="openFrom($event.currentTarget as HTMLElement, h.callsign, 'heard')"
         >…</button>
         <button
-          class="star quiet"
+          data-help="star" class="star quiet"
           :aria-pressed="h.favourite"
           :aria-label="t(h.favourite ? 'heard.unstar' : 'heard.star', { callsign: h.callsign })"
           :title="t(h.favourite ? 'heard.unstar' : 'heard.star', { callsign: h.callsign })"

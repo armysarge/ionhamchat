@@ -16,7 +16,7 @@ const fingerprint = computed(() => peerFingerprint(snapshot.value?.encryption.tr
 </script>
 
 <template>
-  <div v-if="state !== 'plain'" :class="['link-security', 'small', state]" role="status">
+  <div data-help="link-security" v-if="state !== 'plain'" :class="['link-security', 'small', state]" role="status">
     <template v-if="state === 'encrypted'">
       <button type="button" class="quiet lock" :aria-expanded="open" :title="t('encryption.link.showFingerprint')" @click="open = !open">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" /></svg>

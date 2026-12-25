@@ -52,7 +52,7 @@ const num = (e: Event) => Number((e.target as HTMLInputElement).value);
 </script>
 
 <template>
-  <Popover :open="open" :anchor="anchor" :label="t('rigPanel.title')" @close="emit('close')">
+  <Popover help="rig-panel" :open="open" :anchor="anchor" :label="t('rigPanel.title')" @close="emit('close')">
     <label v-if="caps?.canSetVfo" class="row">
       <span>{{ t("rigPanel.vfo") }}</span>
       <select class="vfo small" :value="rigView?.vfo ?? ''" :disabled="!!why('vfo')" :title="why('vfo')" @change="setVfo(($event.target as HTMLSelectElement).value)">

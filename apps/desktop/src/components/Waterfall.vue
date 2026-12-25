@@ -307,7 +307,7 @@ const AXIS_DB = [-20, -70, -120];
 </script>
 
 <template>
-  <div :class="['waterfall', { open, large }]">
+  <div data-help="spectrum" :class="['waterfall', { open, large }]">
     <div class="head">
       <span class="label">{{ t("strip.spectrum") }}</span>
       <span class="head-buttons">

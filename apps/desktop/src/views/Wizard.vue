@@ -26,6 +26,7 @@ import Updates from "../components/Updates.vue";
 import Waterfall from "../components/Waterfall.vue";
 import { builtin, settingsTabRequest } from "../builtin";
 import { callsignLimit } from "../callsignLimit";
+import { openManual } from "../helpState";
 import { app, setPskReporter, snapshot } from "../store";
 import { changeSwitch } from "../switchChange";
 import { back, canSkip, next, skip, stepsFor, type WizardPath } from "../wizard";
@@ -163,7 +164,7 @@ async function finish(then?: () => void) {
   then?.();
 }
 /** The system browser, through the shell's named links (as About): never a URL from the page. */
-async function openLink(link: "project" | "releases") {
+async function openLink(link: "releases") {
   error.value = "";
   try {
     await invoke("open_link", { link });
@@ -190,7 +191,7 @@ const titleOf = (s: WizardStep) => t(`wizard.steps.${s}`);
 </script>
 
 <template>
-  <div class="wizard">
+  <div data-help="setup-guide" class="wizard">
     <nav class="progress" :aria-label="t('wizard.progressAria')">
       <ol>
         <li
@@ -229,7 +230,7 @@ const titleOf = (s: WizardStep) => t(`wizard.steps.${s}`);
       <template v-else-if="step === 'station'">
         <h1>{{ t("wizard.station.title") }}</h1>
         <p class="muted">{{ t("wizard.station.body") }}</p>
-        <form class="fields" @submit.prevent="stationNext">
+        <form data-help="station-details" class="fields" @submit.prevent="stationNext">
           <label>{{ t("profile.callsign") }} <input v-model="st.callsign" name="callsign" class="mono" maxlength="15" autocomplete="off" spellcheck="false" /></label>
           <span v-if="stErrors.callsign" class="field-error">{{ stErrors.callsign }}</span>
           <span v-else-if="stLimit" class="warn small callsign-limit">{{ t(stLimit) }}</span>
@@ -241,7 +242,7 @@ const titleOf = (s: WizardStep) => t(`wizard.steps.${s}`);
           <button type="submit" hidden></button>
         </form>
         <!-- PSK Reporter is on by default: the guide says so here, with the switch to turn it off. -->
-        <section class="card stack psk-notice" aria-labelledby="h-psk-wizard">
+        <section data-help="psk" class="card stack psk-notice" aria-labelledby="h-psk-wizard">
           <h2 id="h-psk-wizard">{{ t("psk.title") }}</h2>
           <p class="muted small">{{ t("psk.what") }}</p>
           <label class="switch-row">
@@ -264,7 +265,7 @@ const titleOf = (s: WizardStep) => t(`wizard.steps.${s}`);
         <h1>{{ t("wizard.audio.title") }}</h1>
         <p class="muted">{{ t("wizard.audio.body") }}</p>
         <AudioSettings />
-        <section class="card stack rx-check">
+        <section data-help="spectrum" class="card stack rx-check">
           <h2>{{ t("wizard.audio.rxTitle") }}</h2>
           <p class="muted small">{{ t("wizard.audio.rxBody") }}</p>
           <Waterfall :shown="true" />
@@ -277,7 +278,7 @@ const titleOf = (s: WizardStep) => t(`wizard.steps.${s}`);
         <p class="muted">{{ t("wizard.rig.body") }}</p>
         <div class="rig-grid"><RigSettings basic /></div>
         <!-- Owner, 24 Nov: the transmit test belongs with the rig (PTT is set here). -->
-        <section class="card stack tx-test">
+        <section data-help="ptt-test" class="card stack tx-test">
           <h2>{{ t("wizard.audio.txTitle") }}</h2>
           <p class="muted small">{{ t("wizard.audio.txBody") }}</p>
           <div class="buttons">
@@ -291,7 +292,7 @@ const titleOf = (s: WizardStep) => t(`wizard.steps.${s}`);
       <!-- 6. How you operate -->
       <template v-else-if="step === 'operate'">
         <h1>{{ t("wizard.operate.title") }}</h1>
-        <div class="choices" role="radiogroup" :aria-label="t('wizard.operate.title')">
+        <div data-help="answer-choice" class="choices" role="radiogroup" :aria-label="t('wizard.operate.title')">
           <label :class="['choice', 'card', { chosen: answering === true }]">
             <input v-model="answering" type="radio" name="operate" class="op-answering" :value="true" />
             <b>{{ t("mode.answering") }}</b>
@@ -324,7 +325,7 @@ const titleOf = (s: WizardStep) => t(`wizard.steps.${s}`);
         <h1>{{ t("wizard.done.title") }}</h1>
         <p class="muted">{{ t("wizard.done.body") }}</p>
         <p v-if="state.skipped.some((s) => s !== 'tour')" class="small">{{ t("wizard.done.skipped", { steps: state.skipped.filter((s) => s !== "tour").map(titleOf).join(", ") }) }}</p>
-        <section class="card stack tour-offer" aria-labelledby="h-tour">
+        <section data-help="about" class="card stack tour-offer" aria-labelledby="h-tour">
           <h2 id="h-tour">{{ t("wizard.done.tourAsk") }}</h2>
           <div><button class="quiet tour-toggle" :aria-expanded="touring" @click="touring = !touring">{{ touring ? t("wizard.done.tourHide") : t("wizard.done.tourShow") }}</button></div>
           <ol v-if="touring" class="tour">
@@ -335,7 +336,7 @@ const titleOf = (s: WizardStep) => t(`wizard.steps.${s}`);
           </ol>
         </section>
         <ul class="links">
-          <li><button class="quiet open-project" @click="openLink('project')">{{ t("wizard.done.manual") }}</button></li>
+          <li><button class="quiet open-manual" @click="openManual()">{{ t("wizard.done.manual") }}</button></li>
           <li><button class="quiet open-releases" @click="openLink('releases')">{{ t("wizard.done.updates") }}</button></li>
           <li><button class="quiet open-about" :disabled="busy" @click="openAbout">{{ t("wizard.done.about") }}</button></li>
         </ul>

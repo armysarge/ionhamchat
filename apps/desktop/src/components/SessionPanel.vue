@@ -44,7 +44,7 @@ function where() {
 </script>
 
 <template>
-  <div class="panel">
+  <div data-help="session" class="panel">
     <QsyCard />
     <div class="panel-tabs" role="tablist" :aria-label="t('session.tabsAria')" @keydown="onTabKey">
       <button
@@ -60,7 +60,7 @@ function where() {
         @click="tab = name"
       >{{ t(name === "qso" ? "session.tabQso" : "session.tabSession") }}</button>
     </div>
-    <div v-show="tab === 'qso'" id="panel-pane-qso" class="pane" role="tabpanel" aria-labelledby="panel-tab-qso">
+    <div data-help="qso" v-show="tab === 'qso'" id="panel-pane-qso" class="pane" role="tabpanel" aria-labelledby="panel-tab-qso">
       <QsoCard />
       <p v-if="!hasQso" class="muted small qso-empty">{{ t("session.noQso") }}</p>
     </div>
@@ -82,7 +82,7 @@ function where() {
         <div class="stat"><span class="muted">{{ t("session.since") }}</span><span class="mono">{{ since(session.sinceUtc) }}</span></div>
         <div v-if="session.security !== 'plain'" class="stat security"><span class="muted">{{ t("encryption.title") }}</span><span :class="session.security === 'encrypted' ? 'ok' : 'warn'">{{ t(`encryption.link.state.${session.security}`) }}</span></div>
         <SessionMenu />
-        <div class="send-file-row">
+        <div data-help="attach" class="send-file-row">
           <button
             class="send-file-open"
             :disabled="!!sendFileBlock"

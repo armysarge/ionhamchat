@@ -55,7 +55,7 @@ async function extend() {
 </script>
 
 <template>
-  <section :class="['transfer', 'card', 'stack', v.direction]" :data-transfer="v.id" :data-state="v.state">
+  <section data-help="file-card" :class="['transfer', 'card', 'stack', v.direction]" :data-transfer="v.id" :data-state="v.state">
     <div class="head">
       <span class="name mono">{{ v.originalName }}</span>
       <span :class="['state', v.state]">{{ t(`files.state.${v.state}`) }}</span>

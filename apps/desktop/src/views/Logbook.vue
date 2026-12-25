@@ -4,7 +4,7 @@
 // record opens the same form as the QSO card; a finalised record is
 // read-only. Export (M5 §7): ADIF for a logger such as Log4OM, or CSV, all
 // records or the finalised ones, saved where the operator chooses.
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { describeError } from "../api";
 import type { ExportFormat } from "../bindings/ExportFormat";
@@ -26,6 +26,7 @@ const selected = ref<string | null>(null);
 const formDirty = ref(false);
 const held = ref(false);
 const form = ref<InstanceType<typeof QsoForm> | null>(null);
+const editor = ref<HTMLElement | null>(null);
 function choose(id: string) {
   if (formDirty.value && id !== selected.value) {
     held.value = true;
@@ -33,6 +34,8 @@ function choose(id: string) {
   }
   held.value = false;
   selected.value = id;
+  // Under a long table the record would open out of sight.
+  void nextTick(() => editor.value?.scrollIntoView({ block: "nearest" }));
 }
 function discardEdits() {
   form.value?.discard();
@@ -112,11 +115,11 @@ async function exportNow() {
 </script>
 
 <template>
-  <div class="logbook">
+  <div data-help="logbook" class="logbook">
     <h1>{{ t("logbook.title") }}</h1>
     <p class="muted small">{{ t("logbook.intro") }}</p>
     <p v-if="logbook.error" class="err" role="alert">{{ logbook.error }}</p>
-    <div class="export-bar" role="group" :aria-label="t('logbook.export.aria')">
+    <div data-help="logbook-export" class="export-bar" role="group" :aria-label="t('logbook.export.aria')">
       <label>
         {{ t("logbook.export.format") }}
         <select v-model="format" class="export-format">
@@ -167,7 +170,7 @@ async function exportNow() {
           </tbody>
         </table>
       </div>
-      <section v-if="chosen" class="card stack editor" :aria-label="t('logbook.editAria', { peer: chosen.peer })">
+      <section data-help="qso" v-if="chosen" ref="editor" class="card stack editor" :aria-label="t('logbook.editAria', { peer: chosen.peer })">
         <span class="label">{{ t("logbook.editTitle", { peer: chosen.peer, start: when(chosen.startUtc) }) }}</span>
         <p v-if="held" class="err small" role="status">
           {{ t("logbook.unsaved") }}
@@ -183,8 +186,12 @@ async function exportNow() {
 <style scoped>
 .logbook { padding: calc(var(--space) * 3); display: grid; gap: calc(var(--space) * 1.5); align-content: start; overflow-y: auto; height: 100%; }
 h1 { font-size: calc(20px * var(--font-scale)); }
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: calc(var(--space) * 2); align-items: start; }
-.table-wrap { overflow-x: auto; }
+/* The record sits beside the table only while every column still fits, whatever the language
+   or text size; otherwise it wraps under it. The empty box keeps its place until one is open. */
+.layout { display: flex; flex-wrap: wrap; gap: calc(var(--space) * 2); align-items: flex-start; }
+.table-wrap { flex: 1000 1 auto; min-width: 0; overflow-x: auto; }
+.editor, .layout:not(:has(> .editor))::after { flex: 1 1 340px; min-width: 0; box-sizing: border-box; }
+.layout:not(:has(> .editor))::after { content: ""; }
 table { border-collapse: collapse; width: 100%; font-size: calc(13px * var(--font-scale)); }
 th { text-align: left; border-bottom: 1px solid var(--border-strong); }
 th button { min-height: 0; padding: 4px 6px; border-color: transparent; font-weight: 600; white-space: nowrap; }
@@ -195,7 +202,4 @@ tr[data-state="final"] .state { color: var(--text-2); }
 .export-bar { display: flex; flex-wrap: wrap; gap: var(--space); align-items: center; }
 .export-bar label { display: inline-flex; gap: 6px; align-items: center; }
 .link { min-height: 0; padding: 0; border: 0; background: transparent; font: inherit; color: var(--accent); }
-@media (max-width: 1099px) {
-  .layout { grid-template-columns: minmax(0, 1fr); }
-}
 </style>

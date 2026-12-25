@@ -52,7 +52,7 @@ const setTime = (k: "quietStart" | "quietEnd", e: Event) => {
 </script>
 
 <template>
-  <section class="card stack notifications" aria-labelledby="h-notify">
+  <section data-help="notifications" class="card stack notifications" aria-labelledby="h-notify">
     <h2 id="h-notify">{{ t("notifySettings.title") }}</h2>
     <label class="switch-row master">
       <span>{{ t("notifySettings.enabled") }}</span>

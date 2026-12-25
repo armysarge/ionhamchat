@@ -1,0 +1,60 @@
+# The check gate (scripts/check.sh) on every push and pull request. Actions are
+# pinned by commit; the token can only read the repository.
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 22, package-manager-cache: false }
+      - name: Linux WebKitGTK deps
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libssl-dev libxdo-dev libasound2-dev libhamlib-utils
+      - name: Rust as pinned in lab/docker/Dockerfile.app
+        shell: bash
+        run: |
+          v=$(sed -n 's/.*--default-toolchain \([0-9][0-9.]*\).*/\1/p' lab/docker/Dockerfile.app)
+          test -n "$v"
+          rustup toolchain install "$v" --profile minimal --component clippy,rustfmt
+          rustup default "$v"
+          rustc --version
+      - name: Install UI dependencies
+        run: npm --prefix apps/desktop ci
+      - name: Check gate (fmt, clippy, tests, UI build)
+        shell: bash
+        env:
+          # A real Hamlib for the CAT server test (crates/mercury-adapter/tests/cat_hamlib.rs).
+          MC_RIGCTLD: ${{ runner.os == 'Linux' && '/usr/bin/rigctld' || '' }}
+          # GitHub's Windows runners stall now and then: the tests' waits for
+          # something to happen are stretched 4x there (crates/mc-core/tests/common).
+          MC_TEST_TIME_SCALE: ${{ runner.os == 'Windows' && '4' || '1' }}
+        run: bash scripts/check.sh
+      - name: Check the MercuryChat to IonHamChat installer migration
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          npm ci
+          # The old MercuryChat to upgrade from, then the app as it is now.
+          npm run tauri -- build --debug --bundles nsis --config lab/windows/mercurychat.conf.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo build -p mercurychat --features tauri/custom-protocol
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run tauri -- bundle --debug --bundles nsis
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./lab/windows/check-upgrade.ps1
+      - name: Check the portable copy (without a modem)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $zip = ./lab/windows/make-portable.ps1 -Exe target/debug/mercurychat.exe -Version check -Out $env:RUNNER_TEMP
+          ./lab/windows/check-portable.ps1 -Zip $zip -NoModem

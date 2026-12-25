@@ -56,7 +56,7 @@ function configure() {
 
 <template>
   <template v-if="current && current.kind !== 'simulator'">
-    <button ref="anchor" class="modem-picker small" aria-haspopup="dialog" :aria-expanded="open"
+    <button ref="anchor" data-help="modem-menu" class="modem-picker small" aria-haspopup="dialog" :aria-expanded="open"
       :title="t('switching.title')" :aria-label="t('switching.title') + ' · ' + label(current)"
       @click="error = ''; open = !open">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
@@ -66,7 +66,7 @@ function configure() {
       <span aria-hidden="true">▾</span>
     </button>
     <Popover :open="open" :anchor="anchor" :label="t('switching.title')" @close="open = false">
-      <div class="modem-panel">
+      <div data-help="modem-menu" class="modem-panel">
         <strong>{{ label(current) }} · {{ activeProfile?.callsign }}</strong>
         <div class="muted">{{ address(current) }} · {{ modemLabel }}</div>
         <ModemFeatures />

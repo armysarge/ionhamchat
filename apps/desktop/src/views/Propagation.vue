@@ -103,7 +103,7 @@ const cellWords = (band: string, hour: number, l: Level) => {
 </script>
 
 <template>
-  <section class="prop-page">
+  <section data-help="propagation" class="prop-page">
     <header class="bar">
       <h1>{{ t("propagation.title") }}</h1>
     </header>
@@ -138,7 +138,7 @@ const cellWords = (band: string, hour: number, l: Level) => {
               <input v-model="typed" type="text" class="mono" maxlength="8" autocomplete="off" spellcheck="false" :aria-invalid="gridInvalid" />
             </label>
             <p v-if="gridInvalid" class="err" role="alert">{{ t("propagation.gridInvalid") }}</p>
-            <div class="lookup">
+            <div data-help="psk" class="lookup">
               <button type="button" :disabled="!picked || !lookupOn || spotsBusy" @click="lookup">
                 {{ spotsBusy ? t("propagation.lookupBusy") : t("propagation.lookup") }}
               </button>

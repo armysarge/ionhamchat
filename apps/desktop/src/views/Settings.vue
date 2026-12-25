@@ -42,6 +42,7 @@ import { builtin, settingsTabRequest } from "../builtin";
 import type { WizardStep } from "../bindings/WizardStep";
 import { restartWizard, wizard } from "../wizardState";
 import { askToSwitch } from "../switchConfirmState";
+import { SETTINGS_HELP } from "../help";
 
 const { t } = useI18n();
 
@@ -154,7 +155,7 @@ async function chooseFinalise(on: boolean) {
 </script>
 
 <template>
-  <div class="settings">
+  <div data-help="settings" class="settings">
     <h1>{{ t("settings.title") }}</h1>
     <div ref="tabList" class="tabs" role="tablist" :aria-label="t('settings.tabs.aria')" @keydown="onTabKey">
       <button
@@ -162,25 +163,25 @@ async function chooseFinalise(on: boolean) {
         :id="`tab-${name}`"
         :key="name"
         role="tab"
-        :class="['tab', `tab-${name}`]"
+        :data-help="SETTINGS_HELP[name]" :class="['tab', `tab-${name}`]"
         :aria-selected="tab === name"
         :aria-controls="`panel-${name}`"
         :tabindex="tab === name ? 0 : -1"
         @click="tab = name"
       >{{ t(`settings.tabs.${name}`) }}</button>
     </div>
-    <div v-show="tab === 'appearance'" id="panel-appearance" class="panel" role="tabpanel" aria-labelledby="tab-appearance">
-    <section class="card stack" aria-labelledby="h-appearance">
+    <div v-show="tab === 'appearance'" :data-help="SETTINGS_HELP.appearance" id="panel-appearance" class="panel" role="tabpanel" aria-labelledby="tab-appearance">
+    <section data-help="language" class="card stack" aria-labelledby="h-appearance">
       <h2 id="h-appearance">{{ t("appearance.title") }}</h2>
       <LanguagePicker />
       <p class="muted small">{{ t("appearance.hint") }}</p>
     </section>
     <ThemePicker />
     </div>
-    <div v-show="tab === 'station'" id="panel-station" class="panel" role="tabpanel" aria-labelledby="tab-station">
+    <div v-show="tab === 'station'" :data-help="SETTINGS_HELP.station" id="panel-station" class="panel" role="tabpanel" aria-labelledby="tab-station">
     <StationInfo />
     <PskSettings />
-    <section v-if="activeProfile" class="card stack" aria-labelledby="h-logbook">
+    <section data-help="auto-log" v-if="activeProfile" class="card stack" aria-labelledby="h-logbook">
       <h2 id="h-logbook">{{ t("logbook.title") }}</h2>
       <label class="switch-row">
         <span>{{ t("logbook.finaliseOnDisconnect") }}</span>
@@ -191,8 +192,8 @@ async function chooseFinalise(on: boolean) {
     </section>
     <MacroEditor class="span-all" />
     </div>
-    <div v-show="tab === 'profiles'" id="panel-profiles" class="panel" role="tabpanel" aria-labelledby="tab-profiles">
-    <section class="card stack span-all" aria-labelledby="h-profiles">
+    <div v-show="tab === 'profiles'" :data-help="SETTINGS_HELP.profiles" id="panel-profiles" class="panel" role="tabpanel" aria-labelledby="tab-profiles">
+    <section data-help="profiles" class="card stack span-all" aria-labelledby="h-profiles">
       <h2 id="h-profiles">{{ t("settings.stationProfiles") }}</h2>
       <p v-if="stationSwitchBlocked" class="warn small" role="status">{{ t("switching.busy") }}</p>
       <ul v-if="snapshot?.profiles.length" class="profiles">
@@ -222,7 +223,7 @@ async function chooseFinalise(on: boolean) {
       <p v-else class="muted">{{ t("settings.noProfile") }}</p>
       <p v-if="error" class="err" role="alert">{{ error }}</p>
     </section>
-    <section class="card stack span-all setup" aria-labelledby="h-setup">
+    <section data-help="setup-guide" class="card stack span-all setup" aria-labelledby="h-setup">
       <h2 id="h-setup">{{ t("settings.setup.title") }}</h2>
       <p class="muted small">{{ t("settings.setup.body") }}</p>
       <div v-if="skippedSteps.length" class="skipped-steps">
@@ -235,18 +236,18 @@ async function chooseFinalise(on: boolean) {
       <div><button class="run-setup" @click="runSetup">{{ t("settings.setup.run") }}</button></div>
       <p v-if="setupError" class="err" role="alert">{{ setupError }}</p>
     </section>
-    <h2 class="span-all">{{ t("settings.addStation") }}</h2>
+    <h2 data-help="add-station" class="span-all">{{ t("settings.addStation") }}</h2>
     <ProfileForms class="span-all" />
     </div>
-    <div v-show="tab === 'modem'" id="panel-modem" class="panel" role="tabpanel" aria-labelledby="tab-modem">
-      <section v-if="modemCapabilities && activeProfile" class="card stack modem-features">
+    <div v-show="tab === 'modem'" :data-help="SETTINGS_HELP.modem" id="panel-modem" class="panel" role="tabpanel" aria-labelledby="tab-modem">
+      <section data-help="modem-menu" v-if="modemCapabilities && activeProfile" class="card stack modem-features">
         <h2>{{ t("features.title") }} · {{ activeProfile.callsign }}</h2>
         <div><ModemPicker /></div>
         <p class="small muted">{{ t("features.hint") }}</p>
         <ModemFeatures />
       </section>
       <ModemLaunchSettings v-if="tab === 'modem'" />
-      <section class="card stack modem-info" aria-labelledby="h-modem">
+      <section data-help="modem-info" class="card stack modem-info" aria-labelledby="h-modem">
         <h2 id="h-modem">{{ t("modem.title") }}</h2>
         <template v-if="builtin?.available">
           <p class="mercury-version">{{ t("modem.mercury", { version: builtin.mercury || "?" }) }}</p>
@@ -258,7 +259,7 @@ async function chooseFinalise(on: boolean) {
         </template>
         <p v-else class="muted">{{ t("modem.none") }}</p>
       </section>
-      <section v-if="modemCapabilities?.busyControl !== false" class="card stack listen-before-tx" aria-labelledby="h-lbt">
+      <section data-help="listen-first" v-if="modemCapabilities?.busyControl !== false" class="card stack listen-before-tx" aria-labelledby="h-lbt">
         <h2 id="h-lbt">{{ t("modem.lbtTitle") }}</h2>
         <label class="switch-row">
           <span>{{ t("modem.lbt") }}<span class="hint">{{ t("modem.lbtHint") }}</span></span>
@@ -268,44 +269,44 @@ async function chooseFinalise(on: boolean) {
       </section>
       <BusyTuning v-if="activeProfile && modemCapabilities?.busyControl" />
     </div>
-    <div v-show="tab === 'rig'" id="panel-rig" class="panel" role="tabpanel" aria-labelledby="tab-rig">
+    <div v-show="tab === 'rig'" :data-help="SETTINGS_HELP.rig" id="panel-rig" class="panel" role="tabpanel" aria-labelledby="tab-rig">
       <RigSettings />
     </div>
-    <div v-show="tab === 'audio'" id="panel-audio" class="panel" role="tabpanel" aria-labelledby="tab-audio">
+    <div v-show="tab === 'audio'" :data-help="SETTINGS_HELP.audio" id="panel-audio" class="panel" role="tabpanel" aria-labelledby="tab-audio">
       <!-- Mounted only while shown: it asks the core for Mercury's devices every 2 s. -->
       <AudioSettings v-if="tab === 'audio'" />
     </div>
-    <div v-show="tab === 'beacon'" id="panel-beacon" class="panel" role="tabpanel" aria-labelledby="tab-beacon">
+    <div v-show="tab === 'beacon'" :data-help="SETTINGS_HELP.beacon" id="panel-beacon" class="panel" role="tabpanel" aria-labelledby="tab-beacon">
       <p v-if="modemCapabilities?.broadcast === false" class="muted">{{ t("features.unsupported") }}</p>
       <BeaconSettings v-else-if="tab === 'beacon'" />
     </div>
     <!-- Writing messages, asking before calling, and away: no longer under Appearance (owner, 9 Dec 2026). -->
-    <div v-show="tab === 'chat'" id="panel-chat" class="panel" role="tabpanel" aria-labelledby="tab-chat">
+    <div v-show="tab === 'chat'" :data-help="SETTINGS_HELP.chat" id="panel-chat" class="panel" role="tabpanel" aria-labelledby="tab-chat">
       <ChatSettings />
     </div>
-    <div v-show="tab === 'files'" id="panel-files" class="panel" role="tabpanel" aria-labelledby="tab-files">
+    <div v-show="tab === 'files'" :data-help="SETTINGS_HELP.files" id="panel-files" class="panel" role="tabpanel" aria-labelledby="tab-files">
       <p v-if="modemCapabilities?.files === false" class="muted">{{ t("features.unsupported") }}</p>
       <FileSettings v-else />
     </div>
     <!-- Every modem: relaying only uses the link. -->
-    <div v-show="tab === 'relay'" id="panel-relay" class="panel" role="tabpanel" aria-labelledby="tab-relay">
+    <div v-show="tab === 'relay'" :data-help="SETTINGS_HELP.relay" id="panel-relay" class="panel" role="tabpanel" aria-labelledby="tab-relay">
       <RelaySettings v-if="tab === 'relay'" />
     </div>
-    <div v-show="tab === 'notifications'" id="panel-notifications" class="panel" role="tabpanel" aria-labelledby="tab-notifications">
+    <div v-show="tab === 'notifications'" :data-help="SETTINGS_HELP.notifications" id="panel-notifications" class="panel" role="tabpanel" aria-labelledby="tab-notifications">
       <NotificationSettings />
       <SoundSettings v-if="tab === 'notifications'" />
     </div>
-    <div v-show="tab === 'encryption'" id="panel-encryption" class="panel" role="tabpanel" aria-labelledby="tab-encryption">
+    <div v-show="tab === 'encryption'" :data-help="SETTINGS_HELP.encryption" id="panel-encryption" class="panel" role="tabpanel" aria-labelledby="tab-encryption">
       <p v-if="modemCapabilities?.encryption === false" class="muted">{{ t("features.unsupported") }}</p>
       <EncryptionSettings v-else />
     </div>
-    <div v-show="tab === 'computer'" id="panel-computer" class="panel" role="tabpanel" aria-labelledby="tab-computer">
+    <div v-show="tab === 'computer'" :data-help="SETTINGS_HELP.computer" id="panel-computer" class="panel" role="tabpanel" aria-labelledby="tab-computer">
       <ThisComputer v-if="tab === 'computer'" />
     </div>
-    <div v-show="tab === 'updates'" id="panel-updates" class="panel" role="tabpanel" aria-labelledby="tab-updates">
+    <div v-show="tab === 'updates'" :data-help="SETTINGS_HELP.updates" id="panel-updates" class="panel" role="tabpanel" aria-labelledby="tab-updates">
       <Updates />
     </div>
-    <div v-show="tab === 'about'" id="panel-about" class="panel" role="tabpanel" aria-labelledby="tab-about">
+    <div v-show="tab === 'about'" :data-help="SETTINGS_HELP.about" id="panel-about" class="panel" role="tabpanel" aria-labelledby="tab-about">
       <About />
       <Licences />
       <DiagnosticsFile />

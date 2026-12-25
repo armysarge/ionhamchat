@@ -52,7 +52,7 @@ const notice = computed(() => {
 </script>
 
 <template>
-  <section v-if="qsy && stage" class="card stack qsy-card" :data-stage="stage" aria-labelledby="h-qsy" aria-live="polite">
+  <section data-help="qsy" v-if="qsy && stage" class="card stack qsy-card" :data-stage="stage" aria-labelledby="h-qsy" aria-live="polite">
     <div class="head">
       <span id="h-qsy" class="label">{{ t("qsy.title") }}</span>
       <span v-if="left !== null" class="mono qsy-countdown" :title="t('qsy.countdownTitle')">{{ t("qsy.seconds", { n: left }) }}</span>

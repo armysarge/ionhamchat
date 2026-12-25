@@ -45,7 +45,7 @@ const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 </script>
 
 <template>
-  <section class="card stack computer" aria-labelledby="h-computer">
+  <section data-help="computer" class="card stack computer" aria-labelledby="h-computer">
     <h2 id="h-computer">{{ t("computer.heading") }}</h2>
     <template v-if="view">
       <label class="switch-row">

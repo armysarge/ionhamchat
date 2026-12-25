@@ -86,12 +86,15 @@ All screen text lives in `apps/desktop/src/i18n/locales/`: `en.json` (the source
 
 `manual/IonHamChat-manual.pdf` is built from `manual/manual.html`. Buttons and settings are written there by their translation key, so they always read as they do in the app, and `manual.test.mjs` in the check gate fails when one no longer exists. The pictures are taken from the real app on its simulator: no radio is keyed.
 
+The same text is the manual inside the app: `apps/desktop/manualPlugin.mjs` builds it in, with the smaller pictures in `manual/pictures`. A picture that is not there yet is left out in the app.
+
 The manual must always match the app. Update it in the same pull request as the change, not later:
 
 1. **For every change that users see** (a new feature, setting, message, limit or default, or a changed screen), add or correct the text in `manual/manual.html`. Look for every place that mentions it: the chapter, *Settings at a glance*, *When something goes wrong* and the appendix.
 2. **Say only what is true.** If something was tested on simulated signals only, or on one radio, the manual says so.
 3. **Add a picture for a new screen** in `manual/shots.mjs`.
-4. **Build the PDF again** and commit it with the text. If you cannot build it (it needs Windows), say so in the pull request, so that it is built before the merge.
+   **Give new controls their help** too: a `data-help` topic, listed in `apps/desktop/src/help.ts` with its words in the four languages and its place in the manual. `help.test.mjs` checks this.
+4. **Build the PDF again** and commit it with the text, and with `manual/pictures` if the pictures are new. If you cannot build it (it needs Windows), say so in the pull request, so that it is built before the merge.
 5. **Before each release,** compare the manual with every line of that version's changelog, then build it with the release's version number on the cover.
 
 The README links to the PDF on `main`, so a merged update reaches readers at once.

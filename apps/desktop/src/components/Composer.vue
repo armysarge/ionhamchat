@@ -114,14 +114,14 @@ async function submit(e?: Event) {
 </script>
 
 <template>
-  <form class="composer-box" @submit.prevent="submit">
+  <form data-help="composer" class="composer-box" @submit.prevent="submit">
     <div class="compose-row">
     <div class="tools">
       <MacroPicker @insert="insert" />
       <EmojiPicker @pick="(e) => insert(e, [])" />
       <button
         type="button"
-        class="attach quiet icon-btn"
+        data-help="attach" class="attach quiet icon-btn"
         :disabled="!chat.open || !!sendFileBlock"
         :title="sendFileBlock ?? t('composer.attach')"
         :aria-label="t('composer.attach')"
@@ -131,7 +131,7 @@ async function submit(e?: Event) {
       </button>
       <button
         type="button"
-        class="via-relay-btn quiet icon-btn"
+        data-help="relay-send" class="via-relay-btn quiet icon-btn"
         :disabled="!!viaBlock"
         :title="viaBlock ? t(viaBlock) : t('relay.send.button')"
         :aria-label="t('relay.send.button')"

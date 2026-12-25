@@ -38,7 +38,7 @@ async function save() {
 </script>
 
 <template>
-  <section class="card stack" aria-labelledby="h-chat">
+  <section data-help="writing" class="card stack" aria-labelledby="h-chat">
     <h2 id="h-chat">{{ t("chatSettings.title") }}</h2>
     <label class="switch-row">
       <span>{{ t("chatSettings.spellcheck") }}</span>
@@ -57,14 +57,14 @@ async function save() {
     </label>
     <p class="muted small">{{ t("callConfirm.settingHint") }}</p>
 
-    <h3 class="label">{{ t("extras.away.title") }}</h3>
-    <label class="stack">
+    <h3 class="label" data-help="away">{{ t("extras.away.title") }}</h3>
+    <label class="stack" data-help="away">
       <span>{{ t("extras.away.message") }}</span>
       <textarea v-model="text" class="away-text" rows="2" :maxlength="AWAY_MAX * 2" :aria-describedby="'away-count'"></textarea>
       <span id="away-count" :class="['small', chars(text) > AWAY_MAX ? 'err' : 'muted']">{{ t("extras.away.count", { n: chars(text), max: AWAY_MAX }) }}</span>
     </label>
     <!-- Label, field, then hint, like the away message above (owner, 9 Dec 2026: it sat out of line). -->
-    <label class="stack minutes">
+    <label class="stack minutes" data-help="away">
       <span>{{ t("extras.away.auto") }}</span>
       <input v-model.number="minutes" class="away-minutes" type="number" min="0" :max="MINUTES_MAX" step="1" inputmode="numeric" aria-describedby="away-auto-hint" />
     </label>
