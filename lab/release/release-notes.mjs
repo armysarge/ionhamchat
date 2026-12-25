@@ -72,6 +72,8 @@ ${news}
 - Messages and files go out in the clear unless you turn encryption on and have exchanged keys with the other station. CQ, beacons and broadcasts always go out in the clear. Encrypting amateur radio may be illegal where you are: it is in most countries.
 - Keys are set up in IonHamChat for the built-in modem only. Your own Mercury must be 1.9.27 or newer (an older one is not asked to answer or place calls), and its keys are set up in its own settings.
 - Encryption has not yet been tried on the air.
+- Relaying a message through another station has been tested with simulated stations only.
+- CQ, beacons, broadcasts and the spectrum have been checked with Data2G and XARA HF over virtual audio, not on the air. With VARA HF itself they have not been tried yet.
 - The Windows installer is not code-signed yet.
 
 ## Inside this release
