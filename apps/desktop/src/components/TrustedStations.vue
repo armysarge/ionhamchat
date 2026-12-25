@@ -59,7 +59,7 @@ const remove = (callsign: string) =>
 </script>
 
 <template>
-  <section class="stack trusted-stations" aria-labelledby="h-enc-trusted">
+  <section data-help="trusted" class="stack trusted-stations" aria-labelledby="h-enc-trusted">
     <h3 id="h-enc-trusted" class="label">{{ t("encryption.trusted.title") }}</h3>
     <p class="muted small">{{ t("encryption.trusted.intro") }}</p>
     <ul v-if="trusted.length" class="list">

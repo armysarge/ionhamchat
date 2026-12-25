@@ -36,7 +36,7 @@ async function save() {
 </script>
 
 <template>
-  <section class="card stack schedule-editor" aria-labelledby="h-schedule">
+  <section data-help="schedule" class="card stack schedule-editor" aria-labelledby="h-schedule">
     <h2 id="h-schedule">{{ t("schedule.title") }}</h2>
     <p class="muted small">{{ t("schedule.hint") }}</p>
     <label class="switch-row">

@@ -111,7 +111,7 @@ const mhz = (hz: number) => t("freqList.mhz", { mhz: (hz / 1e6).toFixed(4) });
 </script>
 
 <template>
-  <section class="card stack freq-list-editor" aria-labelledby="h-freq-list">
+  <section data-help="frequency-list" class="card stack freq-list-editor" aria-labelledby="h-freq-list">
     <h2 id="h-freq-list">{{ t("freqList.title") }}</h2>
     <p class="muted small">{{ t("freqList.hint") }}</p>
     <div class="table-wrap">

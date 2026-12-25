@@ -14,6 +14,9 @@ const drop = (path) =>
 /** The panel beside the chat is a drawer at this width: open it, and close it again. */
 const openPanel = ["run", "document.querySelector('.session-pane.open') || document.querySelector('.peer-header button.toggle-session').click()"];
 const closePanel = [["run", "document.querySelector('.session-pane.open') && document.querySelector('.scrim')?.click()"]];
+/** The question mark's click: it lands on the help's own layer, over the thing at that point. */
+const askAbout = (what) =>
+  `(() => { const r = document.querySelector(${JSON.stringify(what)}).getBoundingClientRect(); document.querySelector('.help-layer').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 })); })()`;
 const offer = "[...document.querySelectorAll('.transcript .transfer.in')].find((c) => c.querySelector('button.accept'))";
 
 /** Everything but files. SIM1 answers, and repeats what it is sent. */
@@ -23,6 +26,8 @@ const chat = {
   shots: [
     { name: "home", view: "home", theme: "daylight", setup: ["station", "heard", "stationInfo"], side: "heard" },
     { name: "header", view: "home", theme: "daylight", clip: ".shell > header", margin: 0 },
+    { name: "help", view: "home", theme: "daylight", do: [["click", ".help-toggle"], ["wait", "!!document.querySelector('.help-layer')"], ["run", askAbout(".station-home .open-beacons")], ["wait", "!!document.querySelector('.help-card[data-topic=beacons]')"], ["pause", 400]], after: [["click", ".help-done"]] },
+    { name: "manual", view: "home", theme: "daylight", do: [["click", ".rail [data-rail=manual]"], ["wait", "!!document.querySelector('.manual-list')"], ["pause", 400]], after: [["click", ".manual-close"]] },
     { name: "broadcast", view: "home", theme: "daylight", do: [["click", ".station-home .open-broadcast"], ["wait", "!!document.querySelector('.modal .broadcast-text')"], ["set", ".modal .broadcast-text", "QRV on 20 m until 18:00 UTC, 73"]], clip: ".modal", margin: 0, after: closeModal },
     { name: "beacons", view: "home", theme: "daylight", setup: ["beacons"], do: [["click", ".station-home .open-beacons"], ["wait", "!!document.querySelector('.modal input.beacon-toggle')"]], clip: ".modal", margin: 0, after: [["click", ".modal input.beacon-toggle"], ["wait", "!document.querySelector('.modal input.beacon-toggle').checked"], ...closeModal] },
     { name: "on-air", view: "home", theme: "daylight", clip: "section.on-air" },

@@ -70,7 +70,7 @@ async function test() {
 </script>
 
 <template>
-  <section class="card stack sounds" aria-labelledby="h-sounds">
+  <section data-help="sounds" class="card stack sounds" aria-labelledby="h-sounds">
     <h2 id="h-sounds">{{ t("sounds.title") }}</h2>
     <p class="muted small">{{ t("sounds.intro") }}</p>
     <template v-if="prefs">

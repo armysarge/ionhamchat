@@ -73,7 +73,7 @@ async function save() {
 </script>
 
 <template>
-  <section v-if="activeProfile" class="card stack beacon-settings" aria-labelledby="h-beacon-settings">
+  <section data-help="beacon-content" v-if="activeProfile" class="card stack beacon-settings" aria-labelledby="h-beacon-settings">
     <h2 id="h-beacon-settings">{{ t("beaconSettings.title") }}</h2>
     <p class="muted small">{{ t("beaconSettings.intro") }}</p>
     <label class="check"><span class="switch"><input v-model="name" type="checkbox" role="switch" name="beacon-name" /><span class="track" aria-hidden="true"></span></span> {{ t("beaconSettings.name", { value: activeProfile.name ?? "" }) }}</label>

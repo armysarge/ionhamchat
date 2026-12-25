@@ -32,7 +32,7 @@ const left = computed(() => ignoreLeft(until.value, now.value));
 </script>
 
 <template>
-  <span v-if="shown" class="ignore-box">
+  <span data-help="ignore-busy" v-if="shown" class="ignore-box">
     <template v-if="left">
       <span class="warn small ignoring">{{ t("wait.ignoring", { left }) }}</span>
       <button type="button" class="quiet small stop-ignoring" @click="setIgnoreBusy(false)">{{ t("wait.stopIgnoring") }}</button>

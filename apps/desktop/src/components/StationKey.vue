@@ -47,7 +47,7 @@ const remove = () => {
 </script>
 
 <template>
-  <section class="stack station-key" aria-labelledby="h-enc-key">
+  <section data-help="station-key" class="stack station-key" aria-labelledby="h-enc-key">
     <h3 id="h-enc-key" class="label">{{ t("encryption.key.title", { callsign }) }}</h3>
     <template v-if="state?.hasKey">
       <p class="small">

@@ -13,7 +13,7 @@ const keys = computed(() => confirmKeys(callAsk.kind));
 </script>
 
 <template>
-  <Modal :open="callAsk.open" :title="t(keys.title, { peer: callAsk.peer })" focus=".confirm-go" @close="answerCall(false)">
+  <Modal help="call-confirm" :open="callAsk.open" :title="t(keys.title, { peer: callAsk.peer })" focus=".confirm-go" @close="answerCall(false)">
     <div class="call-confirm" :data-kind="callAsk.kind">
       <p>{{ t(keys.body) }}</p>
       <label class="row dont-ask">

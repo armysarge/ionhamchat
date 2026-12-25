@@ -47,7 +47,7 @@ const sourceText = (source: string) => (source === "telemetry" ? t("info.source.
 </script>
 
 <template>
-  <div v-if="session" class="stack session-menu">
+  <div data-help="ask-peer" v-if="session" class="stack session-menu">
     <div class="actions">
       <button class="qsy-propose" :disabled="!qsyOk || !!qsy" :title="qsyOk ? (qsy ? t('qsy.pending') : '') : unsupported" @click="proposing = !proposing">{{ t("qsy.propose") }}</button>
       <button class="info-snr" :disabled="!infoOk || busy" :title="infoOk ? '' : unsupported" @click="run(() => requestInfo('snr'))">{{ t("info.requestSnr") }}</button>

@@ -58,7 +58,7 @@ async function remove(id: string) {
 </script>
 
 <template>
-  <section v-if="activeProfile" class="card stack macro-editor" aria-labelledby="h-macros">
+  <section data-help="macros" v-if="activeProfile" class="card stack macro-editor" aria-labelledby="h-macros">
     <h2 id="h-macros">{{ t("macros.title") }}</h2>
     <p class="muted small">{{ t("macros.intro") }} <span class="mono">{{ TAGS }}</span></p>
     <ul class="list">

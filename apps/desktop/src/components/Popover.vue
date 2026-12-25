@@ -4,8 +4,9 @@
 // button and inside the window. Escape (back to the button) or a click
 // elsewhere closes it.
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import type { HelpId } from "../help";
 
-const props = defineProps<{ open: boolean; anchor: HTMLElement | null; label: string }>();
+const props = defineProps<{ open: boolean; anchor: HTMLElement | null; label: string; help?: HelpId }>();
 const emit = defineEmits<{ close: [] }>();
 const panel = ref<HTMLElement | null>(null);
 const pos = ref({ left: 0, top: 0 });
@@ -51,7 +52,7 @@ onUnmounted(() => {
 
 <template>
   <Teleport to="body">
-    <div v-if="open" ref="panel" class="popover small" role="dialog" :aria-label="label" :style="{ left: `${pos.left}px`, top: `${pos.top}px` }">
+    <div v-if="open" ref="panel" :data-help="help" class="popover small" role="dialog" :aria-label="label" :style="{ left: `${pos.left}px`, top: `${pos.top}px` }">
       <slot />
     </div>
   </Teleport>

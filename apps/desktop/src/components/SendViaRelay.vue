@@ -48,7 +48,7 @@ async function submit() {
 </script>
 
 <template>
-  <Modal :open="open" :title="t('relay.send.title')" @close="emit('close')">
+  <Modal help="relay-send" :open="open" :title="t('relay.send.title')" @close="emit('close')">
     <form class="stack via-relay" @submit.prevent="submit">
       <p class="small">{{ t("relay.send.body", { peer: chat.open }) }}</p>
       <label class="stack">

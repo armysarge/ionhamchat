@@ -1,0 +1,71 @@
+<link rel="stylesheet" href="/src/tokens.css" />
+<link rel="stylesheet" href="/src/ui.css" />
+<div id="app"></div>
+<script type="module">
+  // The whole window with the shell and the core replaced: a station with a link, a chat and heard
+  // stations. Every command that is not a question goes to window.sent, so a test can see that
+  // nothing was pressed. ?new shows the setup guide, ?lang=fr another language.
+  const options = new URLSearchParams(location.search);
+  localStorage.clear();
+  window.sent = [];
+  const at = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const read = (value) => ({ value, source: "rig", atUtc: at(0), ageMs: 0 });
+  const modem = { kind: "existing", host: "127.0.0.1", controlPort: 8300, dataPort: 8301, broadcastPort: 8100, telemetryUrl: null };
+  const can = { connectedChat: true, files: true, broadcast: true, tune: true, tuneLevel: true, telemetry: true, spectrum: true, encryption: true, busyControl: true };
+  const profile = { id: "1", callsign: "N0CALL", name: "Test", grid: "KG33", modem, lab: false, receiveOnly: false };
+  const fresh = options.has("new");
+  const linked = options.has("linked");
+  const wizard = { type: "wizard", step: "welcome", draftProfileId: null, done: !fresh, skipped: [], station: null };
+  const heard = (callsign, minutes, source) => ({ callsign, lastHeardUtc: at(minutes), source, grid: "JF96", caps: null, count: 3, favourite: false, snr: read(4), bandwidth: null, freq: read(14_110_000), band: "20m", offsetHz: null, name: null, qth: null, status: null });
+  const message = (seq, direction, body) => ({ id: String(seq), peer: "N1TEST", direction, body, createdUtc: at(9 - seq), receivedUtc: direction === "in" ? at(9 - seq) : null, state: direction === "in" ? "received" : "delivered", seq, reactions: { mine: null, theirs: null }, relay: null });
+  const snapshot = {
+    type: "snapshot", seq: 1, generation: 1, modem: { type: linked ? "connected" : "ready" }, modemDetail: null, builtinDetail: null,
+    profiles: fresh ? [] : [profile], activeProfileId: fresh ? null : "1", receiveOnly: false, receiveOnlyPending: false, listening: true,
+    beacon: { active: false, preferred: false, intervalMin: 15, includeGrid: true, nextDueUtc: null, suppressed: null, lastUtc: null, channel: { type: "clear" } },
+    session: linked ? { peer: "N1TEST", direction: "outgoing", sinceUtc: at(3), peerApp: "IonHamChat", sessionId: "s", bandwidth: "500", caps: [], files: true, peerMaxFile: 1_000_000, security: "plain", ping: true, signature: null, relays: false } : null,
+    discovery: { malformed: 0, unsupported: 0 },
+    telemetry: { link: { type: "up" }, snrDb: null, txMode: null, rxMode: null, queuedBytes: null, ackedBps: null, audio: null, frequency: read(14_110_000), band: "20m", listenMode: null },
+    currentQso: null, finaliseOnDisconnect: false, adifMode: "DYNAMIC", busyDetect: true,
+    busyTuning: { settings: { thresholdDb: 6, hysteresisDb: 2, debounceMs: 100, hangMs: 500 }, saved: false, taken: null, calibration: null },
+    txWait: null, ignoreBusyUntilUtc: null, broadcastGaps: { cq: null, beacon: null, qsy: null, message: null }, stationId: { linkSinceUtc: null },
+    uiLanguage: options.get("lang") ?? "en",
+    notifyPrefs: { enabled: true, message: true, incoming: true, callFailed: true, delivery: true, heardFavourite: true, heardAny: false, fault: true, beaconRefused: true, sound: false, hideText: false, quietStart: null, quietEnd: null, labEnabled: false },
+    encryption: { available: true, hasKey: false, fingerprint: null, sharedAs: null, acknowledged: false, on: false, signingOn: false, trusted: [] },
+    psk: { enabled: false, reporting: false, whyNot: null, spotsSent: 0, lastSentUtc: null, lastError: null, lookupOn: false },
+    rig: { link: { type: "up" }, frequency: read(14_110_000), mode: "PKTUSB", passbandHz: 3000, vfo: null, split: null, rfPower: null, ptt: "off", pttCheckOff: false, fault: null, banners: [], meters: { swr: null, alc: null, power: null }, caps: null, ownerCheck: { type: "ok" }, txLevelApplied: null, daemon: null, modemKeyed: false },
+    tune: { supported: true, active: false, endsUtc: null, levelDbfs: -10 }, scheduleNext: null, qsy: null, away: { on: false, auto: false }, autoConnect: [],
+    modemCapabilities: { existing: can }, stationModems: [modem],
+  };
+  // The core's questions and its answers; any other command is something being done.
+  const point = { host: "127.0.0.1", port: 4532 };
+  const answers = {
+    snapshot, getWizard: wizard,
+    heard: { type: "heard", stations: [heard("N1TEST", -1, "cq"), heard("N2TEST", -1, "beacon"), ...Array.from({ length: 30 }, (_, i) => heard(`N3T${String.fromCharCode(65 + Math.floor(i / 26), 65 + (i % 26))}`, -1, "beacon"))] },
+    conversations: { type: "conversations", conversations: [{ peer: "N1TEST", lastUtc: at(1), messages: 2, uncertain: 0, draft: null, lastBody: "Good copy", lastOut: false }] },
+    history: { type: "history", messages: [message(1, "out", "Hello from Pretoria"), message(2, "in", "Good copy")] },
+    rigSettings: { type: "rigSettings", config: { freqControl: "none", external: point, flrig: point, cat: {}, ptt: { method: "none" }, restoreOnStartup: false, offsetHz: 0, readEveryS: 1, dataMode: "keep", hamlibDir: "" }, region: 1, schedule: { enabled: false, slots: [] } },
+  };
+  const lists = { heardBroadcasts: "broadcasts", activity: "entries", frequencies: "entries", transfers: "transfers", qsos: "qsos", macros: "macros", relayItems: "items", mapStations: "stations", serialPorts: "ports", catRadios: "radios" };
+  const questions = ["relaySettings", "bandLevels", "awaySettings", "builtInInfo", "audioSettings", "beaconContent", "previewBeaconFields", "shareSettings", "fileSettings", "hamlibModels", "catLog", "getModemLaunch", "updateBlocker"];
+  function core(cmd) {
+    if (answers[cmd.type]) return answers[cmd.type];
+    if (lists[cmd.type]) return { type: cmd.type, [lists[cmd.type]]: [] };
+    if (!questions.includes(cmd.type)) window.sent.push(cmd.type);
+    return { type: "done" };
+  }
+  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
+  window.__TAURI_INTERNALS__ = {
+    metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } },
+    transformCallback: () => 1,
+    invoke: async (name, args) => {
+      if (name === "app_call") return structuredClone(core(args.cmd));
+      if (name === "app_info") return { app_version: "0.5.0", build: "test", startup_error: null };
+      if (name === "events_since") return { type: "events", events: [] };
+      if (name === "open_link") window.sent.push(`open_link ${args.link}`);
+      return null;
+    },
+  };
+  await import("/src/main.ts");
+  window.store = await import("/src/store.ts");
+  window.ready = true;
+</script>

@@ -126,14 +126,14 @@ function openEntry() {
 <template>
   <div class="conv">
     <!-- The "Chats" heading is the sidebar's own (Sidebar.vue). -->
-    <label class="search-box">
+    <label data-help="old-chats" class="search-box">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm9 16-4-4" /></svg>
       <input v-model="query" class="search" type="search" :aria-label="t('conversations.searchAria')" :placeholder="t('conversations.searchPlaceholder')" />
     </label>
     <div class="chips" role="group" :aria-label="t('conversations.chipsAria')">
       <button v-for="c in CHIPS" :key="c.id" type="button" class="chip" :aria-pressed="chip === c.id" @click="chip = c.id">{{ t(c.label) }}</button>
     </div>
-    <form class="new-chat" @submit.prevent="openEntry">
+    <form data-help="new-chat" class="new-chat" @submit.prevent="openEntry">
       <label>
         {{ t("conversations.callsign") }}
         <input
@@ -177,7 +177,7 @@ function openEntry() {
             </span>
           </button>
           <button
-            class="more quiet"
+            data-help="station-menu" class="more quiet"
             aria-haspopup="menu"
             :aria-label="t('stationMenu.more', { callsign: c.peer })"
             :title="t('stationMenu.more', { callsign: c.peer })"

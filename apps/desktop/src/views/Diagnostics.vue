@@ -34,7 +34,7 @@ async function runProbe() {
 </script>
 
 <template>
-  <div class="diag">
+  <div data-help="diagnostics" class="diag">
     <h1>{{ t("diag.title") }}</h1>
     <section class="card" aria-labelledby="h-build">
       <h2 id="h-build">{{ t("diag.buildTitle") }}</h2>

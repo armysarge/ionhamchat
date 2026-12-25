@@ -29,7 +29,7 @@ async function toggle(e: Event) {
 </script>
 
 <template>
-  <section v-if="view" class="card stack psk" aria-labelledby="h-psk">
+  <section data-help="psk" v-if="view" class="card stack psk" aria-labelledby="h-psk">
     <h2 id="h-psk">{{ t("psk.title") }}</h2>
     <p class="muted small">{{ t("psk.what") }}</p>
     <label class="switch-row">

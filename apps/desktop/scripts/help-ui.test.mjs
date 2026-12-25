@@ -1,0 +1,258 @@
+// The question mark and the manual in the real window (help-fixture.html replaces the core): a
+// click while asking presses, switches and sends nothing, wherever it lands.
+// Run: node scripts/help-ui.test.mjs ["part of a scenario's name"] (from apps/desktop; needs Chrome).
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import { createServer } from "vite";
+
+const card = (p) => p.locator(".help-card");
+/** Everything a click could have changed: the page, switches and fields, open boxes and what was sent. */
+const state = (p) => p.evaluate(() => ({
+  sent: window.sent.join(),
+  page: window.store.app.page,
+  chat: window.store.chat.open,
+  fields: [...document.querySelectorAll("#app input, #app select, #app textarea")].map((e) => `${e.checked ?? ""}${e.value}`).join("|"),
+  open: document.querySelectorAll(".modal, .station-menu, .broadcast-menu, [aria-expanded=true]").length,
+}));
+const ask = async (p, x, y) => {
+  await p.mouse.click(x, y);
+  await card(p).waitFor();
+  return card(p).getAttribute("data-topic");
+};
+/** The middle of an element, if the pointer can reach it there. */
+const middle = (p, selector) => p.locator(selector).first().evaluate((e) => {
+  e.scrollIntoView({ block: "nearest" });
+  const r = e.getBoundingClientRect();
+  return [r.x + r.width / 2, r.y + r.height / 2];
+});
+
+const scenarios = {
+  async "asking about everything on each page changes nothing"(p) {
+    for (const rail of ["operate", "chats", "files", "broadcasts", "logbook", "games", "map", "propagation", "settings"]) {
+      await p.click(`.rail [data-rail=${rail}]`);
+      await p.waitForTimeout(250);
+      const before = await state(p);
+      await p.click(".help-toggle");
+      const spots = await p.evaluate(() => [...document.querySelectorAll("#app [data-help]")].flatMap((e) => {
+        const r = e.getBoundingClientRect();
+        const [x, y] = [r.x + r.width / 2, r.y + Math.min(r.height / 2, 40)];
+        return r.width && r.height && x > 0 && y > 0 && x < innerWidth && y < innerHeight ? [[x, y]] : [];
+      }));
+      assert.ok(spots.length > 15, `${rail}: ${spots.length} spots`);
+      for (const [x, y] of spots) {
+        // The explanation may lie over the next spot: start afresh, as an operator would.
+        await p.keyboard.press("Escape");
+        await p.keyboard.press("F1");
+        const own = await p.evaluate(([a, b]) => !!document.elementFromPoint(a, b)?.closest(".help-bar button"), [x, y]);
+        if (!own) assert.ok(await ask(p, x, y), `${rail}: no help at ${x}, ${y}`);
+      }
+      await p.keyboard.press("Escape");
+      assert.deepEqual(await state(p), before, rail);
+    }
+  },
+
+  async "every settings page explains itself, and its switches stay as they are"(p) {
+    await p.click(".rail [data-rail=settings]");
+    const tabs = await p.locator("[role=tab]").evaluateAll((all) => all.map((t) => t.id));
+    assert.ok(tabs.length > 10);
+    for (const id of tabs) {
+      await p.click(`#${id}`);
+      await p.waitForTimeout(120);
+      const before = await state(p);
+      await p.keyboard.press("F1");
+      const spots = await p.evaluate(() => [...document.querySelectorAll("[role=tabpanel] :is(button, input, select, .switch)")].map((e) => e.getBoundingClientRect())
+        .filter((r) => r.width && r.y > 60 && r.y + r.height < innerHeight - 90).slice(0, 6).map((r) => [r.x + r.width / 2, r.y + r.height / 2]));
+      for (const [x, y] of spots) {
+        await p.keyboard.press("Escape");
+        await p.keyboard.press("F1");
+        assert.ok(await ask(p, x, y), `${id} at ${x}, ${y}`);
+      }
+      await p.keyboard.press("Escape");
+      assert.deepEqual(await state(p), before, id);
+    }
+  },
+
+  async "a button that is off can be asked about, and says why it is off"(p) {
+    await p.evaluate(() => { const b = document.querySelector(".station-home .open-beacons"); b.disabled = true; b.title = "Not now"; });
+    const at = await middle(p, ".station-home .open-beacons");
+    await p.click(".help-toggle");
+    assert.equal(await ask(p, ...at), "beacons");
+    assert.equal(await p.locator(".help-tip").textContent(), "Not now");
+  },
+
+  async "an open menu stays open while it is asked about; a box has its own question mark"(p) {
+    await p.click(".broadcast-toggle");
+    const at = await middle(p, ".broadcast-toggle ~ * button, .broadcast-menu button");
+    await p.keyboard.press("F1");
+    const before = await state(p);
+    assert.equal(await ask(p, ...at), "broadcast-menu");
+    await p.keyboard.press("Escape");
+    assert.deepEqual(await state(p), before);
+    await p.keyboard.press("Escape");
+    await p.click(".station-home .open-beacons");
+    await p.click(".modal .modal-help");
+    assert.equal(await ask(p, ...(await middle(p, ".modal .switch, .modal input"))), "beacons");
+    await p.click(".help-more");
+    await p.locator(".manual-text #beacons").waitFor();
+    await p.keyboard.press("Escape");
+    await p.locator(".manual-panel").waitFor({ state: "detached" });
+    assert.equal(await p.locator(".modal").count(), 1, "Escape closes the manual first");
+    assert.equal(await p.evaluate(() => window.sent.join()), "");
+  },
+
+  async "what lies under the bar at the bottom can be asked about"(p) {
+    await p.evaluate(() => { window.store.chat.open = "N1TEST"; });
+    await p.setViewportSize({ width: 680, height: 700 });
+    await p.waitForTimeout(300);
+    await p.click(".help-toggle");
+    const bar = await p.locator(".help-bar").boundingBox();
+    assert.equal(await ask(p, bar.x + 200, bar.y + bar.height / 2), "composer");
+    assert.equal(await p.locator(".help-bar").count(), 0);
+    const [box, more] = await Promise.all([card(p).boundingBox(), p.locator(".help-more").boundingBox()]);
+    assert.ok(box.y >= 0 && more.y + more.height <= 700);
+  },
+
+  async "with the keyboard alone"(p) {
+    await p.focus(".station-home .open-cq, .station-home button");
+    const before = await state(p);
+    await p.keyboard.press("F1");
+    await p.keyboard.press("Enter");
+    assert.equal(await card(p).getAttribute("data-topic"), "cq");
+    assert.ok(await p.evaluate(() => document.activeElement.closest(".help-card")));
+    await p.keyboard.press("Escape");
+    assert.equal(await p.locator(".help-pointer").count(), 0);
+    assert.ok(await p.evaluate(() => document.activeElement.closest(".station-home")), "the focus is back");
+    await p.keyboard.press("F1");
+    await p.keyboard.press("Tab");
+    await p.keyboard.press(" ");
+    await card(p).waitFor();
+    // Letters are not typed into anything either.
+    await p.keyboard.press("F1");
+    assert.equal(await p.locator(".help-pointer").count(), 0);
+    assert.deepEqual(await state(p), before);
+  },
+
+  async "the wheel scrolls a list and turns no digit"(p) {
+    await p.click(".station-pill");
+    await p.waitForTimeout(300);
+    const digit = await middle(p, ".strip-host .freq-digits, .strip-host");
+    const list = await middle(p, ".heard .row");
+    const top = () => p.evaluate(() => { let e = document.querySelector(".heard .row"); while (e && e.scrollHeight <= e.clientHeight + 1) e = e.parentElement; return e.scrollTop; });
+    const before = await state(p);
+    await p.keyboard.press("F1");
+    await p.mouse.move(...digit);
+    await p.mouse.wheel(0, 100);
+    await p.mouse.move(...list);
+    await p.mouse.wheel(0, 200);
+    await p.waitForTimeout(150);
+    assert.ok((await top()) > 0);
+    await p.keyboard.press("Escape");
+    assert.deepEqual(await state(p), before);
+  },
+
+  async "after Done the app works again, and a link that starts ends the help"(p) {
+    await p.click(".help-toggle");
+    await ask(p, ...(await middle(p, ".rail [data-rail=files]")));
+    await p.click(".help-done");
+    await p.click(".rail [data-rail=files]");
+    assert.equal((await state(p)).page, "files");
+    await p.click(".help-toggle");
+    await p.evaluate(() => { window.store.app.view.snapshot.modem = { type: "negotiating" }; });
+    await p.locator(".help-pointer").waitFor({ state: "detached" });
+  },
+
+  async "the manual: contents, search, links, and the page beside it"(p) {
+    await p.click(".rail [data-rail=manual]");
+    await p.locator(".manual-list .chapter").first().waitFor();
+    await p.keyboard.type("dummy load");
+    assert.ok((await p.locator(".manual-hits button").count()) > 1);
+    await p.locator(".manual-hits button").first().click();
+    await p.locator(".manual-text h1").waitFor();
+    const y = await p.locator(".manual-pages").evaluate((e) => e.scrollTop);
+    assert.ok(y >= 0);
+    // Back to what was found, and with an empty box to the contents.
+    await p.click(".manual-contents");
+    assert.ok((await p.locator(".manual-hits button").count()) > 1);
+    await p.fill(".manual-search", "");
+    await p.locator(".manual-list button", { hasText: "Radio control and PTT" }).click();
+    const [heading, panel] = await Promise.all([p.locator("#radio").boundingBox(), p.locator(".manual-pages").boundingBox()]);
+    assert.ok(heading.y >= panel.y && heading.y < panel.y + 40, `it goes to the section: heading at ${heading.y}, the page starts at ${panel.y}`);
+    await p.waitForFunction(() => [...document.querySelectorAll(".manual-text img")].every((i) => i.complete && i.naturalWidth > 0));
+    // A link outside goes through the shell, by name; the window itself stays.
+    await p.evaluate(() => { const a = document.createElement("a"); a.href = "https://github.com/armysarge/ionhamchat/issues"; a.textContent = "x"; a.id = "out"; document.querySelector(".manual-text").prepend(a); });
+    await p.locator("#out").click();
+    assert.equal(await p.evaluate(() => window.sent.join()), "open_link issues");
+    // The page beside it still works, and the manual stays.
+    await p.click(".rail [data-rail=files]");
+    assert.equal((await state(p)).page, "files");
+    assert.equal(await p.locator(".manual-panel").count(), 1);
+    await p.click(".manual-close");
+    await p.locator(".manual-panel").waitFor({ state: "detached" });
+  },
+
+  async "during a link the chat's own buttons stay in reach"(p) {
+    await p.evaluate(() => { window.store.chat.open = "N1TEST"; });
+    await p.click(".rail [data-rail=manual]");
+    await p.locator(".manual-list").waitFor();
+    await p.waitForTimeout(400);
+    const [head, panel] = await Promise.all([p.locator(".peer-header").boundingBox(), p.locator(".manual-panel").boundingBox()]);
+    assert.ok(panel.y >= head.y + head.height - 1, `the panel starts at ${panel.y}, the header ends at ${head.y + head.height}`);
+  },
+  async "during the setup guide"(p) {
+    const at = await middle(p, "main button");
+    await p.click(".help-toggle");
+    assert.ok(await ask(p, ...at));
+    await p.click(".help-more");
+    await p.locator(".manual-text").waitFor();
+    assert.equal(await p.evaluate(() => window.sent.join()), "");
+  },
+};
+const OPTIONS = { "during a link the chat's own buttons stay in reach": "?linked", "during the setup guide": "?new" };
+
+const server = await createServer({ server: { port: 0, strictPort: false, host: "127.0.0.1", hmr: false } });
+await server.listen();
+let failed = 0;
+try {
+  const path = process.env.BROWSER_PATH;
+  const browser = await chromium.launch({ ...(path ? { executablePath: path } : { channel: process.env.BROWSER_CHANNEL || "chrome" }), headless: true });
+  try {
+    const run = async (name, query, size, body) => {
+      if (process.argv[2] && !name.includes(process.argv[2])) return;
+      const p = await browser.newPage({ viewport: size });
+      p.setDefaultTimeout(5000);
+      const errors = [];
+      p.on("pageerror", (e) => errors.push(e.message));
+      try {
+        await p.goto(`${server.resolvedUrls.local[0]}scripts/help-fixture.html${query}`);
+        await p.waitForFunction(() => window.ready && document.querySelector(".help-toggle"), null, { timeout: 30_000 });
+        await p.waitForTimeout(400);
+        await body(p);
+        assert.deepEqual(errors, []);
+        console.log("PASS", name);
+      } catch (e) {
+        failed++;
+        console.log("FAIL", name, "\n ", e.message.split("\n").slice(0, 20).join("\n  "));
+      } finally {
+        await p.close();
+      }
+    };
+    for (const [name, body] of Object.entries(scenarios)) await run(name, OPTIONS[name] ?? "", { width: 1280, height: 800 }, body);
+    // The button and the window's own buttons fit in every language, also zoomed to 200 %.
+    for (const lang of ["en", "es", "fr", "pt-BR"]) {
+      for (const width of [680, 911, 1180]) {
+        await run(`the header fits: ${lang}, ${width} px`, `?linked&lang=${lang}`, { width, height: 700 }, async (p) => {
+          const right = await p.evaluate(() => Math.max(...[...document.querySelectorAll("header :is(.help-toggle, .window-controls, .window-controls button)")].map((e) => e.getBoundingClientRect().right)));
+          assert.ok(right <= width, `the last button ends at ${right}`);
+        });
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+} finally {
+  await server.close();
+}
+if (failed) {
+  console.log(`${failed} failed`);
+  process.exit(1);
+}

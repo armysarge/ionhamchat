@@ -40,7 +40,7 @@ function openSettings() {
 </script>
 
 <template>
-  <div class="relay-view">
+  <div data-help="relay" class="relay-view">
     <div class="top">
       <div class="title">
         <h1>{{ t("relay.page.title") }}</h1>
