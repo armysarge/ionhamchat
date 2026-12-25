@@ -4,7 +4,7 @@
 // parts go one step at a time until the rest fits (the steps are in App.vue's styles).
 
 /** The steps App.vue's styles know: 1 is the first part to go. */
-export const FIT_STEPS = 10;
+export const FIT_STEPS = 11;
 
 /** The fewest steps at which it fits, from `from` on; all of them when nothing does. */
 export function fewestSteps(fits: (steps: number) => boolean, from = 0, max = FIT_STEPS): number {
