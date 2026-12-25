@@ -107,6 +107,8 @@ node --test apps/desktop/scripts/latestJson.test.mjs
 bash lab/release/test-publish-draft.sh
 # The user manual names only labels and pictures that exist (manual/).
 node --test apps/desktop/scripts/manual.test.mjs
+# Help inside the app: every topic has its words, its place in the manual and a control (help.ts, manual.ts).
+node --test apps/desktop/scripts/help.test.mjs
 npm --prefix apps/desktop run build
 
 # The UI's TypeScript contract is generated from the Rust types by `cargo test`

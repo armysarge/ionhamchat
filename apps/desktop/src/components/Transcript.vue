@@ -177,7 +177,7 @@ watch(
 </script>
 
 <template>
-  <div ref="list" class="scroller" @scroll="onScroll">
+  <div data-help="messages" ref="list" class="scroller" @scroll="onScroll">
     <p v-if="chat.open && extrasUi.peerAway[chat.open]" class="peer-away small" role="status">
       {{ t("extras.peerAway", { peer: chat.open, text: extrasUi.peerAway[chat.open] }) }}
     </p>

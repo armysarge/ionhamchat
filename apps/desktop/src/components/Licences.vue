@@ -24,7 +24,7 @@ const byKind = (k: (typeof KINDS)[number]) => shown.value.filter((c) => c.kind =
 </script>
 
 <template>
-  <section class="card stack licences" aria-labelledby="h-licences">
+  <section data-help="licences" class="card stack licences" aria-labelledby="h-licences">
     <h2 id="h-licences">{{ t("licences.title") }}</h2>
     <p class="small">{{ t("licences.body") }}</p>
     <div v-if="!list"><button class="licences-show" @click="show">{{ t("licences.show") }}</button></div>

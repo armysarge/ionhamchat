@@ -28,7 +28,7 @@ watch(
 </script>
 
 <template>
-  <div v-if="notice.show" class="id-notice">
+  <div data-help="station-id" v-if="notice.show" class="id-notice">
     <!-- Read out once: the ticking time is hidden from screen readers, which hear the time it came up. -->
     <i18n-t v-if="answered" keypath="stationId.noticeAnswered" tag="span" scope="global" class="line" role="status">
       <template #time><span class="mono" aria-hidden="true">{{ notice.elapsed }}</span><span class="sr-only">{{ shownAt }}</span></template>

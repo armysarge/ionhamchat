@@ -30,7 +30,7 @@ onUnmounted(() => unlisten?.());
 </script>
 
 <template>
-  <div class="winctl">
+  <div data-help="window-buttons" class="winctl">
     <button class="min" :title="t('window.minimise')" :aria-label="t('window.minimise')" @click="win()?.minimize()">
       <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 5.5h8" /></svg>
     </button>

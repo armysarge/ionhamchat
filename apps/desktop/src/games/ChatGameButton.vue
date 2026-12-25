@@ -24,7 +24,7 @@ function invited() {
 }
 </script>
 <template>
-  <button v-if="chat.open && activeProfile" type="button" class="quiet" aria-haspopup="dialog" @click="show">
+  <button v-if="chat.open && activeProfile" data-help="games" type="button" class="quiet" aria-haspopup="dialog" @click="show">
     {{ t("games.start") }}
   </button>
   <dialog ref="dialog" :aria-label="t('games.start')" @cancel="busy && $event.preventDefault()" @close="!dialog?.open && (target = '')">

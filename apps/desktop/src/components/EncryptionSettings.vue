@@ -32,7 +32,7 @@ async function acknowledge() {
 </script>
 
 <template>
-  <section class="card stack encryption" aria-labelledby="h-encryption">
+  <section data-help="encryption" class="card stack encryption" aria-labelledby="h-encryption">
     <h2 id="h-encryption">{{ t("encryption.title") }}</h2>
     <p v-if="!profile" class="muted unavailable">{{ t("encryption.unavailable.noStation") }}</p>
     <template v-else>

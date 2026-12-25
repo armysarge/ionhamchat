@@ -119,6 +119,7 @@ watch(
   <div
     v-if="stationMenu.open"
     ref="menu"
+    data-help="station-menu"
     class="station-menu"
     role="menu"
     :aria-label="t('stationMenu.label', { callsign: stationMenu.callsign })"

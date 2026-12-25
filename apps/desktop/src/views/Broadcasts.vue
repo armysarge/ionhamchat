@@ -34,7 +34,7 @@ const hm = (utc: string) => utc.slice(11, 16);
 </script>
 
 <template>
-  <section class="broadcasts" :aria-label="t('broadcasts.title')">
+  <section data-help="broadcasts" class="broadcasts" :aria-label="t('broadcasts.title')">
     <h1>{{ t("broadcasts.title") }}</h1>
     <p class="muted small">{{ t("broadcasts.note") }}</p>
     <InClear />

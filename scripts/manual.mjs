@@ -8,13 +8,15 @@
 //   node scripts/manual.mjs target/debug/mercurychat.exe [--version 1.2.3] [--no-shots]
 //   --version    the version on the cover (default: the one in package.json)
 //   --no-shots   use the pictures in target/manual/shots again, for a change to the text only
+// It also writes manual/pictures, the same pictures smaller, for the manual inside the app: commit both.
 import { spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { flatten, frequencyRows, headingPages, radioNames, render } from "../manual/render.mjs";
+import { headingPages, render } from "../manual/render.mjs";
 import { allShots, setupRun, simulatorRuns } from "../manual/shots.mjs";
+import { manualParts, picture } from "../manual/source.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const read = (p) => readFileSync(join(root, p), "utf8");
@@ -61,19 +63,34 @@ if (!noShots) {
 }
 for (const name of allShots) if (!existsSync(join(shots, `${name}.png`))) throw new Error(`no picture ${name}: run without --no-shots`);
 
-const modem = (name) => read("lab/release/approved-modem.txt").match(new RegExp(`^${name} v?(\\S+)`, "gm")).at(-1).split(" ")[1].replace(/^v/, "");
+const made = manualParts();
 const parts = {
-  source: read("manual/manual.html"),
-  labels: flatten(JSON.parse(read("apps/desktop/src/i18n/locales/en.json"))),
-  values: { version, mercury: modem("mercury"), hamlib: modem("hamlib"), date: new Date().toLocaleDateString("en-GB", { month: "long", year: "numeric" }) },
-  radios: radioNames(read("crates/mercury-adapter/src/cat/builtin.mccat")),
-  frequencies: frequencyRows(read("crates/mc-core/src/presets.rs")),
-  shots: allShots,
+  ...made,
+  values: { ...made.values, version, date: new Date().toLocaleDateString("en-GB", { month: "long", year: "numeric" }) },
   image: (name) => pathToFileURL(join(shots, `${name}.png`)).href,
   css: read("manual/manual.css"),
   logo: read("apps/desktop/public/ionhamchat.svg").replace(/<\?xml[^>]*\?>/, ""),
 };
 const page = join(work, "manual.html");
+
+/** The pictures for reading the manual inside the app: the same ones, at half their size (manual/pictures). */
+async function savePictures(tab) {
+  mkdirSync(dirname(picture("x")), { recursive: true });
+  for (const name of allShots) {
+    const png = readFileSync(join(shots, `${name}.png`)).toString("base64");
+    const webp = await tab.evaluate(async (png) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(image.width / 2), height: Math.round(image.height / 2) });
+      const g = canvas.getContext("2d");
+      g.imageSmoothingQuality = "high";
+      g.drawImage(image, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/webp", 0.82).split(",")[1];
+    }, png);
+    writeFileSync(picture(name), Buffer.from(webp, "base64"));
+  }
+}
 
 const { chromium } = createRequire(join(root, "apps", "desktop", "package.json"))("playwright-core");
 const browser = await chromium.launch({ channel: "msedge" });
@@ -91,6 +108,7 @@ try {
   const pages = await print({});
   const again = await print(pages);
   if (!pages.c1 || JSON.stringify(pages) !== JSON.stringify(again)) throw new Error("the page numbers in the contents list are not right");
+  if (!noShots) await savePictures(tab);
   console.log(`OK ${out} ${Math.round(statSync(out).size / 1024)} KB`);
 } finally {
   await browser.close();

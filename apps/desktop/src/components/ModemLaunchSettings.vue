@@ -76,7 +76,7 @@ async function save() {
 </script>
 
 <template>
-  <section v-if="available || error" class="card stack" aria-labelledby="modem-launch-title">
+  <section data-help="modem-launch" v-if="available || error" class="card stack" aria-labelledby="modem-launch-title">
     <h2 id="modem-launch-title">{{ t("modemLaunch.title") }}</h2>
     <form v-if="available" class="stack" @submit.prevent="save" @input="saved = false">
       <label class="switch-row">

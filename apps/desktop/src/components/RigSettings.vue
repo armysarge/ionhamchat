@@ -355,7 +355,7 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
 </script>
 
 <template>
-  <section class="card stack rig-settings span-all" aria-labelledby="h-rig">
+  <section data-help="cat" class="card stack rig-settings span-all" aria-labelledby="h-rig">
     <h2 id="h-rig">{{ t("rigSettings.title") }}</h2>
     <datalist id="serial-ports">
       <option v-for="sp in serialPorts" :key="sp" :value="sp" />
@@ -364,7 +364,7 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
     <div v-else class="cols">
       <!-- Left: PTT, then the CAT link of IonHamChat's own rigctld, then the log. -->
       <div class="stack">
-        <fieldset class="box">
+        <fieldset data-help="ptt" class="box">
           <legend>{{ t("rigSettings.ptt") }}</legend>
           <label class="row">
             <span>{{ t("rigSettings.pttMethod") }}</span>
@@ -392,8 +392,8 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
             </select>
           </label>
           <div class="buttons">
-            <button class="rig-ptt-test" :title="t(modemCapabilities?.tune === false ? 'features.unsupported' : 'rigSettings.pttTestHint')" :disabled="tuning || modemCapabilities?.tune === false" @click="pttTest(true)">{{ t("rigSettings.pttTest") }}</button>
-            <button class="rig-ptt-stop" :disabled="!tuning" @click="pttTest(false)">{{ t("rigSettings.pttStop") }}</button>
+            <button data-help="ptt-test" class="rig-ptt-test" :title="t(modemCapabilities?.tune === false ? 'features.unsupported' : 'rigSettings.pttTestHint')" :disabled="tuning || modemCapabilities?.tune === false" @click="pttTest(true)">{{ t("rigSettings.pttTest") }}</button>
+            <button data-help="ptt-test" class="rig-ptt-stop" :disabled="!tuning" @click="pttTest(false)">{{ t("rigSettings.pttStop") }}</button>
           </div>
           <p class="muted small">{{ t("rigSettings.pttHint") }}</p>
         </fieldset>
@@ -419,16 +419,16 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
               </select>
             </label>
           </div>
-          <label class="row">
+          <label data-help="cat-import" class="row">
             <span>{{ t("rigSettings.importFile") }}</span>
             <input class="rig-import" type="file" accept=".txt,.ini,.cat,.mccat,text/plain" @change="importCatFile" />
           </label>
           <p v-if="importNote" class="small rig-import-note" role="status">{{ importNote }}</p>
           <p class="muted small">{{ t("rigSettings.catFileHint") }}</p>
           <div class="buttons">
-            <button class="rig-test-own" :disabled="testing" :title="t('rigSettings.testOwnHint')" @click="saveAndTest">{{ testing ? t("rigSettings.testing") : t("rigSettings.testOwn") }}</button>
+            <button data-help="rig-test" class="rig-test-own" :disabled="testing" :title="t('rigSettings.testOwnHint')" @click="saveAndTest">{{ testing ? t("rigSettings.testing") : t("rigSettings.testOwn") }}</button>
           </div>
-          <ol v-if="steps" class="rig-test-steps small">
+          <ol v-if="steps" data-help="rig-test" class="rig-test-steps small">
             <li v-for="s in steps" :key="s.name" :class="['step', tone(s.ok)]" :data-step="s.name">
               <span class="mark" aria-hidden="true">{{ mark(s.ok) }}</span>
               <b>{{ stepName(s.name) }}</b>
@@ -517,9 +517,9 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
           </div>
           <p v-if="daemonText" class="small" role="status">{{ daemonText }}</p>
           <div class="buttons">
-            <button class="rig-test-own" :disabled="testing" :title="t('rigSettings.testOwnHint')" @click="saveAndTest">{{ testing ? t("rigSettings.testing") : t("rigSettings.testOwn") }}</button>
+            <button data-help="rig-test" class="rig-test-own" :disabled="testing" :title="t('rigSettings.testOwnHint')" @click="saveAndTest">{{ testing ? t("rigSettings.testing") : t("rigSettings.testOwn") }}</button>
           </div>
-          <ol v-if="steps" class="rig-test-steps small">
+          <ol v-if="steps" data-help="rig-test" class="rig-test-steps small">
             <li v-for="s in steps" :key="s.name" :class="['step', tone(s.ok)]" :data-step="s.name">
               <span class="mark" aria-hidden="true">{{ mark(s.ok) }}</span>
               <b>{{ stepName(s.name) }}</b>
@@ -528,7 +528,7 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
           </ol>
         </fieldset>
 
-        <details v-if="!basic" class="box cat-log" @toggle="logOpen = ($event.target as HTMLDetailsElement).open">
+        <details v-if="!basic" data-help="cat-log" class="box cat-log" @toggle="logOpen = ($event.target as HTMLDetailsElement).open">
           <summary>{{ t("rigSettings.catLog") }}</summary>
           <pre class="log small">{{ catLog.length ? catLog.join("\n") : t("rigSettings.logEmpty") }}</pre>
           <button class="rig-log-copy" :disabled="!catLog.length" @click="copyLog">{{ copied ? t("rigSettings.copied") : t("rigSettings.copy") }}</button>
@@ -537,7 +537,7 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
 
       <!-- Right: Frequency control and what goes with it. -->
       <div class="stack">
-        <fieldset class="box">
+        <fieldset data-help="frequency-control" class="box">
           <legend>{{ t("rigSettings.freqControl") }}</legend>
           <select v-model="config.freqControl" class="rig-freq-control" :aria-label="t('rigSettings.freqControl')">
             <option v-for="f in FREQ_CONTROLS" :key="f" :value="f">{{ t(`rigSettings.freqControlOpt.${f}`) }}</option>
@@ -549,7 +549,7 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
             <span>{{ t("rigSettings.restore") }}</span>
             <Switch input-class="rig-restore" :checked="config.restoreOnStartup" @change="config.restoreOnStartup = ($event.target as HTMLInputElement).checked" />
           </label>
-          <div v-if="!basic" class="grid3">
+          <div v-if="!basic" data-help="rig-reading" class="grid3">
             <label>
               {{ t("rigSettings.offset") }}
               <input v-model.number="config.offsetHz" class="rig-offset" type="number" step="1" />
@@ -567,7 +567,7 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
               </select>
             </label>
           </div>
-          <div v-if="config.freqControl !== 'none'" class="buttons">
+          <div v-if="config.freqControl !== 'none'" data-help="frequency-test" class="buttons">
             <label>
               {{ t("rigSettings.freqTestHz") }}
               <input v-model.number="testHz" class="rig-test-hz" type="number" min="1" />
@@ -577,7 +577,7 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
           <p v-if="freqResult" class="small" role="status">{{ freqResult }}</p>
         </fieldset>
 
-        <fieldset v-if="boxes.has('external')" class="box">
+        <fieldset v-if="boxes.has('external')" data-help="rig-address" class="box">
           <legend>{{ t("rigSettings.external") }}</legend>
           <div class="grid3">
             <label>
@@ -590,9 +590,9 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
             </label>
           </div>
           <div class="buttons">
-            <button class="rig-test" :disabled="testing" :title="t('rigSettings.testHint')" @click="test">{{ testing ? t("rigSettings.testing") : t("rigSettings.test") }}</button>
+            <button data-help="rig-test" class="rig-test" :disabled="testing" :title="t('rigSettings.testHint')" @click="test">{{ testing ? t("rigSettings.testing") : t("rigSettings.test") }}</button>
           </div>
-          <ol v-if="steps" class="rig-test-steps small">
+          <ol v-if="steps" data-help="rig-test" class="rig-test-steps small">
             <li v-for="s in steps" :key="s.name" :class="['step', tone(s.ok)]" :data-step="s.name">
               <span class="mark" aria-hidden="true">{{ mark(s.ok) }}</span>
               <b>{{ stepName(s.name) }}</b>
@@ -601,7 +601,7 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
           </ol>
         </fieldset>
 
-        <fieldset v-if="boxes.has('flrig')" class="box">
+        <fieldset v-if="boxes.has('flrig')" data-help="rig-address" class="box">
           <legend>{{ t("rigSettings.flrig") }}</legend>
           <div class="grid3">
             <label>
@@ -616,7 +616,7 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
           <p class="muted small">{{ t("rigSettings.flrigHint") }}</p>
         </fieldset>
 
-        <label class="row">
+        <label data-help="region" class="row">
           <span>{{ t("rigSettings.region") }}</span>
           <select class="rig-region" :value="region" @change="chooseRegion(Number(($event.target as HTMLSelectElement).value))">
             <option v-for="r in REGIONS" :key="r" :value="r">{{ t("rigSettings.regionOpt", { n: r }) }}</option>

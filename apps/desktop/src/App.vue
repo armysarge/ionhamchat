@@ -61,6 +61,10 @@ import Relay from "./views/Relay.vue";
 import { isHeld, toDecide } from "./relay";
 import { loadWizard, wizard, wizardLoaded } from "./wizardState";
 import Tour from "./components/Tour.vue";
+import HelpIcon from "./components/HelpIcon.vue";
+import HelpPointer from "./components/HelpPointer.vue";
+import ManualPanel from "./components/ManualPanel.vue";
+import { help, openManual, startPointing } from "./helpState";
 import TourOffer from "./components/TourOffer.vue";
 import type { TourView } from "./tour";
 import { trayTooltip } from "./desktop";
@@ -388,6 +392,9 @@ function onKey(e: KeyboardEvent) {
   } else if (e.key === "Escape" && stripOpen.value) {
     stripOpen.value = false;
     e.preventDefault();
+  } else if (e.key === "Escape" && help.manual && !e.defaultPrevented) {
+    help.manual = false;
+    e.preventDefault();
   }
 }
 
@@ -476,12 +483,12 @@ onUnmounted(() => {
   <div v-else class="shell">
     <!-- This header is the frameless window's title bar. The drag attributes
          handle dragging on platforms without WebView2's native drag region. -->
-    <header ref="headerEl" data-tauri-drag-region>
+    <header data-help="top-bar" ref="headerEl" data-tauri-drag-region>
       <div class="brand" data-tauri-drag-region>
         <AppLogo class="mark" :size="28" data-tauri-drag-region />
         <b>IonHamChat</b><span class="alpha small">{{ t("app.alpha") }}</span>
       </div>
-      <button v-if="!setup" class="toggle-sidebar quiet" :aria-expanded="app.drawer === 'peers'" @click="app.drawer = app.drawer === 'peers' ? null : 'peers'">
+      <button v-if="!setup" data-help="heard" class="toggle-sidebar quiet" :aria-expanded="app.drawer === 'peers'" @click="app.drawer = app.drawer === 'peers' ? null : 'peers'">
         {{ t("sidebar.toggle") }}
         <!-- Below 960 px the heard list is in this drawer: its count is here (the rail has no Heard). -->
         <span v-if="badges.count('heard')" :key="badges.count('heard')" class="rail-badge toggle-badge">
@@ -491,7 +498,7 @@ onUnmounted(() => {
       <!-- The station pill (design canvas): callsign, dial frequency and the strip's chips; it opens and closes the station strip. -->
       <button
         v-if="activeProfile"
-        class="station station-pill"
+        data-help="station" class="station station-pill"
         :aria-expanded="setup ? undefined : stripOpen"
         :aria-controls="setup ? undefined : 'station-panel'"
         :disabled="setup"
@@ -509,7 +516,7 @@ onUnmounted(() => {
         <span v-if="!setup" class="chevron" aria-hidden="true">{{ stripOpen ? "▴" : "▾" }}</span>
       </button>
       <ModemPicker v-if="activeProfile && !inWizard && !setup" />
-      <span v-if="activeProfile && !inWizard" class="station-mode" role="status" aria-live="polite">
+      <span data-help="answering" v-if="activeProfile && !inWizard" class="station-mode" role="status" aria-live="polite">
         <span :class="['mode-word', { rx: receiveOnly }]">{{ t(modeWordKey) }}</span>
         <label class="switch warn" :title="t(switchTitleKey)">
           <input type="checkbox" role="switch" :checked="receiveOnly" :disabled="modemState === 'unavailable'" :aria-label="t('mode.receiveOnly')" @change="toggleReceiveOnly" />
@@ -519,55 +526,57 @@ onUnmounted(() => {
       <EncryptionSwitch v-if="!inWizard && !setup" @failed="encryptionError = $event" />
       <BroadcastMenu v-if="!inWizard && !setup" />
       <!-- "I'm away" (chat extras): the badge while it is on; a click ends it. -->
-      <button v-if="away.on && !inWizard && !setup" class="away-badge small" :title="t('extras.away.badgeTitle')" @click="setAway(false)">
+      <button v-if="away.on && !inWizard && !setup" data-help="away" class="away-badge small" :title="t('extras.away.badgeTitle')" @click="setAway(false)">
         {{ t(away.auto ? "extras.away.badgeAuto" : "extras.away.badge") }}
       </button>
       <span class="grow" data-tauri-drag-region></span>
-      <span v-if="beaconIn && !setup" class="beacon-in small" :title="t('header.beaconInTitle')" data-tauri-drag-region>
+      <span data-help="next-beacon" v-if="beaconIn && !setup" class="beacon-in small" :title="t('header.beaconInTitle')" data-tauri-drag-region>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7" /></svg>
         <i18n-t keypath="header.beaconIn" tag="span" scope="global"><template #time><b class="mono">{{ beaconIn }}</b></template></i18n-t>
       </span>
       <!-- The modem's state, the one place it is said (owner, 17 Nov): a long detail is cut with an ellipsis; hover shows it all. -->
-      <span class="state" :data-tone="stateTone" role="status" aria-live="polite" :title="stateTitle" data-tauri-drag-region>
+      <span data-help="modem-state" class="state" :data-tone="stateTone" role="status" aria-live="polite" :title="stateTitle" data-tauri-drag-region>
         <span :class="['pill', modemState]"><span class="dot" aria-hidden="true"></span>{{ modemLabel }}</span>
         <span v-if="detail" class="detail muted small">{{ detail }}</span>
       </span>
-      <span class="utc mono small muted" :aria-label="t('app.utcAria')" data-tauri-drag-region>{{ utc }}</span>
+      <span data-help="clock" class="utc mono small muted" :aria-label="t('app.utcAria')" data-tauri-drag-region>{{ utc }}</span>
+      <!-- The question mark (HelpPointer.vue): the next click explains what it lands on. Always here, also during setup. -->
+      <button type="button" data-help="help-button" class="help-toggle quiet" :title="t('help.button')" :aria-label="t('help.button')" @click="startPointing"><HelpIcon /></button>
       <WindowControls />
     </header>
 
     <!-- The station panel drops from the header's station pill; closed, it shows only what needs attention. -->
     <StationStrip v-if="snapshot && !setup" :now="now.getTime()" />
     <!-- One notice while a CQ, beacon, broadcast or QSY is going out (owner, 30 Nov); the other sends wait, disabled. -->
-    <p v-if="discovery.onAir && !setup" class="banner info on-air" role="status">{{ t(`banner.onAir.${discovery.onAir}`) }}</p>
+    <p data-help="notice" v-if="discovery.onAir && !setup" class="banner info on-air" role="status">{{ t(`banner.onAir.${discovery.onAir}`) }}</p>
     <!-- A send waiting for a clear channel, with Send now and Cancel, in the same place (wait-for-clear design, 7 Dec 2026). -->
     <WaitNotice v-if="!setup" class="banner info waiting" :kinds="waitKinds" />
 
-    <p v-if="rxError" class="banner err" role="alert">
+    <p data-help="notice" v-if="rxError" class="banner err" role="alert">
       {{ t("banner.receiveOnlyFailed", { reason: rxError }) }}
       <button class="quiet" @click="rxError = ''">{{ t("banner.dismiss") }}</button>
     </p>
-    <p v-if="encryptionError" class="banner err" role="alert">
+    <p data-help="notice" v-if="encryptionError" class="banner err" role="alert">
       {{ encryptionError }}
       <button class="quiet" @click="encryptionError = ''">{{ t("banner.dismiss") }}</button>
     </p>
     <HoldDialog v-if="!setup" />
     <UpdateNotice v-if="!setup" />
-    <div v-if="banner" :class="['banner', banner.tone]" :role="banner.role">
+    <div data-help="notice" v-if="banner" :class="['banner', banner.tone]" :role="banner.role">
       <span>{{ banner.text }}</span>
       <MoreDetails v-if="banner.more" :text="banner.more" />
       <button v-if="banner.retry && activeProfile" class="retry" :disabled="retrying" @click="retryStation">{{ t("banner.retry") }}</button>
     </div>
-    <p v-if="voiceMode && !setup" class="banner warn voice-mode" role="alert">{{ t("banner.voiceMode", { mode: voiceMode }) }}</p>
-    <p v-for="b in rigBanners" :key="b.banner" :class="['banner', 'rig-banner', b.banner, b.tone]" role="alert">
+    <p data-help="notice" v-if="voiceMode && !setup" class="banner warn voice-mode" role="alert">{{ t("banner.voiceMode", { mode: voiceMode }) }}</p>
+    <p data-help="notice" v-for="b in rigBanners" :key="b.banner" :class="['banner', 'rig-banner', b.banner, b.tone]" role="alert">
       {{ b.text }}
       <button v-if="b.canDismiss" class="quiet" @click="dismissRigBanner(b.banner)">{{ t("banner.dismiss") }}</button>
     </p>
-    <p v-if="app.view?.callFailed" class="banner err" role="alert">
+    <p data-help="notice" v-if="app.view?.callFailed" class="banner err" role="alert">
       {{ t("banner.callFailed", { reason: app.view.callFailed }) }}
       <button class="quiet" @click="app.view && (app.view.callFailed = null)">{{ t("banner.dismiss") }}</button>
     </p>
-    <p v-if="otherSession && app.page === 'operate'" class="banner info" role="status">
+    <p data-help="notice" v-if="otherSession && app.page === 'operate'" class="banner info" role="status">
       <i18n-t keypath="banner.otherSession" tag="span" scope="global">
         <template #peer><b class="mono">{{ otherSession.peer }}</b></template>
         <template #direction>{{ t(otherSession.direction === "incoming" ? "direction.incomingInline" : "direction.outgoingInline") }}</template>
@@ -582,7 +591,7 @@ onUnmounted(() => {
           v-for="r in railItems"
           :key="r.id"
           :class="{ selected: railOn(r) && !setup }"
-          :data-rail="r.id"
+          :data-help="r.id" :data-rail="r.id"
           :aria-current="railOn(r) ? 'page' : undefined"
           :title="t(r.label)"
           :aria-label="t(r.label)"
@@ -594,6 +603,11 @@ onUnmounted(() => {
           <span v-if="railCount(r.id)" :id="`rail-${r.id}-new`" :key="railCount(r.id)" :class="['rail-badge', `rail-badge-${r.id}`]">
             <span aria-hidden="true">{{ badgeText(railCount(r.id)) }}</span><span class="sr-only">{{ t(railWords(r.id), railCount(r.id)) }}</span>
           </span>
+        </button>
+        <!-- Not a page: it opens beside the one that is on screen. -->
+        <button data-rail="manual" data-help="manual" :aria-expanded="help.manual" :title="t('nav.manual')" @click="help.manual ? (help.manual = false) : openManual()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v13M12 7c-1.5-1.5-4-2-8-2v13c4 0 6.5.5 8 2M12 7c1.5-1.5 4-2 8-2v13c-4 0-6.5.5-8 2" /></svg>
+          {{ t("nav.manual") }}
         </button>
       </nav>
       <Sidebar v-if="snapshot && !setup" :class="{ open: app.drawer === 'peers' }" />
@@ -624,6 +638,10 @@ onUnmounted(() => {
   <BroadcastDetail />
   <Tour v-if="snapshot && !setup && !startupError" :go="tourGo" @begin="tourBegin" @end="tourEnd" />
   <TourOffer v-if="snapshot && !setup && !startupError" :setup="setup" />
+  <template v-if="!startupError">
+    <ManualPanel />
+    <HelpPointer />
+  </template>
 </template>
 
 <style scoped>
@@ -670,6 +688,7 @@ header[data-fit~="1"] > .state { flex: none; }
 .mode-word { font-weight: 600; color: var(--success); }
 .mode-word.rx { color: var(--warning); }
 .toggle-sidebar { display: none; position: relative; }
+.help-toggle { flex: none; width: 32px; padding: 0; border-color: transparent; }
 .toggle-badge { position: static; margin-left: 4px; }
 .scrim { display: none; }
 .state {

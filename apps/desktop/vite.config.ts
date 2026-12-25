@@ -1,12 +1,14 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
+import { manualPlugin } from "./manualPlugin.mjs";
 import VueI18nPlugin from "@intlify/unplugin-vue-i18n/vite";
 
 // Tauri expects a fixed dev port and no browser auto-open.
 export default defineConfig({
   plugins: [
     vue(),
+    manualPlugin(),
     // The message files are compiled to functions at build time, and the
     // message compiler is left out of the bundle: Tauri's CSP forbids eval, so
     // nothing may be compiled in the window. A message that was not
@@ -20,7 +22,7 @@ export default defineConfig({
     }),
   ],
   clearScreen: false,
-  server: { port: 5173, strictPort: true, host: "127.0.0.1" },
+  server: { port: 5173, strictPort: true, host: "127.0.0.1", fs: { allow: ["../.."] } },
   build: {
     target: ["es2021", "safari15"],
     outDir: "dist",

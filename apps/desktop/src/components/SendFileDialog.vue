@@ -115,7 +115,7 @@ const air = computed(() => {
 
 <template>
   <div v-if="files.sending" class="overlay" @keydown.esc="close">
-    <form class="send-file card stack" role="dialog" aria-modal="true" aria-labelledby="h-send-file" @submit.prevent="send">
+    <form data-help="attach" class="send-file card stack" role="dialog" aria-modal="true" aria-labelledby="h-send-file" @submit.prevent="send">
       <h2 id="h-send-file">{{ t("files.dialog.title") }}</h2>
       <div class="mono name">{{ name }}</div>
       <label v-if="isPhoto" class="stack">

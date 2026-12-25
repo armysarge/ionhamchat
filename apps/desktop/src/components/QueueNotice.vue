@@ -28,7 +28,7 @@ async function toggle(e: Event) {
 </script>
 
 <template>
-  <div v-if="note" class="queue-notice small" :data-note="note">
+  <div data-help="auto-connect" v-if="note" class="queue-notice small" :data-note="note">
     <p class="line" role="status">
       <span class="icon" aria-hidden="true">◷</span>
       <span>

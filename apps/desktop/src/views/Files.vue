@@ -58,7 +58,7 @@ const show = (id: string) => fileAct({ type: "showInFolder", id });
 </script>
 
 <template>
-  <div class="files-view">
+  <div data-help="files" class="files-view">
     <div class="top">
       <div class="title">
         <h1>{{ t("files.title") }}</h1>

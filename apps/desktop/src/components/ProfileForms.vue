@@ -261,7 +261,7 @@ async function checkExisting() {
 </script>
 
 <template>
-  <div class="forms">
+  <div data-help="add-station" class="forms">
     <label v-if="stationAvailable && activeProfile" class="span-all">
       <input v-model="keepStation" type="checkbox" name="keepStation" :disabled="busy || stationSwitchBlocked" />
       {{ t("switching.keep", { call: activeProfile.callsign }) }}
@@ -280,7 +280,7 @@ async function checkExisting() {
         <span v-if="errors['bi.callsign']" class="field-error">{{ errors["bi.callsign"] }}</span>
         <span v-else-if="biLimit" class="warn small callsign-limit">{{ t(biLimit) }}</span>
       </template>
-      <details class="advanced">
+      <details data-help="ports" class="advanced">
         <summary>{{ t("profile.advanced") }}</summary>
         <div class="ports">
           <label>{{ t("profile.controlPort") }} <input v-model.number="bi.control" name="control" class="mono" type="number" min="1" max="65534" /></label>
@@ -326,11 +326,11 @@ async function checkExisting() {
         <label>{{ t("profile.controlPort") }} <input v-model.number="ex.controlPort" name="controlPort" class="mono" type="number" min="1" max="65534" /></label>
         <label>{{ t("profile.dataPort") }} <input v-if="adjacentDataPort" :value="Number(ex.controlPort) + 1" class="mono" readonly /><input v-else v-model.number="ex.dataPort" name="dataPort" class="mono" type="number" min="1" max="65535" /></label>
       </div>
-      <div v-if="!adjacentDataPort" class="row">
+      <div data-help="ports" v-if="!adjacentDataPort" class="row">
         <label class="bport">{{ t("profile.broadcastPort") }} <input v-model.number="ex.broadcastPort" name="broadcastPort" class="mono" type="number" min="1" max="65535" /></label>
         <label class="turl">{{ t("profile.telemetryUrl") }} <input v-model="ex.telemetryUrl" name="telemetryUrl" class="mono" autocomplete="off" spellcheck="false" @input="markTelemetryEdited" /></label>
       </div>
-      <div v-else class="row">
+      <div data-help="ports" v-else class="row">
         <label class="kport">{{ t("profile.kissPort") }} <input v-model.number="ex.kissPort" name="kissPort" class="mono" type="number" min="1" max="65535" /></label>
       </div>
       <p class="muted small">{{ t(adjacentDataPort ? "profile.kissHint" : "profile.optionalHint") }}</p>
