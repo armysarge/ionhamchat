@@ -180,6 +180,9 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
       <div class="group station">
         <div class="freq">
           <FreqDigits :hz="shownFreq?.hz ?? null" :age-ms="shownFreq?.ageMs ?? null" :editable="rigUp" :refusal="freqRefusal" @tune="tuneFreq" />
+          <select class="profile-switch small" :value="activeProfile?.id ?? ''" :aria-label="t('strip.profile')" :disabled="stationSwitchBlocked" :title="t(stationSwitchBlocked ? 'switching.busy' : 'strip.profile')" @change="pickStation">
+            <option v-for="p in snapshot?.profiles ?? []" :key="p.id" :value="p.id">{{ p.callsign }} · {{ p.modem.kind === "xara" ? t("profile.xara") : p.modem.kind === "varaHf" ? t("profile.varaHf") : p.modem.kind === "data2g" ? t("profile.data2g") : p.modem.kind === "simulator" ? t("settings.simulator") : p.modem.kind === "builtIn" ? t("settings.builtIn") : t("profile.existingTitle") }}</option>
+          </select>
         </div>
         <div class="tags small">
           <button v-if="rigUp" ref="bandBtn" class="tag chip-btn band-chip mono" :aria-expanded="bandOpen" :title="t('strip.bandMenu', { band: bandName })" @click="bandOpen = !bandOpen">{{ bandName }}</button>
@@ -192,9 +195,6 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
             <!-- While the rig cannot be tuned only the frequencies are off: adding one still works. -->
             <option v-for="e in rigUi.entries" :key="e.id" :value="e.id" :disabled="!!freqRefusal">{{ entryLabel(e) }}</option>
             <option :value="ADD_FREQ" class="add-freq">{{ t("strip.freqListAdd") }}</option>
-          </select>
-          <select class="profile-switch small" :value="activeProfile?.id ?? ''" :aria-label="t('strip.profile')" :disabled="stationSwitchBlocked" :title="t(stationSwitchBlocked ? 'switching.busy' : 'strip.profile')" @change="pickStation">
-            <option v-for="p in snapshot?.profiles ?? []" :key="p.id" :value="p.id">{{ p.callsign }} · {{ p.modem.kind === "xara" ? t("profile.xara") : p.modem.kind === "varaHf" ? t("profile.varaHf") : p.modem.kind === "data2g" ? t("profile.data2g") : p.modem.kind === "simulator" ? t("settings.simulator") : p.modem.kind === "builtIn" ? t("settings.builtIn") : t("profile.existingTitle") }}</option>
           </select>
         </div>
       </div>
@@ -280,19 +280,23 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
 .groups { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: calc(var(--space) * 2); }
 .group { display: flex; flex-direction: column; justify-content: center; gap: 6px; min-width: 0; height: 100%; }
 .group + .group { border-left: 1px solid var(--border); padding-left: calc(var(--space) * 2); }
-.station { flex: none; }
+/* The station list, beside the digits, shows its whole name; it gives way first, down to 140 px, when the buttons need the room. */
+.station { flex: 0 1000 auto; min-width: min-content; }
 .actions { flex: 1 1 auto; }
-.freq { display: flex; align-items: baseline; gap: var(--space); line-height: 1; }
+.freq { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--space) * 2); line-height: 1; }
+.freq > * { flex: none; }
 .big { font-size: calc(30px * var(--font-scale)); line-height: 1; }
 .tags { display: flex; gap: 4px; align-items: center; flex-wrap: nowrap; }
+.tags > * { flex: none; }
 .tag { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--text-2); line-height: 1.5; white-space: nowrap; }
-.profile-switch { max-width: 140px; padding: 0 4px; height: 24px; }
+.freq > .profile-switch { flex: 0 1 auto; width: 100%; min-width: 140px; max-width: max-content; padding: 0 4px; height: 24px; }
 .buttons { display: flex; align-items: center; gap: 6px; min-width: 0; }
 /* A gap's time over the label (GapTime cover): the button keeps its width. */
 .cq, .beacon-now { position: relative; }
 .covered { visibility: hidden; }
 .next-beacon { margin-left: 6px; white-space: nowrap; }
-.status { display: flex; gap: 12px; min-width: 0; height: 1.3em; }
+/* No width of its own: a long line is cut before it takes room from the station. */
+.status { display: flex; gap: 12px; width: 0; min-width: 100%; height: 1.3em; }
 .line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .collapse { flex: none; border-color: transparent; padding: 0 8px; }
 /* Band and Mode are buttons, sized and drawn as the BW tag beside them (owner, 1 Dec):
