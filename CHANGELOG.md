@@ -81,6 +81,8 @@
 
 - **Heard Stations:** the hint in the search box is no longer cut off. The filter is now under the search box.
 - The lines between the rows in the frequency list and in Files are straight again.
+- **Logbook:** the last columns are no longer cut off when a record is open. The record opens under the table when there is no room beside it, and comes into view by itself.
+- **Station panel:** your station's name is no longer cut off. The list is now beside the frequency, which also leaves more room for the buttons on a small window.
 
 ## 0.5.0-beta.11 — 23 December 2026
 
