@@ -11,6 +11,11 @@ export function isPairedModem(modem?: ModemTarget | null): modem is PairedModem 
   return modem != null && Object.prototype.hasOwnProperty.call(pairedModemNames, modem.kind);
 }
 
+/** The modem's name and address, as the header's tooltip and the session panel show them. */
+export function pairedModemAt(modem: Pick<PairedModem, "kind" | "host" | "controlPort">): string {
+  return `${pairedModemNames[modem.kind]} · ${modem.host}:${modem.controlPort}`;
+}
+
 /** Where a modem's spectrum comes from: as chosen before for the same one, else its own, or the sound input it is found to use. */
 export function spectrumFor(modem: Pick<PairedModem, "kind" | "host" | "controlPort">, known: (ModemTarget | null | undefined)[]): SpectrumSource {
   const host = (h: string) => h.trim().toLowerCase();
