@@ -66,6 +66,8 @@
 - **Carry messages for others** (Settings → Relay). Off by default. To start with, only your favourites can hand you messages, and each one waits on the new Relay page until you pass it on or refuse it. IonHamChat never places a call for a relayed message by itself.
 - It works with Mercury, VARA HF, XARA HF and Data2G. Both other stations need a version with relaying.
 - A relayed message is up to 1000 bytes and is never encrypted, because the station in between reads it. With "Sign my messages" on, the other operator can check who wrote it.
+- Some countries have rules about passing on messages for others: check your licence conditions before you relay.
+- Tested with simulated stations only, not on the air.
 
 ### lists
 
