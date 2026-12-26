@@ -209,7 +209,7 @@ impl Store {
     /// asking the operator, and drop the older ones. Returns how many went.
     pub fn transfers_prune_refused(&mut self, keep: u32) -> Result<usize> {
         const REFUSED: &str = "direction = 'in' AND state = 'rejected'
-             AND detail IN ('busy', 'too large', 'no folder', 'write failed', 'no space')";
+             AND detail IN ('busy', 'empty', 'too large', 'no folder', 'write failed', 'no space')";
         Ok(self.conn.execute(
             &format!(
                 "DELETE FROM transfers WHERE {REFUSED} AND rowid_pk NOT IN

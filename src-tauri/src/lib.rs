@@ -7,16 +7,14 @@ mod appearance;
 mod desktop;
 mod devserver;
 mod links;
-mod modem_input;
 mod portable;
 mod probe;
 mod remote;
-mod sound_input;
 mod sounds;
 mod spectrum;
 mod spelling;
-mod startup;
 mod updates;
+mod viewer;
 mod window_state;
 mod windows;
 
@@ -37,16 +35,6 @@ pub const BUNDLE_MANIFEST: &str = include_str!(concat!(env!("OUT_DIR"), "/bundle
 pub const BUNDLE_BUILD: &str = include_str!(concat!(env!("OUT_DIR"), "/bundle-build.txt"));
 
 static STARTED: OnceLock<Instant> = OnceLock::new();
-
-/// Where PSK Reporter reports go. The lab can point it at the service's test
-/// listener (`MC_PSK_ENDPOINT=pskreporter.info:14739`) or turn it off (`off`).
-fn psk_endpoint() -> Option<String> {
-    match std::env::var("MC_PSK_ENDPOINT") {
-        Ok(v) if v.eq_ignore_ascii_case("off") => None,
-        Ok(v) if !v.trim().is_empty() => Some(v),
-        _ => Some(format!("{}:{}", mc_core::psk::HOST, mc_core::psk::PORT)),
-    }
-}
 
 fn since_start_ms() -> u128 {
     STARTED.get().map(|t| t.elapsed().as_millis()).unwrap_or(0)
@@ -153,27 +141,49 @@ async fn app_call(
     app: tauri::AppHandle,
     shell: tauri::State<'_, Shell>,
     cmd: AppCommand,
-) -> Result<CommandOk, AppError> {
-    let core = shell.core()?;
+) -> Result<Reply<CommandOk>, Reply<AppError>> {
+    let core = shell.core().map_err(Reply::Own)?;
+    if let Some(station) = viewer::other(&app) {
+        return viewer::call(&station, &core, cmd).await.map_err(Reply::Theirs);
+    }
     remote::used_here(&app, &cmd).await;
-    core.call(cmd).await
+    core.call(cmd).await.map(Reply::Own).map_err(Reply::Own)
+}
+
+/// An answer of this computer's core, or, passed on as it came, one of the
+/// station that the window shows.
+#[derive(Serialize)]
+#[serde(untagged)]
+enum Reply<T> {
+    Own(T),
+    Theirs(serde_json::Value),
 }
 
 /// Events after `seq`, or `snapshotNeeded` when the ring no longer holds them.
 #[tauri::command]
-async fn events_since(shell: tauri::State<'_, Shell>, seq: u64) -> Result<Since, AppError> {
-    let core = shell.core()?;
-    core.events_since(seq).await
+async fn events_since(
+    app: tauri::AppHandle,
+    shell: tauri::State<'_, Shell>,
+    seq: u64,
+) -> Result<Reply<Since>, Reply<AppError>> {
+    let core = shell.core().map_err(Reply::Own)?;
+    if let Some(station) = viewer::other(&app) {
+        return viewer::since(&station, seq).await.map(Reply::Theirs).map_err(Reply::Theirs);
+    }
+    core.events_since(seq).await.map(Reply::Own).map_err(Reply::Own)
 }
 
 /// Relay core events to the window. A lagging relay drops events; the UI
-/// sees the gap in `seq` and asks `events_since`.
+/// sees the gap in `seq` and asks `events_since`. While the window shows
+/// another station, these are not for it.
 fn forward_events(app: tauri::AppHandle, mut rx: broadcast::Receiver<EventEnvelope>) {
     tauri::async_runtime::spawn(async move {
         loop {
             match rx.recv().await {
                 Ok(env) => {
-                    let _ = app.emit(EVENT_CHANNEL, &env);
+                    if viewer::other(&app).is_none() {
+                        let _ = app.emit(EVENT_CHANNEL, &env);
+                    }
                 }
                 Err(broadcast::error::RecvError::Lagged(n)) => tracing::warn!(missed = n, "UI event relay lagged"),
                 Err(broadcast::error::RecvError::Closed) => break,
@@ -523,18 +533,18 @@ struct Speakers {
     radio: Vec<String>,
 }
 
-/// The sound inputs a spectrum can be made from (sound_input.rs). Lists them
+/// The sound inputs a spectrum can be made from (mc-sound). Lists them
 /// only: none is opened.
 #[tauri::command]
 async fn sound_inputs() -> Result<Vec<String>, String> {
-    tauri::async_runtime::spawn_blocking(sound_input::names).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(mc_sound::names).await.map_err(|e| e.to_string())?
 }
 
 /// The sound input that the modem with this address is using, for Settings →
 /// Audio to name; an error says why it is not known.
 #[tauri::command]
 async fn modem_sound_input(host: String, control_port: u16) -> Result<String, String> {
-    let find = move || sound_input::inputs().of_modem(&host, control_port);
+    let find = move || mc_sound::inputs().of_modem(&host, control_port);
     tauri::async_runtime::spawn_blocking(find).await.map_err(|e| e.to_string())?
 }
 
@@ -598,7 +608,15 @@ async fn play_sound(
 /// The window shows (true) or hides (false) the spectrum and waterfall: only
 /// while shown does the shell forward spectra, at most 5 a second.
 #[tauri::command]
-fn set_waterfall_visible(shell: tauri::State<'_, Shell>, visible: bool) -> Result<(), AppError> {
+async fn set_waterfall_visible(
+    app: tauri::AppHandle,
+    shell: tauri::State<'_, Shell>,
+    visible: bool,
+) -> Result<(), AppError> {
+    if let Some(station) = viewer::other(&app) {
+        station.spectrum(visible).await;
+        return Ok(());
+    }
     match shell.inner() {
         Shell::Running(r) => {
             r.waterfall.send_replace(visible);
@@ -707,7 +725,7 @@ fn builtin_bundle() -> Option<mc_core::bundle::Bundle> {
 /// report, store (all in `startup::prepare`), then the service actor.
 fn start(app: &tauri::AppHandle) -> Result<Shell, Box<dyn std::error::Error>> {
     let root = data_root(app)?;
-    let p = match startup::prepare(&root) {
+    let p = match mc_core::startup::prepare(&root) {
         Ok(p) => p,
         Err(e) => {
             eprintln!("IonHamChat cannot start: {e}");
@@ -721,7 +739,7 @@ fn start(app: &tauri::AppHandle) -> Result<Shell, Box<dyn std::error::Error>> {
         None => app.path().app_local_data_dir()?.join("locks"),
     };
     std::fs::create_dir_all(&locks_dir)?;
-    let startup::Prepared { root, db_path, schema, store, log, lock } = p;
+    let mc_core::startup::Prepared { root, db_path, schema, store, log, lock } = p;
     let bundle = builtin_bundle();
     let opts = AppOptions {
         bundle,
@@ -731,18 +749,21 @@ fn start(app: &tauri::AppHandle) -> Result<Shell, Box<dyn std::error::Error>> {
         locks_dir: Some(locks_dir.clone()),
         // The simulator's SIM1 calls CQ and beacons, so Heard has stations without RF.
         sim_peer_broadcasts: true,
-        sound_inputs: Some(sound_input::inputs()),
+        sound_inputs: Some(mc_sound::inputs()),
         sim_rig: true,
-        psk_endpoint: psk_endpoint(),
+        psk_endpoint: mc_core::psk::endpoint(),
         ..AppOptions::default()
     };
     // spawn_app needs a runtime context; Tauri's runtime keeps the actor alive.
     let core = tauri::async_runtime::block_on(async move { spawn_app(store, opts) });
+    viewer::start(app, &root);
     forward_events(app.clone(), core.subscribe());
     let (waterfall, visible) = tokio::sync::watch::channel(false);
     let window = app.clone();
     tauri::async_runtime::spawn(spectrum::forward(core.spectrum(), visible, move |frame| {
-        let _ = window.emit(spectrum::CHANNEL, frame);
+        if viewer::other(&window).is_none() {
+            let _ = window.emit(spectrum::CHANNEL, frame);
+        }
     }));
     remote::start(app, core.clone(), &root);
     Ok(Shell::Running(Box::new(Running {
@@ -964,6 +985,15 @@ pub fn run() {
             remote::remote_answer,
             remote::remote_remove,
             remote::remote_role,
+            viewer::viewer_status,
+            viewer::viewer_pair,
+            viewer::viewer_pair_stop,
+            viewer::viewer_show,
+            viewer::viewer_forget,
+            viewer::viewer_address,
+            viewer::viewer_save_received,
+            viewer::viewer_devices,
+            viewer::viewer_remove_device,
             windows::splash_status,
             windows::quit_app
         ])

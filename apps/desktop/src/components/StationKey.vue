@@ -60,8 +60,8 @@ const remove = () => {
       <p v-if="portable" class="warn small slash">{{ t("encryption.key.slash") }}</p>
       <p v-else class="muted small">{{ t("encryption.key.shareHint") }}</p>
       <div v-if="!confirming" class="row">
-        <button v-if="!portable" type="button" class="primary share-key" :disabled="busy" @click="share">{{ t("encryption.key.share") }}</button>
-        <button type="button" class="quiet delete-key" :disabled="busy" @click="confirming = true">{{ t("encryption.key.delete") }}</button>
+        <button v-if="!portable" v-needs="'exportPublicKey'" type="button" class="primary share-key" :disabled="busy" @click="share">{{ t("encryption.key.share") }}</button>
+        <button v-needs="'deleteStationKey'" type="button" class="quiet delete-key" :disabled="busy" @click="confirming = true">{{ t("encryption.key.delete") }}</button>
       </div>
       <div v-else class="stack">
         <p class="warn small" role="alert">{{ t("encryption.key.deleteWarning") }}</p>
@@ -74,7 +74,7 @@ const remove = () => {
     <p v-else-if="portable" class="warn small slash">{{ t("encryption.key.slash") }}</p>
     <template v-else>
       <p class="muted small">{{ t("encryption.key.none") }}</p>
-      <div><button type="button" class="primary create-key" :disabled="busy" @click="create">{{ t("encryption.key.create") }}</button></div>
+      <div><button v-needs="'createStationKey'" type="button" class="primary create-key" :disabled="busy" @click="create">{{ t("encryption.key.create") }}</button></div>
     </template>
     <p v-if="note" class="ok small" role="status">{{ note }}</p>
     <p v-if="error" class="err small" role="alert">{{ error }}</p>

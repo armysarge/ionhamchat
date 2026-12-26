@@ -66,6 +66,15 @@ fn main() {
         "remote_answer",
         "remote_remove",
         "remote_role",
+        "viewer_status",
+        "viewer_pair",
+        "viewer_pair_stop",
+        "viewer_show",
+        "viewer_forget",
+        "viewer_address",
+        "viewer_save_received",
+        "viewer_devices",
+        "viewer_remove_device",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest)).expect("tauri-build failed");
 }

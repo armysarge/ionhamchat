@@ -100,11 +100,13 @@ fn only_the_newest_refused_offers_are_kept() {
     add(&mut s, 2, Direction::In, Rejected, Some("declined"));
     add(&mut s, 3, Direction::In, Rejected, Some("timeout"));
     add(&mut s, 4, Direction::Out, Rejected, Some("busy"));
-    for (id, why) in (10..).zip(["busy", "too large", "no folder", "write failed", "no space", "busy", "too large"]) {
+    for (id, why) in
+        (10..).zip(["empty", "busy", "too large", "no folder", "write failed", "no space", "busy", "too large"])
+    {
         add(&mut s, id, Direction::In, Rejected, Some(why));
     }
-    assert_eq!(s.transfers_prune_refused(3).unwrap(), 4);
+    assert_eq!(s.transfers_prune_refused(3).unwrap(), 5);
     let mut ids: Vec<u8> = s.transfers(100).unwrap().iter().map(|r| r.id[0]).collect();
     ids.sort_unstable();
-    assert_eq!(ids, [1, 2, 3, 4, 14, 15, 16]);
+    assert_eq!(ids, [1, 2, 3, 4, 15, 16, 17]);
 }

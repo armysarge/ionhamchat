@@ -5,6 +5,7 @@ import { isPairedModem } from "../modems";
 import { invoke } from "@tauri-apps/api/core";
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { otherStation } from "../viewerState";
 import { describeError } from "../api";
 import { activeProfile } from "../store";
 import { info, measureIpc, pingMs } from "../diag";
@@ -50,7 +51,7 @@ async function runProbe() {
       <p v-else class="muted">{{ t("diag.loading") }}</p>
     </section>
 
-    <section v-if="!isPairedModem(activeProfile?.modem)" class="card stack" aria-labelledby="h-probe">
+    <section v-if="!otherStation && !isPairedModem(activeProfile?.modem)" class="card stack" aria-labelledby="h-probe">
       <h2 id="h-probe">{{ t("diag.probeTitle") }}</h2>
       <p class="muted small">{{ t("diag.probeBody") }}</p>
       <form class="row" @submit.prevent="runProbe">

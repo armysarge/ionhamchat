@@ -224,6 +224,66 @@ const scenarios = {
     assert.ok(await p.locator(".qr path").getAttribute("d"));
   },
 
+  async "another station is on the screen, and what this device may not do is off"(p) {
+    assert.match(await p.locator("header .controlling").innerText(), /ZS6ABC/);
+    assert.ok(await p.locator(".send-cq").isDisabled());
+    assert.match(await p.locator(".send-cq").getAttribute("title"), /level of this device/);
+    // A command that is tried all the same goes nowhere, and says why.
+    const refused = await p.evaluate(async () => {
+      const { call, describeError } = await import("/src/api.ts");
+      return call({ type: "sendCq" }).then(() => "sent", describeError);
+    });
+    assert.match(refused, /level of this device/);
+    await p.click(".rail [data-rail=settings]");
+    await p.click("#tab-station");
+    await p.locator(".whose").waitFor();
+    assert.ok(await p.locator("form.station-info").evaluate((e) => e.inert));
+    await p.click("#tab-appearance");
+    assert.equal(await p.locator(".whose").count(), 0, "this computer's own page");
+    assert.equal(await p.evaluate(() => window.sent.join()), "");
+  },
+
+  async "a lost station says so, and the way back is one press"(p) {
+    await p.evaluate(() => window.shell("viewer-status", { ...window.viewerNow, link: { state: "down", why: "lost", again: true } }));
+    await p.locator(".station-link.banner").waitFor();
+    assert.equal(await p.locator("header .state").count(), 0, "the modem's state is not known now");
+    await p.click(".station-link .try-again");
+    assert.deepEqual(await p.evaluate(() => window.sent), ['viewer_show {"id":"d4"}']);
+    // Connected again: the station's state is read anew.
+    await p.evaluate(() => window.shell("viewer-status", { ...window.viewerNow, link: { ...window.viewerNow.link, serial: 2 } }));
+    await p.locator(".station-link").waitFor({ state: "detached" });
+  },
+
+  async "a station that has not answered yet holds the page, not the window"(p) {
+    assert.match(await p.locator(".station-link.card").innerText(), /ZS6ABC/);
+    await p.evaluate(() => window.shell("viewer-status", { ...window.viewerNow, link: { state: "up", role: "operate", app: "1", startedUtc: "2026-01-01T00:00:00Z", serial: 1, commands: ["snapshot", "getWizard", "sendCq", "heard", "activity", "heardBroadcasts"] } }));
+    await p.locator(".station-home").waitFor();
+    // Heard since the station's app started, not since this window opened.
+    assert.ok((await p.locator(".heard").innerText()).includes("N5OLD"));
+  },
+
+  async "a station is paired with by its code"(p) {
+    await p.click(".rail [data-rail=settings]");
+    await p.click("#tab-remote");
+    await p.fill(".station-code", "IONHAM1BAC2");
+    await p.click(".pair-station");
+    await p.locator(".pair-form .waiting").waitFor();
+    await p.evaluate(() => window.answerPairing("viewer.trouble.badCode"));
+    assert.match(await p.locator(".connect-station .err").innerText(), /used or out of date/);
+    await p.locator("[data-station=ZS6ABC] .change-address").click();
+    await p.fill(".station-address", "10.0.0.5");
+    await p.click(".address-save");
+    await p.locator("[data-station=ZS6ABC] .forget").click();
+    assert.deepEqual(await p.evaluate(() => window.sent), [
+      'viewer_pair {"code":"IONHAM1BAC2","name":"Garden laptop"}', 'viewer_address {"id":"d4","address":"10.0.0.5"}',
+    ]);
+  },
+
+  async "the first page offers a station somewhere else"(p) {
+    await p.click(".open-connect");
+    assert.equal(await p.locator(".device-name").inputValue(), "Garden laptop");
+  },
+
   async "a device that asks to connect is let in only by Allow"(p) {
     assert.ok(await p.locator(".ask-no").evaluate((e) => e === document.activeElement), "Don't allow has the focus");
     await p.keyboard.press("Escape");
@@ -233,7 +293,10 @@ const scenarios = {
   },
 };
 const OPTIONS = { "during a link the chat's own buttons stay in reach": "?linked", "during the setup guide": "?new",
-  "remote access shows its devices, and removing one is asked first": "?remote=code", "a device that asks to connect is let in only by Allow": "?remote=ask" };
+  "remote access shows its devices, and removing one is asked first": "?remote=code", "a device that asks to connect is let in only by Allow": "?remote=ask",
+  "another station is on the screen, and what this device may not do is off": "?viewer=view", "a lost station says so, and the way back is one press": "?viewer=operate",
+  "a station that has not answered yet holds the page, not the window": "?viewer=first", "a station is paired with by its code": "?viewer=known",
+  "the first page offers a station somewhere else": "?new" };
 
 const server = await createServer({ server: { port: 0, strictPort: false, host: "127.0.0.1", hmr: false } });
 await server.listen();
@@ -248,6 +311,7 @@ try {
       p.setDefaultTimeout(5000);
       const errors = [];
       p.on("pageerror", (e) => errors.push(e.message));
+      p.on("console", (m) => m.text().includes("Runtime directive") && errors.push(m.text()));
       try {
         await p.goto(`${server.resolvedUrls.local[0]}scripts/help-fixture.html${query}`);
         await p.waitForFunction(() => window.ready && document.querySelector(".help-toggle"), null, { timeout: 30_000 });
@@ -266,7 +330,7 @@ try {
     // The button and the window's own buttons fit in every language, also zoomed to 200 %.
     for (const lang of ["en", "es", "fr", "pt-BR"]) {
       for (const width of [680, 911, 1180]) {
-        await run(`the header fits: ${lang}, ${width} px`, `?linked&lang=${lang}`, { width, height: 700 }, async (p) => {
+        await run(`the header fits: ${lang}, ${width} px`, `?linked&viewer=operate&lang=${lang}`, { width, height: 700 }, async (p) => {
           const right = await p.evaluate(() => Math.max(...[...document.querySelectorAll("header :is(.help-toggle, .window-controls, .window-controls button)")].map((e) => e.getBoundingClientRect().right)));
           assert.ok(right <= width, `the last button ends at ${right}`);
         });

@@ -7,6 +7,9 @@ import { useI18n } from "vue-i18n";
 import { REMOTE_PORT, REMOTE_ROLES, qrPath, timeLeft, validPort, type RemoteDevice, type RemoteRole } from "../remote";
 import { pairDevice, remote, removeDevice, setDeviceRole, setRemote, stopPairing } from "../remoteState";
 import { useBusy } from "../busy";
+import { linkUp, otherStation } from "../viewerState";
+import ConnectStation from "./ConnectStation.vue";
+import StationDevices from "./StationDevices.vue";
 import Switch from "./Switch.vue";
 
 const { t } = useI18n();
@@ -65,6 +68,10 @@ const last = (d: RemoteDevice) => (d.lastUtc ? t("remote.last", { time: new Date
 </script>
 
 <template>
+  <!-- While another station is on the screen, only that one: this computer's own service goes on by itself. -->
+  <ConnectStation v-if="otherStation" />
+  <StationDevices v-if="otherStation?.role === 'settings' && linkUp" />
+  <template v-if="!otherStation">
   <section data-help="remote" class="card stack remote-access" aria-labelledby="h-remote">
     <h2 id="h-remote">{{ t("remote.title") }}</h2>
     <p class="muted small">{{ t("remote.body") }}</p>
@@ -120,6 +127,8 @@ const last = (d: RemoteDevice) => (d.lastUtc ? t("remote.last", { time: new Date
     </template>
     <div v-else><button type="button" class="primary pair-device" :disabled="busy" @click="act(pairDevice)">{{ t("remote.pair") }}</button></div>
   </section>
+  <ConnectStation />
+  </template>
 </template>
 
 <style scoped>

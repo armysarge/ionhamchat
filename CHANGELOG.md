@@ -2,8 +2,19 @@
 
 ## Unreleased
 
-- **The line under the callsign in a chat is shorter**: it no longer says who called. The Session panel still does.
-- **The Diagnostics page is gone from the menu.** The diagnostics file for a report is still under Settings → About.
+### your station from another computer
+
+- **You can use your station from another computer**, for example a laptop in another room. Both run IonHamChat: the radio, the modem and the sound stay at the station, and the other computer is a screen for it. It works with Mercury, VARA HF, XARA HF and Data2G.
+- **Pair once** under Settings → Remote access, with a QR code or its text. The station asks before it lets a device in, and you choose whether it may only look, operate, or also change settings. You can remove a device at any time.
+- **The connection is encrypted**, and the station answers only on your own network or a private one such as Tailscale. The modem's own ports stay closed. Remote access is off until you switch it on.
+- **If the connection drops**, Tune stops after 5 seconds, a waiting transmission is dropped after 15, and a link you started ends after 2 minutes.
+- **The station can be a Raspberry Pi without a screen**, or another Linux computer. The new program `ionhamchat-station` has Mercury built in and starts with the computer. You pair from its terminal, then set up everything from your own computer.
+- **With nobody connected, a station without a screen stays quiet**: it answers no calls and sends no beacons until you allow it to go on by itself.
+- Check that your licence allows remote control.
+- **User manual:** a new part, "Your station from another computer".
+
+### radio control and the rig test
+
 - **The rig test no longer shows `RPRT -11` beside the mode with built-in radio control.** Built-in control cannot read the radio's mode, which is no fault; the test now shows a dash and says so.
 - **Built-in radio control now lets an Icom or Xiegu radio answer each command before it sends the next.** Keying sends the data mode and then PTT; sent without a pause, a slower radio such as the Xiegu G90 can miss the PTT. Not yet confirmed on a real G90.
 - **When the radio does not answer, the rig test says so in words** and names what to check, beside the error number.
@@ -12,6 +23,18 @@
 - **Save and test** no longer says "read only", and with built-in radio control it no longer waits 15 seconds before it tests.
 - **Import a CAT commands file** now says it is for a radio that is not listed.
 - **User manual:** what that dash means, the speed of the Xiegu G90, and the PTT test on a busy channel.
+
+### menu and chat header
+
+- **The line under the callsign in a chat is shorter**: it no longer says who called. The Session panel still does.
+- **The Diagnostics page is gone from the menu.** The diagnostics file for a report is still under Settings → About.
+
+### fixes
+
+- **The logbook now names the modem of each contact.** ADIF and CSV exports said MERCURY for every contact, also those made with VARA HF, XARA HF or Data2G. Contacts already in the logbook still say MERCURY, because their modem was not kept.
+- **A slow radio connection no longer falls behind during a long transmission.** Questions to the radio piled up, so its frequency and meters were shown late, and it stayed busy after the transmission ended.
+- Empty files offered by another station no longer fill the list of refused files without limit.
+- **User manual:** the modem in the logbook export.
 
 ## 0.5.0-beta.12 — 26 December 2026
 

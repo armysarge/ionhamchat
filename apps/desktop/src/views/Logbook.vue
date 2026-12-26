@@ -128,7 +128,7 @@ async function exportNow() {
       </label>
       <label v-if="format === 'adif'" :title="t('logbook.export.modeHint')">
         {{ t("logbook.export.mode") }}
-        <input v-model="adifMode" class="adif-mode mono" maxlength="20" spellcheck="false" autocomplete="off" :aria-invalid="!!modeError" @change="saveAdifMode" />
+        <input v-needs="'setAdifMode'" v-model="adifMode" class="adif-mode mono" maxlength="20" spellcheck="false" autocomplete="off" :aria-invalid="!!modeError" @change="saveAdifMode" />
       </label>
       <label class="check"><span class="switch"><input v-model="finalisedOnly" type="checkbox" role="switch" class="export-final" /><span class="track" aria-hidden="true"></span></span> {{ t("logbook.export.finalisedOnly") }}</label>
       <button class="export-logbook" :disabled="exporting || !logbook.qsos.length" @click="exportNow">{{ t("logbook.export.button") }}</button>

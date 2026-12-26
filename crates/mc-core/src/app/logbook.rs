@@ -53,6 +53,8 @@ pub struct Qso {
     pub rst_rcvd_source: Option<String>,
     pub name_source: Option<String>,
     pub qth_source: Option<String>,
+    /// The modem's name; none for a record made before it was kept.
+    pub modem: Option<String>,
 }
 
 impl From<&QsoRow> for Qso {
@@ -88,6 +90,7 @@ impl From<&QsoRow> for Qso {
             rst_rcvd_source: r.rst_rcvd_source.clone(),
             name_source: r.name_source.clone(),
             qth_source: r.qth_source.clone(),
+            modem: r.modem.clone(),
         }
     }
 }
@@ -196,6 +199,8 @@ pub struct Start<'a> {
     pub peer: &'a str,
     pub start_utc: &'a str,
     pub bandwidth: &'a str,
+    /// The modem's name, as its adapter gives it.
+    pub modem: &'a str,
     /// The peer's locator from the heard list, if it has one.
     pub grid: Option<String>,
     /// Mercury's frequency, only if fresh (`Telemetry::tuning`).
@@ -233,6 +238,7 @@ pub fn draft_row(s: &Start<'_>) -> QsoRow {
         rst_rcvd_source: None,
         name_source: None,
         qth_source: None,
+        modem: Some(s.modem.into()),
     }
 }
 

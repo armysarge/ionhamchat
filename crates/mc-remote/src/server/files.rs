@@ -53,6 +53,8 @@ pub(super) struct Opened {
     pub handle: u64,
     pub name: String,
     pub size: u64,
+    /// Of an export: how many records or messages are in it.
+    pub count: Option<u32>,
 }
 
 fn refused(reason: &'static str, message: &str) -> AppError {
@@ -65,6 +67,13 @@ fn io(e: std::io::Error) -> AppError {
 
 fn no_handle() -> AppError {
     AppError::Conflict { message: "that file is not open".into() }
+}
+
+fn exported(done: &CommandOk) -> Option<u32> {
+    match done {
+        CommandOk::Exported { count, .. } => Some(*count),
+        _ => None,
+    }
 }
 
 impl Files {
@@ -90,7 +99,7 @@ impl Files {
         let name = sanitize_name(name);
         let path = folder.0.join(&name);
         let file = File::create(&path).await.map_err(io)?;
-        Ok(Opened { handle: self.add(Open::Upload { folder, path, file, size, got: 0 }), name, size })
+        Ok(Opened { handle: self.add(Open::Upload { folder, path, file, size, got: 0 }), name, size, count: None })
     }
 
     /// The next piece of an upload. One that does not follow on, or goes past
@@ -124,28 +133,29 @@ impl Files {
     pub async fn fetch(&mut self, inner: &Inner, what: Fetch) -> Result<Opened, AppError> {
         self.room()?;
         let export = |folder: &Folder, name: &str| folder.0.join(name).to_string_lossy().into_owned();
-        let (folder, path, name) = match what {
+        let (folder, path, name, count) = match what {
             Fetch::Received { id } => {
                 let path = inner.app.received_file(&id).await?;
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                (None, path, name)
+                (None, path, name, None)
             }
             Fetch::Logbook { format, finalised_only } => {
                 let folder = Folder::new(&inner.dir).map_err(io)?;
                 let path = export(&folder, "logbook");
-                inner.app.call(AppCommand::ExportLogbook { format, finalised_only, path: path.clone() }).await?;
-                (Some(folder), path.into(), "logbook".into())
+                let done =
+                    inner.app.call(AppCommand::ExportLogbook { format, finalised_only, path: path.clone() }).await?;
+                (Some(folder), path.into(), "logbook".into(), exported(&done))
             }
             Fetch::Conversation { peer } => {
                 let folder = Folder::new(&inner.dir).map_err(io)?;
                 let path = export(&folder, "conversation");
-                inner.app.call(AppCommand::ExportConversation { peer, path: path.clone() }).await?;
-                (Some(folder), path.into(), "conversation".into())
+                let done = inner.app.call(AppCommand::ExportConversation { peer, path: path.clone() }).await?;
+                (Some(folder), path.into(), "conversation".into(), exported(&done))
             }
         };
         let file = File::open(&path).await.map_err(io)?;
         let size = file.metadata().await.map_err(io)?.len();
-        Ok(Opened { handle: self.add(Open::Fetch { _folder: folder, file }), name, size })
+        Ok(Opened { handle: self.add(Open::Fetch { _folder: folder, file }), name, size, count })
     }
 
     /// The piece at `offset`; empty at the end.
