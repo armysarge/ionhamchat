@@ -51,6 +51,9 @@ pub struct Timing {
     pub unattended: Duration,
     /// A command that answers an older beat than this is refused.
     pub late: Duration,
+    /// The beats of a device that only watches; it is gone after two and a
+    /// half of them.
+    pub watch: Duration,
 }
 
 impl Default for Timing {
@@ -61,6 +64,7 @@ impl Default for Timing {
             gone: Duration::from_secs(15),
             unattended: Duration::from_secs(2 * 60),
             late: Duration::from_secs(10),
+            watch: Duration::from_secs(60),
         }
     }
 }
@@ -147,7 +151,8 @@ struct State {
     /// One connection a device: a new one replaces it. Dropping the sender
     /// ends the connection.
     conns: HashMap<Fingerprint, Conn>,
-    /// When something last came from each device; kept when it disconnects.
+    /// When something last came from each device with somebody at it; kept
+    /// when it disconnects. One that only watches counts as silent.
     heard: HashMap<Fingerprint, Instant>,
     /// What devices started that must not outlive them.
     left: Left,
@@ -466,9 +471,9 @@ async fn connection(
             let reason = if protocol > PROTOCOL { Goodbye::UpdateStation } else { Goodbye::UpdateDevice };
             goodbye(&mut write, reason).await
         }
-        (Frame::Message(Up::Hello { .. }), Some(device)) => {
+        (Frame::Message(Up::Hello { watch, .. }), Some(device)) => {
             drop(stranger);
-            session::run(inner, key, device, reader, write).await
+            session::run(inner, key, device, watch, reader, write).await
         }
         (Frame::Message(Up::Pair { secret, name, .. }), _) => pair(inner, key, &secret, &name, from, &mut write).await,
         // A key that was let in for pairing and then did something else.

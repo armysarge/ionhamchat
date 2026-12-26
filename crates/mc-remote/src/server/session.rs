@@ -7,9 +7,10 @@ use crate::devices::Device;
 use crate::keys::Fingerprint;
 use crate::policy::{self, Role};
 use crate::wire::{self, Down, Frame, FrameReader, Goodbye, SmallSpectrum, Up, WireError, PROTOCOL};
-use mc_core::app::{AppCommand, AppError, AppSnapshot, CommandOk};
+use mc_core::app::files::{TransferDirection, TransferState};
+use mc_core::app::{AppCommand, AppError, AppEvent, AppSnapshot, CommandOk, ModemState};
 use serde_json::Value;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{broadcast, mpsc, oneshot, watch, Semaphore};
@@ -53,6 +54,7 @@ pub(super) async fn run(
     inner: Arc<Inner>,
     key: Fingerprint,
     device: Device,
+    watches: bool,
     mut reader: FrameReader<impl AsyncRead + Unpin>,
     mut write: impl AsyncWrite + Unpin + Send + 'static,
 ) -> Result<(), WireError> {
@@ -68,7 +70,9 @@ pub(super) async fn run(
             s.serial += 1;
             let serial = s.serial;
             s.conns.insert(key, Conn { serial, stop });
-            s.heard.insert(key, Instant::now());
+            if !watches {
+                s.heard.insert(key, Instant::now());
+            }
             if let Err(e) = s.devices.connected(&key) {
                 tracing::warn!("station service: device list: {e}");
             }
@@ -93,14 +97,16 @@ pub(super) async fn run(
         started_utc: inner.started_utc.clone(),
         beat: 0,
         beat_ms: u32::try_from(inner.timing.beat.as_millis()).unwrap_or(u32::MAX),
+        watch_ms: u32::try_from(inner.timing.watch.as_millis()).ok(),
     };
     let _ = out.send(wire::message(&welcome)).await;
     let mut writer = tokio::spawn(write_all(write, queue));
     let (spectrum, wanted) = watch::channel(None);
+    let watching = watch::channel(watches).0;
     // These end with the connection.
     let mut side = JoinSet::new();
-    side.spawn(send_events(events, out.clone()));
-    side.spawn(send_beats(beats.clone(), out.clone()));
+    side.spawn(send_events(events, watching.subscribe(), out.clone()));
+    side.spawn(send_beats(beats.clone(), inner.timing.watch, watching.subscribe(), out.clone()));
     side.spawn(send_spectrum(inner.app.spectrum(), wanted, out.clone()));
 
     let mut conn = Connection {
@@ -110,20 +116,27 @@ pub(super) async fn run(
         out: out.clone(),
         beats,
         spectrum,
+        watching: watching.clone(),
         files: Files::default(),
         at_once: Arc::new(Semaphore::new(AT_ONCE)),
     };
+    let last = Mutex::new(Instant::now());
     let ended = loop {
+        let watches = *watching.borrow();
         let alive = || {
-            inner.lock().heard.insert(key, Instant::now());
+            *last.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
+            if !watches {
+                inner.lock().heard.insert(key, Instant::now());
+            }
         };
+        let gone = if watches { inner.timing.watch * 5 / 2 } else { inner.timing.gone };
         // What has come is read first, also after a command that took long.
         let frame = tokio::select! {
             biased;
             why = &mut stopped => break Ok(why.ok()),
             _ = &mut writer => break Err(WireError::Ended),
             f = reader.next::<Up>(wire::MAX_UP, alive) => f,
-            () = silence(&inner, key) => break Err(WireError::Io(std::io::ErrorKind::TimedOut.into())),
+            () = silence(&last, gone) => break Err(WireError::Io(std::io::ErrorKind::TimedOut.into())),
         };
         let handled = match frame {
             Err(e) => Err(e),
@@ -162,10 +175,10 @@ pub(super) async fn run(
 }
 
 /// Until the device has been silent so long that it counts as gone.
-async fn silence(inner: &Inner, key: Fingerprint) {
+async fn silence(last: &Mutex<Instant>, gone: Duration) {
     loop {
-        let silent = inner.lock().silent(&key, Instant::now());
-        match inner.timing.gone.checked_sub(silent) {
+        let silent = last.lock().unwrap_or_else(PoisonError::into_inner).elapsed();
+        match gone.checked_sub(silent) {
             Some(left) if !left.is_zero() => tokio::time::sleep(left).await,
             _ => return,
         }
@@ -187,9 +200,30 @@ async fn write_all(mut write: impl AsyncWrite + Unpin, mut queue: mpsc::Receiver
     let _ = write.shutdown().await;
 }
 
-async fn send_events(mut events: broadcast::Receiver<mc_core::app::EventEnvelope>, out: Out) {
+/// Whether an event is something to tell an operator who is not looking.
+fn is_news(e: &AppEvent) -> bool {
+    match e {
+        AppEvent::Session { .. } | AppEvent::CallFailed { .. } | AppEvent::Fault { .. } => true,
+        AppEvent::ModemState { state, .. } => matches!(state, ModemState::Faulted | ModemState::Recovering),
+        AppEvent::MessageChanged { message: m } => {
+            matches!((m.direction.as_str(), m.state.as_str()), ("in", "received") | ("out", "uncertain" | "failed"))
+        }
+        AppEvent::Transfer { transfer: t } => {
+            t.direction == TransferDirection::In && matches!(t.state, TransferState::Offered | TransferState::Complete)
+        }
+        AppEvent::Heard { station } => station.favourite,
+        _ => false,
+    }
+}
+
+async fn send_events(
+    mut events: broadcast::Receiver<mc_core::app::EventEnvelope>,
+    watching: watch::Receiver<bool>,
+    out: Out,
+) {
     loop {
         let m = match events.recv().await {
+            Ok(env) if *watching.borrow() && !is_news(&env.event) => continue,
             Ok(env) => match serde_json::to_value(&env) {
                 Ok(envelope) => Down::Event { envelope },
                 Err(e) => {
@@ -206,10 +240,18 @@ async fn send_events(mut events: broadcast::Receiver<mc_core::app::EventEnvelope
     }
 }
 
-async fn send_beats(beats: Arc<Beats>, out: Out) {
+async fn send_beats(beats: Arc<Beats>, slow: Duration, mut watching: watch::Receiver<bool>, out: Out) {
+    // Beats keep their numbers: a device that watches gets one in so many.
+    let few = (slow.as_nanos() / beats.every.as_nanos().max(1)).max(1) as u64;
     loop {
-        let n = beats.now() + 1;
-        tokio::time::sleep_until(beats.sent(n)).await;
+        let n = beats.now() + if *watching.borrow_and_update() { few } else { 1 };
+        tokio::select! {
+            () = tokio::time::sleep_until(beats.sent(n)) => {}
+            changed = watching.changed() => match changed {
+                Ok(()) => continue,
+                Err(_) => return,
+            },
+        }
         if out.send(wire::message(&Down::Beat { n })).await.is_err() {
             return;
         }
@@ -261,6 +303,7 @@ struct Connection {
     out: Out,
     beats: Arc<Beats>,
     spectrum: watch::Sender<Option<Duration>>,
+    watching: watch::Sender<bool>,
     files: Files,
     at_once: Arc<Semaphore>,
 }
@@ -290,6 +333,7 @@ impl Connection {
             |o: Opened| serde_json::json!({ "handle": o.handle, "name": o.name, "size": o.size, "count": o.count });
         match up {
             Up::Beat => {}
+            Up::Watch { id, on } => self.watch(id, on).await,
             Up::Command { id, beat, cmd } => self.command(id, beat, cmd).await,
             Up::Since { id, seq } => {
                 let r = self.inner.app.events_since(seq).await;
@@ -336,6 +380,22 @@ impl Connection {
         Ok(())
     }
 
+    /// The device was put away, or its operator is back.
+    async fn watch(&self, id: u64, on: bool) {
+        if on {
+            self.spectrum.send_replace(None);
+        } else {
+            self.inner.lock().heard.insert(self.key, Instant::now());
+        }
+        self.watching.send_replace(on);
+        if !on {
+            // A beat for its next command to name, before it can give one.
+            let _ = self.out.send(wire::message(&Down::Beat { n: self.beats.now() })).await;
+            let _ = self.out.send(wire::message(&Down::Missed)).await;
+        }
+        self.answer(id, Ok(Value::Bool(on))).await;
+    }
+
     fn may_settings(&self) -> Result<(), AppError> {
         if self.device.role < Role::Settings {
             return Err(refused("remote.notAllowed", "this device may not change settings"));
@@ -375,7 +435,8 @@ impl Connection {
             match kept.by_id.get(&id) {
                 Some(rx) => (None, Some(rx.clone())),
                 None => {
-                    let late = !policy::stops(&cmd) && self.beats.late(beat, inner.timing.late);
+                    let late =
+                        !policy::stops(&cmd) && (*self.watching.borrow() || self.beats.late(beat, inner.timing.late));
                     if late {
                         (None, None)
                     } else {

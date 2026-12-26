@@ -41,7 +41,7 @@ const APP: &str = "0.6.0-test";
 /// The rules' waits, short enough to test and stretched on a slow runner.
 fn timing() -> Timing {
     let ms = |n| common::secs(1) * n / 1000;
-    Timing { beat: ms(400), tune: ms(1000), gone: ms(3000), unattended: ms(5000), late: ms(2000) }
+    Timing { beat: ms(400), tune: ms(1000), gone: ms(3000), unattended: ms(5000), late: ms(2000), watch: ms(2000) }
 }
 
 fn options(root: &Path) -> AppOptions {
@@ -528,7 +528,7 @@ async fn broken_frames_end_the_connection_and_nothing_else() {
     // Before it is recognised: too long, not a first message, not ours.
     assert_eq!(says(&d, &[0xff; 64]).await, []);
     assert_eq!(bye(says(&d, &wire::message(&Up::Beat)).await), Some(Goodbye::NotAllowed));
-    let hello = |protocol| wire::message(&Up::Hello { protocol, app: APP.into() });
+    let hello = |protocol| wire::message(&Up::Hello { protocol, app: APP.into(), watch: false });
     assert_eq!(bye(says(&d, &hello(2)).await), Some(Goodbye::UpdateStation));
     assert_eq!(bye(says(&d, &hello(0)).await), Some(Goodbye::UpdateDevice));
     // After it: too long, unknown, and a first message again.
@@ -805,6 +805,85 @@ async fn a_waiting_cq_is_dropped_when_its_device_goes_silent() {
     assert!(snapshot(&b.app).await.tx_wait.is_some());
 }
 
+// ---- A device that only watches ----
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_device_that_watches_gets_the_news_and_nothing_else() {
+    let b = bench().await;
+    let d = paired(&b.station, "Phone", Role::Operate).await;
+    let line = Line::to(&b.station).await;
+    let (c, mut rx) = d.connect_by(&line).await;
+    assert!(c.welcome.can_watch);
+    c.watch(true).await.unwrap();
+    while rx.try_recv().is_ok() {}
+
+    // A change of the station's is no news; a session is.
+    b.app.call(AppCommand::SetReceiveOnly { on: true }).await.unwrap();
+    b.app.call(AppCommand::SetReceiveOnly { on: false }).await.unwrap();
+    // Longer than an operator's device may be silent.
+    sleep(timing().gone * 3 / 2).await;
+    assert!(rx.try_recv().is_err());
+    assert_eq!(b.station.view().borrow().connected.len(), 1);
+
+    // It may look and stop, and do nothing else.
+    c.call(&AppCommand::Snapshot).await.unwrap();
+    assert_eq!(reason(c.call(&AppCommand::SendCq).await), "remote.late");
+    if let Err(CallError::Refused(e)) = c.call(&AppCommand::CancelWait).await {
+        assert_ne!(e["reason"], "remote.late");
+    }
+
+    // Back: told that it missed something, and in charge at once.
+    c.watch(false).await.unwrap();
+    assert_eq!(rx.recv().await, Some(ClientEvent::Missed));
+    c.call(&AppCommand::SetReceiveOnly { on: true }).await.unwrap();
+
+    // Out of reach while it watches: both sides find out.
+    c.watch(true).await.unwrap();
+    line.up.send_replace(false);
+    assert_eq!(ended(&mut rx).await, None);
+    let mut view = b.station.view();
+    let gone = view.wait_for(|v| v.connected.is_empty());
+    tokio::time::timeout(common::secs(10), gone).await.expect("gone in time").unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_device_left_running_stops_while_it_watches() {
+    let b = bench().await;
+    let d = paired(&b.station, "Phone", Role::Operate).await;
+    b.net.send_control(0, "BUSY ON");
+    wait(&b.app, 5, "busy", |s| matches!(s.beacon.channel, ChannelState::Busy { .. })).await;
+    let (c, _rx) = d.connect().await;
+    c.call(&AppCommand::SendCq).await.unwrap();
+    assert!(snapshot(&b.app).await.tx_wait.is_some());
+    c.watch(true).await.unwrap();
+    wait(&b.app, 10, "the CQ dropped", |s| s.tx_wait.is_none()).await;
+    c.call(&AppCommand::Snapshot).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_screen_put_away_watches_and_comes_back() {
+    let b = bench().await;
+    let screen = tempfile::tempdir().unwrap();
+    let v = Viewer::new(screen.path().into(), APP.into());
+    let code = b.station.open_pairing(Role::Operate, vec!["127.0.0.1".into()]).text();
+    let mut asking = b.station.view();
+    let operator = async {
+        let id = asking.wait_for(|v| v.asking.is_some()).await.unwrap().asking.clone().unwrap().id;
+        b.station.answer(&id, Some(Role::Operate));
+    };
+    let (id, ()) = tokio::join!(v.pair(&code, "Phone"), operator);
+    v.show(Some(&id.unwrap())).unwrap();
+    let up = |v: &ViewerView| matches!(v.link, Some(Link::Up { .. }));
+    sees(&v, "a connection", up).await;
+    let first = v.client().unwrap();
+
+    assert!(v.watch(true).await);
+    assert_eq!(reason(v.client().unwrap().call(&AppCommand::SendCq).await), "remote.late");
+    assert!(!v.watch(false).await);
+    assert!(Arc::ptr_eq(&first, &v.client().unwrap()), "the same connection");
+    v.client().unwrap().call(&AppCommand::SetReceiveOnly { on: true }).await.unwrap();
+}
+
 // ---- Every kind of modem ----
 
 /// A station without a window answers calls only while a device that may
@@ -832,6 +911,16 @@ async fn holds_back(driver: ModemDriver) {
     let (b, _rx) = operates.connect().await;
     let s = listening(true).await;
     assert!(!s.receive_only);
+    // Put away, it is no operator, however long it stays connected; nor when
+    // it connects anew that way.
+    b.watch(true).await.unwrap();
+    listening(false).await;
+    drop(b);
+    let (b, _rx) = Client::connect_as(&operates.key, &operates.known, APP, true).await.unwrap();
+    sleep(timing().beat * 3).await;
+    assert!(!snapshot(&p.us).await.listening, "a device that only watches cannot stop the station");
+    b.watch(false).await.unwrap();
+    listening(true).await;
     drop(b);
     sleep(timing().unattended / 2).await;
     assert!(snapshot(&p.us).await.listening, "a short break changes nothing");

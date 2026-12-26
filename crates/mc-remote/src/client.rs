@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinSet;
 use tokio_rustls::client::TlsStream;
 use tokio_rustls::TlsConnector;
@@ -31,6 +31,8 @@ const CONNECT_WITHIN: Duration = Duration::from_secs(10);
 const PAIR_WITHIN: Duration = Duration::from_secs(150);
 /// The pace of the beats, when a station names one that makes no sense.
 const BEATS: std::ops::RangeInclusive<Duration> = Duration::from_millis(50)..=Duration::from_secs(10);
+/// The slowest beats a station may ask for while this device only watches.
+const WATCH_AT_MOST: Duration = Duration::from_secs(10 * 60);
 const ANSWER_WITHIN: Duration = Duration::from_secs(60);
 
 /// A station this device has paired with.
@@ -103,6 +105,8 @@ pub struct Welcome {
     pub commands: Vec<String>,
     /// When the app at the station started.
     pub started_utc: String,
+    /// It knows devices that only watch ([`Client::watch`]).
+    pub can_watch: bool,
 }
 
 /// How long an address has before the next one is tried beside it.
@@ -186,6 +190,7 @@ pub struct Client {
     /// What waits for an answer; `None` once the connection is over.
     waiting: Waiting,
     beat: Arc<AtomicU64>,
+    watching: watch::Sender<bool>,
     tasks: Vec<tokio::task::JoinHandle<()>>,
 }
 
@@ -206,33 +211,62 @@ impl Client {
         to: &KnownStation,
         app: &str,
     ) -> Result<(Self, mpsc::Receiver<ClientEvent>), ConnectError> {
+        Self::connect_as(me, to, app, false).await
+    }
+
+    /// The same; `watches`: nobody is at this device, from the start.
+    pub async fn connect_as(
+        me: &Identity,
+        to: &KnownStation,
+        app: &str,
+        watches: bool,
+    ) -> Result<(Self, mpsc::Receiver<ClientEvent>), ConnectError> {
         let (read, mut write) = tokio::io::split(open(me, to).await?);
-        let _ = write.write_all(&wire::message(&Up::Hello { protocol: PROTOCOL, app: app.into() })).await;
+        let hello = Up::Hello { protocol: PROTOCOL, app: app.into(), watch: watches };
+        let _ = write.write_all(&wire::message(&hello)).await;
         let _ = write.flush().await;
         let mut reader = FrameReader::new(read);
         let first = tokio::time::timeout(CONNECT_WITHIN, reader.next::<Down>(wire::MAX_DOWN, || {}))
             .await
             .map_err(|_| ConnectError::Unreachable)?
             .map_err(first_error)?;
-        let (welcome, beat, beat_ms) = match first {
-            Frame::Message(Down::Welcome { app, role, commands, started_utc, beat, beat_ms, .. }) => {
-                (Welcome { app, role, commands, started_utc }, beat, beat_ms)
+        let (welcome, beat, beat_ms, watch_ms) = match first {
+            Frame::Message(Down::Welcome { app, role, commands, started_utc, beat, beat_ms, watch_ms, .. }) => {
+                let can_watch = watch_ms.is_some();
+                (Welcome { app, role, commands, started_utc, can_watch }, beat, beat_ms, watch_ms)
             }
             Frame::Message(Down::Goodbye { reason }) => return Err(ConnectError::Goodbye(reason)),
             _ => return Err(ConnectError::Wire(WireError::Malformed)),
         };
         let pace = Duration::from_millis(beat_ms.into()).clamp(*BEATS.start(), *BEATS.end());
-        // A station silent for seven beats and a half (15 seconds) is not there.
-        let silent = pace * 15 / 2;
+        let slow = watch_ms.map_or(pace, |ms| Duration::from_millis(ms.into()).clamp(pace, WATCH_AT_MOST));
+        // A station silent for seven beats and a half (15 seconds) is not
+        // there; while watching, for two and a half of the slow ones.
+        let silent = Silent { usual: pace * 15 / 2, watching: (slow * 5 / 2).max(pace * 15 / 2) };
+        let watching = watch::channel(watches && welcome.can_watch).0;
         let beat = Arc::new(AtomicU64::new(beat));
         let waiting: Waiting = Arc::new(Mutex::new(Some(HashMap::new())));
         let (out, queue) = mpsc::channel(16);
         let (events, rx) = mpsc::channel(256);
         let tasks = vec![
-            tokio::spawn(send_all(write, queue, pace)),
-            tokio::spawn(receive(reader, beat.clone(), waiting.clone(), events, silent)),
+            tokio::spawn(send_all(write, queue, pace, slow, watching.subscribe())),
+            tokio::spawn(receive(reader, beat.clone(), waiting.clone(), events, silent, watching.subscribe())),
         ];
-        Ok((Client { welcome, out, waiting, beat, tasks }, rx))
+        Ok((Client { welcome, out, waiting, beat, watching, tasks }, rx))
+    }
+
+    /// Nobody is at this device now, so the station sends it only what is
+    /// news, and minds what it left running as if it were gone; or somebody
+    /// is back. Only with a station that [can do this](Welcome::can_watch).
+    pub async fn watch(&self, on: bool) -> Result<(), CallError> {
+        if !self.welcome.can_watch {
+            return Err(CallError::NotConnected);
+        }
+        // Said first: the slower beats start once the station has been told,
+        // the usual ones at once.
+        self.watching.send_replace(on);
+        let id = new_id();
+        self.answer(id, Up::Watch { id, on }).await.map(|_| ())
     }
 
     async fn ask(&self, id: u64, up: Up) -> Result<Reply, CallError> {
@@ -366,9 +400,16 @@ impl Client {
 }
 
 /// Sends what is asked, and a beat when there is nothing else to say.
-async fn send_all(mut write: impl AsyncWrite + Unpin, mut queue: mpsc::Receiver<Vec<u8>>, beat: Duration) {
+async fn send_all(
+    mut write: impl AsyncWrite + Unpin,
+    mut queue: mpsc::Receiver<Vec<u8>>,
+    beat: Duration,
+    slow: Duration,
+    watching: watch::Receiver<bool>,
+) {
     loop {
-        let bytes = match tokio::time::timeout(beat, queue.recv()).await {
+        let every = if *watching.borrow() { slow } else { beat };
+        let bytes = match tokio::time::timeout(every, queue.recv()).await {
             Ok(Some(b)) => b,
             Ok(None) => break,
             Err(_) => wire::message(&Up::Beat),
@@ -380,12 +421,19 @@ async fn send_all(mut write: impl AsyncWrite + Unpin, mut queue: mpsc::Receiver<
     let _ = write.shutdown().await;
 }
 
+/// How long a station may be silent before it counts as gone.
+struct Silent {
+    usual: Duration,
+    watching: Duration,
+}
+
 async fn receive(
     mut reader: FrameReader<impl AsyncRead + Unpin>,
     beat: Arc<AtomicU64>,
     waiting: Waiting,
     events: mpsc::Sender<ClientEvent>,
-    silent: Duration,
+    silent: Silent,
+    mut watching: watch::Receiver<bool>,
 ) {
     let settle = |id: u64, r: Reply| {
         let tx = waiting.lock().unwrap().as_mut().and_then(|w| w.remove(&id));
@@ -399,6 +447,7 @@ async fn receive(
         let next = reader.next::<Down>(wire::MAX_DOWN, || *heard.lock().unwrap() = tokio::time::Instant::now());
         tokio::pin!(next);
         let frame = loop {
+            let silent = if *watching.borrow_and_update() { silent.watching } else { silent.usual };
             let until = *heard.lock().unwrap() + silent;
             tokio::select! {
                 f = &mut next => break Some(f),
@@ -407,6 +456,8 @@ async fn receive(
                         break None;
                     }
                 }
+                // It has the whole of the new limit to say something.
+                Ok(()) = watching.changed() => *heard.lock().unwrap() = tokio::time::Instant::now(),
             }
         };
         let event = match frame {
