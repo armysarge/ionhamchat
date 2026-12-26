@@ -76,6 +76,8 @@ node --test apps/desktop/scripts/onAirLog.test.mjs
 node --test apps/desktop/scripts/relay.test.mjs
 # Remote access: the port, the QR code's shape and who is connected (remote.ts).
 node --test apps/desktop/scripts/remote.test.mjs
+# Another station on this screen: what this device may do there (viewer.ts).
+node --test apps/desktop/scripts/viewer.test.mjs
 # A chat with no link: what it says of its queued messages (queueNote.ts).
 node --test apps/desktop/scripts/queueNote.test.mjs
 # Waiting for a clear channel: its clocks and the Now cell (channelWait.ts).

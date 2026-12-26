@@ -2477,7 +2477,65 @@
       "no": "Don't allow",
       "yes": "Allow"
     },
-    "badge": "Connected to this station: {names}. Click for the devices."
+    "badge": "Connected to this station: {names}. Click for the devices.",
+    "notAllowed": "The level of this device does not allow that at the station.",
+    "stationOnly": "This can be done only at the station itself.",
+    "unsupported": "The station's version of IonHamChat cannot do that.",
+    "late": "That reached the station too late and was not done. Try again.",
+    "tooLong": "The station's answer was too long to send.",
+    "uploadIncomplete": "The file did not reach the station whole. Try again.",
+    "unknown": "The station did not answer. It may or may not have done that: look before you try again.",
+    "notConnected": "Not connected to the station."
+  },
+  "viewer": {
+    "title": "Connect to a station",
+    "body": "Use a station that is somewhere else from this computer. The radio, the modem and the sound stay there. This window shows its chats, heard list, radio and spectrum instead of this computer's own.",
+    "first": "My station is somewhere else: connect to it",
+    "how": "At the station, open Settings → Remote access and press Pair a device. Copy the code as text and paste it here.",
+    "code": "Pairing code",
+    "deviceName": "This device's name, as the station shows it",
+    "pair": "Pair and connect",
+    "waiting": "Now press Allow at the station. It asks about {name}.",
+    "connect": "Connect",
+    "onScreen": "On the screen",
+    "nowOn": "This window controls {name}.",
+    "notReached": "This window shows {name}, which cannot be reached now.",
+    "backToOwn": "Back to this computer's station",
+    "address": "Address",
+    "addressOf": "Change the address of {name}",
+    "newAddress": "The station's new address, with its port if that changed (such as 192.168.1.20 or shack.local:47810)",
+    "saveAddress": "Save the address",
+    "forget": "Forget",
+    "forgetAria": "Forget {name}",
+    "forgetQuestion": "Forget {name}? This computer must be paired again to come back. To keep it out for good, also remove it at the station.",
+    "badge": "Controlling {name}",
+    "badgeTitle": "This window is the screen of {name}. What you do here is done there. Click to change it.",
+    "connecting": "Connecting to {name}…",
+    "notConnected": "Not connected to {name}.",
+    "again": "IonHamChat keeps trying.",
+    "tryNow": "Try now",
+    "settingsOf": "These are the settings of {name}.",
+    "levelNeeded": "This device may not change them. The station's operator can raise its level under Remote access.",
+    "devicesOf": "Devices of {name}",
+    "pairAtStation": "New devices are paired at the station itself.",
+    "inputsAtStation": "The sound inputs can be listed only at the station.",
+    "saveCopy": "Save a copy here…",
+    "badAddress": "That is not an address. Type a name or an IP address, with : and the port after it if needed.",
+    "trouble": {
+      "unreachable": "The station does not answer. Is it on, with remote access switched on, and is this computer on the same network or private network?",
+      "lost": "The connection dropped.",
+      "notAccepted": "The station did not accept this device. It may have been removed there, or the code is out of date: pair it again.",
+      "updateStation": "IonHamChat at the station is too old for this one. Update the station.",
+      "updateDevice": "IonHamChat here is too old for the station. Update this computer.",
+      "full": "Too many devices are connected to the station.",
+      "replaced": "Another copy of IonHamChat connected to the station as this device.",
+      "notACode": "That is not a whole pairing code. Copy it again at the station.",
+      "badCode": "The code is used or out of date. Press Pair a device at the station for a new one.",
+      "declined": "The station said no.",
+      "ownStation": "That is this computer's own code. Paste it on the other device.",
+      "cancelled": "Pairing was stopped.",
+      "other": "Something went wrong with the connection."
+    }
   },
   "help": {
     "about": "The question mark at the top right, or F1, explains anything you click.",
@@ -2633,7 +2691,8 @@
       "theme": "Colours, density and text size. Night Red keeps your eyes used to the dark, and the High Contrast themes are the easiest to read.",
       "about": "The version you run, links to the project, the tour and the manual.",
       "licences": "The free software IonHamChat is built on, with the licence of each part.",
-      "diagnostics-file": "A file to send along when you report a problem. You see what is in it before you save it. It never holds your messages, your files or your email address."
+      "diagnostics-file": "A file to send along when you report a problem. You see what is in it before you save it. It never holds your messages, your files or your email address.",
+      "connect-station": "Shows a station that is somewhere else in this window, over an encrypted connection. Pair once with the code from the station's Settings → Remote access."
     }
   }
 }

@@ -513,6 +513,41 @@
 <p>If a link comes up without encryption while your switch is on, nothing of yours is sent. You then choose {{encryption.hold.send}} or {{operate.disconnect}}.</p>
 <p>If you run your own Mercury, set up its encryption keys in Mercury itself.</p>
 
+<h1 id="remote-access">Your station from another computer</h1>
+<p>You can use your station from another computer, for example a laptop in the living room. Both run IonHamChat. The radio, the modem and the sound stay at the station, and the other computer is only a screen for it. This works with every modem.</p>
+<p>Check that your licence allows remote control. You stay responsible for everything your station transmits. If the network between the two computers itself runs over amateur radio, encryption may not be allowed there.</p>
+<h2>Pairing</h2>
+<ol>
+  <li><b>At the station,</b> open {{nav.settings}} → {{settings.tabs.remote}} and switch on {{remote.on}}. If Windows asks whether IonHamChat may use the network, allow private networks.</li>
+  <li>Press {{remote.pair}}, then {{remote.copy}}, and bring the text to the other computer. Do not let anyone else see it. It works once, for five minutes.</li>
+  <li><b>On the other computer,</b> open the same page, paste the text under {{viewer.title}} and press {{viewer.pair}}. On a new installation, the first page has {{viewer.first}}.</li>
+  <li><b>At the station,</b> a question names the computer. Choose what it may do and press {{remote.ask.yes}}.</li>
+</ol>
+<shot name="remote-pair" class="half" alt="The Devices card with a QR code, the time left and a button to copy the code as text">The code at the station.</shot>
+<shot name="remote-allow" class="half" alt="A question whether to allow the device named New laptop, with three levels to choose from">Nothing gets in without your yes.</shot>
+<shot name="remote-connect" alt="The Connect to a station card with a known station and a field for the pairing code">The other computer remembers the stations it is paired with.</shot>
+<table>
+  <tr><th>{{remote.level.view}}</th><td>{{remote.levelHint.view}}</td></tr>
+  <tr><th>{{remote.level.operate}}</th><td>{{remote.levelHint.operate}}</td></tr>
+  <tr><th>{{remote.level.settings}}</th><td>{{remote.levelHint.settings}}</td></tr>
+</table>
+<p>Whatever the level, some things are done only at the station itself: choosing programs and folders there, its keys and trusted stations, deleting a station, and pairing new devices.</p>
+<h2>Using it</h2>
+<shot name="remote-controlling" class="wide" alt="The app on the other computer, with a mark in the top bar that says which station it controls">The mark at the top says which station you control.</shot>
+<p>The window shows the station's chats, heard list, radio and spectrum. Files you send are taken from the computer you sit at, and exports are saved there. For a received file, choose {{viewer.saveCopy}}. Buttons for what your level does not allow are off. The language, the look, notifications and sounds stay those of the computer you sit at.</p>
+<p>{{viewer.backToOwn}} is on the same settings page. The computer's own station, if it has one, goes on in the background while you control another.</p>
+<p>At the station, the top bar names the devices that are connected. {{nav.settings}} → {{settings.tabs.remote}} lists them all. Change a device's level there, or remove a lost one: it is cut off at once.</p>
+<h2>Away from home</h2>
+<p>The station answers only on private networks. To reach it from elsewhere, put both computers on a private network of your own, such as Tailscale or WireGuard. Do not open the port on your router. If the station gets another address, press {{viewer.address}} beside it and type the new one. The pairing stays.</p>
+<h2>If the connection drops</h2>
+<p>The app says so and keeps trying. Meanwhile the station leaves nothing running that you started:</p>
+<ul>
+  <li>{{strip.tune}} stops after 5 seconds.</li>
+  <li>After 15 seconds, a transmission that still waits for a clear channel is dropped.</li>
+  <li>After 2 minutes, a link that you started is ended, unless another device that may operate is connected.</li>
+</ul>
+<p>If the station did not answer something you asked, the app tells you that it may or may not have been done. Look before you try again.</p>
+
 <h1 id="settings">Settings at a glance</h1>
 <table>
   <tr><th>{{settings.tabs.station}}</th><td>Your name, locator, radio and antenna; what you share; PSK Reporter; closing records automatically; macros.</td></tr>
@@ -524,6 +559,7 @@
   <tr><th>{{settings.tabs.chat}}</th><td>Spelling, "is typing", asking before a call, and your away message.</td></tr>
   <tr><th>{{settings.tabs.files}}</th><td>The largest file to accept, the receive folder and the photo size.</td></tr>
   <tr><th>{{settings.tabs.relay}}</th><td>Whether you <a href="#relay">pass on messages</a> for others, for whom, and how many at once.</td></tr>
+  <tr><th>{{settings.tabs.remote}}</th><td>Using this station <a href="#remote-access">from another computer</a>, or another station from this one.</td></tr>
   <tr><th>{{settings.tabs.notifications}}</th><td>Desktop notifications, quiet hours and the app's own sounds.</td></tr>
   <tr><th>{{settings.tabs.encryption}}</th><td>Your key, trusted stations, signing and encryption.</td></tr>
   <tr><th>{{settings.tabs.computer}}</th><td>Starting at sign-in, and what closing the window does.</td></tr>

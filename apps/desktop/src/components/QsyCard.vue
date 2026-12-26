@@ -69,8 +69,8 @@ const notice = computed(() => {
         </label>
       </fieldset>
       <div class="row">
-        <button class="primary qsy-accept" :disabled="busy" @click="run(() => answerQsy(pick))">{{ t("qsy.accept") }}</button>
-        <button class="qsy-decline" :disabled="busy" @click="run(() => answerQsy(null))">{{ t("qsy.decline") }}</button>
+        <button v-needs="'answerQsy'" class="primary qsy-accept" :disabled="busy" @click="run(() => answerQsy(pick))">{{ t("qsy.accept") }}</button>
+        <button v-needs="'answerQsy'" class="qsy-decline" :disabled="busy" @click="run(() => answerQsy(null))">{{ t("qsy.decline") }}</button>
       </div>
     </template>
 
@@ -82,7 +82,7 @@ const notice = computed(() => {
 
     <div v-if="qsy.manual" class="qsy-manual stack" role="alert">
       <p>{{ t("qsy.tuneNow", { freq: describeTuning(qsy.manual) }) }}</p>
-      <div><button class="qsy-tuned" @click="qsyTuned()">{{ t("qsy.tuned") }}</button></div>
+      <div><button v-needs="'qsyTuned'" class="qsy-tuned" @click="qsyTuned()">{{ t("qsy.tuned") }}</button></div>
     </div>
     <p v-if="extras.error" class="err small" role="alert">{{ extras.error }}</p>
   </section>

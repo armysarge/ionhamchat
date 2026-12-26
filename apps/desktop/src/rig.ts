@@ -3,6 +3,7 @@
 // the window can see it (so a control is disabled with its reason before it
 // is pressed), and the commands. Every change still goes through the core,
 // which decides at the moment it forwards it; a refusal is shown inline.
+import { why } from "./viewerState";
 import { computed, reactive, ref, watch } from "vue";
 import { call, describeError } from "./api";
 import type { BandLevels } from "./bindings/BandLevels";
@@ -72,6 +73,9 @@ export function rigRefusal(control: RigControl): Refusal | null {
 
 /** The refusal in words, for a disabled control's title. */
 export const refusalText = (reason: string | null) => (reason ? t(`rig.refused.${reason}`) : "");
+/** Why `control` is off, in words, or "": first what this device may not do at another station. */
+export const rigWhy = (control: RigControl) =>
+  why(control === "tune" ? "tune" : control === "txLevel" ? "setBandLevels" : "rigSet") || refusalText(rigRefusal(control));
 
 export const rigUi = reactive({
   /** The last rig command's refusal, shown inline in the strip. */

@@ -47,7 +47,7 @@ onUnmounted(() => document.removeEventListener("pointerdown", away));
 
 <template>
   <div data-help="broadcast-menu" v-if="activeProfile && modemCapabilities?.broadcast !== false" ref="root" class="broadcast-menu" @keydown="onKey">
-    <button type="button" class="broadcast-toggle quiet" aria-haspopup="dialog" :aria-expanded="open" :title="t('broadcast.title')" @click="toggle">
+    <button v-needs="'sendCq'" type="button" class="broadcast-toggle quiet" aria-haspopup="dialog" :aria-expanded="open" :title="t('broadcast.title')" @click="toggle">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8" /></svg>
       <span class="label">{{ t("broadcast.button") }}</span>
     </button>

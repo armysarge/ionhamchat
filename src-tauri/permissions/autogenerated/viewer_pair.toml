@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-viewer-pair"
+description = "Enables the viewer_pair command without any pre-configured scope."
+commands.allow = ["viewer_pair"]
+
+[[permission]]
+identifier = "deny-viewer-pair"
+description = "Denies the viewer_pair command without any pre-configured scope."
+commands.deny = ["viewer_pair"]

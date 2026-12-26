@@ -215,8 +215,8 @@ watch(
               <span class="when mono">{{ when(it.m) }}</span>
               <span v-if="it.m.direction === 'out'" :class="['status', status(it.m).tone]">
                 <span aria-hidden="true">{{ status(it.m).icon }}</span> {{ status(it.m).text }}
-                <button v-if="it.m.state === 'uncertain' || it.m.state === 'failed'" class="quiet retry" @click="retry(it.m)">{{ t(it.m.relay ? "relay.sendDirect" : "transcript.retry") }}</button>
-                <button v-if="it.m.state === 'relay_waiting'" class="quiet retry cancel-relay" @click="cancelRelay(it.m)">{{ t("relay.cancel") }}</button>
+                <button v-if="it.m.state === 'uncertain' || it.m.state === 'failed'" v-needs="'retryChat'" class="quiet retry" @click="retry(it.m)">{{ t(it.m.relay ? "relay.sendDirect" : "transcript.retry") }}</button>
+                <button v-if="it.m.state === 'relay_waiting'" v-needs="'cancelRelay'" class="quiet retry cancel-relay" @click="cancelRelay(it.m)">{{ t("relay.cancel") }}</button>
               </span>
             </div>
             <div v-if="relayLine(it.m) || relayDetail(it.m)" class="relay-line small muted">
@@ -233,7 +233,7 @@ watch(
             <span :class="['react', { open: picking === rowKey(it.m) }]">
               <button
                 type="button"
-                class="quiet react-btn"
+                v-needs="'react'" class="quiet react-btn"
                 :disabled="!!reactRefusal"
                 :aria-expanded="picking === rowKey(it.m)"
                 :aria-label="t('extras.react.button')"

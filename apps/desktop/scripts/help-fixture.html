@@ -7,6 +7,8 @@
   // nothing was pressed. ?new shows the setup guide, ?lang=fr another language.
   const options = new URLSearchParams(location.search);
   localStorage.clear();
+  // ?shots: for the manual's pictures, without the offer of a tour over the page.
+  if (options.has("shots")) localStorage.setItem("mc.tourOffered", "1");
   window.sent = [];
   const at = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
   const read = (value) => ({ value, source: "rig", atUtc: at(0), ageMs: 0 });
@@ -40,7 +42,7 @@
   const point = { host: "127.0.0.1", port: 4532 };
   const answers = {
     snapshot, getWizard: wizard,
-    heard: { type: "heard", stations: [heard("N1TEST", -1, "cq"), heard("N2TEST", -1, "beacon"), ...Array.from({ length: 30 }, (_, i) => heard(`N3T${String.fromCharCode(65 + Math.floor(i / 26), 65 + (i % 26))}`, -1, "beacon"))] },
+    heard: { type: "heard", stations: [...(options.has("viewer") ? [heard("N5OLD", 5, "beacon")] : []), heard("N1TEST", -1, "cq"), heard("N2TEST", -1, "beacon"), ...Array.from({ length: 30 }, (_, i) => heard(`N3T${String.fromCharCode(65 + Math.floor(i / 26), 65 + (i % 26))}`, -1, "beacon"))] },
     conversations: { type: "conversations", conversations: [{ peer: "N1TEST", lastUtc: at(1), messages: 2, uncertain: 0, draft: null, lastBody: "Good copy", lastOut: false }] },
     history: { type: "history", messages: [message(1, "out", "Hello from Pretoria"), message(2, "in", "Good copy")] },
     rigSettings: { type: "rigSettings", config: { freqControl: "none", external: point, flrig: point, cat: {}, ptt: { method: "none" }, restoreOnStartup: false, offsetHz: 0, readEveryS: 1, dataMode: "keep", hamlibDir: "" }, region: 1, schedule: { enabled: false, slots: [] } },
@@ -55,20 +57,42 @@
   }
   // ?remote: a station two devices may use, one of them connected; =code shows a pairing code, =ask a device that asks.
   const device = (id, name, role, lastUtc) => ({ id, name, role, addedUtc: at(9000), lastUtc });
-  const rows = Array.from({ length: 57 }, (_, y) => Array.from({ length: 57 }, (_, x) => ((x * 7 + y * 13 + x * y) % 3 ? "0" : "1")).join(""));
+  // A QR code that says "IONHAM1 EXAMPLE".
+  const rows = "111111100001001111111 100000101010001000001 101110100000101011101 101110100101001011101 101110101000101011101 100000100000101000001 111111101010101111111 000000000011100000000 101010100011000010010 101110000000011011111 110001111010110010101 100010010010010011010 001010111010111111011 000000001101010001101 111111100111011000100 100000100011101110001 101110101111000001011 101110100111011100010 101110101100101000001 100000100011001111011 111111101010100010101".split(" ");
   const remote = {
     on: options.get("remote") !== "off", port: 47810, error: null, hosts: ["192.168.1.20", "shack-pc.local"], pairing: options.get("remote") === "code",
     code: options.get("remote") === "code" ? { text: "IONHAM1BAC2", qr: rows, endsUtc: at(-4) } : null,
     devices: [device("a1", "Garden laptop", "operate", at(1)), device("b2", "Kitchen tablet", "view", at(3000))], connected: ["a1"],
     asking: options.get("remote") === "ask" ? { id: "c3", name: "New laptop", address: "192.168.1.31", role: "operate" } : null,
   };
+  // ?viewer: this window shows another station; =operate or =view is this device's level, =down an unreachable
+  // station, =first one that has not answered yet, =known this computer's own with a station it knows.
+  const mode = options.get("viewer");
+  const reads = ["snapshot", "conversations", "history", "searchHistory", "heard", "heardBroadcasts", "activity", "macros", "frequencies", "bandLevels", "relayItems", "relaySettings", "transfers", "qsos", "getWizard", "builtInInfo", "awaySettings", "rigSettings", "fileSettings", "audioSettings", "shareSettings", "beaconContent", "previewBeaconFields", "mapStations", "heardObservations"];
+  const operates = ["call", "sendChat", "expandMacro", "sendCq", "sendBeaconNow", "sendBroadcastMessage", "setBeacon", "setReceiveOnly", "sendFile", "rigSet", "tune", "setFavourite", "saveMacro", "saveFrequency", "setAway", "decideRelay", "updateQso"];
+  const role = mode === "view" ? "view" : "operate";
+  const known = { id: "d4", name: options.has("shots") ? "N0CALL" : "ZS6ABC", hosts: ["192.168.1.20", "shack-pc.local"], port: 47810, role };
+  const down = { state: "down", why: "unreachable", again: true };
+  const viewer = {
+    current: mode && mode !== "known" ? "d4" : null, stations: mode ? [known] : [], pairing: false, deviceName: "Garden laptop",
+    link: !mode || mode === "known" ? null : mode === "first" ? down : { state: "up", role, app: "0.6.0", startedUtc: at(60), serial: 1, commands: role === "view" ? reads : [...reads, ...operates] },
+  };
+  // The shell's events, sent by a test: window.shell("viewer-status", {...}).
+  const callbacks = [];
+  const heardBy = {};
+  window.viewerNow = viewer;
+  window.shell = (event, payload) => (heardBy[event] ?? []).forEach((id) => callbacks[id]({ event, id, payload }));
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
   window.__TAURI_INTERNALS__ = {
     metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } },
-    transformCallback: () => 1,
+    transformCallback: (f) => callbacks.push(f) - 1,
     invoke: async (name, args) => {
+      if (name === "plugin:event|listen") return (heardBy[args.event] ??= []).push(args.handler);
       if (name === "app_call") return structuredClone(core(args.cmd));
       if (name === "app_info") return { app_version: "0.5.0", build: "test", startup_error: null, simulator: options.has("remote") };
+      if (name === "viewer_status") return viewer;
+      if (name.startsWith("viewer_")) window.sent.push(`${name} ${JSON.stringify(args)}`);
+      if (name === "viewer_pair") return new Promise((done, fail) => (window.answerPairing = (reason) => (reason ? fail({ code: "refused", key: "errors.refused", reason, message: "" }) : done("d4"))));
       if (name === "remote_status") return options.has("remote") ? remote : null;
       if (name.startsWith("remote_")) window.sent.push(`${name} ${JSON.stringify(args)}`);
       if (name === "events_since") return { type: "events", events: [] };

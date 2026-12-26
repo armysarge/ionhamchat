@@ -58,7 +58,7 @@ async function invite() {
 }
 </script>
 <template>
-  <form @submit.prevent="invite">
+  <form v-needs="'sendChat'" @submit.prevent="invite">
     <template v-if="fixedPeer === undefined">
       <input v-model="peer" :placeholder="t('games.call')" :aria-label="t('games.opponent')" list="players" required />
       <datalist id="players"><option v-for="p in candidates" :key="p" :value="p" /></datalist>

@@ -2478,7 +2478,65 @@
       "no": "Refuser",
       "yes": "Autoriser"
     },
-    "badge": "Connecté à cette station : {names}. Cliquez pour voir les appareils."
+    "badge": "Connecté à cette station : {names}. Cliquez pour voir les appareils.",
+    "notAllowed": "Le niveau de cet appareil ne le permet pas à la station.",
+    "stationOnly": "Cela ne peut se faire qu'à la station même.",
+    "unsupported": "La version d'IonHamChat de la station ne sait pas le faire.",
+    "late": "La demande est arrivée trop tard à la station et n'a pas été exécutée. Réessayez.",
+    "tooLong": "La réponse de la station était trop longue pour être envoyée.",
+    "uploadIncomplete": "Le fichier n'est pas arrivé entier à la station. Réessayez.",
+    "unknown": "La station n'a pas répondu. Elle l'a peut-être fait, ou non : vérifiez avant de réessayer.",
+    "notConnected": "Pas de connexion avec la station."
+  },
+  "viewer": {
+    "title": "Se connecter à une station",
+    "body": "Utilisez depuis cet ordinateur une station qui se trouve ailleurs. La radio, le modem et le son restent là-bas. Cette fenêtre montre ses discussions, ses stations entendues, sa radio et son spectre à la place de ceux de cet ordinateur.",
+    "first": "Ma station est ailleurs : m'y connecter",
+    "how": "À la station, ouvrez Réglages → Accès à distance et appuyez sur Associer un appareil. Copiez le code en texte et collez-le ici.",
+    "code": "Code d'association",
+    "deviceName": "Nom de cet appareil, tel que la station l'affiche",
+    "pair": "Associer et connecter",
+    "waiting": "Appuyez maintenant sur Autoriser à la station. Elle demande au sujet de {name}.",
+    "connect": "Connecter",
+    "onScreen": "À l'écran",
+    "nowOn": "Cette fenêtre commande {name}.",
+    "notReached": "Cette fenêtre montre {name}, qui est injoignable pour l'instant.",
+    "backToOwn": "Revenir à la station de cet ordinateur",
+    "address": "Adresse",
+    "addressOf": "Changer l'adresse de {name}",
+    "newAddress": "Nouvelle adresse de la station, avec son port s'il a changé (par exemple 192.168.1.20 ou shack.local:47810)",
+    "saveAddress": "Enregistrer l'adresse",
+    "forget": "Oublier",
+    "forgetAria": "Oublier {name}",
+    "forgetQuestion": "Oublier {name} ? Il faudra associer de nouveau cet ordinateur pour y revenir. Pour l'exclure pour de bon, retirez-le aussi à la station.",
+    "badge": "Commande de {name}",
+    "badgeTitle": "Cette fenêtre est l'écran de {name}. Ce que vous faites ici se fait là-bas. Cliquez pour changer.",
+    "connecting": "Connexion à {name}…",
+    "notConnected": "Pas de connexion avec {name}.",
+    "again": "IonHamChat continue d'essayer.",
+    "tryNow": "Essayer maintenant",
+    "settingsOf": "Voici les réglages de {name}.",
+    "levelNeeded": "Cet appareil ne peut pas les modifier. L'opérateur de la station peut relever son niveau dans Accès à distance.",
+    "devicesOf": "Appareils de {name}",
+    "pairAtStation": "Les nouveaux appareils s'associent à la station même.",
+    "inputsAtStation": "Les entrées audio ne peuvent être listées qu'à la station.",
+    "saveCopy": "Enregistrer une copie ici…",
+    "badAddress": "Ce n'est pas une adresse. Saisissez un nom ou une adresse IP, suivi de : et du port si nécessaire.",
+    "trouble": {
+      "unreachable": "La station ne répond pas. Est-elle allumée, avec l'accès à distance activé, et cet ordinateur est-il sur le même réseau ou réseau privé ?",
+      "lost": "La connexion a été coupée.",
+      "notAccepted": "La station n'a pas accepté cet appareil. Il y a peut-être été retiré, ou le code n'est plus valable : associez-le de nouveau.",
+      "updateStation": "IonHamChat à la station est trop ancien pour celui-ci. Mettez la station à jour.",
+      "updateDevice": "IonHamChat est trop ancien ici pour la station. Mettez cet ordinateur à jour.",
+      "full": "Trop d'appareils sont connectés à la station.",
+      "replaced": "Une autre copie d'IonHamChat s'est connectée à la station comme cet appareil.",
+      "notACode": "Ce n'est pas un code d'association complet. Copiez-le de nouveau à la station.",
+      "badCode": "Le code a déjà servi ou n'est plus valable. Appuyez sur Associer un appareil à la station pour en obtenir un nouveau.",
+      "declined": "La station a refusé.",
+      "ownStation": "C'est le code de cet ordinateur. Collez-le sur l'autre appareil.",
+      "cancelled": "L'association a été arrêtée.",
+      "other": "Un problème est survenu avec la connexion."
+    }
   },
   "help": {
     "about": "Le point d'interrogation en haut à droite, ou F1, explique ce sur quoi vous cliquez.",
@@ -2634,7 +2692,8 @@
       "theme": "Couleurs, densité et taille du texte. Rouge nocturne garde vos yeux habitués à l'obscurité, et les thèmes Contraste élevé sont les plus lisibles.",
       "about": "La version que vous utilisez, des liens vers le projet, la visite et le manuel.",
       "licences": "Les logiciels libres sur lesquels repose IonHamChat, avec la licence de chacun.",
-      "diagnostics-file": "Un fichier à joindre quand vous signalez un problème. Vous voyez son contenu avant de l'enregistrer. Il ne contient jamais vos messages, vos fichiers ni votre adresse e-mail."
+      "diagnostics-file": "Un fichier à joindre quand vous signalez un problème. Vous voyez son contenu avant de l'enregistrer. Il ne contient jamais vos messages, vos fichiers ni votre adresse e-mail.",
+      "connect-station": "Montre dans cette fenêtre une station qui se trouve ailleurs, par une connexion chiffrée. L'association se fait une fois, avec le code affiché à la station dans Réglages → Accès à distance."
     }
   }
 }

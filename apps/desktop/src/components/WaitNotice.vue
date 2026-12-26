@@ -46,8 +46,8 @@ const full = computed(() => (wait.value ? t("wait.line", { what: what.value, tim
       <template #what>{{ what }}</template>
       <template #time><span class="mono" aria-hidden="true">{{ waited(wait, now) }}</span></template>
     </i18n-t>
-    <button type="button" class="small send-now" @click="sendNow">{{ t("wait.sendNow") }}</button>
-    <button v-if="cancel" type="button" class="quiet small cancel-wait" @click="cancelWait">{{ t("wait.cancel") }}</button>
+    <button v-needs="'sendNow'" type="button" class="small send-now" @click="sendNow">{{ t("wait.sendNow") }}</button>
+    <button v-if="cancel" v-needs="'cancelWait'" type="button" class="quiet small cancel-wait" @click="cancelWait">{{ t("wait.cancel") }}</button>
   </div>
 </template>
 

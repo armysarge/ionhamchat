@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-viewer-pair-stop"
+description = "Enables the viewer_pair_stop command without any pre-configured scope."
+commands.allow = ["viewer_pair_stop"]
+
+[[permission]]
+identifier = "deny-viewer-pair-stop"
+description = "Denies the viewer_pair_stop command without any pre-configured scope."
+commands.deny = ["viewer_pair_stop"]

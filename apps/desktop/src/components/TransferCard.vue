@@ -6,6 +6,7 @@
 // file is never opened from here: only "Show in folder" (FIL-04). Text only.
 import { computed, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { openReceived, receivedLabel } from "../received";
 import type { TransferView } from "../bindings/TransferView";
 import { fileAct, session } from "../store";
 import { useBusy } from "../busy";
@@ -68,9 +69,9 @@ async function extend() {
       <div class="small">{{ t("files.card.airtime", { time: offerAir }) }}</div>
       <div v-if="left !== null" class="small countdown">{{ t("files.card.answerWithin", { n: left }) }}</div>
       <div class="actions">
-        <button class="accept" :disabled="busy" @click="run(() => fileAct({ type: 'acceptFile', id: v.id }))">{{ t("files.card.accept") }}</button>
-        <button class="quiet decline" :disabled="busy" @click="run(() => fileAct({ type: 'declineFile', id: v.id }))">{{ t("files.card.decline") }}</button>
-        <button v-if="!extended" class="quiet extend" @click="extend">{{ t("files.card.extend") }}</button>
+        <button v-needs="'acceptFile'" class="accept" :disabled="busy" @click="run(() => fileAct({ type: 'acceptFile', id: v.id }))">{{ t("files.card.accept") }}</button>
+        <button v-needs="'declineFile'" class="quiet decline" :disabled="busy" @click="run(() => fileAct({ type: 'declineFile', id: v.id }))">{{ t("files.card.decline") }}</button>
+        <button v-if="!extended" v-needs="'extendFile'" class="quiet extend" @click="extend">{{ t("files.card.extend") }}</button>
       </div>
     </template>
     <template v-else-if="moving">
@@ -80,20 +81,20 @@ async function extend() {
         <span v-if="v.etaS != null"> · {{ t("files.card.left", { time: words(airtime(v.etaS)) }) }}</span>
       </div>
       <div class="actions">
-        <button class="quiet cancel" @click="fileAct({ type: 'cancelFile', id: v.id })">{{ t("files.card.cancel") }}</button>
+        <button v-needs="'cancelFile'" class="quiet cancel" @click="fileAct({ type: 'cancelFile', id: v.id })">{{ t("files.card.cancel") }}</button>
       </div>
     </template>
     <template v-else>
       <div v-if="v.state === 'interrupted' && v.reason === 'resume'" class="small">
         {{ t("files.card.resume") }}
-        <button class="quiet cancel" :disabled="stationSwitchBlocked" @click="fileAct({ type: 'cancelFile', id: v.id })">{{ t("files.card.discardResume") }}</button>
+        <button v-needs="'cancelFile'" class="quiet cancel" :disabled="stationSwitchBlocked" @click="fileAct({ type: 'cancelFile', id: v.id })">{{ t("files.card.discardResume") }}</button>
       </div>
       <div v-else-if="reason" class="small reason">{{ reason }}</div>
       <template v-if="v.state === 'complete' && incoming">
         <div class="small ok">{{ t("files.card.verified") }}</div>
         <div v-if="renamed" class="small">{{ t("files.card.savedAs", { name: v.savedName }) }}</div>
         <div class="actions">
-          <button class="quiet show" @click="fileAct({ type: 'showInFolder', id: v.id })">{{ t("files.card.showInFolder") }}</button>
+          <button class="quiet show" @click="openReceived(v)">{{ receivedLabel() }}</button>
         </div>
       </template>
     </template>

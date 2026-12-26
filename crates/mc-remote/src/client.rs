@@ -22,6 +22,7 @@ use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::sync::{mpsc, oneshot};
+use tokio::task::JoinSet;
 use tokio_rustls::client::TlsStream;
 use tokio_rustls::TlsConnector;
 
@@ -35,7 +36,7 @@ const ANSWER_WITHIN: Duration = Duration::from_secs(60);
 /// A station this device has paired with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KnownStation {
-    /// Names and addresses, tried in order. A wrong one is harmless: only the
+    /// Names and addresses, the likeliest first. A wrong one is harmless: only the
     /// station with this key is talked to.
     pub hosts: Vec<String>,
     pub port: u16,
@@ -84,28 +85,55 @@ pub enum ClientEvent {
     Ended(Option<Goodbye>),
 }
 
+/// Something fetched from the station.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Fetched {
+    /// Its name at the station, safe to use as a file's name here.
+    pub name: String,
+    pub size: u64,
+    /// Of an export: how many records or messages are in it.
+    pub count: Option<u32>,
+}
+
 /// What the station said when it let this device in.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Welcome {
     pub app: String,
     pub role: Role,
     pub commands: Vec<String>,
+    /// When the app at the station started.
+    pub started_utc: String,
 }
 
+/// How long an address has before the next one is tried beside it.
+const NEXT_ADDRESS_AFTER: Duration = Duration::from_millis(700);
+
+/// The first address where the station answers. The others are not waited
+/// for: away from home, those of the home network lead nowhere.
 async fn open(me: &Identity, to: &KnownStation) -> Result<TlsStream<TcpStream>, ConnectError> {
     let tls = TlsConnector::from(device_tls(me, to.key)?);
+    let mut attempts = JoinSet::new();
+    for (i, host) in to.hosts.iter().cloned().enumerate() {
+        let (tls, port) = (tls.clone(), to.port);
+        attempts.spawn(async move {
+            tokio::time::sleep(NEXT_ADDRESS_AFTER * i as u32).await;
+            let attempt = async {
+                let socket = TcpStream::connect((host.as_str(), port)).await?;
+                let _ = socket.set_nodelay(true);
+                let name = ServerName::try_from("station.invalid").expect("a plain name");
+                Ok::<_, std::io::Error>(tls.connect(name, socket).await)
+            };
+            tokio::time::timeout(CONNECT_WITHIN, attempt).await
+        });
+    }
     let mut refused = false;
-    for host in &to.hosts {
-        let attempt = async {
-            let socket = TcpStream::connect((host.as_str(), to.port)).await?;
-            let _ = socket.set_nodelay(true);
-            let name = ServerName::try_from("station.invalid").expect("a plain name");
-            Ok::<_, std::io::Error>(tls.connect(name, socket).await)
-        };
-        match tokio::time::timeout(CONNECT_WITHIN, attempt).await {
-            Ok(Ok(Ok(stream))) if stream.get_ref().1.alpn_protocol() == Some(wire::ALPN) => return Ok(stream),
+    while let Some(done) = attempts.join_next().await {
+        match done {
+            Ok(Ok(Ok(Ok(stream)))) if stream.get_ref().1.alpn_protocol() == Some(wire::ALPN) => return Ok(stream),
             // Something answered there, but not this station.
-            Ok(Ok(_)) => refused = true,
+            Ok(Ok(Ok(Ok(_)))) => refused = true,
+            Ok(Ok(Ok(Err(e)))) if e.kind() == std::io::ErrorKind::InvalidData => refused = true,
+            // Closed without a word: the station answers only private networks.
             _ => {}
         }
     }
@@ -187,8 +215,8 @@ impl Client {
             .map_err(|_| ConnectError::Unreachable)?
             .map_err(first_error)?;
         let (welcome, beat, beat_ms) = match first {
-            Frame::Message(Down::Welcome { app, role, commands, beat, beat_ms, .. }) => {
-                (Welcome { app, role, commands }, beat, beat_ms)
+            Frame::Message(Down::Welcome { app, role, commands, started_utc, beat, beat_ms, .. }) => {
+                (Welcome { app, role, commands, started_utc }, beat, beat_ms)
             }
             Frame::Message(Down::Goodbye { reason }) => return Err(ConnectError::Goodbye(reason)),
             _ => return Err(ConnectError::Wire(WireError::Malformed)),
@@ -299,12 +327,13 @@ impl Client {
         self.answer(id, Up::PrepareUpload { id, handle, photo }).await
     }
 
-    /// Fetch something the station has into `to`; answers its name and size.
-    pub async fn fetch(&self, fetch: Fetch, mut to: impl AsyncWrite + Unpin) -> Result<(String, u64), CallError> {
+    /// Fetch something the station has into `to`.
+    pub async fn fetch(&self, fetch: Fetch, mut to: impl AsyncWrite + Unpin) -> Result<Fetched, CallError> {
         let id = new_id();
         let opened = self.answer(id, Up::Open { id, fetch }).await?;
         let handle = opened["handle"].as_u64().ok_or(CallError::Unknown)?;
         let name = mc_core::files::sanitize_name(opened["name"].as_str().unwrap_or_default());
+        let count = opened["count"].as_u64().and_then(|n| u32::try_from(n).ok());
         let mut offset = 0;
         let r = loop {
             let id = new_id();
@@ -315,7 +344,11 @@ impl Client {
                 Err(e) => break Err(e),
             };
             if bytes.is_empty() {
-                break to.flush().await.map(|()| (name, offset)).map_err(|e| CallError::File(e.to_string()));
+                break to
+                    .flush()
+                    .await
+                    .map(|()| Fetched { name, size: offset, count })
+                    .map_err(|e| CallError::File(e.to_string()));
             }
             if let Err(e) = to.write_all(&bytes).await {
                 break Err(CallError::File(e.to_string()));

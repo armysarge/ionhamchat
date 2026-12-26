@@ -88,8 +88,8 @@ const subtitle = computed(() => {
           <LinkSignature v-if="live" />
         </div>
         <div data-help="call" class="actions row">
-          <button v-if="modemState === 'calling'" class="quiet" @click="cancelCall">{{ t("operate.cancel") }}</button>
-          <button v-else-if="!inSession" class="primary" :disabled="!canCall || !chat.open" @click="placeCall">{{ t("operate.call") }}</button>
+          <button v-if="modemState === 'calling'" v-needs="'cancelCall'" class="quiet" @click="cancelCall">{{ t("operate.cancel") }}</button>
+          <button v-else-if="!inSession" v-needs="'call'" class="primary" :disabled="!canCall || !chat.open" @click="placeCall">{{ t("operate.call") }}</button>
           <button
             class="disconnect"
             :disabled="!inSession"
@@ -97,7 +97,7 @@ const subtitle = computed(() => {
             @click="disconnect"
           >{{ t("operate.disconnect") }}</button>
           <!-- Abort (owner, 24 Nov: hide it): only while a disconnect is still draining, the way out of a stuck close. -->
-          <button v-if="modemState === 'draining'" class="abort danger" :disabled="!canAbort" @click="abort">{{ t("operate.abort") }}</button>
+          <button v-if="modemState === 'draining'" v-needs="'abort'" class="abort danger" :disabled="!canAbort" @click="abort">{{ t("operate.abort") }}</button>
           <ChatGameButton />
           <button data-help="qso" class="toggle-session quiet" :aria-pressed="panelShown" @click="toggleSession">{{ t("operate.qsoRecord") }}</button>
           <button

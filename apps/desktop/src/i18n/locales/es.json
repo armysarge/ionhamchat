@@ -2478,7 +2478,65 @@
       "no": "No permitir",
       "yes": "Permitir"
     },
-    "badge": "Conectado a esta estación: {names}. Haz clic para ver los dispositivos."
+    "badge": "Conectado a esta estación: {names}. Haz clic para ver los dispositivos.",
+    "notAllowed": "El nivel de este dispositivo no permite eso en la estación.",
+    "stationOnly": "Esto solo se puede hacer en la propia estación.",
+    "unsupported": "La versión de IonHamChat de la estación no puede hacer eso.",
+    "late": "Eso llegó demasiado tarde a la estación y no se hizo. Inténtelo de nuevo.",
+    "tooLong": "La respuesta de la estación era demasiado larga para enviarla.",
+    "uploadIncomplete": "El archivo no llegó entero a la estación. Inténtelo de nuevo.",
+    "unknown": "La estación no respondió. Puede que lo haya hecho o que no: compruébelo antes de repetirlo.",
+    "notConnected": "Sin conexión con la estación."
+  },
+  "viewer": {
+    "title": "Conectar con una estación",
+    "body": "Use desde este ordenador una estación que está en otro lugar. La radio, el módem y el sonido se quedan allí. Esta ventana muestra sus chats, su lista de escuchadas, su radio y su espectro en lugar de los de este ordenador.",
+    "first": "Mi estación está en otro lugar: conectar con ella",
+    "how": "En la estación, abra Ajustes → Acceso remoto y pulse Emparejar un dispositivo. Copie el código como texto y péguelo aquí.",
+    "code": "Código de emparejamiento",
+    "deviceName": "Nombre de este dispositivo, tal como lo muestra la estación",
+    "pair": "Emparejar y conectar",
+    "waiting": "Pulse ahora Permitir en la estación. Pregunta por {name}.",
+    "connect": "Conectar",
+    "onScreen": "En pantalla",
+    "nowOn": "Esta ventana controla {name}.",
+    "notReached": "Esta ventana muestra {name}, que ahora no está accesible.",
+    "backToOwn": "Volver a la estación de este ordenador",
+    "address": "Dirección",
+    "addressOf": "Cambiar la dirección de {name}",
+    "newAddress": "Nueva dirección de la estación, con su puerto si ha cambiado (por ejemplo 192.168.1.20 o shack.local:47810)",
+    "saveAddress": "Guardar la dirección",
+    "forget": "Olvidar",
+    "forgetAria": "Olvidar {name}",
+    "forgetQuestion": "¿Olvidar {name}? Habrá que emparejar de nuevo este ordenador para volver. Para excluirlo del todo, quítelo también en la estación.",
+    "badge": "Controlando {name}",
+    "badgeTitle": "Esta ventana es la pantalla de {name}. Lo que haga aquí se hace allí. Haga clic para cambiarlo.",
+    "connecting": "Conectando con {name}…",
+    "notConnected": "Sin conexión con {name}.",
+    "again": "IonHamChat sigue intentándolo.",
+    "tryNow": "Intentar ahora",
+    "settingsOf": "Estos son los ajustes de {name}.",
+    "levelNeeded": "Este dispositivo no puede cambiarlos. El operador de la estación puede subir su nivel en Acceso remoto.",
+    "devicesOf": "Dispositivos de {name}",
+    "pairAtStation": "Los dispositivos nuevos se emparejan en la propia estación.",
+    "inputsAtStation": "Las entradas de sonido solo se pueden ver en la estación.",
+    "saveCopy": "Guardar una copia aquí…",
+    "badAddress": "Eso no es una dirección. Escriba un nombre o una dirección IP, seguido de : y el puerto si hace falta.",
+    "trouble": {
+      "unreachable": "La estación no responde. ¿Está encendida, con el acceso remoto activado, y está este ordenador en la misma red o red privada?",
+      "lost": "Se ha cortado la conexión.",
+      "notAccepted": "La estación no aceptó este dispositivo. Puede que lo hayan quitado allí o que el código haya caducado: emparéjelo de nuevo.",
+      "updateStation": "El IonHamChat de la estación es demasiado antiguo para este. Actualice la estación.",
+      "updateDevice": "El IonHamChat de aquí es demasiado antiguo para la estación. Actualice este ordenador.",
+      "full": "Hay demasiados dispositivos conectados a la estación.",
+      "replaced": "Otra copia de IonHamChat se ha conectado a la estación como este dispositivo.",
+      "notACode": "Ese no es un código de emparejamiento completo. Cópielo de nuevo en la estación.",
+      "badCode": "El código ya se ha usado o ha caducado. Pulse Emparejar un dispositivo en la estación para obtener otro.",
+      "declined": "La estación dijo que no.",
+      "ownStation": "Ese es el código de este mismo ordenador. Péguelo en el otro dispositivo.",
+      "cancelled": "El emparejamiento se ha detenido.",
+      "other": "Algo ha fallado en la conexión."
+    }
   },
   "help": {
     "about": "El signo de interrogación de arriba a la derecha, o F1, explica aquello en lo que hagas clic.",
@@ -2634,7 +2692,8 @@
       "theme": "Colores, densidad y tamaño del texto. Rojo nocturno mantiene tus ojos adaptados a la oscuridad, y los temas Alto contraste son los más fáciles de leer.",
       "about": "La versión que usas, enlaces al proyecto, el recorrido y el manual.",
       "licences": "El software libre sobre el que está hecho IonHamChat, con la licencia de cada parte.",
-      "diagnostics-file": "Un archivo para adjuntar cuando informas de un problema. Ves lo que contiene antes de guardarlo. Nunca incluye tus mensajes, tus archivos ni tu correo electrónico."
+      "diagnostics-file": "Un archivo para adjuntar cuando informas de un problema. Ves lo que contiene antes de guardarlo. Nunca incluye tus mensajes, tus archivos ni tu correo electrónico.",
+      "connect-station": "Muestra en esta ventana una estación que está en otro lugar, por una conexión cifrada. Se empareja una sola vez, con el código que da la estación en Ajustes → Acceso remoto."
     }
   }
 }
