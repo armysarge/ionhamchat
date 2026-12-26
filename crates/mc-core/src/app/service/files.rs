@@ -337,8 +337,8 @@ impl App {
         Ok(CommandOk::Transfers { transfers: rows.iter().map(|r| self.view(r, now)).collect() })
     }
 
-    /// Opens the file manager on a received file, never the file (FIL-04).
-    pub(super) fn show_in_folder(&self, id: &str) -> Result<CommandOk, AppError> {
+    /// Where a received file was saved.
+    pub(super) fn received_file(&self, id: &str) -> Result<PathBuf, AppError> {
         let raw = parse_id(id)?;
         let row = self
             .chat
@@ -353,6 +353,12 @@ impl App {
         if !path.exists() {
             return Err(conflict("the file is no longer in its folder".into()));
         }
+        Ok(path)
+    }
+
+    /// Opens the file manager on a received file, never the file (FIL-04).
+    pub(super) fn show_in_folder(&self, id: &str) -> Result<CommandOk, AppError> {
+        let path = self.received_file(id)?;
         let spawned = if cfg!(windows) {
             let mut arg = std::ffi::OsString::from("/select,");
             arg.push(&path);

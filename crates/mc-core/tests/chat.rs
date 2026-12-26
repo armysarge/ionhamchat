@@ -4,6 +4,8 @@
 #![cfg(feature = "sim")]
 
 mod common;
+#[path = "common/modems.rs"]
+mod modems;
 
 use mc_core::app::{
     spawn_app, AppCommand, AppError, AppEvent, AppHandle, AppOptions, ChatMessage, CommandOk, EventEnvelope, ModemState,
@@ -15,33 +17,13 @@ use mc_storage::Store;
 use mch_protocol::ObjectId;
 use mercury_adapter::fake::FakeNet;
 use mercury_adapter::{Callsign, Endpoint};
+use modems::bind_host_ports;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::mpsc;
 
 const PEER: &str = "SIM1";
-
-async fn bind_host_ports() -> (tokio::net::TcpListener, tokio::net::TcpListener) {
-    use tokio::net::TcpListener;
-    let mut tried = Vec::new();
-    for _ in 0..32 {
-        let socket = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-        let port = socket.local_addr().unwrap().port();
-        if let Some(next) = port.checked_add(1) {
-            if let Ok(data) = TcpListener::bind(("127.0.0.1", next)).await {
-                return (socket, data);
-            }
-        }
-        if let Ok(control) = TcpListener::bind(("127.0.0.1", port - 1)).await {
-            return (control, socket);
-        }
-        // Hold failed candidates until another pair is found so the OS cannot
-        // hand us the same ephemeral port again.
-        tried.push(socket);
-    }
-    panic!("no adjacent TCP ports");
-}
 
 fn opts(root: &Path) -> AppOptions {
     AppOptions {
