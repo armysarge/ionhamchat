@@ -818,6 +818,9 @@ impl App {
         let Some(id) = self.active_profile().map(|p| p.id) else {
             return Err(conflict("no station is selected".into()));
         };
+        // A PTT test still waiting for a clear channel is not on the air: it
+        // gives way, or saving is refused as "tuning" with nothing tuning.
+        self.cancel_waiting_tune();
         // Saving restarts the rig link and IonHamChat's rigctld, which Mercury
         // may be keying through: never while busy (final review).
         if let Some(r) = self.busy_refusal() {

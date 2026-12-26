@@ -577,3 +577,21 @@ async fn a_channel_busy_from_before_the_attach_reads_busy() {
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert_eq!(cqs(&net), 0, "it waits for the channel");
 }
+
+/// Owner, 26 Dec 2026: a PTT test waiting for a busy channel kept the rig
+/// settings from being saved, "while tuning", with nothing on the air.
+#[tokio::test(flavor = "multi_thread")]
+async fn saving_rig_settings_cancels_a_waiting_tune() {
+    let (dir, net) = (tempfile::tempdir().unwrap(), FakeNet::start().await);
+    let (h, _rx) = ready(dir.path(), &net).await;
+    busy(&h, &net, true).await;
+    assert_eq!(h.call(AppCommand::Tune { on: true }).await.unwrap(), CommandOk::Done);
+    let s = snap(&h).await;
+    assert_eq!((s.tx_wait.map(|w| w.what), s.tune.active), (Some(WaitKind::Tune), false));
+    let config = mc_core::app::RigConfig::default();
+    assert_eq!(h.call(AppCommand::SetRigConfig { config }).await.unwrap(), CommandOk::Done);
+    assert!(snap(&h).await.tx_wait.is_none());
+    busy(&h, &net, false).await;
+    tokio::time::sleep(timing().settle * 2).await;
+    assert!(net.tuning(0).is_none(), "the cancelled test never keys");
+}

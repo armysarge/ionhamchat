@@ -7,7 +7,11 @@
 - **The rig test no longer shows `RPRT -11` beside the mode with built-in radio control.** Built-in control cannot read the radio's mode, which is no fault; the test now shows a dash and says so.
 - **Built-in radio control now lets an Icom or Xiegu radio answer each command before it sends the next.** Keying sends the data mode and then PTT; sent without a pause, a slower radio such as the Xiegu G90 can miss the PTT. Not yet confirmed on a real G90.
 - **When the radio does not answer, the rig test says so in words** and names what to check, beside the error number.
-- **User manual:** what that dash means, and the speed of the Xiegu G90.
+- **Rig settings can be saved while a PTT test waits for a clear channel.** Saving was refused with "Not while tuning" although nothing was on the air. The waiting test is now cancelled.
+- **The PTT test says when it waits for a clear channel**, beside its button, with Send now. Stop ends the wait too.
+- **Save and test** no longer says "read only", and with built-in radio control it no longer waits 15 seconds before it tests.
+- **Import a CAT commands file** now says it is for a radio that is not listed.
+- **User manual:** what that dash means, the speed of the Xiegu G90, and the PTT test on a busy channel.
 
 ## 0.5.0-beta.12 — 26 December 2026
 

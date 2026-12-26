@@ -28,12 +28,13 @@ import {
   visibleBoxes,
   blankNumbers,
 } from "../rigForm";
-import { activeProfile, modemCapabilities, snapshot } from "../store";
+import { activeProfile, modemCapabilities, snapshot, txWait } from "../store";
 import { markUnsaved } from "../unsavedForms";
 import BandLevelsEditor from "./BandLevels.vue";
 import FrequencyListEditor from "./FrequencyListEditor.vue";
 import ScheduleEditor from "./ScheduleEditor.vue";
 import Switch from "./Switch.vue";
+import WaitNotice from "./WaitNotice.vue";
 import { builtin } from "../builtin";
 
 const { t } = useI18n();
@@ -115,6 +116,8 @@ const boxes = computed(() => visibleBoxes(config.value));
 const pttOptions = computed(() => pttChoices(config.value.freqControl));
 const rig = computed(() => snapshot.value?.rig ?? null);
 const tuning = computed(() => snapshot.value?.tune.active ?? false);
+/** The PTT test waits for a clear channel: nothing is on the air yet. */
+const tuneWaiting = computed(() => txWait.value?.what === "tune");
 
 const modelLabel = (m: HamlibModelView) => `${m.id}  ${m.mfg} ${m.model}`.trim();
 function syncModelQuery() {
@@ -253,7 +256,9 @@ async function saveAndTest() {
   const end = Date.now() + 15000;
   // The save restarts it: wait for it to be up again before reading.
   await new Promise((r) => setTimeout(r, 500));
-  while (rig.value?.daemon !== "running" && Date.now() < end) await new Promise((r) => setTimeout(r, 250));
+  // Built-in radio control has no rigctld to report: its link coming up says so.
+  const up = () => (config.value.freqControl === "catFile" ? rig.value?.link.type === "up" : rig.value?.daemon === "running");
+  while (!up() && Date.now() < end) await new Promise((r) => setTimeout(r, 250));
   await test();
 }
 /** This page keyed the radio for a test: leaving it unkeys it (audit L34). */
@@ -316,7 +321,7 @@ watch(logOpen, (open) => {
 });
 onUnmounted(() => {
   if (logTimer) clearInterval(logTimer);
-  if (testKeyed && tuning.value) void call({ type: "tune", on: false }).catch(() => {});
+  if (testKeyed && (tuning.value || tuneWaiting.value)) void call({ type: "tune", on: false }).catch(() => {});
 });
 async function copyLog() {
   try {
@@ -392,9 +397,10 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
             </select>
           </label>
           <div class="buttons">
-            <button data-help="ptt-test" class="rig-ptt-test" :title="t(modemCapabilities?.tune === false ? 'features.unsupported' : 'rigSettings.pttTestHint')" :disabled="tuning || modemCapabilities?.tune === false" @click="pttTest(true)">{{ t("rigSettings.pttTest") }}</button>
-            <button data-help="ptt-test" class="rig-ptt-stop" :disabled="!tuning" @click="pttTest(false)">{{ t("rigSettings.pttStop") }}</button>
+            <button data-help="ptt-test" class="rig-ptt-test" :title="t(modemCapabilities?.tune === false ? 'features.unsupported' : 'rigSettings.pttTestHint')" :disabled="tuning || tuneWaiting || modemCapabilities?.tune === false" @click="pttTest(true)">{{ t("rigSettings.pttTest") }}</button>
+            <button data-help="ptt-test" class="rig-ptt-stop" :disabled="!tuning && !tuneWaiting" @click="pttTest(false)">{{ t("rigSettings.pttStop") }}</button>
           </div>
+          <WaitNotice compact class="small" :kinds="['tune']" :cancel="false" />
           <p class="muted small">{{ t("rigSettings.pttHint") }}</p>
         </fieldset>
 
@@ -423,6 +429,7 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
             <span>{{ t("rigSettings.importFile") }}</span>
             <input class="rig-import" type="file" accept=".txt,.ini,.cat,.mccat,text/plain" @change="importCatFile" />
           </label>
+          <p class="muted small">{{ t("rigSettings.importHint") }}</p>
           <p v-if="importNote" class="small rig-import-note" role="status">{{ importNote }}</p>
           <p class="muted small">{{ t("rigSettings.catFileHint") }}</p>
           <div class="buttons">
