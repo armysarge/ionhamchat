@@ -7,15 +7,12 @@ mod appearance;
 mod desktop;
 mod devserver;
 mod links;
-mod modem_input;
 mod portable;
 mod probe;
 mod remote;
-mod sound_input;
 mod sounds;
 mod spectrum;
 mod spelling;
-mod startup;
 mod updates;
 mod viewer;
 mod window_state;
@@ -38,16 +35,6 @@ pub const BUNDLE_MANIFEST: &str = include_str!(concat!(env!("OUT_DIR"), "/bundle
 pub const BUNDLE_BUILD: &str = include_str!(concat!(env!("OUT_DIR"), "/bundle-build.txt"));
 
 static STARTED: OnceLock<Instant> = OnceLock::new();
-
-/// Where PSK Reporter reports go. The lab can point it at the service's test
-/// listener (`MC_PSK_ENDPOINT=pskreporter.info:14739`) or turn it off (`off`).
-fn psk_endpoint() -> Option<String> {
-    match std::env::var("MC_PSK_ENDPOINT") {
-        Ok(v) if v.eq_ignore_ascii_case("off") => None,
-        Ok(v) if !v.trim().is_empty() => Some(v),
-        _ => Some(format!("{}:{}", mc_core::psk::HOST, mc_core::psk::PORT)),
-    }
-}
 
 fn since_start_ms() -> u128 {
     STARTED.get().map(|t| t.elapsed().as_millis()).unwrap_or(0)
@@ -546,18 +533,18 @@ struct Speakers {
     radio: Vec<String>,
 }
 
-/// The sound inputs a spectrum can be made from (sound_input.rs). Lists them
+/// The sound inputs a spectrum can be made from (mc-sound). Lists them
 /// only: none is opened.
 #[tauri::command]
 async fn sound_inputs() -> Result<Vec<String>, String> {
-    tauri::async_runtime::spawn_blocking(sound_input::names).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(mc_sound::names).await.map_err(|e| e.to_string())?
 }
 
 /// The sound input that the modem with this address is using, for Settings →
 /// Audio to name; an error says why it is not known.
 #[tauri::command]
 async fn modem_sound_input(host: String, control_port: u16) -> Result<String, String> {
-    let find = move || sound_input::inputs().of_modem(&host, control_port);
+    let find = move || mc_sound::inputs().of_modem(&host, control_port);
     tauri::async_runtime::spawn_blocking(find).await.map_err(|e| e.to_string())?
 }
 
@@ -738,7 +725,7 @@ fn builtin_bundle() -> Option<mc_core::bundle::Bundle> {
 /// report, store (all in `startup::prepare`), then the service actor.
 fn start(app: &tauri::AppHandle) -> Result<Shell, Box<dyn std::error::Error>> {
     let root = data_root(app)?;
-    let p = match startup::prepare(&root) {
+    let p = match mc_core::startup::prepare(&root) {
         Ok(p) => p,
         Err(e) => {
             eprintln!("IonHamChat cannot start: {e}");
@@ -752,7 +739,7 @@ fn start(app: &tauri::AppHandle) -> Result<Shell, Box<dyn std::error::Error>> {
         None => app.path().app_local_data_dir()?.join("locks"),
     };
     std::fs::create_dir_all(&locks_dir)?;
-    let startup::Prepared { root, db_path, schema, store, log, lock } = p;
+    let mc_core::startup::Prepared { root, db_path, schema, store, log, lock } = p;
     let bundle = builtin_bundle();
     let opts = AppOptions {
         bundle,
@@ -762,9 +749,9 @@ fn start(app: &tauri::AppHandle) -> Result<Shell, Box<dyn std::error::Error>> {
         locks_dir: Some(locks_dir.clone()),
         // The simulator's SIM1 calls CQ and beacons, so Heard has stations without RF.
         sim_peer_broadcasts: true,
-        sound_inputs: Some(sound_input::inputs()),
+        sound_inputs: Some(mc_sound::inputs()),
         sim_rig: true,
-        psk_endpoint: psk_endpoint(),
+        psk_endpoint: mc_core::psk::endpoint(),
         ..AppOptions::default()
     };
     // spawn_app needs a runtime context; Tauri's runtime keeps the actor alive.

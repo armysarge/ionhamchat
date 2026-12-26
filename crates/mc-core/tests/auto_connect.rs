@@ -242,6 +242,18 @@ async fn receive_only_never_calls_by_itself() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_unattended_station_never_calls_by_itself() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = App::start(dir.path(), short()).await;
+    app.queue("hello").await;
+    app.auto(true).await.unwrap();
+    app.h.set_unattended(true).unwrap();
+    app.cq();
+    app.line("not called: nobody is there").await;
+    assert_eq!(app.calls(), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_call_stopped_by_the_operator_is_not_tried_again() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = App::start(dir.path(), short()).await;

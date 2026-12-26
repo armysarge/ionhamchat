@@ -140,6 +140,9 @@ pub struct AppOptions {
     /// CQ, broadcast message and QSY suggestion a minute, and no two beacons
     /// closer than the beacon interval (send gaps, 7 Dec 2026).
     pub gap_timing: Option<GapTiming>,
+    /// Start as [`AppHandle::set_unattended`] leaves it (a station without a
+    /// window; default off).
+    pub unattended: bool,
     /// How long a busy detector calibration takes (tests); `None` is a minute.
     pub busy_cal_timing: Option<super::busycal::BusyCalTiming>,
     /// When the station ID goes after a link (tests); `None` is at once for
@@ -175,6 +178,7 @@ impl Default for AppOptions {
             psk_query_base: None,
             wait_timing: None,
             gap_timing: None,
+            unattended: false,
             busy_cal_timing: None,
             id_timing: None,
         }
@@ -191,6 +195,8 @@ enum Request {
     Since(u64, Reply<Since>),
     /// A line for the activity log from outside the core (the station service).
     Note(String),
+    /// Nobody is there to stop the station, or somebody is again.
+    Unattended(bool),
     /// Where a received file was saved, by its transfer id.
     ReceivedFile(String, Reply<PathBuf>),
     #[cfg(any(test, feature = "test-hooks"))]
@@ -226,6 +232,14 @@ impl AppHandle {
     /// service did for another device.
     pub fn note_remote(&self, text: impl Into<String>) -> Result<(), AppError> {
         self.send(Request::Note(text.into()))
+    }
+
+    /// Nobody who could stop the station is there: it answers no calls, sends
+    /// no beacons and calls nobody by itself until it is told otherwise. The
+    /// profile's own Receive only and beacon settings stay as they are, and a
+    /// link that is up is not cut.
+    pub fn set_unattended(&self, on: bool) -> Result<(), AppError> {
+        self.send(Request::Unattended(on))
     }
 
     /// Where a received file was saved: for the station service, which sends
@@ -336,6 +350,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         gaps: SendGaps::new(opts.gap_timing.unwrap_or_default()),
         gaps_shown: BroadcastGaps::default(),
         update_hold: false,
+        unattended: opts.unattended,
         station_id: StationId::new(opts.id_timing.unwrap_or_default()),
         station_id_shown: StationIdView::default(),
         wait: None,
@@ -472,6 +487,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                             let event = app.discovery.note("remote", text);
                             app.emit(event);
                         }
+                        Request::Unattended(on) => app.unattended_changed(on),
                         Request::ReceivedFile(id, reply) => {
                             let _ = reply.send(app.received_file(&id));
                         }
@@ -604,6 +620,8 @@ struct App {
     gaps_shown: BroadcastGaps,
     /// An update is being installed: nothing new may transmit (audit L30).
     update_hold: bool,
+    /// See [`AppHandle::set_unattended`].
+    unattended: bool,
     /// The link that is up and the ID owed for the last one (station-id
     /// design, 8 Dec 2026), and what was last published of it.
     station_id: StationId,
@@ -1494,13 +1512,21 @@ impl App {
 
     fn receive_only_changed(&mut self, on: bool) {
         if let Some(t) = &self.task {
-            t.set_receive_only(on);
+            t.set_receive_only(on || self.unattended);
         }
         // Turning it off on a live link sends LISTEN ON at once (harmless).
         if !on && matches!(self.modem, ModemState::Negotiating | ModemState::Connected | ModemState::Draining) {
             self.mercury_listening = true;
         }
         self.sync_receive_only();
+    }
+
+    fn unattended_changed(&mut self, on: bool) {
+        if on != self.unattended {
+            self.unattended = on;
+            let chosen = self.active_profile().is_some_and(|p| p.receive_only);
+            self.receive_only_changed(chosen);
+        }
     }
 
     /// Receive only chosen, but waiting for the call or session to end
@@ -1706,7 +1732,7 @@ impl App {
     /// The scheduler's deadline passed. Whatever happens, the next beacon is
     /// already an interval away: a refused one is never retried.
     fn beacon_due(&mut self) {
-        if self.beacon.sched.tick(tokio::time::Instant::now()) == Tick::Send && !self.update_hold {
+        if self.beacon.sched.tick(tokio::time::Instant::now()) == Tick::Send && !self.update_hold && !self.unattended {
             let _ = self.send_beacon(); // a refusal is already published and logged
         }
     }
@@ -2161,6 +2187,7 @@ impl App {
             self.builtin_audio = Some(chosen);
         }
         let generation = self.log.generation();
+        let p = StationProfile { receive_only: p.receive_only || self.unattended, ..p };
         self.task = Some(modem::spawn(p, generation, opts, self.reports.clone()));
     }
 

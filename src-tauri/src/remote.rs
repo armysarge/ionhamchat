@@ -47,7 +47,7 @@ pub fn remote_status(app: tauri::AppHandle, _shell: State<'_, Shell>) -> Option<
 
 #[tauri::command]
 pub async fn remote_set(remote: State<'_, Remote>, on: bool, port: u16) -> Answer<()> {
-    remote.0.set(Settings { on, port }).await.map_err(|e| e.to_string())
+    remote.0.set(Settings { on, port, by_itself: false }).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]

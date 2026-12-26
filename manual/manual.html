@@ -547,6 +547,25 @@
   <li>After 2 minutes, a link that you started is ended, unless another device that may operate is connected.</li>
 </ul>
 <p>If the station did not answer something you asked, the app tells you that it may or may not have been done. Look before you try again.</p>
+<h2 id="station-without-window">A station without a screen</h2>
+<p>A Raspberry Pi 4 or 5 with a 64-bit system can be the station, with no screen or keyboard: only the radio, its sound card and the network. Another Linux computer with Debian or Ubuntu can be one too. It is a program of its own, <code>ionhamchat-station</code>, with Mercury built in. You type a few commands on it once, for example over SSH. Everything else you do from the other computer.</p>
+<ol>
+  <li>Install the package: <code>sudo apt install ./ionhamchat-station_*.deb</code></li>
+  <li>Start the station, now and each time you sign in: <code>systemctl --user enable --now ionhamchat-station</code></li>
+  <li>To start it with the computer, before anybody signs in: <code>sudo loginctl enable-linger $USER</code></li>
+  <li>To let it use a radio on a serial port: <code>sudo usermod -aG dialout,audio $USER</code>, then restart the computer.</li>
+  <li>Type <code>ionhamchat-station pair</code>. It shows the code as a QR code and as text. Paste the text on the other computer, under {{viewer.title}}.</li>
+  <li>Answer the question in the terminal. Choose 3, change its settings, for the computer you set it up from.</li>
+</ol>
+<p>The setup guide of the new station then opens on the other computer. Its callsign, modem, sound card and radio are chosen there.</p>
+<p><b>With nobody connected</b> for two minutes, this station answers no calls, sends no beacons and calls nobody for waiting messages. It still listens. Only a device that may operate counts as somebody. If your licence allows a station to work alone, <code>ionhamchat-station by-itself on</code> lets it go on, and <code>off</code> stops that again.</p>
+<table>
+  <tr><th><code>ionhamchat-station status</code></th><td>The address and port, the rule above, and the devices</td></tr>
+  <tr><th><code>ionhamchat-station level NAME LEVEL</code></th><td>Changes what a device may do: <code>view</code>, <code>operate</code> or <code>settings</code></td></tr>
+  <tr><th><code>ionhamchat-station remove NAME</code></th><td>Removes a device and cuts it off at once</td></tr>
+  <tr><th><code>ionhamchat-station help</code></th><td>All the commands</td></tr>
+</table>
+<p>To update it, install the newer package and restart the station: <code>systemctl --user restart ionhamchat-station</code>. Its data stays.</p>
 
 <h1 id="settings">Settings at a glance</h1>
 <table>

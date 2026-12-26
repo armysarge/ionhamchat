@@ -7,6 +7,8 @@ members = [
   "crates/mc-core",
   "crates/mercury-contract",
   "crates/mc-remote",
+  "crates/mc-sound",
+  "crates/ionhamchat-station",
   "tools/m0-client",
   "src-tauri",
 ]

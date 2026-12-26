@@ -8,6 +8,8 @@
 - **Pair once** under Settings → Remote access, with a QR code or its text. The station asks before it lets a device in, and you choose whether it may only look, operate, or also change settings. You can remove a device at any time.
 - **The connection is encrypted**, and the station answers only on your own network or a private one such as Tailscale. The modem's own ports stay closed. Remote access is off until you switch it on.
 - **If the connection drops**, Tune stops after 5 seconds, a waiting transmission is dropped after 15, and a link you started ends after 2 minutes.
+- **The station can be a Raspberry Pi without a screen**, or another Linux computer. The new program `ionhamchat-station` has Mercury built in and starts with the computer. You pair from its terminal, then set up everything from your own computer.
+- **With nobody connected, a station without a screen stays quiet**: it answers no calls and sends no beacons until you allow it to go on by itself.
 - Check that your licence allows remote control.
 - **User manual:** a new part, "Your station from another computer".
 

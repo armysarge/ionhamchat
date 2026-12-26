@@ -1,8 +1,8 @@
 //! Start-up (docs/02 §6, MOD-02): lock the data root, start logging, prune
 //! old logs, install the crash report, then open the store.
 
-use mc_core::lock::{lock_data_root, LockError, LockFile};
-use mc_core::logs::{init_logging, install_crash_report, prune_logs, LogGuard, LOG_MAX_AGE, LOG_MAX_TOTAL};
+use crate::lock::{lock_data_root, LockError, LockFile};
+use crate::logs::{init_logging, install_crash_report, prune_logs, LogGuard, LOG_MAX_AGE, LOG_MAX_TOTAL};
 use mc_storage::{StorageError, Store};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -57,7 +57,7 @@ pub fn prepare(root: &Path) -> Result<Prepared, StartupError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mc_core::lock::LockError;
+    use crate::lock::LockError;
 
     #[test]
     fn second_instance_reports_busy() {

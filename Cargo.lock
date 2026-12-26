@@ -2205,6 +2205,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ionhamchat-station"
+version = "0.5.0-beta.12"
+dependencies = [
+ "mc-core",
+ "mc-remote",
+ "mc-sound",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "ipnet"
 version = "2.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2672,6 +2686,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mc-sound"
+version = "0.5.0-beta.12"
+dependencies = [
+ "cpal",
+ "mercury-adapter",
+ "pulseaudio",
+ "tokio",
+ "tracing",
+ "windows",
+]
+
+[[package]]
 name = "mc-storage"
 version = "0.5.0-beta.12"
 dependencies = [
@@ -2750,10 +2776,10 @@ dependencies = [
  "libloading",
  "mc-core",
  "mc-remote",
+ "mc-sound",
  "mc-storage",
  "mch-protocol",
  "mercury-adapter",
- "pulseaudio",
  "semver",
  "serde",
  "serde_json",

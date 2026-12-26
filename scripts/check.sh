@@ -18,6 +18,7 @@ cargo clippy -p mc-core --all-targets -- -D warnings
 # A release build has no simulator (M5 §5.6): the shell builds without it, and a
 # stored simulator profile reads as unavailable.
 cargo check -p mercurychat --no-default-features
+cargo check -p ionhamchat-station --no-default-features
 cargo test -p mc-core --test profile
 # The bundle build's check that Mercury's transmissions stay under the limit.
 bash lab/docker/test-check-mercury-limits.sh

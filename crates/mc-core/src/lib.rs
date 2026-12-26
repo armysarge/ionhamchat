@@ -18,6 +18,7 @@ pub mod session;
 pub mod signing;
 #[cfg(feature = "sim")]
 pub mod sim;
+pub mod startup;
 pub mod station;
 
 pub use session::{ModemSignal, SessionCommand, SessionEnd, SessionEvent};

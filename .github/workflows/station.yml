@@ -1,0 +1,58 @@
+# The station without a window for a Raspberry Pi (packaging/station): the modem,
+# the program and its package, built and installed on an ARM64 computer. The
+# package comes out as the "ionhamchat-station-arm64" artifact, to try on a real
+# Raspberry Pi. It is not part of a release yet.
+name: station
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/station.yml
+      - packaging/station/**
+      - crates/ionhamchat-station/**
+      - lab/*-pin.env
+      - lab/docker/build-*.sh
+      - lab/docker/check-bundle.sh
+      - lab/docker/Dockerfile.bundle
+permissions:
+  contents: read
+jobs:
+  package:
+    # The oldest system supported (as lab/docker/Dockerfile.bundle), so the program
+    # also runs on Raspberry Pi OS 12 and newer.
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The modem (Mercury and Hamlib, the pinned versions)
+        run: |
+          . lab/hamlib-pin.env
+          mkdir -p "$RUNNER_TEMP"/{hamlib,modem}
+          git clone -q https://github.com/Rhizomatica/mercury.git "$RUNNER_TEMP/mercury"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/hamlib/hamlib-$HAMLIB_VERSION.tar.gz" \
+            "https://github.com/Hamlib/Hamlib/releases/download/$HAMLIB_VERSION/hamlib-$HAMLIB_VERSION.tar.gz"
+          docker build -q -f lab/docker/Dockerfile.bundle -t mercurychat-bundle:jammy lab/docker
+          docker run --rm -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+            -v "$PWD/lab/docker:/scripts:ro" -v "$PWD/lab:/pins:ro" -v "$PWD/lab/mercury-patches:/patches:ro" \
+            -v "$RUNNER_TEMP/mercury:/src:ro" -v "$RUNNER_TEMP/hamlib:/hamlib-src:ro" -v "$RUNNER_TEMP/modem:/out" \
+            mercurychat-bundle:jammy bash /scripts/build-bundle.sh linux-arm64
+      - name: Rust as pinned in lab/docker/Dockerfile.app
+        run: |
+          v=$(sed -n 's/.*--default-toolchain \([0-9][0-9.]*\).*/\1/p' lab/docker/Dockerfile.app)
+          test -n "$v"
+          rustup toolchain install "$v" --profile minimal
+          rustup default "$v"
+          sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - name: The program and its package
+        run: |
+          modem="$RUNNER_TEMP/modem/linux-arm64"
+          MC_BUNDLE_MANIFEST="$modem/MANIFEST.sha256" cargo build --release --locked -p ionhamchat-station --no-default-features
+          bash packaging/station/make-deb.sh target/release/ionhamchat-station "$RUNNER_TEMP/package" "$modem"
+          bash packaging/station/check-deb.sh "$RUNNER_TEMP"/package/*.deb
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ionhamchat-station-arm64
+          path: |
+            ${{ runner.temp }}/package/*.deb
+            ${{ runner.temp }}/modem/source/*
+          if-no-files-found: error

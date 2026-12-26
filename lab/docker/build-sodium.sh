@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the pinned libsodium, static, for one bundle target into /opt/sodium/<target>.
-# Usage: build-sodium.sh <linux-amd64|windows-x64>   (needs lab/libsodium-pin.env at /pins)
+# Usage: build-sodium.sh <linux-amd64|linux-arm64|windows-x64>   (needs lab/libsodium-pin.env at /pins)
 set -euo pipefail
 t=${1:?target}
 # shellcheck disable=SC1091
@@ -17,7 +17,7 @@ tar -C "$work" -xzf "$tarball"
 src=$(find "$work" -mindepth 1 -maxdepth 1 -type d | head -1)
 host=()
 case "$t" in
-  linux-amd64) ;;
+  linux-amd64 | linux-arm64) ;;
   windows-x64) host=(--host=x86_64-w64-mingw32) ;;
   *) echo "unknown target $t" >&2; exit 2 ;;
 esac
