@@ -547,7 +547,8 @@
       "encryption": "Chiffrement et signature",
       "computer": "Cet ordinateur",
       "updates": "Mises à jour",
-      "relay": "Relais"
+      "relay": "Relais",
+      "remote": "Accès à distance"
     },
     "setup": {
       "title": "Configuration guidée",
@@ -2432,6 +2433,53 @@
       "rules": "Vérifiez ce que votre licence dit du relais de messages d'autres stations avant de l'activer."
     }
   },
+  "remote": {
+    "title": "Accès à distance",
+    "body": "Utilisez cette station depuis un autre ordinateur. La radio, le modem et le son restent ici ; l'autre appareil n'est qu'un écran. La connexion est chiffrée, et seuls les appareils que vous autorisez peuvent se connecter.",
+    "on": "Laisser les appareils associés utiliser cette station",
+    "reach": "Elle ne répond que sur votre propre réseau, ou sur un réseau privé comme Tailscale ou WireGuard quand vous êtes absent. Les ports du modem restent fermés. La première fois, Windows peut demander si IonHamChat peut utiliser le réseau : autorisez les réseaux privés.",
+    "licence": "Vérifiez que votre licence permet la commande à distance : vous restez responsable de tout ce que votre station émet. Si votre réseau passe lui-même par la radio amateur, le chiffrement peut y être interdit.",
+    "port": "Port",
+    "portRange": "Le port doit être un nombre entier de {min} à {max}.",
+    "address": "Adresses de cette station :",
+    "notStarted": "L'accès à distance n'a pas pu démarrer : {reason}. Un autre programme utilise peut-être le port. Choisissez un autre port, ou désactivez puis réactivez l'accès.",
+    "devices": "Appareils",
+    "none": "Aucun appareil n'est encore associé.",
+    "pair": "Associer un appareil",
+    "scan": "Sur l'autre appareil, choisissez de vous connecter à une station et scannez ce code, ou collez-le comme texte.",
+    "qrAlt": "Code QR qui associe un appareil à cette station",
+    "codeEnds": "Le code sert une seule fois, pendant encore {time}.",
+    "copy": "Copier le code comme texte",
+    "copied": "Copié",
+    "copyFailed": "Le code n'a pas pu être copié.",
+    "stop": "Arrêter l'association",
+    "secret": "Ne montrez et n'envoyez ce code à personne d'autre. On vous demande ici votre accord avant de laisser entrer un appareil.",
+    "connected": "Connecté en ce moment",
+    "last": "Dernière connexion : {time}",
+    "never": "Pas encore connecté",
+    "levelOf": "Ce que {name} peut faire",
+    "remove": "Retirer",
+    "removeAria": "Retirer {name}",
+    "removeQuestion": "Retirer {name} ? Il est déconnecté aussitôt et devra être associé de nouveau pour revenir.",
+    "level": {
+      "view": "Voir seulement",
+      "operate": "Opérer",
+      "settings": "Opérer et changer les réglages"
+    },
+    "levelHint": {
+      "view": "Lit les discussions, la liste des stations entendues, le journal de trafic, la radio et le spectre. N'envoie rien.",
+      "operate": "De plus, appelle, discute, envoie des fichiers, des CQ et des balises, accorde et change la fréquence.",
+      "settings": "De plus, change les réglages de station, de modem, de radio et de relais, et retire des appareils."
+    },
+    "ask": {
+      "title": "Autoriser {name} ?",
+      "body": "Cet appareil, à l'adresse {address}, veut utiliser votre station. Autorisez-le seulement si vous êtes en train de l'associer.",
+      "may": "Il peut",
+      "no": "Refuser",
+      "yes": "Autoriser"
+    },
+    "badge": "Connecté à cette station : {names}. Cliquez pour voir les appareils."
+  },
   "help": {
     "about": "Le point d'interrogation en haut à droite, ou F1, explique ce sur quoi vous cliquez.",
     "button": "Qu'est-ce que c'est ?",
@@ -2572,6 +2620,8 @@
       "writing": "L'orthographe utilise le dictionnaire de cet ordinateur, dans la langue de l'application. Les autres interrupteurs signalent à l'autre station que vous écrivez, et vous demandent confirmation avant un appel, car un appel émet.",
       "file-settings": "Le plus gros fichier accepté, le dossier des fichiers reçus et la réduction des photos avant l'envoi. La HF est lente : gardez de petits fichiers.",
       "relay-settings": "Si votre station garde des messages pour d'autres et les remet plus tard. Désactivé tant que vous ne l'activez pas. Vérifiez d'abord que votre licence le permet : vous êtes responsable de tout ce que votre station émet.",
+      "remote": "Laisse un autre ordinateur utiliser cette station par une connexion chiffrée. La radio, le modem et le son restent ici. Désactivé tant que vous ne l'activez pas, et limité à votre réseau ou à un réseau privé.",
+      "remote-devices": "Les appareils qui peuvent utiliser cette station, ce que chacun peut faire et sa dernière connexion. Un nouvel appareil n'entre qu'avec votre accord ici. En retirer un le coupe aussitôt.",
       "notifications": "Quels événements affichent un avis sur votre bureau, comment, et les heures où ils se taisent.",
       "sounds": "De petits sons pour les messages et autres événements. Ils ne sont jamais joués sur la carte son du poste ni en émission. Si vous n'entendez rien, choisissez un haut-parleur par son nom.",
       "encryption": "La signature prouve qu'un message vient de vous, et chacun peut encore le lire. Le chiffrement cache discussions et fichiers aux autres, ce qui est illégal sur les bandes amateurs dans la plupart des pays. Les deux sont désactivés au départ et utilisent la même clé.",

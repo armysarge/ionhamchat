@@ -32,6 +32,7 @@ import BeaconSettings from "../components/BeaconSettings.vue";
 import PskSettings from "../components/PskSettings.vue";
 import FileSettings from "../components/FileSettings.vue";
 import RelaySettings from "../components/RelaySettings.vue";
+import RemoteAccess from "../components/RemoteAccess.vue";
 import RigSettings from "../components/RigSettings.vue";
 import StationInfo from "../components/StationInfo.vue";
 import ThemePicker from "../components/ThemePicker.vue";
@@ -46,9 +47,11 @@ import { SETTINGS_HELP } from "../help";
 
 const { t } = useI18n();
 
-const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "chat", "files", "relay", "notifications", "encryption", "computer", "updates", "appearance", "about"] as const;
+const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "chat", "files", "relay", "remote", "notifications", "encryption", "computer", "updates", "appearance", "about"] as const;
 type Tab = (typeof TABS)[number];
 const TAB_KEY = "mc.settingsTab";
+/** Remote access waits for the other device's side of it: until then only development builds show it. */
+const shownTabs = computed(() => TABS.filter((name) => name !== "remote" || info.value?.simulator));
 const tab = ref<Tab>(
   (() => {
     const asked = settingsTabRequest.value;
@@ -77,12 +80,13 @@ watch(tab, (v) => {
 const tabList = ref<HTMLElement | null>(null);
 /** Arrow keys, Home and End move between tabs (and choose them). */
 async function onTabKey(e: KeyboardEvent) {
-  const i = TABS.indexOf(tab.value);
-  const moves: Record<string, number> = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 };
+  const tabs = shownTabs.value;
+  const i = tabs.indexOf(tab.value);
+  const moves: Record<string, number> = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 };
   const next = moves[e.key];
   if (next === undefined) return;
   e.preventDefault();
-  tab.value = TABS[(next + TABS.length) % TABS.length];
+  tab.value = tabs[(next + tabs.length) % tabs.length];
   await nextTick();
   tabList.value?.querySelector<HTMLElement>(`[aria-selected="true"]`)?.focus();
 }
@@ -159,7 +163,7 @@ async function chooseFinalise(on: boolean) {
     <h1>{{ t("settings.title") }}</h1>
     <div ref="tabList" class="tabs" role="tablist" :aria-label="t('settings.tabs.aria')" @keydown="onTabKey">
       <button
-        v-for="name in TABS"
+        v-for="name in shownTabs"
         :id="`tab-${name}`"
         :key="name"
         role="tab"
@@ -291,6 +295,9 @@ async function chooseFinalise(on: boolean) {
     <!-- Every modem: relaying only uses the link. -->
     <div v-show="tab === 'relay'" :data-help="SETTINGS_HELP.relay" id="panel-relay" class="panel" role="tabpanel" aria-labelledby="tab-relay">
       <RelaySettings v-if="tab === 'relay'" />
+    </div>
+    <div v-show="tab === 'remote'" :data-help="SETTINGS_HELP.remote" id="panel-remote" class="panel" role="tabpanel" aria-labelledby="tab-remote">
+      <RemoteAccess v-if="tab === 'remote' && info?.simulator" />
     </div>
     <div v-show="tab === 'notifications'" :data-help="SETTINGS_HELP.notifications" id="panel-notifications" class="panel" role="tabpanel" aria-labelledby="tab-notifications">
       <NotificationSettings />

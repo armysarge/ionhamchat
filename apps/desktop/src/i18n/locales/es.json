@@ -547,7 +547,8 @@
       "encryption": "Cifrado y firma",
       "computer": "Este equipo",
       "updates": "Actualizaciones",
-      "relay": "Relevo"
+      "relay": "Relevo",
+      "remote": "Acceso remoto"
     },
     "setup": {
       "title": "Configuración guiada",
@@ -2432,6 +2433,53 @@
       "rules": "Compruebe qué dice su licencia sobre retransmitir mensajes de otras estaciones antes de activarlo."
     }
   },
+  "remote": {
+    "title": "Acceso remoto",
+    "body": "Usa esta estación desde otro equipo. La radio, el módem y el sonido se quedan aquí; el otro dispositivo es solo una pantalla. La conexión está cifrada y solo pueden conectarse los dispositivos que permitas.",
+    "on": "Permitir que los dispositivos emparejados usen esta estación",
+    "reach": "Responde solo en tu propia red, o en una red privada como Tailscale o WireGuard cuando estás fuera. Los puertos del módem siguen cerrados. La primera vez, Windows puede preguntar si IonHamChat puede usar la red: permite las redes privadas.",
+    "licence": "Comprueba que tu licencia permite el control remoto: sigues siendo responsable de todo lo que transmite tu estación. Si tu propia red funciona por radioafición, puede que allí no se permita el cifrado.",
+    "port": "Puerto",
+    "portRange": "El puerto debe ser un número entero de {min} a {max}.",
+    "address": "Direcciones de esta estación:",
+    "notStarted": "No se pudo iniciar el acceso remoto: {reason}. Puede que otro programa use el puerto. Elige otro puerto, o apágalo y vuelve a encenderlo.",
+    "devices": "Dispositivos",
+    "none": "Todavía no hay ningún dispositivo emparejado.",
+    "pair": "Emparejar un dispositivo",
+    "scan": "En el otro dispositivo, elige conectarte a una estación y escanea este código, o pégalo como texto.",
+    "qrAlt": "Código QR que empareja un dispositivo con esta estación",
+    "codeEnds": "El código sirve una vez, durante {time} más.",
+    "copy": "Copiar el código como texto",
+    "copied": "Copiado",
+    "copyFailed": "No se pudo copiar el código.",
+    "stop": "Dejar de emparejar",
+    "secret": "No muestres ni envíes este código a nadie más. Se te pregunta aquí antes de admitir un dispositivo.",
+    "connected": "Conectado ahora",
+    "last": "Última conexión: {time}",
+    "never": "Aún no se ha conectado",
+    "levelOf": "Lo que puede hacer {name}",
+    "remove": "Quitar",
+    "removeAria": "Quitar {name}",
+    "removeQuestion": "¿Quitar {name}? Se desconecta de inmediato y habrá que emparejarlo de nuevo para que vuelva.",
+    "level": {
+      "view": "Solo ver",
+      "operate": "Operar",
+      "settings": "Operar y cambiar ajustes"
+    },
+    "levelHint": {
+      "view": "Lee los chats, la lista de escuchadas, el libro de guardia, la radio y el espectro. No envía nada.",
+      "operate": "Además llama, chatea, envía archivos, CQ y balizas, sintoniza y cambia la frecuencia.",
+      "settings": "Además cambia los ajustes de estación, módem, radio y relevo, y quita dispositivos."
+    },
+    "ask": {
+      "title": "¿Permitir {name}?",
+      "body": "Este dispositivo, en {address}, quiere usar tu estación. Permítelo solo si lo estás emparejando ahora.",
+      "may": "Puede",
+      "no": "No permitir",
+      "yes": "Permitir"
+    },
+    "badge": "Conectado a esta estación: {names}. Haz clic para ver los dispositivos."
+  },
   "help": {
     "about": "El signo de interrogación de arriba a la derecha, o F1, explica aquello en lo que hagas clic.",
     "button": "¿Qué es esto?",
@@ -2572,6 +2620,8 @@
       "writing": "La ortografía usa el diccionario de este equipo, en el idioma de la aplicación. Los otros interruptores avisan a la otra estación de que escribes y te preguntan antes de llamar, porque una llamada transmite.",
       "file-settings": "El archivo más grande que aceptas, la carpeta de los recibidos y cuánto se reducen las fotos antes de enviarlas. La HF es lenta, así que usa archivos pequeños.",
       "relay-settings": "Si tu estación guarda mensajes de otros y los entrega más tarde. Está apagado hasta que lo actives. Comprueba antes que tu licencia lo permite: eres responsable de todo lo que transmite tu estación.",
+      "remote": "Permite que otro equipo use esta estación por una conexión cifrada. La radio, el módem y el sonido se quedan aquí. Está apagado hasta que lo actives, y responde solo en tu red o en una red privada.",
+      "remote-devices": "Los dispositivos que pueden usar esta estación, lo que puede hacer cada uno y cuándo se conectó por última vez. Un dispositivo nuevo entra solo después de que lo permitas aquí. Al quitar uno, se corta de inmediato.",
       "notifications": "Qué sucesos muestran un aviso en tu escritorio, cómo, y las horas en que se quedan en silencio.",
       "sounds": "Sonidos cortos para mensajes y otros sucesos. Nunca suenan en la tarjeta de sonido de la radio ni al transmitir. Si no oyes nada, elige un altavoz por su nombre.",
       "encryption": "La firma demuestra que un mensaje es tuyo, y todos pueden leerlo. El cifrado oculta chats y archivos a los demás, lo que es ilegal en las bandas de aficionados en la mayoría de los países. Ambos están apagados hasta que los actives y usan la misma clave.",

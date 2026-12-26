@@ -111,3 +111,9 @@ body {
 button, input { font: inherit; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .mono { font-family: var(--font-mono); }
+
+/* A QR code (RemoteAccess.vue) is black on white in every theme: cameras need it. */
+:root {
+  --qr-paper: #ffffff;
+  --qr-ink: #000000;
+}

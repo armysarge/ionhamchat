@@ -6,12 +6,14 @@
 //!   [`devices`]) and what it may do ([`policy`]), then hands the command to
 //!   the same service the window uses, so every modem behaves as in the app.
 //!   It also stops what a device left running when that device goes silent.
+//! - [`host`]: the station side as the app runs it, with its settings.
 //! - [`client`]: the device side, used by the desktop app and by Mobile.
 //! - [`pairing`]: the code a new device reads from the station's screen.
 //! - [`wire`]: the messages and their limits.
 
 pub mod client;
 pub mod devices;
+pub mod host;
 pub mod keys;
 pub mod pairing;
 pub mod policy;

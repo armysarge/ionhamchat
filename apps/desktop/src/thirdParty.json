@@ -2275,6 +2275,13 @@
   "url": "https://github.com/awxkee/pxfm"
  },
  {
+  "name": "qrcodegen",
+  "version": "1.8.0",
+  "licence": "MIT",
+  "kind": "rust",
+  "url": "https://github.com/nayuki/QR-Code-generator"
+ },
+ {
   "name": "quick-error",
   "version": "2.0.1",
   "licence": "MIT/Apache-2.0",

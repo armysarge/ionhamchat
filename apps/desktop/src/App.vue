@@ -23,6 +23,8 @@ import Logbook from "./views/Logbook.vue";
 import Broadcasts from "./views/Broadcasts.vue";
 import BroadcastMenu from "./components/BroadcastMenu.vue";
 import EncryptionSwitch from "./components/EncryptionSwitch.vue";
+import RemoteAsk from "./components/RemoteAsk.vue";
+import { remoteNames, startRemote } from "./remoteState";
 import HoldDialog from "./components/HoldDialog.vue";
 import Operate from "./views/Operate.vue";
 import Settings from "./views/Settings.vue";
@@ -50,7 +52,7 @@ import type { WaitKind } from "./bindings/WaitKind";
 import type { RigBanner } from "./bindings/RigBanner";
 import { currentBand, dismissRigBanner, rigView, shownBandwidth, shownFreq, shownMode } from "./rig";
 import { isVoiceMode } from "./voiceMode";
-import { builtin, loadBuiltin } from "./builtin";
+import { builtin, loadBuiltin, settingsTabRequest } from "./builtin";
 import { formatDigits } from "./components/freqStep";
 import { stripOpen } from "./stripState";
 import { keepFitted } from "./headerFit";
@@ -428,6 +430,12 @@ async function listenForDrops() {
   });
 }
 
+/** Settings → Remote access, from the header's badge. */
+function openRemote() {
+  settingsTabRequest.value = "remote";
+  app.page = "settings";
+}
+
 onMounted(async () => {
   clock = setInterval(() => (now.value = new Date()), 1000);
   document.addEventListener("keydown", onKey);
@@ -441,6 +449,7 @@ onMounted(async () => {
     onAppEvent(notifyOn);
     startNotifier();
     await mirror.start();
+    void startRemote();
     // The chat extras' clock: the typing line and auto-away, which ends at the next input.
     startExtras();
     document.addEventListener("keydown", noteInput, true);
@@ -529,6 +538,11 @@ onUnmounted(() => {
       <button v-if="away.on && !inWizard && !setup" data-help="away" class="away-badge small" :title="t('extras.away.badgeTitle')" @click="setAway(false)">
         {{ t(away.auto ? "extras.away.badgeAuto" : "extras.away.badge") }}
       </button>
+      <!-- Another device is using this station (Settings → Remote access). -->
+      <button v-if="remoteNames.length && !setup" type="button" data-help="remote" class="remote-badge small" :title="t('remote.badge', { names: remoteNames.join(', ') })" :aria-label="t('remote.badge', { names: remoteNames.join(', ') })" @click="openRemote">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM9 20h6M12 16v4" /></svg>
+        <span class="remote-name">{{ remoteNames[0] }}</span><b v-if="remoteNames.length > 1">+{{ remoteNames.length - 1 }}</b>
+      </button>
       <span class="grow" data-tauri-drag-region></span>
       <span data-help="next-beacon" v-if="beaconIn && !setup" class="beacon-in small" :title="t('header.beaconInTitle')" data-tauri-drag-region>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7" /></svg>
@@ -560,6 +574,7 @@ onUnmounted(() => {
       {{ encryptionError }}
       <button class="quiet" @click="encryptionError = ''">{{ t("banner.dismiss") }}</button>
     </p>
+    <RemoteAsk />
     <HoldDialog v-if="!setup" />
     <UpdateNotice v-if="!setup" />
     <div data-help="notice" v-if="banner" :class="['banner', banner.tone]" :role="banner.role">
@@ -704,6 +719,9 @@ header[data-fit~="2"] > .state { flex: none; }
 .beacon-in b { color: var(--text); font-weight: 600; }
 .beacon-in svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .away-badge { min-height: 0; padding: 2px 10px; border-radius: 999px; border-color: var(--warning); color: var(--warning); white-space: nowrap; }
+.remote-badge { display: inline-flex; align-items: center; gap: 6px; min-height: 0; padding: 2px 10px; border-radius: 999px; border-color: var(--accent); white-space: nowrap; }
+.remote-badge svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.remote-name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; }
 .detail { min-width: 6ch; max-width: 36ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .banner {
   flex: none; margin: 0; padding: 6px calc(var(--space) * 2); border-bottom: 1px solid var(--border);
@@ -747,6 +765,7 @@ header[data-fit~="3"] .utc,
 header[data-fit~="4"] .station-pill .chips,
 header[data-fit~="6"] :deep(.encryption-switch .word),
 header[data-fit~="6"] :deep(.broadcast-toggle .label),
+header[data-fit~="6"] .remote-name,
 header[data-fit~="7"] :is(.station-pill .divider, .pill-freq),
 header[data-fit~="8"] .beacon-in,
 header[data-fit~="9"] .mode-word,

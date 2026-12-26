@@ -10,6 +10,7 @@ mod links;
 mod modem_input;
 mod portable;
 mod probe;
+mod remote;
 mod sound_input;
 mod sounds;
 mod spectrum;
@@ -148,8 +149,13 @@ fn appearance_save(app: tauri::AppHandle, json: String) -> Result<(), String> {
 
 /// Every UI action (docs/02 §2): one typed command, one typed reply.
 #[tauri::command]
-async fn app_call(shell: tauri::State<'_, Shell>, cmd: AppCommand) -> Result<CommandOk, AppError> {
+async fn app_call(
+    app: tauri::AppHandle,
+    shell: tauri::State<'_, Shell>,
+    cmd: AppCommand,
+) -> Result<CommandOk, AppError> {
     let core = shell.core()?;
+    remote::used_here(&app, &cmd).await;
     core.call(cmd).await
 }
 
@@ -738,6 +744,7 @@ fn start(app: &tauri::AppHandle) -> Result<Shell, Box<dyn std::error::Error>> {
     tauri::async_runtime::spawn(spectrum::forward(core.spectrum(), visible, move |frame| {
         let _ = window.emit(spectrum::CHANNEL, frame);
     }));
+    remote::start(app, core.clone(), &root);
     Ok(Shell::Running(Box::new(Running {
         core,
         waterfall,
@@ -950,6 +957,13 @@ pub fn run() {
             update_check,
             update_set_enabled,
             update_install,
+            remote::remote_status,
+            remote::remote_set,
+            remote::remote_pair,
+            remote::remote_pair_stop,
+            remote::remote_answer,
+            remote::remote_remove,
+            remote::remote_role,
             windows::splash_status,
             windows::quit_app
         ])
