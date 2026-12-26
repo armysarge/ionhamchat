@@ -250,7 +250,15 @@ impl Client {
         let (events, rx) = mpsc::channel(256);
         let tasks = vec![
             tokio::spawn(send_all(write, queue, pace, slow, watching.subscribe())),
-            tokio::spawn(receive(reader, beat.clone(), waiting.clone(), events, silent, watching.subscribe())),
+            tokio::spawn(receive(
+                reader,
+                beat.clone(),
+                waiting.clone(),
+                events,
+                silent,
+                watching.subscribe(),
+                out.clone(),
+            )),
         ];
         Ok((Client { welcome, out, waiting, beat, watching, tasks }, rx))
     }
@@ -434,6 +442,7 @@ async fn receive(
     events: mpsc::Sender<ClientEvent>,
     silent: Silent,
     mut watching: watch::Receiver<bool>,
+    out: mpsc::Sender<Vec<u8>>,
 ) {
     let settle = |id: u64, r: Reply| {
         let tx = waiting.lock().unwrap().as_mut().and_then(|w| w.remove(&id));
@@ -470,6 +479,11 @@ async fn receive(
             Some(Ok(Frame::Message(m))) => match m {
                 Down::Beat { n } => {
                     beat.store(n, Ordering::Relaxed);
+                    // A phone that sleeps wakes for what arrives, while its
+                    // clocks stand still: this is when it can say it is there.
+                    if *watching.borrow() {
+                        let _ = out.try_send(wire::message(&Up::Beat));
+                    }
                     continue;
                 }
                 Down::Answer { id, ok, error } => {

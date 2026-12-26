@@ -532,8 +532,9 @@ impl Viewer {
                 return false;
             }
             if on && client.as_ref().is_some_and(|c| !c.welcome.can_watch) {
-                self.stop(&mut s);
-                self.0.view.send_modify(|v| v.link = v.current.as_ref().map(|_| Link::Connecting));
+                drop(s);
+                self.rest();
+                return false;
             } else if !on && !told {
                 if let Some(id) = s.kept.current.clone() {
                     self.go(&mut s, id);
@@ -545,6 +546,15 @@ impl Viewer {
             let _ = c.spectrum(true, SPECTRUM_EVERY).await;
         }
         on && told
+    }
+
+    /// This device was put away and does not watch: its station is let go, and
+    /// taken up again by `watch(false)`.
+    pub fn rest(&self) {
+        let mut s = self.0.lock();
+        s.watching = true;
+        self.stop(&mut s);
+        self.0.view.send_modify(|v| v.link = v.current.as_ref().map(|_| Link::Connecting));
     }
 
     /// The screen shows the spectrum, or not; kept over a new connection.

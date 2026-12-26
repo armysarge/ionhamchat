@@ -882,6 +882,15 @@ async fn a_screen_put_away_watches_and_comes_back() {
     assert!(!v.watch(false).await);
     assert!(Arc::ptr_eq(&first, &v.client().unwrap()), "the same connection");
     v.client().unwrap().call(&AppCommand::SetReceiveOnly { on: true }).await.unwrap();
+
+    // Put away without watching: let go, and taken up again.
+    drop(first);
+    v.rest();
+    let mut view = b.station.view();
+    let gone = view.wait_for(|v| v.connected.is_empty());
+    tokio::time::timeout(common::secs(10), gone).await.expect("gone in time").unwrap();
+    assert!(!v.watch(false).await);
+    sees(&v, "the station again", up).await;
 }
 
 // ---- Every kind of modem ----
