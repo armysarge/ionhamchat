@@ -2102,7 +2102,7 @@
       },
       "status": {
         "title": "Qué hace el módem",
-        "body": "Escuchando, Llamando, Conectado y los demás, de un vistazo. Si algo falla, lo dice aquí, con los detalles al pasar el ratón."
+        "body": "Escuchando, Llamando, Conectado y los demás, de un vistazo. Si algo falla, el problema se muestra aquí, con los detalles al pasar el ratón."
       },
       "encryption": {
         "title": "Cifrado",

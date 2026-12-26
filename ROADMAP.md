@@ -48,7 +48,7 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 
 ## Before 1.0
 
-- **Encryption** is the Mercury modem's own, and is *in the beta*: messages and files between two stations that hold each other's public key, never on by default. Setting up keys for your own Mercury comes later (see below). Encrypting amateur radio traffic is illegal in most countries: IonHamChat says so and requires you to acknowledge it, and lawful use is your responsibility.
+- **Encryption** is the Mercury modem's own, and is *in the beta*: messages and files between two stations that hold each other's public key, never on by default. Setting up keys for your own Mercury comes later (see below). Encrypting amateur radio traffic is illegal in most countries. IonHamChat shows this warning, and encryption stays off until you have acknowledged it. Lawful use is your responsibility.
 - **Done:** **signed messages** (in 0.5.0-beta.4), so that field testing covers them: "Sign my messages" (off by default) signs each link once at its start and each broadcast with a second frame, with the station key encryption uses; signatures received are always checked against the trusted stations.
 - **Field testing on air** between two stations with real radios, including longer sessions on links of varying quality.
 - **Modem benchmark:** Mercury against VARA HF over the same simulated channels.
@@ -59,7 +59,7 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 These were planned for after 1.0 and moved before it (owner's decision, 23 December 2026). Each item needs its own protocol proposal and tests before it ships.
 
 1. **Animated tour** of the app for new users. *Done early: in the beta, offered once and under Settings → About.*
-2. **Network station service:** your station (the desktop app, or a Raspberry Pi with no screen) can be controlled from another device over an encrypted connection. Devices are paired with a QR code and can be revoked. The modem's own ports are never exposed.
+2. **Network station service:** your station (the desktop app, or a Raspberry Pi with no screen) can be controlled from another device over an encrypted connection. Devices are paired with a QR code and can be revoked. The modem's own ports are never exposed. *Built, and coming in 0.6.0. Not tried yet on a real Raspberry Pi or with a radio.*
 3. **IonHamChat Mobile:** an Android app first, then iOS, working as a remote screen for your station. The radio, modem and audio stay with the station.
 4. **MercuryMail:** addressed mail that is delivered later, with mailbox limits, expiry and delivery states, kept separate from chat.
 5. **Relay:** reach a station you cannot hear by passing a message through one that hears you both. *First part done: in 0.5.0-beta.12, through one station in between, with receipts. Tested with simulated stations only, not on the air.*
@@ -67,13 +67,13 @@ These were planned for after 1.0 and moved before it (owner's decision, 23 Decem
     - **Limits:** a message travels through only a few stations and expires if it cannot be delivered in time.
     - **Receipts:** the sender sees whether a message is still on its way, has reached the other station or has expired.
     - **Who it came from:** the message shows who wrote it and which stations passed it on.
-    - **On the air:** a relaying station follows the same rules as any other. It waits for a clear channel and identifies itself. Passing on messages for others is restricted in some countries, so the setup guide will say so.
+    - **On the air:** a relaying station follows the same rules as any other. It waits for a clear channel and identifies itself. Passing on messages for others is restricted in some countries, so the Relay settings and the manual tell operators to check their licence first.
     - MercuryMail holds mail until it is collected; relay passes a chat message on while the stations are on the air.
 6. **GPS, world map and spotting:**
    - **GPS device:** connect a GPS receiver for your own station's position.
    - **World map:** the stations you have contacted and heard, with a date picker that starts on today. *In the beta: pins from grid locators, with the Maidenhead grid; GPS positions and gateway pins come later.*
    - **Positions:** each callsign is placed from a GPS position when one is known, otherwise from its grid locator. Email and AI gateway stations appear as pins on the map.
-   - **PSK Reporter:** report the stations you hear to PSK Reporter. This sends data over the internet, so the setup guide says so and Settings has the switch. *In the beta: on by default (owner's decision, 2 Dec 2026).*
+   - **PSK Reporter:** report the stations you hear to PSK Reporter. This sends data over the internet, so the setup guide explains what is sent and has a switch to turn it off, which is also in Settings. *In the beta: on by default (owner's decision, 2 Dec 2026).*
 7. **Other integrations:** logging programs, forms and an email gateway, each as a separate option with its own internet permission. A station that runs a gateway (email, AI) can advertise it in its beacon with a short abbreviation, with a switch per gateway, and only once that gateway is set up and working.
 8. **Frequency slots:** first dial-offset slots set through rig control, later audio slots inside the passband, which need a change to Mercury.
 9. **User manual:** a PDF with screenshots generated from the app. *Done early: [IonHamChat-manual.pdf](manual/IonHamChat-manual.pdf), in English.*
@@ -87,7 +87,7 @@ These were planned for after 1.0 and moved before it (owner's decision, 23 Decem
     - **Find a clear spot:** the page marks quiet gaps wide enough for the modem, to use before calling CQ or as a QSY proposal.
     - **Listen on a second frequency:** the SDR feeds a second, receive-only Mercury, so CQs and beacons on your usual calling frequency still reach the heard list while the radio is somewhere else.
     - **Hardware:** for a separate SDR, RTL-SDR and Airspy HF+ first, on Windows and Linux, through open-source drivers. SDRplay receivers need SDRplay's own driver, installed by the operator.
-    - **Safety:** an SDR that shares the transmitting antenna can be destroyed by the radio's own signal. It needs its own antenna or an automatic transmit/receive switch, and the setup guide will say so first.
+    - **Safety:** an SDR that shares the transmitting antenna can be destroyed by the radio's own signal. It needs its own antenna or an automatic transmit/receive switch, and the setup guide will warn about this before anything else.
 
 ## More modems
 

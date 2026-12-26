@@ -2101,7 +2101,7 @@
       },
       "status": {
         "title": "What the modem is doing",
-        "body": "Listening, Calling, Connected and the rest, at a glance. When something goes wrong it says so here, with the details on hover."
+        "body": "Listening, Calling, Connected and the rest, at a glance. If something goes wrong, the problem is shown here, with the details on hover."
       },
       "encryption": {
         "title": "Encryption",
