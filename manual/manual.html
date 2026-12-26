@@ -566,6 +566,42 @@
 </table>
 <p>To update it, install the newer package and restart the station: <code>systemctl --user restart ionhamchat-station</code>. Its data stays.</p>
 
+<h1 id="phone">Your station on your phone</h1>
+<p>IonHamChat for Android makes your phone a screen for your own station. The radio, the modem and the sound stay at the station, and so do your chats: the phone keeps none of them. This works with every modem.</p>
+<p>It needs Android 10 or newer, and a station with remote access: the desktop app, or <a href="#station-without-window">a station without a screen</a>. What <a href="#remote-access">Your station from another computer</a> says about your licence, the network and a dropped connection holds for the phone too.</p>
+<h2>Installing it</h2>
+<ol>
+  <li>On the phone, open <b>github.com/armysarge/ionhamchat-android/releases</b> and download the file that ends in <code>.apk</code>.</li>
+  <li>Open the file. Android asks whether your browser may install apps. Allow it, and press Install.</li>
+</ol>
+<h2>Pairing</h2>
+<ol>
+  <li><b>At the station,</b> open {{nav.settings}} → {{settings.tabs.remote}}, switch on {{remote.on}} and press {{remote.pair}}.</li>
+  <li><b>On the phone,</b> press Scan the code and point the camera at the screen. You can also paste the code as text.</li>
+  <li><b>At the station,</b> choose what the phone may do and press {{remote.ask.yes}}.</li>
+</ol>
+<h2>Using it</h2>
+<table>
+  <tr><th>Heard</th><td>The stations yours hears. Tap one to open its chat. CQ, a beacon and broadcasts are here too.</td></tr>
+  <tr><th>Chats</th><td>Call, write, react, send a photo or a file, and hang up. Messages to a station you are not linked with are queued.</td></tr>
+  <tr><th>Radio</th><td>The frequency, mode and power, the spectrum, {{strip.tune}}, and whether your station answers calls.</td></tr>
+  <tr><th>More</th><td>The logbook, files, activity and map, being away, and the phone's own settings.</td></tr>
+</table>
+<shot name="phone-heard" class="half" alt="The phone's Heard page with the stations heard, and buttons for a CQ and a broadcast">What your station hears.</shot>
+<shot name="phone-chat" class="half" alt="A chat on the phone, with the messages and the field to write in">A chat, over your own radio.</shot>
+<p>Choose Save on this phone at a received file to copy it to the phone, in Downloads/IonHamChat. The logbook export and the propagation page are only on the computer.</p>
+<h2>When you put the app away</h2>
+<ul>
+  <li>{{strip.tune}} stops at once.</li>
+  <li>A link stays up for half an hour. A notification shows it, with a button that ends it.</li>
+  <li>Otherwise the phone disconnects after a minute, unless it watches the station.</li>
+</ul>
+<p>To be told of calls, messages, files and faults, switch on More → Watch the station while the app is put away. The phone then stays connected, which uses some battery. A phone that only watches cannot send anything, and the station does not count it as somebody at the controls.</p>
+<h2>The lock</h2>
+<p>With More → Lock, the app asks for the phone's fingerprint or PIN when it starts, and when you come back to it after a minute. If you lose the phone, remove it at the station under {{nav.settings}} → {{settings.tabs.remote}}: it is cut off at once.</p>
+<h2>Updates</h2>
+<p>Once a day the app asks GitHub whether a newer version is out, and shows you its page. Install it over the old one: the pairing stays.</p>
+
 <h1 id="settings">Settings at a glance</h1>
 <table>
   <tr><th>{{settings.tabs.station}}</th><td>Your name, locator, radio and antenna; what you share; PSK Reporter; closing records automatically; macros.</td></tr>
@@ -577,7 +613,7 @@
   <tr><th>{{settings.tabs.chat}}</th><td>Spelling, "is typing", asking before a call, and your away message.</td></tr>
   <tr><th>{{settings.tabs.files}}</th><td>The largest file to accept, the receive folder and the photo size.</td></tr>
   <tr><th>{{settings.tabs.relay}}</th><td>Whether you <a href="#relay">pass on messages</a> for others, for whom, and how many at once.</td></tr>
-  <tr><th>{{settings.tabs.remote}}</th><td>Using this station <a href="#remote-access">from another computer</a>, or another station from this one.</td></tr>
+  <tr><th>{{settings.tabs.remote}}</th><td>Using this station <a href="#remote-access">from another computer</a> or <a href="#phone">your phone</a>, or another station from this one.</td></tr>
   <tr><th>{{settings.tabs.notifications}}</th><td>Desktop notifications, quiet hours and the app's own sounds.</td></tr>
   <tr><th>{{settings.tabs.encryption}}</th><td>Your key, trusted stations, signing and encryption.</td></tr>
   <tr><th>{{settings.tabs.computer}}</th><td>Starting at sign-in, and what closing the window does.</td></tr>

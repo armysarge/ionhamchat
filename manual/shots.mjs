@@ -78,5 +78,7 @@ export const remoteRun = [
   { name: "remote-connect", query: "?viewer=known", tab: "remote", clip: ".connect-station" },
   { name: "remote-controlling", query: "?viewer=operate" },
 ];
+/** The phone's pictures come from its own repository: `SHOTS=dir npm test` there makes heard.png and chat.png. */
+const phone = ["phone-heard", "phone-chat"];
 /** Every picture the manual may use. */
-export const allShots = [...remoteRun.map((s) => s.name), ...chat.shots.map((s) => s.name), ...files("").shots.map((s) => s.name), ...setupRun.names];
+export const allShots = [...remoteRun.map((s) => s.name), ...chat.shots.map((s) => s.name), ...files("").shots.map((s) => s.name), ...setupRun.names, ...phone];
