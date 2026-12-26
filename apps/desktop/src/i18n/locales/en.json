@@ -219,7 +219,7 @@
     "aborted": "Session aborted: {reason}. Check the messages marked uncertain.",
     "callFailed": "Call failed: {reason}",
     "dismiss": "Dismiss",
-    "otherSession": "Session with {peer} ({direction}).",
+    "otherSession": "Session with {peer}.",
     "open": "Open",
     "receiveOnlyFailed": "Could not change Receive only: {reason}",
     "rig": {
@@ -277,9 +277,7 @@
   },
   "direction": {
     "outgoing": "We called",
-    "incoming": "They called",
-    "outgoingInline": "we called",
-    "incomingInline": "they called"
+    "incoming": "They called"
   },
   "operate": {
     "conversationsAria": "Conversations",
@@ -288,7 +286,6 @@
     "noConversation": "No conversation",
     "typeCallsign": "Type a callsign in Conversations",
     "unknownApp": "Unknown app",
-    "subtitle": "{app} · MCH/1 · {direction}",
     "settingUp": "Setting up the link",
     "historyOnly": "Not connected · messages are queued",
     "peers": "Peers",
@@ -308,7 +305,7 @@
     "export": "Export",
     "exportHint": "Save this conversation as a text file, with UTC times. Files are listed by name, not included.",
     "exported": "Exported {n} message with {peer}. | Exported {n} messages with {peer}.",
-    "subtitleLive": "Connected · {app} · MCH/1 · {direction} · since {since} UTC",
+    "subtitleLive": "Connected · {app} · MCH/1 · since {since} UTC",
     "qsoRecord": "QSO record"
   },
   "composer": {
@@ -2153,7 +2150,7 @@
       },
       "more": {
         "title": "Everything else",
-        "body": "Files, Broadcasts and the Logbook are here, with Diagnostics for when something goes wrong."
+        "body": "Files, Broadcasts and the Logbook are here."
       },
       "settings": {
         "title": "Settings",

@@ -69,8 +69,7 @@ const live = computed(() => !!session.value && session.value.peer === peer.value
 const subtitle = computed(() => {
   const s = session.value;
   if (s && s.peer === peer.value) {
-    const direction = t(s.direction === "outgoing" ? "direction.outgoingInline" : "direction.incomingInline");
-    return t("operate.subtitleLive", { app: s.peerApp ?? t("operate.unknownApp"), direction, since: s.sinceUtc.slice(11, 16) });
+    return t("operate.subtitleLive", { app: s.peerApp ?? t("operate.unknownApp"), since: s.sinceUtc.slice(11, 16) });
   }
   if (linkPeer.value === peer.value && peer.value) return t("operate.settingUp");
   return t("operate.historyOnly");

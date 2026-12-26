@@ -124,7 +124,7 @@ watch(() => chat.open, (now, before) => { if (before && !now) viaOperate.value =
 watch(modemState, (s) => { if (callAsk.open && linkStarted(s)) answerCall(false); });
 /** Relay is on the rail while this station relays, or still holds a message. */
 const showRelay = computed(() => !!relay.settings?.on || relay.items.some(isHeld) || app.page === "relay");
-/** The rail as shown: Diagnostics only in development builds and pre-releases (owner, 1 Dec). */
+/** The rail as shown: Diagnostics only in development builds (owner, 26 Dec). */
 const railItems = computed(() => RAIL.filter((r) => (r.id !== "diagnostics" || showDiagnostics(info.value)) && (r.id !== "relay" || showRelay.value)));
 /** The rail item for where the operator is. */
 function railOn(r: RailItem): boolean {
@@ -610,7 +610,6 @@ onUnmounted(() => {
     <p data-help="notice" v-if="otherSession && app.page === 'operate'" class="banner info" role="status">
       <i18n-t keypath="banner.otherSession" tag="span" scope="global">
         <template #peer><b class="mono">{{ otherSession.peer }}</b></template>
-        <template #direction>{{ t(otherSession.direction === "incoming" ? "direction.incomingInline" : "direction.outgoingInline") }}</template>
       </i18n-t>
       <button class="quiet" @click="openPeer(otherSession.peer)">{{ t("banner.open") }}</button>
     </p>
@@ -767,8 +766,8 @@ header[data-fit~="2"] > .state { flex: none; }
 .rail button.selected { background: var(--raised); color: var(--accent); }
 .rail button { position: relative; }
 .rail button[data-rail="diagnostics"] { margin-top: auto; }
-/* Without Diagnostics (a release out of beta), Settings goes to the foot alone. */
-.rail button[data-rail="logbook"] + button[data-rail="settings"] { margin-top: auto; }
+/* Without Diagnostics, Settings goes to the foot alone. */
+.rail button:not([data-rail="diagnostics"]) + button[data-rail="settings"] { margin-top: auto; }
 .rail-badge {
   position: absolute; top: 4px; right: 8px; min-width: 18px; padding: 0 5px; border-radius: 999px;
   background: var(--accent); color: var(--accent-text); font-size: calc(10px * var(--font-scale)); line-height: 18px; text-align: center;
