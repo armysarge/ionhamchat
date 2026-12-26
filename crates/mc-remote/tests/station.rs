@@ -100,6 +100,10 @@ struct Bench {
 }
 
 async fn serve(app: &AppHandle, dir: &Path) -> Station {
+    serve_as(app, dir, false).await
+}
+
+async fn serve_as(app: &AppHandle, dir: &Path, needs_operator: bool) -> Station {
     Station::start(StationOptions {
         app: app.clone(),
         dir: dir.join("remote"),
@@ -107,6 +111,7 @@ async fn serve(app: &AppHandle, dir: &Path) -> Station {
         allow_internet: false,
         app_version: APP.into(),
         started_utc: "2026-12-26T12:00:00Z".into(),
+        needs_operator,
         timing: timing(),
     })
     .await
@@ -356,15 +361,15 @@ async fn remote_access_is_kept_on_and_off() {
     let view = h.view();
     assert_eq!((view.borrow().on, view.borrow().port), (false, mc_remote::DEFAULT_PORT));
     assert!(matches!(h.pair().await, Err(HostError::Off)));
-    assert!(matches!(h.set(Settings { on: true, port: 80 }).await, Err(HostError::BadPort)));
+    assert!(matches!(h.set(Settings { on: true, port: 80, by_itself: false }).await, Err(HostError::BadPort)));
 
     // The port is taken: on, and it says so.
     let taken = tokio::net::TcpListener::bind(("0.0.0.0", port)).await.unwrap();
-    h.set(Settings { on: true, port }).await.unwrap();
+    h.set(Settings { on: true, port, by_itself: false }).await.unwrap();
     assert!(view.borrow().error.as_ref().unwrap().contains(&port.to_string()), "{:?}", view.borrow().error);
     drop(taken);
     // The same choice again tries again.
-    h.set(Settings { on: true, port }).await.unwrap();
+    h.set(Settings { on: true, port, by_itself: false }).await.unwrap();
     assert_eq!(view.borrow().error, None);
 
     // A device pairs with the code as text, and the code is gone.
@@ -383,10 +388,10 @@ async fn remote_access_is_kept_on_and_off() {
     let d = Paired { key, known: r.unwrap().0 };
     let (_c, mut rx) = d.connect().await;
 
-    h.set(Settings { on: false, port }).await.unwrap();
+    h.set(Settings { on: false, port, by_itself: false }).await.unwrap();
     ended(&mut rx).await;
     assert!(matches!(d.refused().await, ConnectError::Unreachable));
-    h.set(Settings { on: true, port }).await.unwrap();
+    h.set(Settings { on: true, port, by_itself: false }).await.unwrap();
     drop(h);
 
     // After a restart it is on again, and knows its device.
@@ -718,6 +723,58 @@ async fn a_waiting_cq_is_dropped_when_its_device_goes_silent() {
 }
 
 // ---- Every kind of modem ----
+
+/// A station without a window answers calls only while a device that may
+/// operate is there, or was a moment ago.
+async fn holds_back(driver: ModemDriver) {
+    let p = two_stations(driver).await;
+    let dir = p.dir.path().join("windowless");
+    let port = free_port().await;
+    let host = Host::new(p.us.clone(), dir, APP.into()).windowless();
+    let listening = |on: bool| wait(&p.us, 15, "answering calls to change", move |s| s.listening == on);
+    host.set(Settings { on: true, port, by_itself: false }).await.unwrap();
+    listening(false).await;
+    // Allowed to go on by itself.
+    host.set(Settings { on: true, port, by_itself: true }).await.unwrap();
+    listening(true).await;
+    drop(host);
+
+    let station = serve_as(&p.us, &p.dir.path().join("b"), true).await;
+    listening(false).await;
+    let (looks, operates) =
+        (paired(&station, "Phone", Role::View).await, paired(&station, "Laptop", Role::Operate).await);
+    let (_a, _rx) = looks.connect().await;
+    sleep(timing().beat * 2).await;
+    assert!(!snapshot(&p.us).await.listening, "a device that only looks cannot stop the station");
+    let (b, _rx) = operates.connect().await;
+    let s = listening(true).await;
+    assert!(!s.receive_only);
+    drop(b);
+    sleep(timing().unattended / 2).await;
+    assert!(snapshot(&p.us).await.listening, "a short break changes nothing");
+    let s = listening(false).await;
+    assert!(!s.receive_only, "the station's own choice is as it was");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn holds_back_mercury() {
+    holds_back(ModemDriver::Mercury).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn holds_back_vara_hf() {
+    holds_back(ModemDriver::VaraHf).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn holds_back_xara() {
+    holds_back(ModemDriver::Xara).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn holds_back_data2g() {
+    holds_back(ModemDriver::Data2g).await;
+}
 
 struct Pair {
     us: AppHandle,

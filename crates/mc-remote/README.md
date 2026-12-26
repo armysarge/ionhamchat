@@ -4,7 +4,8 @@ One device controls the station that runs on another. This crate holds both
 sides: `server` in front of the station's app, and `client` in the device.
 The desktop app can be either, under Settings → Remote access: `host` runs its
 station side, and `viewer` keeps the stations it is paired with and the
-connection to the one on its screen. `cargo run -p mc-remote --example device`
+connection to the one on its screen. `crates/ionhamchat-station`
+is a station without a window. `cargo run -p mc-remote --example device`
 is a device on the command line.
 
 It is not used on the air, and the modem's own ports are never exposed: a
@@ -40,6 +41,8 @@ Both sides send a beat every 2 seconds.
 | 5 seconds | Stops the Tune that the device started |
 | 15 seconds | Ends the connection, and drops what the device left waiting for a clear channel |
 | 2 minutes | Ends the link that the device called, unless another device that may operate is connected |
+
+A station without a window has nobody at it. When no device that may operate has been heard for 2 minutes, it answers no calls, sends no beacons and calls nobody by itself, unless its owner allowed that. A link that is up is not cut by this.
 
 Using the station's own window takes these over from the device. A command names the last beat the device saw, and one more than 10 seconds old is refused, except a command that stops something. A command also has a random number: the station carries it out once, and answers a repeat with the first answer.
 

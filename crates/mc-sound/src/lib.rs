@@ -7,6 +7,8 @@
 //! mode, Linux through PulseAudio or PipeWire. ALSA alone cannot, so on a
 //! Linux without either the modem's input is reported busy.
 
+mod modem_input;
+
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{ErrorKind, FromSample, Sample, SampleFormat, SizedSample};
 use mercury_adapter::sound::{SoundInputs, SoundStream};
@@ -57,7 +59,7 @@ pub fn inputs() -> SoundInputs {
 
 /// The name of the input that the modem behind TCP `port` is using.
 fn used_by(port: u16) -> Result<String, String> {
-    let id = crate::modem_input::used_by(port)?;
+    let id = modem_input::used_by(port)?;
     let is_it = |d: &cpal::Device| d.id().is_ok_and(|i| i.id() == id);
     let found = devices()?.into_iter().find(|(_, d)| is_it(d));
     found.map(|(name, _)| name).ok_or_else(|| "the modem uses a sound input that this app cannot open".into())

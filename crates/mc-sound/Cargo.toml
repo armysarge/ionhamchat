@@ -1,0 +1,33 @@
+[package]
+name = "mc-sound"
+description = "The radio's sound input beside the modem, for a spectrum"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+mercury-adapter = { path = "../mercury-adapter", default-features = false }
+tokio = { version = "1", features = ["sync"] }
+tracing = "0.1"
+# Pinned. On Linux through PulseAudio or PipeWire, which share an input with
+# the modem as ALSA cannot. That client is plain Rust; it needs no library at
+# build or run time.
+cpal = { version = "=0.18.2", features = ["pulseaudio"] }
+
+# Asks PulseAudio or PipeWire which sound input a modem uses (modem_input.rs).
+# The version cpal already uses.
+[target.'cfg(target_os = "linux")'.dependencies]
+pulseaudio = "=0.3.2"
+
+# Which sound input a modem uses (modem_input.rs). The version Tauri itself uses.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.62.2", features = [
+  "Win32_Foundation",
+  "Win32_Media_Audio",
+  "Win32_NetworkManagement_IpHelper",
+  "Win32_Networking_WinSock",
+  "Win32_System_Com",
+] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["sync", "macros", "rt", "time"] }

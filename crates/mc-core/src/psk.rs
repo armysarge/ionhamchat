@@ -16,6 +16,16 @@ use std::time::{Duration, Instant};
 /// The server that takes reports (UDP).
 pub const HOST: &str = "report.pskreporter.info";
 pub const PORT: u16 = 4739;
+
+/// Where the reports go. The lab can point it at the service's test listener
+/// (`MC_PSK_ENDPOINT=pskreporter.info:14739`) or turn it off (`off`).
+pub fn endpoint() -> Option<String> {
+    match std::env::var("MC_PSK_ENDPOINT") {
+        Ok(v) if v.eq_ignore_ascii_case("off") => None,
+        Ok(v) if !v.trim().is_empty() => Some(v),
+        _ => Some(format!("{HOST}:{PORT}")),
+    }
+}
 /// The service's own test listener: it analyses a packet instead of publishing it.
 pub const TEST_PORT: u16 = 14739;
 

@@ -57,6 +57,8 @@ It runs `cargo fmt --check` (120 columns), `cargo clippy` with warnings as error
 | `crates/mc-storage` | The SQLite database and its migrations |
 | `crates/mc-core` | The application logic: sessions, chat, files, discovery, rig control, logging |
 | `crates/mc-remote` | Controlling a station from another device over an encrypted connection ([the protocol](crates/mc-remote/README.md)) |
+| `crates/mc-sound` | The computer's sound inputs, for the spectrum of modems that have none of their own |
+| `crates/ionhamchat-station` | The station without a window, for a Raspberry Pi: the service and its terminal commands |
 | `crates/mercury-contract` | Tests that check what IonHamChat relies on from Mercury itself |
 | `src-tauri` | The desktop shell (Tauri 2) |
 | `apps/desktop` | The user interface (Vue 3 and TypeScript) |

@@ -24,7 +24,33 @@ pub(super) async fn watch(inner: Arc<Inner>) {
     }
 }
 
+/// Tell the app when the last device that may operate has been gone for as
+/// long as a link would be left up, and when one is there again.
+fn mind_the_operator(inner: &Inner) {
+    let mut s = inner.lock();
+    let now = Instant::now();
+    let there = s
+        .devices
+        .list()
+        .iter()
+        .filter(|d| d.role >= Role::Operate)
+        .any(|d| Fingerprint::from_hex(&d.id).is_some_and(|id| s.silent(&id, now) < inner.timing.unattended));
+    if s.unattended == Some(!there) || inner.app.set_unattended(!there).is_err() {
+        return;
+    }
+    let before = s.unattended.replace(!there);
+    drop(s);
+    match (before, there) {
+        (_, true) => inner.note("somebody is there: answering calls and beacons as set".into()),
+        (Some(_), false) => inner.note("nobody is there: answers no calls and sends no beacons".into()),
+        (None, false) => {}
+    }
+}
+
 async fn look(inner: &Inner) {
+    if inner.needs_operator {
+        mind_the_operator(inner);
+    }
     let (tune, wait, link) = {
         let mut s = inner.lock();
         let now = Instant::now();

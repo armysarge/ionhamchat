@@ -105,6 +105,8 @@ impl App {
         if let Some(peer) = self.auto.take_due(now).filter(|p| self.has_queued(p)) {
             if self.receive_only_shown.0 {
                 self.auto_note(format!("{peer} not called: Receive only is on"));
+            } else if self.unattended {
+                self.auto_note(format!("{peer} not called: nobody is there"));
             } else if self.auto_may_call() {
                 self.auto_call(&peer, now);
             } else {

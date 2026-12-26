@@ -1,0 +1,22 @@
+# The IonHamChat station, for the user who enables it:
+#   systemctl --user enable --now ionhamchat-station
+# To start it with the computer, before anybody signs in:
+#   sudo loginctl enable-linger $USER
+[Unit]
+Description=IonHamChat station, used from another device
+Documentation=https://github.com/armysarge/ionhamchat
+# Shares the radio's sound with the modem, where there is a sound server.
+After=pipewire-pulse.service pulseaudio.service
+
+[Service]
+ExecStart=/usr/bin/ionhamchat-station run
+Restart=on-failure
+RestartSec=10
+# The station stops its own modem and rig control, and ends a link first.
+KillMode=mixed
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
