@@ -18,6 +18,7 @@
 
 - **The line under the callsign in a chat is shorter**: it no longer says who called. The Session panel still does.
 - **The Diagnostics page is gone from the menu.** The diagnostics file for a report is still under Settings → About.
+- **The start-up splash is no longer blank at first.** It appears once its logo and progress bar are ready, in your saved theme.
 
 ### fixes
 

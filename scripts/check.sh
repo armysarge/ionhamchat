@@ -103,6 +103,8 @@ node --test apps/desktop/scripts/buildKind.test.mjs
 node --test apps/desktop/scripts/voiceMode.test.mjs
 # The window header: which parts go when it is too full (headerFit.ts).
 node --test apps/desktop/scripts/headerFit.test.mjs
+# The start-up splash: its page shows the same picture before its script runs (splash.html).
+node --test apps/desktop/scripts/splash.test.mjs
 # The GitHub workflows: read-only token, actions pinned by commit.
 node --test apps/desktop/scripts/workflows.test.mjs
 # The text of a GitHub release, and the script that creates it as a draft (never published).
