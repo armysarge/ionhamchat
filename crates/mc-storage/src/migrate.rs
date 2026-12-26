@@ -32,7 +32,14 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration { to: 13, sql: MIGRATION_13 },
     Migration { to: 14, sql: MIGRATION_14 },
     Migration { to: 15, sql: MIGRATION_15 },
+    Migration { to: 16, sql: MIGRATION_16 },
 ];
+
+/// The modem of a QSO, by its name (26 Dec 2026): exports said Mercury for
+/// every contact. None for the records made before it was kept.
+const MIGRATION_16: &str = r#"
+ALTER TABLE qso_records ADD COLUMN modem TEXT;
+"#;
 
 /// Messages through another station (24 Dec 2026): what this station sent
 /// through a relay, carries for others or received that way (`relay.rs`), and

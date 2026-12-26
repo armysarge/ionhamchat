@@ -84,6 +84,11 @@ async fn over(driver: ModemDriver) {
     };
     assert_eq!((got.peer.as_str(), got.body.as_str()), (FAR, "from far away"), "{driver:?}");
     assert_eq!(got.relay.unwrap().via.as_deref(), Some(PEER));
+    // Both logbooks name the modem of the contact, for the export.
+    for app in [&p.alice, &p.bob] {
+        let CommandOk::Qsos { qsos } = app.h.call(AppCommand::Qsos { limit: 5 }).await.unwrap() else { panic!() };
+        assert_eq!(qsos[0].modem.as_deref(), Some(driver.adapter().name()));
+    }
     // The relay's list: one to decide on, one delivered.
     let list = items(&p.bob).await;
     assert_eq!(list.len(), 2);

@@ -5,7 +5,7 @@ use rusqlite::{params, OptionalExtension};
 
 const QSO_COLUMNS: &str = "id, session_id, peer, start_utc, end_utc, grid, band, freq_hz, freq_source, freq_age_ms,
      bandwidth, tx_modes, rx_modes, rst_sent, rst_rcvd, name, qth, my_power, notes, state,
-     rst_rcvd_source, name_source, qth_source";
+     rst_rcvd_source, name_source, qth_source, modem";
 
 fn qso_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<QsoRow> {
     Ok(QsoRow {
@@ -32,6 +32,7 @@ fn qso_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<QsoRow> {
         rst_rcvd_source: r.get(20)?,
         name_source: r.get(21)?,
         qth_source: r.get(22)?,
+        modem: r.get(23)?,
     })
 }
 
@@ -60,7 +61,7 @@ impl Store {
             &format!(
                 "INSERT INTO qso_records ({QSO_COLUMNS})
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20,
-                         ?21, ?22, ?23)"
+                         ?21, ?22, ?23, ?24)"
             ),
             params![
                 q.id,
@@ -85,7 +86,8 @@ impl Store {
                 q.state,
                 q.rst_rcvd_source,
                 q.name_source,
-                q.qth_source
+                q.qth_source,
+                q.modem
             ],
         )?;
         Ok(())

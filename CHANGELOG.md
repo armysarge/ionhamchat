@@ -5,6 +5,13 @@
 - **The line under the callsign in a chat is shorter**: it no longer says who called. The Session panel still does.
 - **The Diagnostics page is gone from the menu.** The diagnostics file for a report is still under Settings → About.
 
+### fixes
+
+- **The logbook now names the modem of each contact.** ADIF and CSV exports said MERCURY for every contact, also those made with VARA HF, XARA HF or Data2G. Contacts already in the logbook still say MERCURY, because their modem was not kept.
+- **A slow radio connection no longer falls behind during a long transmission.** Questions to the radio piled up, so its frequency and meters were shown late, and it stayed busy after the transmission ended.
+- Empty files offered by another station no longer fill the list of refused files without limit.
+- **User manual:** the modem in the logbook export.
+
 ## 0.5.0-beta.12 — 26 December 2026
 
 ### help inside the app

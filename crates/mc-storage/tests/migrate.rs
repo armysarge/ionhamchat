@@ -419,8 +419,28 @@ fn migration_15_adds_relay() {
     )
     .unwrap();
     let s = Store::open(&path).unwrap();
-    assert_eq!(s.schema_version().unwrap(), 15);
+    assert_eq!(s.schema_version().unwrap(), MIGRATIONS.last().unwrap().to);
     let m = s.message("ZS6ABC", &[7; 16]).unwrap().unwrap();
     assert_eq!((m.body.as_str(), m.state.as_str(), m.relay_via), ("hello", "queued", None));
     assert!(s.relay_carried(10).unwrap().is_empty());
+}
+
+/// A contact from before the modem was kept stays as it is, with none named.
+#[test]
+fn migration_16_adds_the_modem_of_a_qso() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("station.db");
+    let at15 = MIGRATIONS.iter().position(|m| m.to == 15).unwrap() + 1;
+    drop(Store::open_with_migrations(&path, &MIGRATIONS[..at15]).unwrap());
+    let conn = Connection::open(&path).unwrap();
+    conn.execute(
+        "INSERT INTO qso_records (id, peer, start_utc, notes, state)
+         VALUES ('q1', 'ZS6ABC', '2026-12-01T10:00:00.000Z', 'first', 'final')",
+        [],
+    )
+    .unwrap();
+    let s = Store::open(&path).unwrap();
+    assert_eq!(s.schema_version().unwrap(), 16);
+    let q = &s.qsos(10).unwrap()[0];
+    assert_eq!((q.peer.as_str(), q.notes.as_deref(), q.modem.as_deref()), ("ZS6ABC", Some("first"), None));
 }

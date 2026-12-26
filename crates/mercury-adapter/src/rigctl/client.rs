@@ -251,6 +251,14 @@ struct Session<'a> {
     late: usize,
 }
 
+/// Queue a poll, unless the same one still waits: a radio slower than the polls
+/// would otherwise be asked for minutes after they are no longer wanted.
+fn poll(queue: &mut VecDeque<Queued>, req: RigRequest) {
+    if !queue.iter().any(|q| q.req == req) {
+        queue.push_back(Queued { id: None, req });
+    }
+}
+
 /// The first line rigctld writes for a request's reply.
 fn header(req: &RigRequest) -> &'static str {
     match req {
@@ -349,18 +357,18 @@ impl<'a> Session<'a> {
             let now = Instant::now();
             if now >= next_ptt {
                 next_ptt = now + rate.ptt_every();
-                queue.push_back(Queued { id: None, req: RigRequest::GetPtt });
+                poll(&mut queue, RigRequest::GetPtt);
             }
             if now >= next_read {
                 next_read = now + read_every;
-                queue.push_back(Queued { id: None, req: RigRequest::GetFreq });
-                queue.push_back(Queued { id: None, req: RigRequest::GetMode });
+                poll(&mut queue, RigRequest::GetFreq);
+                poll(&mut queue, RigRequest::GetMode);
             }
             if self.keyed && now >= next_meter {
                 next_meter = now + METER_EVERY;
                 for l in [Level::Swr, Level::Alc, Level::RfPowerMeter] {
                     if self.caps.get_levels.contains(&l) {
-                        queue.push_back(Queued { id: None, req: RigRequest::GetLevel(l) });
+                        poll(&mut queue, RigRequest::GetLevel(l));
                     }
                 }
             }

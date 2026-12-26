@@ -5,9 +5,10 @@
 //! ADIF's mode (design §10): ADIF has no Mercury mode. A record carries
 //! `MODE=DYNAMIC` by default with no SUBMODE (DYNAMIC is ADIF 3.1's mode for
 //! adaptive-rate ARQ modems; its listed submodes are VARA's, which would be
-//! false here) and the application field `APP_MERCURYCHAT_MODE=MERCURY`, which
-//! loggers that do not know it keep or skip without an error. Some loggers
-//! (Log4OM) do not know DYNAMIC: the operator can set another mode.
+//! false for the others) and the modem in the application field
+//! `APP_MERCURYCHAT_MODE` (`MERCURY`, `VARA HF`, ...), which loggers
+//! that do not know it keep or skip without an error. Some loggers (Log4OM) do
+//! not know DYNAMIC: the operator can set another mode.
 
 use super::logbook::Qso;
 use serde::{Deserialize, Serialize};
@@ -145,6 +146,12 @@ fn freq_mhz(q: &Qso) -> Option<String> {
     q.freq.as_ref().map(|r| format!("{:.6}", r.value as f64 / 1e6))
 }
 
+/// The QSO's modem, in capitals. A record from before the modem was kept says
+/// Mercury, as every export did then.
+fn modem(q: &Qso) -> String {
+    q.modem.as_deref().unwrap_or("Mercury").to_uppercase()
+}
+
 /// The setting that holds the operator's ADIF mode (owner, 24 Nov: Log4OM
 /// does not know DYNAMIC, so the operator picks what their logger has).
 pub const ADIF_MODE_SETTING: &str = "log.adif_mode";
@@ -185,7 +192,7 @@ pub fn adif(qsos: &[Qso], program_version: &str, mode: &str) -> String {
         field(&mut r, "FREQ", freq_mhz(q).as_deref());
         field(&mut r, "BAND", q.band.as_deref());
         field(&mut r, "MODE", Some(mode));
-        field(&mut r, "APP_MERCURYCHAT_MODE", Some("MERCURY"));
+        field(&mut r, "APP_MERCURYCHAT_MODE", Some(&modem(q)));
         field(&mut r, "RST_SENT", q.rst_sent.as_deref());
         field(&mut r, "RST_RCVD", q.rst_rcvd.as_deref());
         field(&mut r, "NAME", q.name.as_deref());
@@ -231,7 +238,7 @@ pub fn csv(qsos: &[Qso]) -> String {
             time(&off),
             freq_mhz(q).unwrap_or_default(),
             o(&q.band),
-            "MERCURY".into(),
+            modem(q),
             o(&q.rst_sent),
             o(&q.rst_rcvd),
             o(&q.name),
@@ -341,6 +348,7 @@ mod tests {
             rst_rcvd_source: None,
             name_source: None,
             qth_source: None,
+            modem: Some("Mercury".into()),
         }
     }
 
@@ -639,6 +647,20 @@ mod tests {
         assert_eq!(adif_mode("Data-1").as_deref(), Ok("DATA-1"));
         for bad in ["", "   ", "A B", "<EOR>", "MODE:7", "ÉTÉ", "ABCDEFGHIJKLMNOPQRSTU"] {
             assert!(adif_mode(bad).is_err(), "{bad:?} must be refused");
+        }
+    }
+
+    /// A contact names the modem it was made with, not always Mercury.
+    #[test]
+    fn the_modem_of_each_contact_is_exported() {
+        let mut vara = qso();
+        vara.modem = Some("VARA HF".into());
+        let mut old = qso();
+        old.modem = None;
+        for (q, want) in [(vara, "VARA HF"), (old, "MERCURY")] {
+            let f = fields(&adif(std::slice::from_ref(&q), "0.5.0", DEFAULT_ADIF_MODE));
+            assert_eq!(get(&f, "APP_MERCURYCHAT_MODE"), Some(want));
+            assert!(csv(&[q]).contains(&format!(",20m,{want},")));
         }
     }
 
