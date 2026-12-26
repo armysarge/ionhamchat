@@ -6,6 +6,7 @@ members = [
   "crates/mc-storage",
   "crates/mc-core",
   "crates/mercury-contract",
+  "crates/mc-remote",
   "tools/m0-client",
   "src-tauri",
 ]

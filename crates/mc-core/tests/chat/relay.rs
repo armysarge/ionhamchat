@@ -5,68 +5,10 @@ use super::*;
 use mc_core::app::RelayItem;
 use mc_core::session::relay::{RelayPolicy, RelayWho};
 use mercury_adapter::ModemDriver;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use modems::target;
 
 const US: &str = "ZS6ABC";
 const FAR: &str = "ZS5FAR";
-
-/// One side of a scripted modem: it takes what each kind of modem is sent,
-/// and links the two stations.
-async fn control(
-    listener: tokio::net::TcpListener,
-    driver: ModemDriver,
-    other: mpsc::Sender<String>,
-    mut rx: mpsc::Receiver<String>,
-) {
-    let data2g = driver == ModemDriver::Data2g;
-    let gone = if data2g { "DISCONNECTED NORMAL\r" } else { "DISCONNECTED\r" };
-    let (socket, _) = listener.accept().await.unwrap();
-    let (read, mut write) = socket.into_split();
-    let mut lines = BufReader::new(read).split(b'\r');
-    loop {
-        let line = tokio::select! {
-            event = rx.recv() => {
-                let Some(event) = event else { return };
-                write.write_all(event.as_bytes()).await.unwrap();
-                continue;
-            }
-            line = lines.next_segment() => line,
-        };
-        let Ok(Some(line)) = line else { return };
-        let cmd = std::str::from_utf8(&line).unwrap();
-        let answer = if let Some(calls) = cmd.strip_prefix("CONNECT ") {
-            let linked = format!("CONNECTED {calls} 2300\r");
-            other.send(linked.clone()).await.unwrap();
-            format!("OK\r{linked}BUFFER 0\r")
-        } else if cmd == "DISCONNECT" {
-            other.send(gone.into()).await.unwrap();
-            format!("OK\r{gone}")
-        } else if cmd == "ABORT" && data2g {
-            "DISCONNECTED ABORT\rOK\r".into()
-        } else if let Some(call) = cmd.strip_prefix("MYCALL ").filter(|_| data2g) {
-            format!("OK\rREGISTERED {call}\r")
-        } else {
-            "OK\r".into()
-        };
-        write.write_all(answer.as_bytes()).await.unwrap();
-    }
-}
-
-fn target(driver: ModemDriver, port: u16) -> ModemTarget {
-    let host = "127.0.0.1".to_string();
-    match driver {
-        ModemDriver::Mercury => existing(port).modem,
-        ModemDriver::Data2g => {
-            ModemTarget::Data2g { host, control_port: port, kiss_port: 8100, spectrum: Default::default() }
-        }
-        ModemDriver::VaraHf => {
-            ModemTarget::VaraHf { host, control_port: port, kiss_port: 8100, spectrum: Default::default() }
-        }
-        ModemDriver::Xara => {
-            ModemTarget::Xara { host, control_port: port, kiss_port: 8100, spectrum: Default::default() }
-        }
-    }
-}
 
 struct Pair {
     alice: App,
@@ -82,16 +24,7 @@ async fn pair(driver: ModemDriver) -> Pair {
         let net = FakeNet::start().await;
         ([net.a_base, net.b_base], Some(net))
     } else {
-        let ((ca, da), (cb, db)) = (bind_host_ports().await, bind_host_ports().await);
-        let ports = [ca.local_addr().unwrap().port(), cb.local_addr().unwrap().port()];
-        let ((ta, ra), (tb, rb)) = (mpsc::channel(8), mpsc::channel(8));
-        tokio::spawn(control(ca, driver, tb, ra));
-        tokio::spawn(control(cb, driver, ta, rb));
-        tokio::spawn(async move {
-            let ((mut a, _), (mut b, _)) = tokio::try_join!(da.accept(), db.accept()).unwrap();
-            let _ = tokio::io::copy_bidirectional(&mut a, &mut b).await;
-        });
-        (ports, None)
+        (modems::linked(driver).await, None)
     };
     let mut profiles = [US, PEER].map(StationProfile::new_existing);
     for (p, port) in profiles.iter_mut().zip(ports) {

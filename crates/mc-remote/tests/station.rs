@@ -1,0 +1,770 @@
+//! The station service end to end: a real app behind it, on the fake Mercury
+//! or a scripted modem of each other kind, and devices over real sockets.
+
+#[path = "../../mc-core/tests/common/mod.rs"]
+mod common;
+#[path = "../../mc-core/tests/common/modems.rs"]
+mod modems;
+
+use mc_core::app::files::{TransferState, TransferView};
+use mc_core::app::{
+    spawn_app, AppCommand, AppHandle, AppOptions, AppSnapshot, ChannelState, CommandOk, ModemState, RigConfig,
+    RigLinkView, RigPttView, WaitKind, WaitTiming,
+};
+use mc_core::files::PhotoSize;
+use mc_core::profile::{ModemTarget, StationProfile};
+use mc_remote::client::{new_id, pair, CallError, Client, ClientEvent, ConnectError, KnownStation};
+use mc_remote::keys::{device_tls, Identity};
+use mc_remote::policy::Role;
+use mc_remote::server::{Station, StationOptions, Timing};
+use mc_remote::wire::{self, Down, Fetch, Frame, FrameReader, Goodbye, Up};
+use mc_storage::Store;
+use mercury_adapter::fake::FakeNet;
+use mercury_adapter::fake_rig::FakeRigctld;
+use mercury_adapter::fake_ws::FakeWs;
+use mercury_adapter::ModemDriver;
+use serde_json::{json, Value};
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::sync::{mpsc, watch};
+use tokio::time::{sleep, Instant};
+
+const US: &str = "ZS6ABC";
+const PEER: &str = "SIM1";
+const APP: &str = "0.6.0-test";
+
+/// The rules' waits, short enough to test and stretched on a slow runner.
+fn timing() -> Timing {
+    let ms = |n| common::secs(1) * n / 1000;
+    Timing { beat: ms(400), tune: ms(1000), gone: ms(3000), unattended: ms(5000), late: ms(2000) }
+}
+
+fn options(root: &Path) -> AppOptions {
+    AppOptions {
+        sim_root: Some(root.to_path_buf()),
+        stations_root: Some(root.join("stations")),
+        wait_timing: Some(WaitTiming {
+            settle: Duration::from_millis(300),
+            beacon_clear: Duration::from_secs(60),
+            limit: Duration::from_secs(60),
+            ignore_for: Duration::from_secs(2),
+        }),
+        ..AppOptions::default()
+    }
+}
+
+/// An app on `modem`, listening.
+async fn app(root: &Path, call: &str, modem: ModemTarget) -> AppHandle {
+    let h = spawn_app(Store::open_in_memory().unwrap(), options(root));
+    let mut profile = StationProfile::new_existing(call);
+    profile.modem = modem;
+    let id = match h.call(AppCommand::SaveProfile { profile }).await.unwrap() {
+        CommandOk::Profile(p) => p.id,
+        other => panic!("{other:?}"),
+    };
+    h.call(AppCommand::SelectProfile { id: Some(id) }).await.unwrap();
+    wait(&h, 15, "Listening", |s| s.modem == ModemState::Listening).await;
+    h
+}
+
+async fn snapshot(h: &AppHandle) -> AppSnapshot {
+    match h.call(AppCommand::Snapshot).await.unwrap() {
+        CommandOk::Snapshot(s) => s,
+        other => panic!("{other:?}"),
+    }
+}
+
+async fn wait(h: &AppHandle, secs: u64, what: &str, pred: impl Fn(&AppSnapshot) -> bool) -> AppSnapshot {
+    let end = Instant::now() + common::secs(secs);
+    loop {
+        let s = snapshot(h).await;
+        if pred(&s) {
+            return s;
+        }
+        assert!(Instant::now() < end, "timed out waiting for {what}: {:?} {:?}", s.modem, s.tx_wait);
+        sleep(Duration::from_millis(25)).await;
+    }
+}
+
+/// A station service in front of an app on side A of a fake Mercury pair.
+struct Bench {
+    station: Station,
+    app: AppHandle,
+    net: Arc<FakeNet>,
+    dir: tempfile::TempDir,
+}
+
+async fn serve(app: &AppHandle, dir: &Path) -> Station {
+    Station::start(StationOptions {
+        app: app.clone(),
+        dir: dir.join("remote"),
+        listen: "127.0.0.1:0".parse().unwrap(),
+        allow_internet: false,
+        app_version: APP.into(),
+        timing: timing(),
+    })
+    .await
+    .unwrap()
+}
+
+async fn bench() -> Bench {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let app = app(dir.path(), US, modems::target(ModemDriver::Mercury, net.a_base)).await;
+    let station = serve(&app, dir.path()).await;
+    Bench { station, app, net, dir }
+}
+
+struct Paired {
+    key: Identity,
+    known: KnownStation,
+}
+
+/// Pair a new device; the operator says yes.
+async fn paired(station: &Station, name: &str, role: Role) -> Paired {
+    let key = Identity::generate().unwrap();
+    let code = station.open_pairing(role, vec!["127.0.0.1".into()]);
+    let mut view = station.view();
+    let operator = async {
+        let id = view.wait_for(|v| v.asking.is_some()).await.unwrap().asking.clone().unwrap().id;
+        assert!(station.answer(&id, Some(role)));
+    };
+    let (r, ()) = tokio::join!(pair(&key, &code, name, APP), operator);
+    let (known, got) = r.unwrap();
+    assert_eq!(got, role);
+    Paired { key, known }
+}
+
+impl Paired {
+    async fn connect(&self) -> (Client, mpsc::Receiver<ClientEvent>) {
+        Client::connect(&self.key, &self.known, APP).await.unwrap()
+    }
+
+    /// The same station by way of `line`.
+    async fn connect_by(&self, line: &Line) -> (Client, mpsc::Receiver<ClientEvent>) {
+        let known = KnownStation { port: line.port, ..self.known.clone() };
+        Client::connect(&self.key, &known, APP).await.unwrap()
+    }
+
+    /// Refused: why.
+    async fn refused(&self) -> ConnectError {
+        match Client::connect(&self.key, &self.known, APP).await {
+            Err(e) => e,
+            Ok((c, _)) => panic!("let in: {:?}", c.welcome),
+        }
+    }
+}
+
+/// A network between a device and the station that can stop carrying anything
+/// without closing the connection, as Wi-Fi out of range does.
+struct Line {
+    port: u16,
+    up: watch::Sender<bool>,
+}
+
+impl Line {
+    async fn to(station: &Station) -> Self {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (up, carries) = watch::channel(true);
+        let to = station.addr();
+        tokio::spawn(async move {
+            while let Ok((a, _)) = listener.accept().await {
+                let b = tokio::net::TcpStream::connect(to).await.unwrap();
+                let ((ar, aw), (br, bw)) = (a.into_split(), b.into_split());
+                tokio::spawn(carry(ar, bw, carries.clone()));
+                tokio::spawn(carry(br, aw, carries.clone()));
+            }
+        });
+        Line { port, up }
+    }
+}
+
+async fn carry(
+    mut from: tokio::net::tcp::OwnedReadHalf,
+    mut to: tokio::net::tcp::OwnedWriteHalf,
+    mut up: watch::Receiver<bool>,
+) {
+    let mut buf = [0; 4096];
+    while let Ok(n) = from.read(&mut buf).await {
+        if up.wait_for(|on| *on).await.is_err() || n == 0 || to.write_all(&buf[..n]).await.is_err() {
+            return;
+        }
+    }
+}
+
+fn reason(r: Result<Value, CallError>) -> String {
+    match r {
+        Err(CallError::Refused(e)) => e["reason"].as_str().unwrap_or_else(|| panic!("{e}")).to_string(),
+        other => panic!("not refused: {other:?}"),
+    }
+}
+
+async fn ended(rx: &mut mpsc::Receiver<ClientEvent>) -> Option<Goodbye> {
+    let end = async {
+        loop {
+            if let ClientEvent::Ended(why) = rx.recv().await.expect("the end") {
+                return why;
+            }
+        }
+    };
+    tokio::time::timeout(common::secs(10), end).await.expect("ended in time")
+}
+
+async fn log_texts(app: &AppHandle) -> Vec<String> {
+    match app.call(AppCommand::Activity).await.unwrap() {
+        CommandOk::Activity { entries } => entries.into_iter().map(|e| e.text).collect(),
+        other => panic!("{other:?}"),
+    }
+}
+
+// ---- Pairing and keys ----
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_device_pairs_connects_and_hears_the_app() {
+    let b = bench().await;
+    let d = paired(&b.station, "Shack phone", Role::Operate).await;
+    let (c, mut rx) = d.connect().await;
+    assert_eq!((c.welcome.app.as_str(), c.welcome.role), (APP, Role::Operate));
+    assert!(c.welcome.commands.contains(&"sendChat".into()) && !c.welcome.commands.contains(&"deleteProfile".into()));
+    let view = b.station.view().borrow().clone();
+    assert_eq!((view.devices.len(), view.connected.len(), view.pairing), (1, 1, false));
+
+    let s = c.call(&AppCommand::Snapshot).await.unwrap();
+    assert_eq!(s["type"], "snapshot", "{s}");
+    let seq = s["seq"].as_u64();
+    // What another window does arrives here as the app's own event.
+    b.app.call(AppCommand::SetFavourite { callsign: PEER.into(), on: true }).await.unwrap();
+    let event = tokio::time::timeout(common::secs(5), async {
+        loop {
+            match rx.recv().await {
+                Some(ClientEvent::App(e)) if seq.is_none_or(|s| e["seq"].as_u64() > Some(s)) => return e,
+                Some(_) => {}
+                None => panic!("the connection ended"),
+            }
+        }
+    });
+    assert!(event.await.unwrap()["event"].is_object());
+    assert!(c.since(0).await.unwrap().is_object());
+    let log = log_texts(&b.app).await;
+    assert!(log.iter().any(|t| t == "paired the device Shack phone"), "{log:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_the_right_code_pairs_and_only_once() {
+    let b = bench().await;
+    let key = Identity::generate().unwrap();
+    // Nothing is showing: an unknown key does not get past the handshake.
+    let code = b.station.open_pairing(Role::View, vec!["127.0.0.1".into()]);
+    b.station.close_pairing();
+    assert!(matches!(pair(&key, &code, "x", APP).await, Err(ConnectError::NotAccepted)));
+
+    let code = b.station.open_pairing(Role::View, vec!["127.0.0.1".into()]);
+    let mut wrong = code.clone();
+    wrong.secret[0] ^= 1;
+    assert!(matches!(pair(&key, &wrong, "x", APP).await, Err(ConnectError::Goodbye(Goodbye::BadCode))));
+    // The key is known for a device only once it has paired.
+    let known = KnownStation { hosts: code.hosts.clone(), port: code.port, key: code.station };
+    let d = Paired { key, known };
+    assert!(matches!(d.refused().await, ConnectError::Goodbye(Goodbye::NotAllowed)));
+
+    // The operator says no: the code is used all the same.
+    let mut view = b.station.view();
+    let no = async {
+        let asking = view.wait_for(|v| v.asking.is_some()).await.unwrap().asking.clone().unwrap();
+        assert_eq!((asking.name.as_str(), asking.address.as_str()), ("Phone", "127.0.0.1"));
+        assert!(!b.station.answer("someone else", Some(Role::Settings)));
+        assert!(b.station.answer(&asking.id, None));
+    };
+    let (r, ()) = tokio::join!(pair(&d.key, &code, "Phone", APP), no);
+    assert!(matches!(r, Err(ConnectError::Goodbye(Goodbye::NotAllowed))), "{r:?}");
+    assert!(matches!(pair(&d.key, &code, "Phone", APP).await, Err(ConnectError::NotAccepted)));
+    assert!(b.station.view().borrow().devices.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn another_stations_key_is_not_talked_to() {
+    let b = bench().await;
+    let mut d = paired(&b.station, "Phone", Role::View).await;
+    let right = d.known.key;
+    d.known.key = Identity::generate().unwrap().fingerprint();
+    assert!(matches!(d.refused().await, ConnectError::NotAccepted));
+    d.known.key = right;
+    // A wrong address before the right one does no harm.
+    d.known.hosts.insert(0, "station.invalid".into());
+    d.connect().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_removed_device_is_cut_off_and_stays_out() {
+    let b = bench().await;
+    let d = paired(&b.station, "Phone", Role::Operate).await;
+    let (_c, mut rx) = d.connect().await;
+    let id = b.station.view().borrow().devices[0].id.clone();
+
+    // Another level: told, and has it when it connects again.
+    assert!(b.station.set_role(&id, Role::View).unwrap());
+    assert_eq!(ended(&mut rx).await, Some(Goodbye::Changed));
+    let (c, mut rx) = d.connect().await;
+    assert_eq!(c.welcome.role, Role::View);
+
+    assert!(b.station.remove(&id).unwrap());
+    assert_eq!(ended(&mut rx).await, Some(Goodbye::Changed));
+    assert!(matches!(c.call(&AppCommand::Snapshot).await, Err(CallError::NotConnected)));
+    assert!(matches!(d.refused().await, ConnectError::NotAccepted));
+    assert!(!b.station.remove(&id).unwrap());
+
+    // Also after a restart, and the station keeps its key.
+    let key = d.known.key;
+    let known = paired(&b.station, "Tablet", Role::Settings).await;
+    assert_eq!(known.known.key, key);
+    drop(b.station);
+    let again = serve(&b.app, b.dir.path()).await;
+    let port = again.addr().port();
+    let tablet = Paired { known: KnownStation { port, ..known.known }, key: known.key };
+    let (c, _rx) = tablet.connect().await;
+    let list = c.devices().await.unwrap();
+    assert_eq!(list.as_array().unwrap().len(), 1, "{list}");
+    let d = Paired { known: KnownStation { port, ..d.known }, key: d.key };
+    assert!(matches!(d.refused().await, ConnectError::NotAccepted));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_second_connection_of_a_device_replaces_the_first() {
+    let b = bench().await;
+    let d = paired(&b.station, "Phone", Role::View).await;
+    let (_first, mut rx) = d.connect().await;
+    let (second, _rx2) = d.connect().await;
+    assert_eq!(ended(&mut rx).await, Some(Goodbye::Replaced));
+    second.call(&AppCommand::Snapshot).await.unwrap();
+    assert_eq!(b.station.view().borrow().connected.len(), 1);
+}
+
+// ---- Frames a well-behaved device never sends ----
+
+async fn raw(d: &Paired) -> tokio_rustls::client::TlsStream<tokio::net::TcpStream> {
+    let tls = tokio_rustls::TlsConnector::from(device_tls(&d.key, d.known.key).unwrap());
+    let socket = tokio::net::TcpStream::connect(("127.0.0.1", d.known.port)).await.unwrap();
+    tls.connect("station.invalid".try_into().unwrap(), socket).await.unwrap()
+}
+
+/// What the station says to `bytes`, until it closes.
+async fn says(d: &Paired, bytes: &[u8]) -> Vec<Down> {
+    let mut stream = raw(d).await;
+    let _ = stream.write_all(bytes).await;
+    let _ = stream.flush().await;
+    let mut reader = FrameReader::new(stream);
+    let mut out = Vec::new();
+    let all = async {
+        while let Ok(f) = reader.next::<Down>(wire::MAX_DOWN, || {}).await {
+            match f {
+                Frame::Message(Down::Beat { .. } | Down::Event { .. }) => {}
+                Frame::Message(m) => out.push(m),
+                other => panic!("{other:?}"),
+            }
+        }
+    };
+    tokio::time::timeout(common::secs(15), all).await.expect("the station closes the connection");
+    out
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn broken_frames_end_the_connection_and_nothing_else() {
+    let b = bench().await;
+    let d = paired(&b.station, "Phone", Role::Settings).await;
+    let bye = |r: Vec<Down>| match r.last() {
+        Some(Down::Goodbye { reason }) => Some(*reason),
+        _ => None,
+    };
+    // Before it is recognised: too long, not a first message, not ours.
+    assert_eq!(says(&d, &[0xff; 64]).await, []);
+    assert_eq!(bye(says(&d, &wire::message(&Up::Beat)).await), Some(Goodbye::NotAllowed));
+    let hello = |protocol| wire::message(&Up::Hello { protocol, app: APP.into() });
+    assert_eq!(bye(says(&d, &hello(2)).await), Some(Goodbye::UpdateStation));
+    assert_eq!(bye(says(&d, &hello(0)).await), Some(Goodbye::UpdateDevice));
+    // After it: too long, unknown, and a first message again.
+    for bad in [vec![0xff; 64], vec![0, 0, 0, 2, 9, 9], hello(1)] {
+        assert_eq!(bye(says(&d, &[hello(1), bad].concat()).await), Some(Goodbye::Protocol));
+    }
+    // Not TLS at all, and a connection that says nothing.
+    let mut plain = tokio::net::TcpStream::connect(b.station.addr()).await.unwrap();
+    plain.write_all(b"GET / HTTP/1.1\r\n\r\n").await.unwrap();
+    let _silent = tokio::net::TcpStream::connect(b.station.addr()).await.unwrap();
+    let (c, _rx) = d.connect().await;
+    c.call(&AppCommand::Snapshot).await.unwrap();
+}
+
+// ---- What each level may do ----
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_level_is_kept_to_by_the_station() {
+    let b = bench().await;
+    let send = json!({"type": "sendChat", "peer": PEER, "text": "hello"});
+    let view = paired(&b.station, "Viewer", Role::View).await;
+    let (c, _rx) = view.connect().await;
+    assert_eq!(reason(c.call_as(new_id(), send.clone()).await), "remote.notAllowed");
+    assert_eq!(reason(c.call(&AppCommand::Tune { on: true }).await), "remote.notAllowed");
+    assert_eq!(reason(c.prepare_file("a.txt", 1, &b"x"[..], PhotoSize::Original).await), "remote.notAllowed");
+    assert_eq!(reason(c.devices().await), "remote.notAllowed");
+    assert_eq!(reason(c.remove_device("00").await), "remote.notAllowed");
+
+    let operator = paired(&b.station, "Operator", Role::Operate).await;
+    let (c, _rx2) = operator.connect().await;
+    assert_eq!(c.call_as(new_id(), send).await.unwrap()["type"], "message");
+    assert_eq!(reason(c.call(&AppCommand::SerialPorts).await), "remote.notAllowed");
+
+    let all = paired(&b.station, "Laptop", Role::Settings).await;
+    let (c, _rx3) = all.connect().await;
+    assert_eq!(reason(c.call(&AppCommand::Shutdown).await), "remote.stationOnly");
+    let path = AppCommand::PrepareFile { path: "/etc/passwd".into(), photo: PhotoSize::Original };
+    assert_eq!(reason(c.call(&path).await), "remote.stationOnly");
+    // A command of a later version, and one with a field that is wrong.
+    assert_eq!(reason(c.call_as(new_id(), json!({"type": "fly"})).await), "remote.unsupported");
+    assert_eq!(reason(c.call_as(new_id(), json!({"type": "tune", "on": 7})).await), "remote.unsupported");
+
+    // Settings that name a program, a folder or an unlisted port.
+    let CommandOk::RigSettings { config, .. } = b.app.call(AppCommand::RigSettings).await.unwrap() else { panic!() };
+    let mut other = config.clone();
+    other.hamlib_dir = "/tmp/evil".into();
+    assert_eq!(reason(c.call(&AppCommand::SetRigConfig { config: other }).await), "remote.stationOnly");
+    let models = AppCommand::HamlibModels { hamlib_dir: "/tmp/evil".into() };
+    assert_eq!(reason(c.call(&models).await), "remote.stationOnly");
+    let CommandOk::FileSettings(mut files) = b.app.call(AppCommand::FileSettings).await.unwrap() else { panic!() };
+    c.call(&AppCommand::SetFileSettings { settings: files.clone() }).await.unwrap();
+    files.receive_dir = Some("/etc".into());
+    assert_eq!(reason(c.call(&AppCommand::SetFileSettings { settings: files }).await), "remote.stationOnly");
+    let log = log_texts(&b.app).await;
+    assert!(log.iter().any(|t| t.starts_with("Laptop: ")), "{log:?}");
+}
+
+// ---- Late and repeated commands ----
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_command_is_done_once_however_often_it_comes() {
+    let b = bench().await;
+    let d = paired(&b.station, "Phone", Role::Operate).await;
+    let (c, _rx) = d.connect().await;
+    let send = json!({"type": "sendChat", "peer": PEER, "text": "only once"});
+    let id = new_id();
+    let first = c.call_as(id, send.clone()).await.unwrap();
+    assert_eq!(c.call_as(id, send.clone()).await.unwrap(), first);
+    drop(c);
+    // Also after it has connected again: it may not know that it was done.
+    let (c, _rx) = d.connect().await;
+    assert_eq!(c.call_as(id, send).await.unwrap(), first);
+    let history = c.call(&AppCommand::History { peer: PEER.into(), before_seq: None, limit: 50 }).await.unwrap();
+    assert_eq!(history["messages"].as_array().unwrap().len(), 1, "{history}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_command_that_was_held_up_is_not_done() {
+    let b = bench().await;
+    let d = paired(&b.station, "Phone", Role::Operate).await;
+    let line = Line::to(&b.station).await;
+    let (c, _rx) = d.connect_by(&line).await;
+    c.call(&AppCommand::Snapshot).await.unwrap();
+    line.up.send_replace(false);
+    // Longer than a command may take, shorter than a device may be silent.
+    let again = async {
+        sleep((timing().late + timing().gone) / 2).await;
+        line.up.send_replace(true);
+    };
+    let cq = AppCommand::SendCq;
+    let (late, stop, ()) = tokio::join!(c.call(&cq), c.call(&AppCommand::CancelWait), again);
+    assert_eq!(reason(late), "remote.late");
+    // Stopping is done however late it is, whatever the app answers.
+    if let Err(CallError::Refused(e)) = stop {
+        assert_ne!(e["reason"], "remote.late");
+    }
+    assert!(!b.net.log().iter().any(|l| l.contains("CQFRAME")), "{:?}", b.net.log());
+}
+
+// ---- A device that goes silent ----
+
+/// Tune, started from a device; the radio keys with the modem.
+async fn tune(b: &Bench, c: &Client, rig: &FakeRigctld) {
+    c.call(&AppCommand::Tune { on: true }).await.unwrap();
+    wait(&b.app, 10, "Tune", |s| s.tune.active).await;
+    rig.set_ptt(true);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn tune_stops_when_its_device_goes_silent() {
+    let b = bench().await;
+    let rig = FakeRigctld::start().await;
+    b.app.call(AppCommand::SetRigConfig { config: RigConfig::external("127.0.0.1", rig.addr.port()) }).await.unwrap();
+    wait(&b.app, 10, "the rig and TUNE", |s| {
+        s.rig.link == RigLinkView::Up && s.rig.ptt != RigPttView::Unknown && s.tune.supported.is_some()
+    })
+    .await;
+    let d = paired(&b.station, "Phone", Role::Operate).await;
+    let line = Line::to(&b.station).await;
+    let (c, _rx) = d.connect_by(&line).await;
+    tune(&b, &c, &rig).await;
+    // It goes on while the device is there.
+    sleep(timing().tune * 2).await;
+    assert!(b.net.tuning(0).is_some(), "stopped with the device there: {:?}", log_texts(&b.app).await);
+    line.up.send_replace(false);
+    let began = Instant::now();
+    wait(&b.app, 10, "Tune stopped", |s| !s.tune.active).await;
+    assert!(b.net.tuning(0).is_none());
+    assert!(began.elapsed() < timing().gone + common::secs(1), "{:?}", began.elapsed());
+    rig.set_ptt(false);
+    wait(&b.app, 10, "the radio's receiving", |s| s.rig.ptt == RigPttView::Off).await;
+
+    // Taken over at the station: not the device's to lose any more.
+    line.up.send_replace(true);
+    let (c, _rx) = d.connect().await;
+    tune(&b, &c, &rig).await;
+    let level = AppCommand::SetTuneLevel { dbfs: -25.0 };
+    b.station.used_here(&level);
+    b.app.call(level).await.unwrap();
+    drop(c);
+    sleep(timing().tune * 2).await;
+    assert!(b.net.tuning(0).is_some(), "stopped what the station's operator runs");
+    b.app.call(AppCommand::Tune { on: false }).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn removing_a_device_stops_its_tune() {
+    let b = bench().await;
+    let rig = FakeRigctld::start().await;
+    let config = RigConfig::external("127.0.0.1", rig.addr.port());
+    b.app.call(AppCommand::SetRigConfig { config }).await.unwrap();
+    wait(&b.app, 10, "the rig and TUNE", |s| {
+        s.rig.link == RigLinkView::Up && s.rig.ptt != RigPttView::Unknown && s.tune.supported.is_some()
+    })
+    .await;
+    let d = paired(&b.station, "Phone", Role::Operate).await;
+    let (c, _rx) = d.connect().await;
+    tune(&b, &c, &rig).await;
+    let id = b.station.view().borrow().devices[0].id.clone();
+    b.station.remove(&id).unwrap();
+    wait(&b.app, 10, "Tune stopped", |s| !s.tune.active).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_waiting_cq_is_dropped_when_its_device_goes_silent() {
+    let b = bench().await;
+    let d = paired(&b.station, "Phone", Role::Operate).await;
+    b.net.send_control(0, "BUSY ON");
+    wait(&b.app, 5, "busy", |s| matches!(s.beacon.channel, ChannelState::Busy { .. })).await;
+    let line = Line::to(&b.station).await;
+    let (c, mut rx) = d.connect_by(&line).await;
+    c.call(&AppCommand::SendCq).await.unwrap();
+    sleep(timing().gone * 3 / 2).await;
+    assert!(snapshot(&b.app).await.tx_wait.is_some_and(|w| w.what == WaitKind::Cq), "dropped with the device there");
+    line.up.send_replace(false);
+    wait(&b.app, 10, "the CQ dropped", |s| s.tx_wait.is_none()).await;
+    b.net.send_control(0, "BUSY OFF");
+    sleep(Duration::from_millis(800)).await;
+    assert!(!b.net.log().iter().any(|l| l.contains("CQFRAME")), "{:?}", b.net.log());
+    // The device finds out by itself that the station is out of reach.
+    assert_eq!(ended(&mut rx).await, None);
+
+    // One that the station's operator started stays.
+    b.net.send_control(0, "BUSY ON");
+    wait(&b.app, 5, "busy", |s| matches!(s.beacon.channel, ChannelState::Busy { .. })).await;
+    let (c, _rx) = d.connect().await;
+    c.call(&AppCommand::Snapshot).await.unwrap();
+    b.app.call(AppCommand::SendCq).await.unwrap();
+    drop(c);
+    sleep(timing().gone * 3 / 2).await;
+    assert!(snapshot(&b.app).await.tx_wait.is_some());
+}
+
+// ---- Every kind of modem ----
+
+struct Pair {
+    us: AppHandle,
+    them: AppHandle,
+    station: Station,
+    dir: tempfile::TempDir,
+    _net: Option<Arc<FakeNet>>,
+}
+
+async fn two_stations(driver: ModemDriver) -> Pair {
+    let dir = tempfile::tempdir().unwrap();
+    let (ports, net) = match driver {
+        ModemDriver::Mercury => {
+            let net = FakeNet::start().await;
+            ([net.a_base, net.b_base], Some(net))
+        }
+        _ => (modems::linked(driver).await, None),
+    };
+    let (a, b) = (dir.path().join("a"), dir.path().join("b"));
+    let (us, them) =
+        tokio::join!(app(&a, US, modems::target(driver, ports[0])), app(&b, PEER, modems::target(driver, ports[1])));
+    let station = serve(&us, &a).await;
+    Pair { us, them, station, dir, _net: net }
+}
+
+async fn transfer(app: &AppHandle, state: TransferState) -> TransferView {
+    let end = Instant::now() + common::secs(30);
+    loop {
+        let CommandOk::Transfers { transfers } = app.call(AppCommand::Transfers).await.unwrap() else { panic!() };
+        if let Some(t) = transfers.iter().find(|t| t.state == state) {
+            return t.clone();
+        }
+        assert!(Instant::now() < end, "no {state:?}: {transfers:?}");
+        sleep(Duration::from_millis(50)).await;
+    }
+}
+
+/// From a device: a call, a chat both ways, a file each way, and then the
+/// device goes and the station ends the link.
+async fn over(driver: ModemDriver) {
+    let p = two_stations(driver).await;
+    let d = paired(&p.station, "Phone", Role::Operate).await;
+    let other = paired(&p.station, "Tablet", Role::Operate).await;
+    let (c, _rx) = d.connect().await;
+    c.call(&AppCommand::Call { peer: PEER.into() }).await.unwrap();
+    wait(&p.us, 20, "Connected", |s| s.modem == ModemState::Connected).await;
+    wait(&p.them, 20, "Connected", |s| s.modem == ModemState::Connected).await;
+
+    let send = json!({"type": "sendChat", "peer": PEER, "text": "from the garden"});
+    c.call_as(new_id(), send).await.unwrap();
+    p.them.call(AppCommand::SendChat { peer: US.into(), text: "good signal".into() }).await.unwrap();
+    let end = Instant::now() + common::secs(20);
+    loop {
+        let h = c.call(&AppCommand::History { peer: PEER.into(), before_seq: None, limit: 50 }).await.unwrap();
+        let h = h["messages"].as_array().unwrap().clone();
+        let has = |dir: &str, state: &str| {
+            h.iter().any(|m| m["direction"] == dir && (state.is_empty() || m["state"] == state))
+        };
+        if has("in", "") && has("out", "delivered") {
+            break;
+        }
+        assert!(Instant::now() < end, "{driver:?}: {h:?}");
+        sleep(Duration::from_millis(50)).await;
+    }
+
+    // A file from the device to the other station.
+    let text = "seventy threes ".repeat(300);
+    let prepared = c.prepare_file("../../notes.txt", text.len() as u64, text.as_bytes(), PhotoSize::Original).await;
+    let prepared = prepared.unwrap();
+    assert_eq!(prepared["name"], "notes.txt", "{prepared}");
+    let prep_id = prepared["prepId"].as_str().unwrap().to_string();
+    c.call(&AppCommand::SendFile { prep_id }).await.unwrap();
+    let offer = transfer(&p.them, TransferState::Offered).await;
+    p.them.call(AppCommand::AcceptFile { id: offer.id }).await.unwrap();
+    transfer(&p.them, TransferState::Complete).await;
+    transfer(&p.us, TransferState::Complete).await;
+
+    // One from the other station, fetched to the device.
+    let photo = p.dir.path().join("map.bin");
+    // More than one piece over Mercury; the scripted modems report no room for
+    // more once their buffer has had a few hundred bytes.
+    let size = if driver == ModemDriver::Mercury { 60_000u32 } else { 2_000 };
+    let bytes: Vec<u8> = (0..size).map(|i| (i / 256) as u8).collect();
+    std::fs::write(&photo, &bytes).unwrap();
+    let cmd = AppCommand::PrepareFile { path: photo.to_string_lossy().into_owned(), photo: PhotoSize::Original };
+    let CommandOk::Prepared(prep) = p.them.call(cmd).await.unwrap() else { panic!() };
+    p.them.call(AppCommand::SendFile { prep_id: prep.prep_id }).await.unwrap();
+    let offer = transfer(&p.us, TransferState::Offered).await;
+    c.call(&AppCommand::AcceptFile { id: offer.id.clone() }).await.unwrap();
+    let end = Instant::now() + common::secs(30);
+    let got = loop {
+        let mut got = Vec::new();
+        match c.fetch(Fetch::Received { id: offer.id.clone() }, &mut got).await {
+            Ok((name, size)) => {
+                assert_eq!((name.as_str(), size), ("map.bin", bytes.len() as u64));
+                break got;
+            }
+            Err(_) if Instant::now() < end => {}
+            Err(e) => panic!("{driver:?}: {e}: {:?}", p.us.call(AppCommand::Transfers).await),
+        }
+        sleep(Duration::from_millis(100)).await;
+    };
+    assert_eq!(got, bytes);
+    let mut talk = Vec::new();
+    c.fetch(Fetch::Conversation { peer: PEER.into() }, &mut talk).await.unwrap();
+    assert!(String::from_utf8_lossy(&talk).contains("from the garden"));
+    let tmp = p.dir.path().join("a/remote/tmp");
+    let left = std::fs::read_dir(&tmp).unwrap().count();
+
+    // Another device that may operate keeps the link when this one goes.
+    let (c2, _rx2) = other.connect().await;
+    drop(c);
+    sleep(timing().unattended + timing().beat * 5).await;
+    assert_eq!(snapshot(&p.us).await.modem, ModemState::Connected, "{driver:?}: a device is still there");
+    drop(c2);
+    wait(&p.us, 20, "the link ended", |s| s.modem != ModemState::Connected).await;
+    assert!(left <= 1 && std::fs::read_dir(&tmp).unwrap().count() == 0, "files left behind");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn operates_mercury() {
+    over(ModemDriver::Mercury).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn operates_vara_hf() {
+    over(ModemDriver::VaraHf).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn operates_xara() {
+    over(ModemDriver::Xara).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn operates_data2g() {
+    over(ModemDriver::Data2g).await;
+}
+
+// ---- The spectrum ----
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_spectrum_comes_small_and_only_while_it_is_shown() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let page = FakeWs::start().await;
+    page.set_status(Some(r#"{"type":"status","snr":9.5}"#));
+    let mut modem = modems::target(ModemDriver::Mercury, net.a_base);
+    if let ModemTarget::Existing { telemetry_url, .. } = &mut modem {
+        *telemetry_url = Some(page.url.clone());
+    }
+    let app = app(dir.path(), US, modem).await;
+    let station = serve(&app, dir.path()).await;
+    let d = paired(&station, "Phone", Role::View).await;
+    let (c, mut rx) = d.connect().await;
+    // 1024 points as Mercury sends them, the loudest in the middle.
+    let mut bins = 0x4D43_5259u32.to_le_bytes().to_vec();
+    bins.extend_from_slice(&1024u16.to_le_bytes());
+    bins.extend_from_slice(&8000u16.to_le_bytes());
+    (0..1024).for_each(|i| bins.extend_from_slice(&(if i == 512 { -20.0f32 } else { -100.0 }).to_le_bytes()));
+    let sending = tokio::spawn(async move {
+        loop {
+            page.send_binary(bins.clone());
+            sleep(Duration::from_millis(20)).await;
+        }
+    });
+    let feed = app.spectrum();
+    tokio::time::timeout(common::secs(10), feed.clone().wait_for(Option::is_some)).await.unwrap().unwrap();
+
+    let mut count = async |ms| {
+        let end = Instant::now() + Duration::from_millis(ms);
+        let mut got = Vec::new();
+        while let Ok(e) = tokio::time::timeout_at(end, rx.recv()).await {
+            if let ClientEvent::Spectrum(s) = e.expect("connected") {
+                got.push(s);
+            }
+        }
+        got
+    };
+    assert!(count(500).await.is_empty(), "nobody asked");
+    // Asked for faster than it goes: five a second at most.
+    c.spectrum(true, Duration::ZERO).await.unwrap();
+    let got = count(2000).await;
+    assert!((1..=11).contains(&got.len()), "{}", got.len());
+    let s = &got[0];
+    assert_eq!((s.sample_rate, s.points.len(), s.points[256]), (8000, 512, 255));
+    assert!((s.bins()[256] + 20.0).abs() < 0.5 && (s.bins()[0] + 100.0).abs() < 0.5);
+    c.spectrum(false, Duration::ZERO).await.unwrap();
+    count(300).await;
+    assert!(count(700).await.is_empty(), "still sent when no longer shown");
+    sending.abort();
+}

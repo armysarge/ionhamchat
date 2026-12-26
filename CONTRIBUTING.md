@@ -56,6 +56,7 @@ It runs `cargo fmt --check` (120 columns), `cargo clippy` with warnings as error
 | `crates/mercury-adapter` | Talking to the Mercury modem, and the built-in radio (CAT) control and server |
 | `crates/mc-storage` | The SQLite database and its migrations |
 | `crates/mc-core` | The application logic: sessions, chat, files, discovery, rig control, logging |
+| `crates/mc-remote` | Controlling a station from another device over an encrypted connection ([the protocol](crates/mc-remote/README.md)); not used by the app yet |
 | `crates/mercury-contract` | Tests that check what IonHamChat relies on from Mercury itself |
 | `src-tauri` | The desktop shell (Tauri 2) |
 | `apps/desktop` | The user interface (Vue 3 and TypeScript) |

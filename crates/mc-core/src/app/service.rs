@@ -189,6 +189,10 @@ type Reply<T> = oneshot::Sender<Result<T, AppError>>;
 enum Request {
     Command(Box<AppCommand>, Reply<CommandOk>),
     Since(u64, Reply<Since>),
+    /// A line for the activity log from outside the core (the station service).
+    Note(String),
+    /// Where a received file was saved, by its transfer id.
+    ReceivedFile(String, Reply<PathBuf>),
     #[cfg(any(test, feature = "test-hooks"))]
     Beacon(Vec<u8>, Reply<CommandOk>),
 }
@@ -215,6 +219,20 @@ impl AppHandle {
     pub async fn events_since(&self, seq: u64) -> Result<Since, AppError> {
         let (reply, rx) = oneshot::channel();
         self.send(Request::Since(seq, reply))?;
+        rx.await.map_err(|_| stopped())?
+    }
+
+    /// Add a line to the activity log, of kind `remote`: what the station
+    /// service did for another device.
+    pub fn note_remote(&self, text: impl Into<String>) -> Result<(), AppError> {
+        self.send(Request::Note(text.into()))
+    }
+
+    /// Where a received file was saved: for the station service, which sends
+    /// another device the contents and never the path.
+    pub async fn received_file(&self, id: &str) -> Result<PathBuf, AppError> {
+        let (reply, rx) = oneshot::channel();
+        self.send(Request::ReceivedFile(id.to_string(), reply))?;
         rx.await.map_err(|_| stopped())?
     }
 
@@ -449,6 +467,13 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                         }
                         Request::Since(seq, reply) => {
                             let _ = reply.send(Ok(app.log.since(seq)));
+                        }
+                        Request::Note(text) => {
+                            let event = app.discovery.note("remote", text);
+                            app.emit(event);
+                        }
+                        Request::ReceivedFile(id, reply) => {
+                            let _ = reply.send(app.received_file(&id));
                         }
                         #[cfg(any(test, feature = "test-hooks"))]
                         Request::Beacon(payload, reply) => {
