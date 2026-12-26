@@ -1,4 +1,5 @@
-//! Encryption is Mercury's own (1.9.27). The app keeps, per station profile,
+//! Encryption is Mercury's own (1.9.27) on Mercury, and the app's on every
+//! other modem (`crypto::link`). The app keeps, per station profile,
 //! the acknowledgement of the legal notice, the switch and the private key
 //! (a file in the station's Mercury folder); and one list of trusted stations'
 //! public keys for the whole app.
@@ -25,7 +26,8 @@ pub struct TrustedStation {
 #[ts(export)]
 pub struct EncryptionState {
     /// This station's keys are set up in the app: it runs the built-in modem
-    /// (or the simulator). Your own Mercury is configured by you.
+    /// (or the simulator), or a modem whose links the app encrypts. Your own
+    /// Mercury is configured by you.
     pub available: bool,
     pub has_key: bool,
     /// Of this station's public key, to compare with the other operator.

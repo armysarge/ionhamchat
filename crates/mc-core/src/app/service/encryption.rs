@@ -21,14 +21,14 @@ fn refused(reason: &'static str, message: impl Into<String>) -> AppError {
     AppError::Refused { reason, message: message.into() }
 }
 
-/// Mercury finds a peer's key by file name, so a callsign no file can be named
+/// A peer's key is found by file name, so a callsign no file can be named
 /// after (one with "/") has no use for a key.
 fn require_key_callsign(p: &StationProfile) -> Result<(), AppError> {
     match keys::file_callsign(&p.callsign) {
         Ok(_) => Ok(()),
         Err(_) => Err(refused(
             "encryption.refused.callsign",
-            format!("{} cannot use encryption: Mercury finds keys by file name", p.callsign),
+            format!("{} cannot use encryption: keys are found by file name", p.callsign),
         )),
     }
 }
@@ -45,9 +45,10 @@ fn revoke(root: &Path, call: &str) -> Result<(), AppError> {
     encryption::revoke_peer(root, call).map_err(|e| failed(&format!("take {call}'s key away from the modem"), e))
 }
 
-/// Keys are set up in the app only for a modem the app configures.
+/// Encryption's keys are set up in the app for a modem the app configures,
+/// and wherever the app does the encrypting. Your own Mercury has its own.
 fn keys_here(p: &StationProfile) -> bool {
-    matches!(p.modem, ModemTarget::BuiltIn { .. } | ModemTarget::Simulator)
+    !matches!(p.modem, ModemTarget::Existing { .. })
 }
 
 fn callsign(call: &str) -> Result<String, AppError> {

@@ -48,7 +48,7 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 
 ## Before 1.0
 
-- **Encryption** is the Mercury modem's own, and is *in the beta*: messages and files between two stations that hold each other's public key, never on by default. Setting up keys for your own Mercury comes later (see below). Encrypting amateur radio traffic is illegal in most countries: IonHamChat says so and requires you to acknowledge it, and lawful use is your responsibility.
+- **Encryption** is *in the beta* for the Mercury modem, which encrypts by itself, and comes to VARA HF, XARA HF and Data2G in the next version, where IonHamChat encrypts: messages and files between two stations that hold each other's public key, never on by default. Setting up keys for your own Mercury comes later (see below). Encrypting amateur radio traffic is illegal in most countries: IonHamChat says so and requires you to acknowledge it, and lawful use is your responsibility.
 - **Done:** **signed messages** (in 0.5.0-beta.4), so that field testing covers them: "Sign my messages" (off by default) signs each link once at its start and each broadcast with a second frame, with the station key encryption uses; signatures received are always checked against the trusted stations.
 - **Field testing on air** between two stations with real radios, including longer sessions on links of varying quality.
 - **Modem benchmark:** Mercury against VARA HF over the same simulated channels.

@@ -217,6 +217,13 @@ pub fn link_signature(f: &Frame) -> Result<[u8; 64], ProtocolError> {
     f.payload.as_slice().try_into().map_err(|_| bad("link signature must be 64 bytes"))
 }
 
+/// LINK_KEY (0x16): one message of the link's key exchange. The caller's
+/// follows its HELLO_ACK; the answering station's is the last thing it sends
+/// in the clear.
+pub fn link_key_frame(message: &[u8; crate::LINK_KEY_LEN]) -> Frame {
+    Frame::new(FrameType::LinkKey, ObjectId::ZERO, message.to_vec())
+}
+
 /// How a file's bytes travel (minor 2, M4 C1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

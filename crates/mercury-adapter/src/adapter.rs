@@ -29,7 +29,10 @@ pub struct ModemCapabilities {
     /// A spectrum and waterfall. Every modem can have one: Mercury and XARA
     /// send their own, and the app can make one from the radio's sound.
     pub spectrum: bool,
+    /// Links can be encrypted: by the modem, or else by the app.
     pub encryption: bool,
+    /// The modem does it itself, with its own key exchange (Mercury).
+    pub native_encryption: bool,
     pub busy_control: bool,
 }
 

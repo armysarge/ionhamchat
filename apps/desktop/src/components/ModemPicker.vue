@@ -33,7 +33,6 @@ const address = (m: ModemTarget) => {
   return `${m.host}:${m.controlPort}`;
 };
 const shortLabel = (m: ModemTarget) => isPairedModem(m) ? pairedModemNames[m.kind] : "Mercury";
-const encrypted = computed(() => snapshot.value?.encryption?.on === true);
 watch(() => activeProfile.value?.id, () => { open.value = false; });
 async function choose(m: ModemTarget) {
   working.value = true;
@@ -72,10 +71,9 @@ function configure() {
         <ModemFeatures />
         <strong class="section-title">{{ t("switching.title") }}</strong>
         <p v-if="stationSwitchBlocked" class="warn" role="status">{{ t("switching.busy") }}</p>
-        <p v-else-if="encrypted && alternatives.some(isPairedModem)" class="warn">{{ t("switching.encrypted") }}</p>
         <p v-else class="muted">{{ t("switching.history") }}</p>
         <button v-for="m in alternatives" :key="JSON.stringify(m)" class="choice"
-          v-needs="'switchModem'" :disabled="stationSwitchBlocked || working || (encrypted && isPairedModem(m))" @click="choose(m)">
+          v-needs="'switchModem'" :disabled="stationSwitchBlocked || working" @click="choose(m)">
           <b>{{ label(m) }}</b><span class="mono small">{{ address(m) }}</span>
         </button>
         <p v-if="alternatives.some(m => m.kind === 'data2g')" class="muted">{{ t("profile.data2gBody") }}</p>

@@ -4,6 +4,7 @@
 
 use crate::app::encryption;
 use crate::crypto::keys;
+use crate::crypto::link::SealKeys;
 use crate::session::LinkSigning;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -37,6 +38,17 @@ impl SigningSource {
             ),
             Err(e) => (LinkSigning { key: None, peer_key }, Some(format!("link not signed: no station key ({e})"))),
         }
+    }
+}
+
+impl SigningSource {
+    /// What the app encrypts a link with `peer` with: both keys, or `None`
+    /// when either is missing. The same keys as signing, whatever its switch.
+    pub fn seal_keys(&self, peer: &str) -> Option<SealKeys> {
+        let peer = TrustedKeys::new(Some(&self.stations)).get(peer)?;
+        let file = encryption::private_key_file(&self.stations, &self.profile_id);
+        let own = encryption::read_private_key_file(&file).ok().flatten()?;
+        Some(SealKeys { own, peer })
     }
 }
 

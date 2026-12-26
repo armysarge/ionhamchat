@@ -437,8 +437,7 @@
     "busy": "Encerre a chamada ou a transmissão e aguarde a liberação do PTT antes de trocar.",
     "history": "A estação mantém as conversas e os rascunhos. As mensagens na fila serão enviadas na próxima conexão.",
     "keep": "Usar estas configurações de modem com {call} e manter o histórico se o indicativo for igual.",
-    "configure": "Configurar um modem",
-    "encrypted": "Desative a criptografia do enlace antes de mudar para um modem que não ofereça esse recurso."
+    "configure": "Configurar um modem"
   },
   "features": {
     "title": "Recursos do modem",
@@ -473,7 +472,7 @@
     "varaHf": "VARA HF (beta)",
     "useVaraHf": "Usar VARA HF",
     "varaHfBody": "Inicie o VARA HF separadamente e configure nele o áudio e o PTT. Reserve as duas portas para o IonHamChat. As duas estações precisam usar IonHamChat e VARA HF. Funcionam o chat, as confirmações de entrega, as transferências de arquivos, o CQ, as balizas e a difusão.",
-    "data2gBody": "Inicie o Data2G separadamente e configure nele o áudio e o PTT. Use portas exclusivas. A conexão substitui qualquer outro cliente. As duas estações precisam usar o IonHamChat. Sintonia e criptografia do Mercury indisponíveis.",
+    "data2gBody": "Inicie o Data2G separadamente e configure nele o áudio e o PTT. Use portas exclusivas. A conexão substitui qualquer outro cliente. As duas estações precisam usar o IonHamChat. Sintonia indisponível.",
     "existingTitle": "Mercury externo",
     "existingBody": "Um modem Mercury que já está em execução, neste computador ou em outro que você indicar. O IonHamChat se conecta às portas de controle e de dados dele; atende as chamadas recebidas, a menos que você ative Somente recepção.",
     "host": "Host",
@@ -1893,7 +1892,7 @@
   "encryption": {
     "title": "Criptografia e assinatura",
     "encryptionTitle": "Criptografia",
-    "intro": "Opcional. O modem Mercury cifra o chat e os arquivos de uma conexão entre duas estações que têm a chave pública uma da outra. Com a cifragem desligada, tudo é enviado às claras.",
+    "intro": "Opcional. O chat e os arquivos de uma conexão são criptografados entre duas estações que têm a chave pública uma da outra: pelo próprio modem Mercury e, com todos os outros modems, pelo IonHamChat. Com a criptografia desligada, tudo é enviado em claro.",
     "noticeTitle": "Leia isto primeiro",
     "notice": "Na maioria dos países, as regras do radioamadorismo proíbem criptografar o que você transmite. Ative a criptografia apenas onde sua licença permitir. Só você é responsável por usá-la legalmente.",
     "acknowledge": "Entendo o risco legal",
@@ -1969,6 +1968,10 @@
     },
     "hold": {
       "text": "O enlace com {peer} não está criptografado. Suas mensagens, arquivos e dados da estação estão retidos.",
+      "reason": {
+        "noKey": "Você não tem nenhuma chave de {peer}. Adicione-a em Configurações → Criptografia e assinatura antes da próxima chamada.",
+        "notOffered": "{peer} não ofereceu criptografia: a chave liga/desliga está desligada, a estação não tem a sua chave ou o IonHamChat dela é antigo demais."
+      },
       "send": "Enviar sem criptografia"
     },
     "composer": {

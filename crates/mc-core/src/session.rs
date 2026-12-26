@@ -7,6 +7,7 @@
 //! `BUFFER` is seen to drain, so chat is not stuck behind a large backlog.
 
 use crate::crypto::keys::PrivateKey;
+use crate::crypto::link::{self, Handshake, SealKeys, Sealer};
 use crate::crypto::sign::{self, SignatureCheck};
 use crate::files::pace::Pacer;
 use crate::files::{display_name, publish, sanitize_name, unpack_zstd, Prepared, UnpackError};
@@ -50,6 +51,19 @@ impl LinkState {
     pub fn holds(self) -> bool {
         matches!(self, LinkState::Unknown | LinkState::HeldClear)
     }
+}
+
+/// Why a link with the switch on came up in the clear, when the app does the
+/// encrypting and so knows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum HoldReason {
+    /// This station holds no key for the other one, or has no usable key.
+    NoKey,
+    /// The other station did not offer it: an older version, encryption off,
+    /// or no key of ours.
+    NotOffered,
 }
 
 /// Frames that carry what the operator wrote or shares, and so wait on a held
@@ -111,6 +125,11 @@ pub struct SessionConfig {
     pub signing: LinkSigning,
     /// Whether and for whom this station passes messages on.
     pub relay: relay::RelaySource,
+    /// Encrypt this link in the app, if the peer offers it too: the switch is
+    /// on, the modem has no encryption of its own and both keys are held.
+    pub seal: Option<SealKeys>,
+    /// Why it cannot be offered, for a link that starts `HeldClear`.
+    pub hold_reason: Option<HoldReason>,
 }
 
 /// A link's signing (sign/1): this station's key when "Sign my messages" is
@@ -358,6 +377,8 @@ pub enum SessionEvent {
     Peer(PeerMsg),
     /// The link's state: once when the session starts, then on each change.
     Security(LinkState),
+    /// Why the link is in the clear, just before the state that says so.
+    HoldReason(HoldReason),
     /// The peer's link signature (sign/1), checked against the key held.
     LinkSigned(SignatureCheck),
     /// Relayed messages (relay/1).
@@ -485,6 +506,17 @@ pub struct Session<'a> {
     /// not include it yet (the modem has not read it).
     last_write: Option<std::time::Instant>,
     relay: relay::RelaySide,
+    /// The HELLO payload we sent: both are mixed into the link's keys.
+    own_hello: Vec<u8>,
+    /// Both stations listed seal/1: nothing but the greeting may go, or be
+    /// taken, until the link is encrypted.
+    sealing: bool,
+    handshake: Option<Handshake>,
+    /// The encrypted link. Set, what arrives is opened with it.
+    sealer: Option<Sealer>,
+    /// What we write is encrypted. The answering station's own LINK_KEY still
+    /// goes before that.
+    tx_sealed: bool,
 }
 
 fn proto_err(e: impl std::fmt::Display) -> SessionEnd {
@@ -552,6 +584,11 @@ impl<'a> Session<'a> {
             written_since_report: 0,
             last_write: None,
             relay: Default::default(),
+            own_hello: Vec::new(),
+            sealing: false,
+            handshake: None,
+            sealer: None,
+            tx_sealed: false,
         }
     }
 
@@ -562,7 +599,7 @@ impl<'a> Session<'a> {
     }
 
     fn ready(&self) -> bool {
-        self.peer_hello_seen && self.ack_seen
+        self.peer_hello_seen && self.ack_seen && (!self.sealing || self.sealer.is_some())
     }
 
     /// Emit `Negotiated` once both our HELLO was acknowledged and the peer's
@@ -597,6 +634,11 @@ impl<'a> Session<'a> {
     /// Once, when the link is negotiated: sign it if this station signs and
     /// the peer listed sign/1.
     fn queue_link_signature(&mut self) {
+        // An encrypted link was made with both station keys: it already
+        // shows who is at each end.
+        if self.sealing {
+            return;
+        }
         let (Some(key), Some(peer_nonce)) = (self.cfg.signing.key.as_ref(), self.peer_nonce) else { return };
         if !self.caps.iter().any(|c| c == mch_protocol::CAP_SIGN) {
             // Said, so "Sign my messages" on does not look like a signed link (audit 2 L4).
@@ -624,6 +666,63 @@ impl<'a> Session<'a> {
         self.relay.peer_verified = matches!(check, SignatureCheck::Verified { .. });
         self.emit(SessionEvent::LinkSigned(check));
         Ok(())
+    }
+
+    /// Both HELLOs are known and both list seal/1. The caller starts.
+    fn start_sealing(&mut self, peer_hello: &[u8]) -> Result<(), SessionEnd> {
+        let Some(keys) = self.cfg.seal.as_ref() else { return Ok(()) };
+        if !self.caps.iter().any(|c| c == mch_protocol::CAP_SEAL) {
+            self.emit(SessionEvent::HoldReason(HoldReason::NotOffered));
+            self.set_link(LinkState::HeldClear);
+            return Ok(());
+        }
+        self.sealing = true;
+        let (us, them) = (self.cfg.local_call.as_str(), self.cfg.peer_call.as_str());
+        let caller = self.cfg.outgoing;
+        let prologue = if caller {
+            link::prologue(us, &self.own_hello, them, peer_hello)
+        } else {
+            link::prologue(them, peer_hello, us, &self.own_hello)
+        };
+        let mut hs = Handshake::new(keys, &prologue, caller).map_err(proto_err)?;
+        if caller {
+            let message = hs.write().map_err(proto_err)?;
+            self.q_proto.push_back(link_key_frame(&message));
+        }
+        self.handshake = Some(hs);
+        Ok(())
+    }
+
+    /// The peer's message of the key exchange. It fails unless each station
+    /// holds the key the other trusts and both saw the same HELLOs.
+    fn on_link_key(&mut self, f: &Frame) -> Result<(), SessionEnd> {
+        let Some(mut hs) = self.handshake.take() else {
+            return Err(SessionEnd::Protocol("LINK_KEY out of turn".into()));
+        };
+        if let Err(e) = hs.read(&f.payload) {
+            self.key_mismatch();
+            self.send_error("keys", "the station keys do not match");
+            return Err(proto_err(e));
+        }
+        if !self.cfg.outgoing {
+            self.q_proto.push_back(link_key_frame(&hs.write().map_err(proto_err)?));
+        }
+        self.sealer = Some(hs.finish().map_err(proto_err)?);
+        // The answering station's own LINK_KEY goes first (`write_frame`).
+        self.tx_sealed = self.cfg.outgoing;
+        self.relay.peer_verified = true;
+        self.set_link(LinkState::Encrypted);
+        self.maybe_ready();
+        Ok(())
+    }
+
+    /// Said to the operator; the link then ends. Never the clear instead.
+    fn key_mismatch(&self) {
+        let reason = format!(
+            "link with {} ended: encryption is on at both stations, but their keys do not match",
+            self.cfg.peer_call
+        );
+        self.emit(SessionEvent::PeerSendRefused { what: "link encryption", reason });
     }
 
     fn agreed_chunk(&self) -> u32 {
@@ -689,8 +788,14 @@ impl<'a> Session<'a> {
             max_chunk: self.cfg.chunk,
         };
         match hello.to_frame() {
-            Ok(f) => self.q_proto.push_back(f),
+            Ok(f) => {
+                self.own_hello = f.payload.clone();
+                self.q_proto.push_back(f)
+            }
             Err(e) => return proto_err(e),
+        }
+        if let Some(why) = self.cfg.hold_reason {
+            self.emit(SessionEvent::HoldReason(why));
         }
         self.emit(SessionEvent::Security(self.link));
         let hello_deadline = tokio::time::Instant::now() + self.cfg.hello_timeout;
@@ -709,7 +814,8 @@ impl<'a> Session<'a> {
 
             // 2. Wait for input.
             let ready = self.ready();
-            let link_open = self.link == LinkState::Unknown;
+            // The app's own key exchange has the HELLO deadline instead.
+            let link_open = self.link == LinkState::Unknown && self.cfg.seal.is_none();
             let offer_deadline = self.in_file.as_ref().filter(|i| !i.accepted).map(|i| i.deadline);
             let offer_wait = async move {
                 match offer_deadline {
@@ -766,6 +872,8 @@ impl<'a> Session<'a> {
                         self.read_what_arrived(data, &mut buf).await;
                         return SessionEnd::Disconnected;
                     }
+                    // The modem's word counts only when the modem encrypts.
+                    Some(ModemSignal::LinkSecurity(_)) if self.cfg.seal.is_some() || self.cfg.hold_reason.is_some() => {}
                     Some(ModemSignal::LinkSecurity(encrypted)) => {
                         // Only an open question is answered: with the switch
                         // off there is none.
@@ -784,17 +892,11 @@ impl<'a> Session<'a> {
                 r = data.read(&mut buf) => match r {
                     Ok(0) | Err(_) => return SessionEnd::DataLost,
                     Ok(n) => {
-                        self.decoder.push(&buf[..n]);
-                        loop {
-                            match self.decoder.next_frame() {
-                                Ok(Some(f)) => if let Err(e) = self.on_frame(f).await { return e; },
-                                Ok(None) => break,
-                                Err(e) => {
-                                    self.send_error("protocol", &e.to_string());
-                                    let _ = self.flush(data).await;
-                                    return proto_err(e);
-                                }
+                        if let Err((e, say)) = self.receive(&buf[..n]).await {
+                            if say {
+                                let _ = self.flush(data).await;
                             }
+                            return e;
                         }
                     }
                 },
@@ -825,19 +927,51 @@ impl<'a> Session<'a> {
         loop {
             let quiet = (tokio::time::Instant::now() + AFTER_DISCONNECT_QUIET).min(end);
             match tokio::time::timeout_at(quiet, data.read(buf)).await {
-                Ok(Ok(n)) if n > 0 => self.decoder.push(&buf[..n]),
+                Ok(Ok(n)) if n > 0 => {
+                    if self.receive(&buf[..n]).await.is_err() {
+                        return;
+                    }
+                }
                 _ => return,
             }
-            loop {
-                match self.decoder.next_frame() {
-                    Ok(Some(f)) => {
-                        if self.on_frame(f).await.is_err() {
-                            return;
+        }
+    }
+
+    /// Bytes off the data stream: opened if the link is encrypted, then
+    /// handled frame by frame. An error's flag: the peer is told why, by a
+    /// frame now queued.
+    async fn receive(&mut self, bytes: &[u8]) -> Result<(), (SessionEnd, bool)> {
+        match self.sealer.as_mut() {
+            Some(s) => s.push(bytes),
+            None => self.decoder.push(bytes),
+        }
+        loop {
+            match self.decoder.next_frame() {
+                Ok(Some(f)) => {
+                    let key = f.ftype == FrameType::LinkKey;
+                    if let Err(e) = self.on_frame(f).await {
+                        return Err((e, key));
+                    }
+                    if key {
+                        // Whatever follows the key exchange is encrypted.
+                        let rest = self.decoder.take_rest();
+                        if let Some(s) = self.sealer.as_mut() {
+                            s.push(&rest);
                         }
                     }
-                    Ok(None) => break,
-                    Err(_) => return,
+                    continue;
                 }
+                Ok(None) => {}
+                Err(e) => {
+                    self.send_error("protocol", &e.to_string());
+                    return Err((proto_err(e), true));
+                }
+            }
+            // No whole frame is left: open the next record, if there is one.
+            match self.sealer.as_mut().map(Sealer::open) {
+                Some(Ok(Some(plain))) => self.decoder.push(&plain),
+                Some(Err(e)) => return Err((proto_err(e), false)),
+                Some(Ok(None)) | None => return Ok(()),
             }
         }
     }
@@ -884,7 +1018,19 @@ impl<'a> Session<'a> {
         if self.halted.load(Ordering::SeqCst) {
             return Ok(());
         }
-        let bytes = encode(f).map_err(proto_err)?;
+        let mut bytes = encode(f).map_err(proto_err)?;
+        if let Some(sealer) = self.sealer.as_mut().filter(|_| self.tx_sealed) {
+            bytes = sealer.seal(&bytes).map_err(proto_err)?;
+        } else if self.sealing
+            && !matches!(f.ftype, FrameType::Hello | FrameType::HelloAck | FrameType::LinkKey | FrameType::Error)
+        {
+            // Never reached: the queue holds nothing else until the link is
+            // encrypted. If it ever were, the link ends rather than leak.
+            return Err(SessionEnd::Protocol(format!("{:?} would have gone in the clear", f.ftype)));
+        }
+        if f.ftype == FrameType::LinkKey && self.sealer.is_some() {
+            self.tx_sealed = true;
+        }
         data.write_all(&bytes).await.map_err(|_| SessionEnd::DataLost)?;
         self.written_since_report += bytes.len() as u64;
         self.last_write = Some(std::time::Instant::now());
@@ -1182,6 +1328,7 @@ impl<'a> Session<'a> {
                 let chunk = self.agreed_chunk();
                 self.decoder.set_chunk_limit(chunk as usize);
                 self.peer_info = Some((h.app, h.app_version, h.proto_minor));
+                self.start_sealing(&f.payload)?;
                 self.maybe_ready();
             }
             FrameType::HelloAck => {
@@ -1198,6 +1345,12 @@ impl<'a> Session<'a> {
                 }
                 self.ack_seen = true;
                 self.maybe_ready();
+            }
+            FrameType::LinkKey => self.on_link_key(&f)?,
+            // The answering station could not take our key.
+            FrameType::Error if self.sealing && Reason::from_frame(&f).is_ok_and(|r| r.code == "keys") => {
+                self.key_mismatch();
+                return Err(proto_err(link::LinkCryptoError::Handshake));
             }
             _ if !self.ready() => {
                 return Err(SessionEnd::Protocol(format!("{:?} before negotiation completed", f.ftype)));
@@ -1711,6 +1864,8 @@ mod tests {
             link_line_wait: LINK_LINE_WAIT,
             signing: LinkSigning::default(),
             relay: Default::default(),
+            seal: None,
+            hold_reason: None,
         }
     }
 

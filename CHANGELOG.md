@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### encryption with every modem
+
+- **Chats and files can now be encrypted with VARA HF, XARA HF and Data2G too.** These modems have no encryption that IonHamChat can use, so IonHamChat does it. Mercury still encrypts by itself.
+- **You set it up as before**: the same key, trusted stations and switch, and still off until you read the notice and turn it on. In most countries amateur radio rules forbid encrypting what you transmit, and lawful use is your responsibility.
+- **Both stations need this version**, each other's key and the switch on. Otherwise the link is held, as with Mercury: nothing of yours is sent until you choose "Send unencrypted" or disconnect. With these modems the notice now says why.
+- **If the keys do not match, the link ends** and your messages stay queued. It never falls back to sending in the clear.
+- **It costs a little time on the air:** 152 bytes when a link starts, and 18 bytes for each message, receipt or piece of a file. Over clean virtual audio that was 1 to 3 seconds at the start and about 1 second for a message with its receipt.
+- CQ, beacons, broadcasts and your callsign are always sent in the clear, and a relayed message cannot be encrypted.
+- You can switch between modems without turning encryption off first.
+- It has been tested with real Data2G and XARA HF programs over virtual audio, and with a simulated VARA HF. It has not been tried with the real VARA HF program or on the air.
+- **User manual:** encryption with the other modems.
+
 ### your station from another computer
 
 - **You can use your station from another computer**, for example a laptop in another room. Both run IonHamChat: the radio, the modem and the sound stay at the station, and the other computer is a screen for it. It works with Mercury, VARA HF, XARA HF and Data2G.

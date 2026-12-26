@@ -23,7 +23,7 @@ Founded by ZS6SHZ. Updates: [releases](https://github.com/armysarge/ionhamchat/r
 ## Features
 
 - **Chat** with calls and auto-answer, a saved outbox and delivery receipts from the other station. After a failure, unconfirmed messages are marked uncertain and are not resent by themselves.
-- **Encryption (optional, off by default):** chats and files can be encrypted by the Mercury modem itself, between two stations that hold each other’s public key. Amateur radio rules forbid encrypted traffic in most countries; IonHamChat says so and makes you acknowledge it first, and lawful use is up to you. It has not been tried on the air.
+- **Encryption (optional, off by default):** chats and files can be encrypted between two stations that hold each other’s public key, by the Mercury modem itself or, from the next version, by IonHamChat with VARA HF, XARA HF and Data2G. Amateur radio rules forbid encrypted traffic in most countries; IonHamChat says so and makes you acknowledge it first, and lawful use is up to you. It has not been tried on the air.
 - **Discovery:** CQ, opt-in beacons, a heard list, short messages to everyone, and a list of the latest ones heard with their S/N. No broadcast is ever shown as confirmed received.
 - **Relaying:** send a message through another station when you cannot reach the one it is for. Carrying messages for others is off until you switch it on. Some countries restrict passing on messages for others, so check your licence first. It has not been tried on the air.
 - **Files:** the receiver accepts or declines first. Files are compressed, photos are shrunk with their metadata removed, and a file that fails its checksum is not saved.

@@ -5,7 +5,9 @@
 //! recovery the station re-attaches with bounded backoff, quarantines a
 //! possibly surviving RF session with ABORT, and never re-calls or resends.
 
-use crate::session::{LinkState, ModemSignal, Session, SessionCommand, SessionConfig, SessionEnd, SessionEvent};
+use crate::session::{
+    HoldReason, LinkState, ModemSignal, Session, SessionCommand, SessionConfig, SessionEnd, SessionEvent,
+};
 use mc_storage::Store;
 use mercury_adapter::{
     monitor::{parse_broadcast, parse_cq, MonitorBroadcast, MonitorCq},
@@ -714,11 +716,9 @@ impl Station {
     /// links are in the clear. Send it only while not listening: the wait for
     /// the status would otherwise take an incoming CONNECTED.
     pub async fn set_encryption(&mut self, on: bool) -> Result<(), StationError> {
-        if !self.driver.adapter().capabilities().encryption {
-            if on {
-                return Err(StationError::Wrong("This modem does not support link encryption".into()));
-            }
-            self.encrypt = Some(false);
+        if !self.modem_encrypts() {
+            // The app does it, link by link: the modem is told nothing.
+            self.encrypt = Some(on);
             return Ok(());
         }
         self.encrypt = Some(on);
@@ -745,6 +745,11 @@ impl Station {
                 Err(e) => return Err(e),
             }
         }
+    }
+
+    /// The modem encrypts its links itself (Mercury); otherwise the app does.
+    pub fn modem_encrypts(&self) -> bool {
+        self.driver.adapter().capabilities().native_encryption
     }
 
     /// The switch as Mercury was last told it (`None`: never).
@@ -942,8 +947,19 @@ impl Station {
         if adapter.prefers_compact_hello_ack() {
             capabilities.push(mch_protocol::CAP_COMPACT_HELLO_ACK.into());
         }
+        let mut link = self.link_state();
+        let (mut seal, mut hold_reason) = (None, None);
+        if link == LinkState::Unknown && !self.modem_encrypts() {
+            seal = self.cfg.signing.as_ref().and_then(|s| s.seal_keys(&info.peer));
+            if seal.is_some() {
+                capabilities.push(mch_protocol::CAP_SEAL.into());
+            } else {
+                link = LinkState::HeldClear;
+                hold_reason = Some(HoldReason::NoKey);
+            }
+        }
         let scfg = SessionConfig {
-            link: self.link_state(),
+            link,
             local_call: self.cfg.callsign.as_str().into(),
             peer_call: info.peer.clone(),
             generation,
@@ -963,6 +979,8 @@ impl Station {
             link_line_wait: crate::session::LINK_LINE_WAIT,
             signing,
             relay: self.cfg.relay.clone(),
+            seal,
+            hold_reason,
         };
         let Some(att) = self.att.as_mut() else { return SessionEnd::ControlLost };
         let (sig_tx, mut sig_rx) = mpsc::channel(256);

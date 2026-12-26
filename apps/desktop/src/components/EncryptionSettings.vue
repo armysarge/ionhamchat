@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Settings → Encryption & signing: "Sign my messages", the station's key and the
 // trusted stations (used for both), then encryption's legal notice,
-// acknowledged once per station. Mercury does the encrypting.
+// acknowledged once per station. Mercury encrypts by itself; the app does it
+// for the other modems.
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { describeError } from "../api";

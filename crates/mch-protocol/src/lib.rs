@@ -26,8 +26,9 @@ use std::fmt;
 pub const MAGIC: [u8; 4] = *b"MCH1";
 pub const MAJOR: u8 = 1;
 /// Highest minor version this implementation speaks (1: QSY and info, M3c B1-B2;
-/// 2: files; 3: the chat extras; 4: signed links; 5: relay).
-pub const MINOR: u8 = 5;
+/// 2: files; 3: the chat extras; 4: signed links; 5: relay;
+/// 6: link encryption by the app).
+pub const MINOR: u8 = 6;
 /// HELLO capability for QSY_PROPOSE / QSY_ANSWER.
 pub const CAP_QSY: &str = "qsy/1";
 /// HELLO capability for INFO_REQUEST / INFO_RESPONSE.
@@ -47,6 +48,12 @@ pub const CAP_SIGN: &str = "sign/1";
 /// Messages through another station (minor 5): 0x50..=0x52. Every station
 /// lists it, because any station can be the one a relayed message is for.
 pub const CAP_RELAY: &str = "relay/1";
+/// Link encryption by the app (minor 6), for modems with none of their own:
+/// LINK_KEY (0x16), then everything in encrypted records. Listed only by a
+/// station that has encryption on and holds the other station's key.
+pub const CAP_SEAL: &str = "seal/1";
+/// A LINK_KEY payload: one message of the key exchange.
+pub const LINK_KEY_LEN: usize = 48;
 /// Listed in HELLO by a station that passes messages on for others now. Like
 /// [`PING_MARK`] it is read from the peer's HELLO and never negotiated.
 pub const RELAY_ON_MARK: &str = "relay-on";
@@ -73,6 +80,7 @@ pub enum FrameType {
     Reaction = 0x13,
     Away = 0x14,
     LinkSignature = 0x15,
+    LinkKey = 0x16,
     FileOffer = 0x20,
     FileAccept = 0x21,
     FileReject = 0x22,
@@ -103,6 +111,7 @@ impl FrameType {
             0x13 => Reaction,
             0x14 => Away,
             0x15 => LinkSignature,
+            0x16 => LinkKey,
             0x20 => FileOffer,
             0x21 => FileAccept,
             0x22 => FileReject,
@@ -132,6 +141,7 @@ impl FrameType {
             Chat => MAX_CHAT_BYTES,
             ChatReceipt | FileEnd | FileReceipt | Typing => 0,
             Reaction | LinkSignature => 64,
+            LinkKey => LINK_KEY_LEN,
             Away => 512,
             FileOffer => 2048,
             FileAccept => 256,
@@ -157,6 +167,7 @@ impl FrameType {
             FileResumeAt => Some(CAP_FILE_RESUME),
             Typing | Reaction | Away => Some(CAP_EXTRAS),
             LinkSignature => Some(CAP_SIGN),
+            LinkKey => Some(CAP_SEAL),
             RelayMessage | RelayAnswer | RelayStatus => Some(CAP_RELAY),
             _ => None,
         }
@@ -274,6 +285,12 @@ impl Decoder {
         self.buf.len()
     }
 
+    /// What came after the last frame, taken out: from here on the stream is
+    /// encrypted, and only opened records are pushed.
+    pub fn take_rest(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.buf)
+    }
+
     pub fn push(&mut self, bytes: &[u8]) {
         if !self.poisoned {
             self.buf.extend_from_slice(bytes);
@@ -351,8 +368,15 @@ mod tests {
     }
 
     #[test]
-    fn minor_is_5() {
-        assert_eq!(MINOR, 5);
+    fn minor_is_6() {
+        assert_eq!(MINOR, 6);
+    }
+
+    #[test]
+    fn link_key_needs_seal_capability() {
+        use FrameType::*;
+        assert_eq!((CAP_SEAL, LinkKey.capability()), ("seal/1", Some(CAP_SEAL)));
+        assert_eq!((LinkKey as u8, FrameType::from_u8(0x16), LinkKey.max_payload()), (0x16, Some(LinkKey), 48));
     }
 
     #[test]

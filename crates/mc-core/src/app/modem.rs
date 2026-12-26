@@ -11,7 +11,7 @@
 use super::broadcast::{broadcast_gate, BroadcastKind, GateRefusal};
 use super::builtin::{BuiltInRun, BuiltInStart, StartError, Supervisor};
 use super::chat::ChatMessage;
-use super::events::{LinkState, ModemDetail, ModemState, SessionDirection, SessionInfo};
+use super::events::{HoldReason, LinkState, ModemDetail, ModemState, SessionDirection, SessionInfo};
 use crate::profile::{ModemTarget, SpectrumSource, StationProfile};
 use crate::session::relay::RelayEvent;
 use crate::session::{PeerMsg, SessionCommand, SessionEnd, SessionEvent};
@@ -1374,7 +1374,8 @@ async fn serve(
                         }
                     }
                     Calling::Answered(Err(e)) => {
-                        let keys = st.encryption() == Some(true)
+                        let keys = st.modem_encrypts()
+                            && st.encryption() == Some(true)
                             && matches!(e, StationError::CallFailed | StationError::Timeout(_));
                         let mut reason = match e {
                             StationError::CallFailed => format!("{} did not answer", peer.as_str()),
@@ -1584,6 +1585,7 @@ struct Link {
     negotiated: bool,
     /// The session's link state, as it reports it.
     security: LinkState,
+    hold_reason: Option<HoldReason>,
     /// A relayed message or status waits for the peer's answer.
     relay_awaiting: bool,
 }
@@ -1672,6 +1674,7 @@ impl Link {
                     peer_max_file: max_file,
                     caps,
                     security: self.security,
+                    hold_reason: self.hold_reason,
                     ping,
                     signature: None,
                     relays,
@@ -1697,6 +1700,8 @@ impl Link {
             SessionEvent::Relay(RelayEvent::Awaiting(on)) => self.relay_awaiting = on,
             SessionEvent::Relay(ev) => r.send(ReportKind::Relay(ev)).await,
             SessionEvent::Peer(m) => r.send(ReportKind::Peer(m)).await,
+            // Only before negotiation: the session then carries it.
+            SessionEvent::HoldReason(why) => self.hold_reason = Some(why),
             SessionEvent::Security(s) => {
                 self.security = s;
                 if self.negotiated {
@@ -1725,7 +1730,7 @@ impl Link {
                 }
                 r.send(ReportKind::Signature(check)).await;
             }
-            SessionEvent::PeerSendRefused { what: "link signature", reason } => {
+            SessionEvent::PeerSendRefused { what: "link signature" | "link encryption", reason } => {
                 r.send(ReportKind::SigningNote(reason)).await;
             }
             SessionEvent::PeerSendRefused { what, reason } => {
@@ -1771,6 +1776,7 @@ async fn link(
         submitted: HashSet::new(),
         negotiated: false,
         security: LinkState::Plain,
+        hold_reason: None,
         relay_awaiting: false,
     };
     let mut aborted = false;
