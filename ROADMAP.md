@@ -147,6 +147,11 @@ For VARA HF and Data2G, IonHamChat makes one from the sound input the modem
 uses, which it finds by itself and opens beside the modem. On Linux with PipeWire it
 found the input of a real XARA 0.1.2 and a real Data2G 0.6.2 program.
 
+**After beta 12,** [Aether HF](https://github.com/KK4ODA/aether-hf) joins them,
+asked for by its author in issue 137. It takes VARA HF's published commands. The
+adapter follows the source of Aether 0.3.0-beta.29 and was tested against a
+stand-in, not yet with the program itself.
+
 ### Remaining modem work
 
 1. **Qualify VARA HF on air.** Check on-air calls, PTT release on real
@@ -154,9 +159,12 @@ found the input of a real XARA 0.1.2 and a real Data2G 0.6.2 program.
    and settings tested.
 2. **Qualify XARA HF on air.** Check calls, file transfers, delivery receipts,
    radio PTT and interrupted-transfer resume.
-3. **Evaluate VARA FM for VHF/UHF.** Check its separate host behavior and
+3. **Qualify Aether HF.** Check calls, files, resume, CQ, beacons, broadcasts and
+   Tune between two real Aether HF programs, first on simulated audio, then on
+   air. Aether FM belongs to the VHF/UHF work.
+4. **Evaluate VARA FM for VHF/UHF.** Check its separate host behavior and
    audio settings as part of the VHF/UHF work.
-4. **Add JS8Call for weak-signal text chat.** [JS8Call](https://js8call.com/) is
+5. **Add JS8Call for weak-signal text chat.** [JS8Call](https://js8call.com/) is
    based on FT8 but made for typed messages, and gets through when conditions
    are too poor for Mercury or VARA HF. IonHamChat would connect to a JS8Call
    that the operator installs separately, and could then also reach people who

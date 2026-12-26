@@ -76,14 +76,14 @@ fn pitch(s: &Spectrum) -> f64 {
 
 #[tokio::test]
 async fn every_paired_modem_shows_the_sound_of_its_own_input() {
-    for driver in [ModemDriver::Data2g, ModemDriver::VaraHf, ModemDriver::Xara] {
+    for driver in [ModemDriver::Data2g, ModemDriver::VaraHf, ModemDriver::Xara, ModemDriver::Aether] {
         shows_the_sound(driver, SpectrumSource::Auto).await;
     }
 }
 
 #[tokio::test]
 async fn every_paired_modem_shows_the_sound_of_the_chosen_input() {
-    for driver in [ModemDriver::Data2g, ModemDriver::VaraHf, ModemDriver::Xara] {
+    for driver in [ModemDriver::Data2g, ModemDriver::VaraHf, ModemDriver::Xara, ModemDriver::Aether] {
         shows_the_sound(driver, SpectrumSource::Input { name: "Line 1".into() }).await;
     }
 }

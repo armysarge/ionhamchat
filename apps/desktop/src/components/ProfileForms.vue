@@ -51,13 +51,13 @@ const builtinTitle = computed(() =>
 );
 const externalKind = ref<"existing" | PairedModemKind>("existing");
 const adjacentDataPort = computed(() => externalKind.value !== "existing");
-const externalHelp = { existing: "profile.existingBody", data2g: "profile.data2gBody", varaHf: "profile.varaHfBody", xara: "profile.xaraBody" } as const;
-const externalAction = { existing: "profile.useExisting", data2g: "profile.useData2g", varaHf: "profile.useVaraHf", xara: "profile.useXara" } as const;
+const externalHelp = { existing: "profile.existingBody", data2g: "profile.data2gBody", varaHf: "profile.varaHfBody", xara: "profile.xaraBody", aether: "profile.aetherBody" } as const;
+const externalAction = { existing: "profile.useExisting", data2g: "profile.useData2g", varaHf: "profile.useVaraHf", xara: "profile.useXara", aether: "profile.useAether" } as const;
 const ex = ref({
   callsign: known.value.callsign, host: "127.0.0.1", controlPort: 8300, dataPort: 8301,
   // Optional, prefilled with Mercury's defaults (-b 8100, -U 10000).
   broadcastPort: 8100 as number | "", telemetryUrl: "ws://127.0.0.1:10000/websocket",
-  // The paired modems' broadcasts go through their KISS port, 8100 in all three.
+  // The paired modems' broadcasts go through their KISS port, 8100 in all four.
   kissPort: 8100,
 });
 // A callsign Mercury cannot place calls (or send a CQ) from: said as it is typed.
@@ -314,6 +314,7 @@ async function checkExisting() {
         <option value="data2g">{{ t("profile.data2g") }}</option>
         <option value="varaHf">{{ t("profile.varaHf") }}</option>
         <option value="xara">{{ t("profile.xara") }}</option>
+        <option value="aether">{{ t("profile.aether") }}</option>
       </select>
       <p class="muted small">{{ t(externalHelp[externalKind]) }}</p>
       <template v-if="!given">

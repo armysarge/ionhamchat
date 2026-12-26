@@ -181,7 +181,7 @@ onUnmounted(() => document.removeEventListener("mousedown", onAway, true));
         <div data-help="frequency" class="freq">
           <FreqDigits :hz="shownFreq?.hz ?? null" :age-ms="shownFreq?.ageMs ?? null" :editable="rigUp" :refusal="freqRefusal" @tune="tuneFreq" />
           <select v-needs="'selectProfile'" data-help="profile-switch" class="profile-switch small" :value="activeProfile?.id ?? ''" :aria-label="t('strip.profile')" :disabled="stationSwitchBlocked" :title="t(stationSwitchBlocked ? 'switching.busy' : 'strip.profile')" @change="pickStation">
-            <option v-for="p in snapshot?.profiles ?? []" :key="p.id" :value="p.id">{{ p.callsign }} · {{ p.modem.kind === "xara" ? t("profile.xara") : p.modem.kind === "varaHf" ? t("profile.varaHf") : p.modem.kind === "data2g" ? t("profile.data2g") : p.modem.kind === "simulator" ? t("settings.simulator") : p.modem.kind === "builtIn" ? t("settings.builtIn") : t("profile.existingTitle") }}</option>
+            <option v-for="p in snapshot?.profiles ?? []" :key="p.id" :value="p.id">{{ p.callsign }} · {{ p.modem.kind === "xara" ? t("profile.xara") : p.modem.kind === "aether" ? t("profile.aether") : p.modem.kind === "varaHf" ? t("profile.varaHf") : p.modem.kind === "data2g" ? t("profile.data2g") : p.modem.kind === "simulator" ? t("settings.simulator") : p.modem.kind === "builtIn" ? t("settings.builtIn") : t("profile.existingTitle") }}</option>
           </select>
         </div>
         <div class="tags small">

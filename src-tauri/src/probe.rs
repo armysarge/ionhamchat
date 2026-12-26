@@ -79,6 +79,12 @@ mod tests {
                 kiss_port: 8100,
                 spectrum: Default::default(),
             },
+            ModemTarget::Aether {
+                host: "localhost".into(),
+                control_port: 8300,
+                kiss_port: 8100,
+                spectrum: Default::default(),
+            },
         ] {
             let mut p = profile_at("localhost", 8300);
             p.modem = modem;

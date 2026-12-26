@@ -589,6 +589,8 @@ mod everyone;
 #[path = "chat/file_lab.rs"]
 mod file_lab;
 use file_lab::audio_file;
+#[path = "chat/aether.rs"]
+mod aether;
 #[cfg(windows)]
 #[path = "chat/autostart.rs"]
 mod autostart;
