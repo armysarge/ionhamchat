@@ -1259,17 +1259,18 @@
     "flrig": "FLRig",
     "flrigHint": "FLRig solo ajusta frecuencia y modo; elija un método de PTT aparte.",
     "hamlibBuiltIn": "rigctld: Hamlib {version}, integrado",
-    "testOwn": "Guardar y probar (solo lectura)",
+    "testOwn": "Guardar y probar",
     "testOwnHint": "Guarda y luego lee la radio a través del rigctld propio de IonHamChat. No se cambia nada en la radio.",
     "laterInSettings": "Más tarde, en Ajustes → Equipo: niveles de TX y de sintonía, la lista de frecuencias, un desplazamiento de frecuencia, cada cuánto se lee el equipo, el modo de datos y el registro CAT.",
     "catFile": "Control de radio integrado",
     "radio": "Radio",
     "radioChoose": "Elige tu radio",
     "importFile": "Importar un archivo de comandos CAT",
+    "importHint": "¿Tu radio no está en la lista? Sube aquí su archivo de comandos CAT. Después aparece en la lista de arriba.",
     "imported": "Se añadieron {n} radio(s).",
     "importSkipped": "No se pudieron leer {n}.",
     "importTooLarge": "Ese archivo es demasiado grande para ser un archivo de comandos CAT.",
-    "catFileHint": "IonHamChat habla con el puerto serie de la radio con los comandos propios de la radio, así que no necesita Hamlib. ¿No está tu radio? Importa un archivo de comandos CAT."
+    "catFileHint": "IonHamChat habla con el puerto serie de la radio con los comandos propios de la radio, así que no necesita Hamlib."
   },
   "freqList": {
     "title": "Lista de frecuencias",

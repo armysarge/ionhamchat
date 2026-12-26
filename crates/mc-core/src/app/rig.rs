@@ -844,6 +844,7 @@ mod tests {
             model: "Dummy".into(),
             can_set_freq: true,
             can_set_mode: true,
+            can_get_mode: true,
             can_set_vfo: true,
             can_split: true,
             can_get_ptt: true,
