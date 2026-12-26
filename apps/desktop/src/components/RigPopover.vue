@@ -5,7 +5,7 @@
 // the rig has it, and is disabled with the core's reason while it would refuse.
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { currentBand, refusalText, rigRefusal, rigSet, rigUi, rigView, setBandLevels, setTuneLevel, tuneView } from "../rig";
+import { currentBand, type RigControl, rigSet, rigUi, rigView, rigWhy, setBandLevels, setTuneLevel, tuneView } from "../rig";
 import { modemCapabilities } from "../store";
 import Popover from "./Popover.vue";
 
@@ -14,7 +14,7 @@ const emit = defineEmits<{ close: [] }>();
 const { t } = useI18n();
 
 const caps = computed(() => rigView.value?.caps ?? null);
-const why = (c: Parameters<typeof rigRefusal>[0]) => refusalText(rigRefusal(c));
+const why = (c: RigControl) => rigWhy(c);
 const vfos = ["VFOA", "VFOB"];
 const power = computed(() => Math.round((rigView.value?.rfPower?.value ?? 0) * 100));
 const levels = computed(() => (currentBand.value ? rigUi.levels[currentBand.value] : undefined) ?? { txGainDb: 0, tuneDbfs: -20 });
@@ -76,7 +76,7 @@ const num = (e: Event) => Number((e.target as HTMLInputElement).value);
     <p v-if="levelsHere && txResult" class="muted tx-result">{{ txResult }}</p>
     <label v-if="levelsHere" class="row">
       <span>{{ t("rigPanel.tuneLevel") }}</span>
-      <input class="tune-level" type="range" min="-60" max="0" step="1" :value="tuneLevel" :disabled="!tuneView?.active && !currentBand" @change="setTuneDb(num($event))" />
+      <input v-needs="'setTuneLevel'" class="tune-level" type="range" min="-60" max="0" step="1" :value="tuneLevel" :disabled="!tuneView?.active && !currentBand" @change="setTuneDb(num($event))" />
       <span class="mono value">{{ t("rigPanel.dbfs", { db: tuneLevel.toFixed(0) }) }}</span>
     </label>
     <p v-if="!levelsHere" class="muted small modem-levels">{{ t("rigPanel.modemLevels") }}</p>

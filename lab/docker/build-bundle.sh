@@ -3,8 +3,9 @@
 # Hamlib, then Mercury (+ lab/mercury-patches) linked against it, then rigctld,
 # the libraries, BUILD.txt and MANIFEST.sha256, then check-bundle.sh.
 #
-#   build-bundle.sh [--latest] [linux-amd64] [windows-x64]
+#   build-bundle.sh [--latest] [linux-amd64] [linux-arm64] [windows-x64]
 #
+# linux-arm64 is for the Raspberry Pi (packaging/station) and is built on an ARM64 computer.
 # Default (development, labs): the fixed pins in lab/hamlib-pin.env and
 # lab/mercury-pin.env, from the read-only fork mount and a local tarball.
 # --latest (release builds, design §3): the newest Hamlib and Mercury releases,
@@ -95,12 +96,14 @@ for t in "${targets[@]}"; do
   out=/out/$t
   rm -rf "$out" && mkdir -p "$out"
   case "$t" in
-    linux-amd64)
+    linux-*)
+      [ "$t" = "linux-$(dpkg --print-architecture)" ] || { echo "FAIL $t is built on that kind of computer" >&2; exit 2; }
       # Mercury's Makefiles find Hamlib with pkg-config: point it at ours, and
       # link the static library with its private libraries.
       export PKG_CONFIG_PATH=$prefix/lib/pkgconfig
       hl=$(pkg-config --static --libs hamlib)
-      make -j"$(nproc)" "${crypto[@]}" HAVE_HAMLIB=1 HAMLIB_CFLAGS="-I$prefix/include -DHAVE_HAMLIB" \
+      # PLATFORM: for every ARM64 computer, also when a Raspberry Pi builds it.
+      make -j"$(nproc)" PLATFORM=generic "${crypto[@]}" HAVE_HAMLIB=1 HAMLIB_CFLAGS="-I$prefix/include -DHAVE_HAMLIB" \
         HAMLIB_CFLAGS_LOCAL="-I$prefix/include -DHAVE_HAMLIB" \
         HAMLIB_LDFLAGS="$hl" > /tmp/mercury-$t.log 2>&1 || { grep -m5 -E "error|Error" /tmp/mercury-$t.log >&2; exit 1; }
       unset PKG_CONFIG_PATH
@@ -127,7 +130,7 @@ for t in "${targets[@]}"; do
   esac
   # Ship without debug symbols (the DLL is 30 MB with them).
   case "$t" in
-    linux-amd64) strip --strip-unneeded "$out/mercury" "$out/rigctld" ;;
+    linux-*) strip --strip-unneeded "$out/mercury" "$out/rigctld" ;;
     windows-x64) x86_64-w64-mingw32-strip --strip-unneeded "$out"/*.exe "$out"/*.dll ;;
   esac
   {

@@ -70,5 +70,13 @@ const files = (photo) => ({
 export const simulatorRuns = (photo) => [chat, files(photo)];
 /** The setup guide's pictures (scripts/manual-setup-shots.mjs). */
 export const setupRun = { ...SIZE, port: 9372, names: ["guide-welcome", "guide-station", "guide-modem", "guide-audio", "guide-rig", "guide-operate", "guide-computer", "strip", "modem-menu", "rig-builtin", "rig-hamlib", "busy-detector", "frequency-list", "encryption", "spectrum-source"] };
+/** Remote access (scripts/manual-remote-shots.mjs): the window with the core replaced by a page's own answers
+ *  (apps/desktop/scripts/help-fixture.html), so the addresses are made up and no second computer is needed. */
+export const remoteRun = [
+  { name: "remote-pair", query: "?remote=code", tab: "remote", clip: ".remote-devices" },
+  { name: "remote-allow", query: "?remote=ask", clip: ".modal" },
+  { name: "remote-connect", query: "?viewer=known", tab: "remote", clip: ".connect-station" },
+  { name: "remote-controlling", query: "?viewer=operate" },
+];
 /** Every picture the manual may use. */
-export const allShots = [...chat.shots.map((s) => s.name), ...files("").shots.map((s) => s.name), ...setupRun.names];
+export const allShots = [...remoteRun.map((s) => s.name), ...chat.shots.map((s) => s.name), ...files("").shots.map((s) => s.name), ...setupRun.names];

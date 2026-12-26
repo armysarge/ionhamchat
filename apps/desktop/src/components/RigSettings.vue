@@ -355,7 +355,7 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
 </script>
 
 <template>
-  <section data-help="cat" class="card stack rig-settings span-all" aria-labelledby="h-rig">
+  <section v-needs="'setRigConfig'" data-help="cat" class="card stack rig-settings span-all" aria-labelledby="h-rig">
     <h2 id="h-rig">{{ t("rigSettings.title") }}</h2>
     <datalist id="serial-ports">
       <option v-for="sp in serialPorts" :key="sp" :value="sp" />
@@ -453,7 +453,7 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
           </p>
           <label class="row">
             <span>{{ t("rigSettings.hamlibDir") }}</span>
-            <input v-model="config.hamlibDir" class="rig-hamlib-dir" spellcheck="false" @change="loadModels" />
+            <input v-needs="'setModemLaunch'" v-model="config.hamlibDir" class="rig-hamlib-dir" spellcheck="false" @change="loadModels" />
           </label>
           <div class="grid3">
             <label>
@@ -630,10 +630,10 @@ const stepName = (name: string) => ((STEPS as readonly string[]).includes(name) 
       </div>
     </div>
   </section>
-  <BandLevelsEditor v-if="activeProfile && !basic && modemCapabilities?.tuneLevel !== false" />
-  <FrequencyListEditor v-if="activeProfile && !basic" class="span-all" />
+  <BandLevelsEditor v-needs="'setBandLevels'" v-if="activeProfile && !basic && modemCapabilities?.tuneLevel !== false" />
+  <FrequencyListEditor v-needs="'saveFrequency'" v-if="activeProfile && !basic" class="span-all" />
   <p v-if="basic" class="muted small later-in-settings span-all">{{ t("rigSettings.laterInSettings") }}</p>
-  <ScheduleEditor v-if="activeProfile && !basic" :initial="schedule" />
+  <ScheduleEditor v-needs="'setSchedule'" v-if="activeProfile && !basic" :initial="schedule" />
 </template>
 
 <style scoped>

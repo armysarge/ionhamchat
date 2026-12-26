@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import * as localeMod from "../src/i18n/locale.ts";
 const { LOCALES, resolveLocale } = localeMod;
 import { HELP } from "../src/help.ts";
+import { VIEWER_TROUBLES } from "../src/viewer.ts";
 import { LOGO_KEYS, PRESETS, TOKEN_KEYS } from "../src/themes/presets.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -274,6 +275,7 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     "relay.state.": () => constOf("relay.ts", "RELAY_STATES"),
     "relay.detail.": () => constOf("relay.ts", "RELAY_DETAILS"),
     "remote.level.": () => ["view", "operate", "settings"],
+    "viewer.trouble.": () => VIEWER_TROUBLES,
     "remote.levelHint.": () => ["view", "operate", "settings"],
     "relay.settings.whoIs.": () => unionOf("RelayWho.ts"),
     "relay.signed.": () => ["verified", "noKey", "mismatch"],

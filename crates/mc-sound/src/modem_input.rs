@@ -6,7 +6,7 @@
 //! Windows tells it for every program (WASAPI's audio sessions; the older
 //! sound interfaces run on top of it). Linux tells it through PulseAudio or
 //! PipeWire, for programs of the same user. Each answer is a sound input's id
-//! as sound_input.rs knows it.
+//! as lib.rs knows it.
 
 /// The one sound input the program listening on TCP `port` is using.
 pub fn used_by(port: u16) -> Result<String, String> {

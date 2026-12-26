@@ -6,6 +6,7 @@
 // its folder (FIL-04), so the icons go by the file's kind, never its content.
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { openReceived, receivedLabel } from "../received";
 import { shortUtc } from "../broadcastList";
 import { fileAct, files, reloadTransfers } from "../store";
 import { fileKind, formatSize, receivedFiles, shownName, type FileKind } from "../transfers";
@@ -54,7 +55,6 @@ const kindOf = (name: string) => fileKind(name);
 const when = (iso: string) => shortUtc(iso, locale.value);
 const size = (n: number) => formatSize(Number(n));
 const renamed = (name: string, saved: string | null) => !!saved && saved !== name;
-const show = (id: string) => fileAct({ type: "showInFolder", id });
 </script>
 
 <template>
@@ -116,7 +116,7 @@ const show = (id: string) => fileAct({ type: "showInFolder", id });
             <td class="num mono">{{ size(v.size) }}</td>
             <td class="mono when">{{ when(v.createdUtc) }}</td>
             <td class="act">
-              <button class="quiet small show" @click="show(v.id)">{{ t("files.card.showInFolder") }}</button>
+              <button class="quiet small show" @click="openReceived(v)">{{ receivedLabel() }}</button>
             </td>
           </tr>
         </tbody>
@@ -130,7 +130,7 @@ const show = (id: string) => fileAct({ type: "showInFolder", id });
         <span class="name" :title="renamed(v.originalName, v.savedName) ? t('files.received.sentAs', { name: v.originalName }) : shownName(v)">{{ shownName(v) }}</span>
         <span class="small muted meta">{{ t("files.received.tileFrom", { peer: v.peer }) }}</span>
         <span class="small muted meta mono">{{ size(v.size) }} · {{ when(v.createdUtc) }}</span>
-        <button class="quiet small show" @click="show(v.id)">{{ t("files.card.showInFolder") }}</button>
+        <button class="quiet small show" @click="openReceived(v)">{{ receivedLabel() }}</button>
       </li>
     </ul>
   </div>
