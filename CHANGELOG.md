@@ -84,6 +84,10 @@
 - **Logbook:** the last columns are no longer cut off when a record is open. The record opens under the table when there is no room beside it, and comes into view by itself.
 - **Station panel:** your station's name is no longer cut off. The list is now beside the frequency, which also leaves more room for the buttons on a small window.
 
+### modem name
+
+- With VARA HF, XARA HF and Data2G, the tooltip on the modem's state and the Modem line of the Session panel show the modem's name again. They showed a piece of code instead.
+
 ## 0.5.0-beta.11 — 23 December 2026
 
 ### safety checks

@@ -2,10 +2,16 @@
 // Run from the repo root: node --test apps/desktop/scripts/modems.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { spectrumFor } from "../src/modems.ts";
+import { pairedModemAt, spectrumFor } from "../src/modems.ts";
 
 const at = (kind, host = "127.0.0.1", controlPort = 8300) => ({ kind, host, controlPort });
 const input = { from: "input", name: "Line 1" };
+
+test("a modem is shown by its name and address", () => {
+  assert.equal(pairedModemAt(at("varaHf")), "VARA HF · 127.0.0.1:8300");
+  assert.equal(pairedModemAt(at("xara", "radio.lan", 8400)), "XARA HF · radio.lan:8400");
+  assert.equal(pairedModemAt(at("data2g")), "Data2G · 127.0.0.1:8300");
+});
 
 test("a new modem shows its own spectrum, or the sound input it uses", () => {
   assert.deepEqual(spectrumFor(at("xara"), []), { from: "modem", port: 8080 });
