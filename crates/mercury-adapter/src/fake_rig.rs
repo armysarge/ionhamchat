@@ -39,6 +39,7 @@ pub fn dummy_caps() -> RigCaps {
         model: "Dummy".into(),
         can_set_freq: true,
         can_set_mode: true,
+        can_get_mode: true,
         can_set_vfo: true,
         can_split: true,
         can_get_ptt: true,
@@ -301,13 +302,14 @@ fn dump_caps(c: &RigCaps) -> String {
         .map(|(mode, hz)| format!("\t{mode}\tNormal: {hz}.0 Hz,\tNarrow: 300.0 Hz,\tWide: 2.4000 kHz\n"))
         .collect();
     format!(
-        "dump_caps:\nCaps dump for model: 1\nModel name:\t{}\nMfg name:\tHamlib\nGet level: {}\nSet level: {}\nMode list: {}\nCan set Frequency:\t{}\nCan get Frequency:\tY\nCan set Mode:\t{}\nCan get Mode:\tY\nCan set VFO:\t{}\nCan get VFO:\tY\nCan set PTT:\tY\nCan get PTT:\t{}\nCan set Split VFO:\t{}\nCan get Split VFO:\tY\nBandwidths:\n{bandwidths}RPRT 0\n",
+        "dump_caps:\nCaps dump for model: 1\nModel name:\t{}\nMfg name:\tHamlib\nGet level: {}\nSet level: {}\nMode list: {}\nCan set Frequency:\t{}\nCan get Frequency:\tY\nCan set Mode:\t{}\nCan get Mode:\t{}\nCan set VFO:\t{}\nCan get VFO:\tY\nCan set PTT:\tY\nCan get PTT:\t{}\nCan set Split VFO:\t{}\nCan get Split VFO:\tY\nBandwidths:\n{bandwidths}RPRT 0\n",
         c.model,
         levels(&c.get_levels),
         levels(&c.set_levels),
         c.modes.join(" "),
         yn(c.can_set_freq),
         yn(c.can_set_mode),
+        yn(c.can_get_mode),
         yn(c.can_set_vfo),
         yn(c.can_get_ptt),
         yn(c.can_split),

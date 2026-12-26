@@ -4,6 +4,10 @@
 
 - **The line under the callsign in a chat is shorter**: it no longer says who called. The Session panel still does.
 - **The Diagnostics page is gone from the menu.** The diagnostics file for a report is still under Settings → About.
+- **The rig test no longer shows `RPRT -11` beside the mode with built-in radio control.** Built-in control cannot read the radio's mode, which is no fault; the test now shows a dash and says so.
+- **Built-in radio control now lets an Icom or Xiegu radio answer each command before it sends the next.** Keying sends the data mode and then PTT; sent without a pause, a slower radio such as the Xiegu G90 can miss the PTT. Not yet confirmed on a real G90.
+- **When the radio does not answer, the rig test says so in words** and names what to check, beside the error number.
+- **User manual:** what that dash means, and the speed of the Xiegu G90.
 
 ## 0.5.0-beta.12 — 26 December 2026
 

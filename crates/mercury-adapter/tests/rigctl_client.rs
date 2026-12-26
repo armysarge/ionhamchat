@@ -123,6 +123,54 @@ async fn external_hamlib_in_vfo_mode_accepts_reads_and_writes() {
     client.abort();
 }
 
+/// A radio that stays silent is explained in words, with the code kept.
+#[tokio::test]
+async fn probe_explains_a_radio_that_does_not_answer() {
+    use mercury_adapter::cat::{file::builtin, server::CatServer, server::Engine, server::Port, server::Reply};
+    struct Silent;
+    impl Port for Silent {
+        fn transact(&mut self, _: &[u8], reply: Reply) -> std::io::Result<Vec<u8>> {
+            match reply {
+                Reply::None => Ok(vec![]),
+                Reply::Bytes(_) => Err(std::io::ErrorKind::TimedOut.into()),
+            }
+        }
+    }
+    let radio = builtin().into_iter().find(|r| r.name == "Xiegu G90").unwrap();
+    let any = "127.0.0.1:0".parse().unwrap();
+    let server = CatServer::start(any, Engine::new(radio, Box::new(Silent))).await.unwrap();
+    let steps = probe(&server.addr.to_string(), Duration::from_secs(2)).await;
+    assert_eq!((steps[2].name, steps[2].ok), ("frequency", Some(false)));
+    assert!(steps[2].detail.starts_with("the radio did not answer (RPRT -6)"), "{steps:?}");
+}
+
+/// Built-in radio control does not ask the radio for its mode, which is no
+/// fault: the test says so instead of showing its error code.
+#[tokio::test]
+async fn probe_of_built_in_control_skips_a_mode_it_cannot_read() {
+    use mercury_adapter::cat::{file::builtin, server::fake::FakeRadio, server::CatServer, server::Engine};
+    let engine = || {
+        let radio = builtin().into_iter().find(|r| r.name == "Xiegu G90").unwrap();
+        let (fake, _log) = FakeRadio::new(radio.clone(), "FEFEE0A403", "FD", true);
+        Engine::new(radio, Box::new(fake))
+    };
+    let any = "127.0.0.1:0".parse().unwrap();
+    let yes = Some(true);
+
+    let server = CatServer::start(any, engine()).await.unwrap();
+    let steps = probe(&server.addr.to_string(), Duration::from_secs(2)).await;
+    let got: Vec<_> = steps.iter().map(|s| (s.name, s.ok)).collect();
+    assert_eq!(got, [("connect", yes), ("caps", yes), ("frequency", yes), ("mode", None), ("ptt", yes)], "{steps:?}");
+    assert!(!steps[3].detail.contains("RPRT"), "{steps:?}");
+
+    // Once a mode has been set, that one is shown.
+    let mut set = engine();
+    assert_eq!(set.answer("M PKTUSB 3000").unwrap(), "RPRT 0\n");
+    let server = CatServer::start(any, set).await.unwrap();
+    let steps = probe(&server.addr.to_string(), Duration::from_secs(2)).await;
+    assert_eq!((steps[3].ok, steps[3].detail.as_str()), (yes, "PKTUSB, 3000 Hz"));
+}
+
 #[tokio::test]
 async fn idle_polls_t_every_second_and_active_every_250ms() {
     let mut rig = start().await;
@@ -228,6 +276,7 @@ async fn meters_poll_only_while_keyed() {
         model: "Fake".into(),
         can_set_freq: true,
         can_set_mode: true,
+        can_get_mode: true,
         can_get_ptt: true,
         get_levels: vec![Level::RfPower, Level::Swr],
         set_levels: vec![Level::RfPower],

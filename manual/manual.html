@@ -231,6 +231,7 @@
 <h3>Built-in radio control</h3>
 <shot name="rig-builtin" class="half" alt="Built-in radio control with the Icom IC-7300 selected">Pick the radio, its port and its speed.</shot>
 <p>The list of radios is in the <a href="#radios">appendix</a>. They were written from the makers' manuals; only the Icom IC-7300 has been tried on a real radio. Icom radios must use their factory CI-V address.</p>
+<p>Built-in control sets the radio's mode but does not read it. Until IonHamChat has set a mode, the test shows a dash beside {{rigSettings.step.mode}}, which is no fault.</p>
 <p>If your radio is missing, {{rigSettings.importFile}} adds radios from a text file. The file is checked when you import it, and a radio that does not pass is skipped, with the reason. Such a file decides what is sent to your radio, so import only files from people you trust.</p>
 
 <h3>Which one should I use?</h3>
@@ -559,7 +560,7 @@
 <table>
   <tr><th>The frequency shows dashes</th><td>The radio is not linked. Press {{rigSettings.testOwn}} and look at the first line without a tick.</td></tr>
   <tr><th>{{rigSettings.step.connect}} fails</th><td>Check that the port exists and the radio is on. On Linux your user usually needs to be in the group that owns the serial ports, <code>dialout</code> on Debian and Ubuntu and <code>uucp</code> on Arch. Sign out and in again after adding it.</td></tr>
-  <tr><th>It connects, but reads nothing</th><td>The speed or the model is wrong, or an Icom's CI-V address was changed. {{rigSettings.catLog}} shows what was exchanged.</td></tr>
+  <tr><th>It connects, but reads nothing</th><td>The speed or the model is wrong, or an Icom's CI-V address was changed. A Xiegu G90 always uses 19200. {{rigSettings.catLog}} shows what was exchanged.</td></tr>
 </table>
 <h2>Calls and messages</h2>
 <table>
