@@ -171,6 +171,25 @@ async fn a_slow_rigctld_is_never_overloaded_into_a_lost_link() {
     assert!(matches!(done, RigMsg::Done { result: Ok(RigReply::Freq(_)), .. }), "{done:?}");
 }
 
+/// While transmitting a slow radio is asked for more than it can answer. That
+/// must not leave a queue of old polls that keeps the radio busy afterwards.
+#[tokio::test]
+async fn a_slow_radio_is_left_alone_once_the_transmission_ends() {
+    let mut rig = start().await;
+    up(&mut rig).await;
+    rig.fake.delay(Duration::from_millis(150));
+    rig.cmds.send(RigClientCmd::Rate(PollRate::Active)).await.unwrap();
+    rig.fake.set_ptt(true);
+    collect(&mut rig, Duration::from_secs(8)).await;
+    rig.fake.set_ptt(false);
+    rig.cmds.send(RigClientCmd::Rate(PollRate::Idle)).await.unwrap();
+    collect(&mut rig, Duration::from_millis(1500)).await;
+    let before = rig.fake.log().len();
+    collect(&mut rig, Duration::from_secs(2)).await;
+    let asked = rig.fake.log().len() - before;
+    assert!(asked <= 9, "PTT, frequency and mode once a second, but {asked} requests in 2 s");
+}
+
 #[tokio::test]
 async fn rprt_to_t_is_unknown() {
     let mut rig = start().await;

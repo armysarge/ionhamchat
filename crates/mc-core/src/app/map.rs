@@ -135,6 +135,7 @@ mod tests {
             rst_rcvd_source: None,
             name_source: None,
             qth_source: None,
+            modem: None,
         }
     }
 

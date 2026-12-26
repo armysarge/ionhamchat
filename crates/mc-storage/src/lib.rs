@@ -227,6 +227,8 @@ pub struct QsoRow {
     pub rst_rcvd_source: Option<String>,
     pub name_source: Option<String>,
     pub qth_source: Option<String>,
+    /// The modem's name; none for a record made before it was kept.
+    pub modem: Option<String>,
 }
 
 /// A partial QSO edit: only `Some` fields are written. An empty RST, name,
