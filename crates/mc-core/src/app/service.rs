@@ -2429,12 +2429,14 @@ impl App {
     /// Draft the QSO record of a session that just started.
     /// `qsy_from`: the first session's QSO, when this is a QSY's re-call.
     fn begin_qso(&mut self, s: &SessionInfo, grid: Option<String>, tuning: &Tuning, qsy_from: Option<String>) {
+        let driver = self.active_profile().map_or(ModemDriver::Mercury, |p| p.modem.driver());
         let Some(store) = self.chat.as_mut() else { return };
         let mut row = logbook::draft_row(&Start {
             session_id: &s.session_id,
             peer: &s.peer,
             start_utc: &s.since_utc,
             bandwidth: &s.bandwidth,
+            modem: driver.adapter().name(),
             grid,
             tuning,
         });

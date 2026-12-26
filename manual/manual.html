@@ -477,7 +477,7 @@
 <p>To close every record when its link ends, switch on {{logbook.finaliseOnDisconnect}} under {{nav.settings}} → {{settings.tabs.station}}.</p>
 <h2 id="logbook">The logbook and export</h2>
 <shot name="logbook" class="wide" alt="The logbook with one contact and its record open">Click a contact to open its record. Click a column's title to sort.</shot>
-<p>{{logbook.export.button}} saves the logbook as ADIF for your logging program, or as CSV for a spreadsheet. ADIF has no name for Mercury yet, so contacts are exported with the mode DYNAMIC. Some programs, Log4OM among them, need that mode added to their list first, or you can type another in {{logbook.export.mode}}.</p>
+<p>{{logbook.export.button}} saves the logbook as ADIF for your logging program, or as CSV for a spreadsheet. ADIF has no name for Mercury yet, so contacts are exported with the mode DYNAMIC. Some programs, Log4OM among them, need that mode added to their list first, or you can type another in {{logbook.export.mode}}. Each contact also names the modem it was made with: in the ADIF field APP_MERCURYCHAT_MODE, and in the mode column of the CSV. Contacts logged before the version that added this say MERCURY, whatever modem they used.</p>
 <p>Many loggers skip contacts with no band or frequency. The app warns you when there are any: type the frequency in the record before you export.</p>
 
 <h1 id="games">Games</h1>
