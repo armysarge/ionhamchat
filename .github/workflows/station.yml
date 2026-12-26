@@ -32,7 +32,9 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/hamlib/hamlib-$HAMLIB_VERSION.tar.gz" \
             "https://github.com/Hamlib/Hamlib/releases/download/$HAMLIB_VERSION/hamlib-$HAMLIB_VERSION.tar.gz"
           docker build -q -f lab/docker/Dockerfile.bundle -t mercurychat-bundle:jammy lab/docker
-          docker run --rm -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+          # In the container git runs as root, and clones only from a folder of its own user.
+          sudo chown -R root: "$RUNNER_TEMP/mercury"
+          docker run --rm \
             -v "$PWD/lab/docker:/scripts:ro" -v "$PWD/lab:/pins:ro" -v "$PWD/lab/mercury-patches:/patches:ro" \
             -v "$RUNNER_TEMP/mercury:/src:ro" -v "$RUNNER_TEMP/hamlib:/hamlib-src:ro" -v "$RUNNER_TEMP/modem:/out" \
             mercurychat-bundle:jammy bash /scripts/build-bundle.sh linux-arm64
