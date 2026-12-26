@@ -39,7 +39,7 @@ async function toggle(e: Event) {
     <svg :class="['lock', { on }]" viewBox="0 0 24 24" aria-hidden="true"><path :d="on ? 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3' : 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.8-1.2'" /></svg>
     <span :class="['word', { on }]">{{ t(on ? "encryption.switch.on" : "encryption.switch.off") }}</span>
     <label class="switch">
-      <input type="checkbox" role="switch" class="encryption-toggle" :checked="on" :disabled="busy || working" :aria-label="t('encryption.switch.aria')" aria-describedby="encryption-switch-why" @change="toggle" />
+      <input v-needs="'setEncryptionOn'" type="checkbox" role="switch" class="encryption-toggle" :checked="on" :disabled="busy || working" :aria-label="t('encryption.switch.aria')" aria-describedby="encryption-switch-why" @change="toggle" />
       <span class="track" aria-hidden="true"></span>
     </label>
     <span id="encryption-switch-why" class="sr-only">{{ title }}</span>

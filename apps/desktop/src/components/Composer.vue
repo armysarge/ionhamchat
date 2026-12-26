@@ -131,7 +131,7 @@ async function submit(e?: Event) {
       </button>
       <button
         type="button"
-        data-help="relay-send" class="via-relay-btn quiet icon-btn"
+        v-needs="'sendViaRelay'" data-help="relay-send" class="via-relay-btn quiet icon-btn"
         :disabled="!!viaBlock"
         :title="viaBlock ? t(viaBlock) : t('relay.send.button')"
         :aria-label="t('relay.send.button')"
@@ -142,7 +142,7 @@ async function submit(e?: Event) {
     </div>
     <div class="box">
       <textarea
-        ref="box"
+        v-needs="'sendChat'" ref="box"
         v-model="chat.draft"
         class="composer"
         rows="1"
@@ -156,7 +156,7 @@ async function submit(e?: Event) {
       ></textarea>
       <SpellMarks v-if="box && spellcheck && spell.own" class="marks" :text="chat.draft" :box="box" />
     </div>
-    <button type="submit" class="primary send" :disabled="!sendable || sending">
+    <button v-needs="'sendChat'" type="submit" class="primary send" :disabled="!sendable || sending">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-4 16-4.5-6.5L4 12Zm7.5 1.5L20 4" /></svg>
       {{ t("composer.send") }}
     </button>

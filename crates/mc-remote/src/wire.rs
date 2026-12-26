@@ -153,6 +153,9 @@ pub enum Down {
         role: Role,
         /// The commands this device may use here, by name.
         commands: Vec<String>,
+        /// When the app at the station started, by its clock: a screen lists
+        /// what was heard since then, as the station's own does.
+        started_utc: String,
         /// The number of the beat now, and how often one comes; the device
         /// sends its own as often.
         beat: u64,

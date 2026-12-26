@@ -5,6 +5,7 @@ import { installShellGuards } from "./shellGuards";
 import "./tokens.css";
 import "./ui.css";
 import { initAppearance } from "./themes/state.ts";
+import { vNeeds } from "./viewerState";
 import "./extras"; // M3c: QSY, information and suggestion events from the start
 
 // Until the core's snapshot says which language was chosen, use the one last
@@ -12,4 +13,4 @@ import "./extras"; // M3c: QSY, information and suggestion events from the start
 applyLanguage(storedLanguage());
 installShellGuards();
 // The saved theme is applied before the first paint (the shell holds it in appearance.json).
-void initAppearance().finally(() => createApp(App).use(i18n).mount("#app"));
+void initAppearance().finally(() => createApp(App).use(i18n).directive("needs", vNeeds).mount("#app"));

@@ -56,7 +56,7 @@ It runs `cargo fmt --check` (120 columns), `cargo clippy` with warnings as error
 | `crates/mercury-adapter` | Talking to the Mercury modem, and the built-in radio (CAT) control and server |
 | `crates/mc-storage` | The SQLite database and its migrations |
 | `crates/mc-core` | The application logic: sessions, chat, files, discovery, rig control, logging |
-| `crates/mc-remote` | Controlling a station from another device over an encrypted connection ([the protocol](crates/mc-remote/README.md)); shown in development builds only |
+| `crates/mc-remote` | Controlling a station from another device over an encrypted connection ([the protocol](crates/mc-remote/README.md)) |
 | `crates/mercury-contract` | Tests that check what IonHamChat relies on from Mercury itself |
 | `src-tauri` | The desktop shell (Tauri 2) |
 | `apps/desktop` | The user interface (Vue 3 and TypeScript) |
@@ -85,7 +85,7 @@ All screen text lives in `apps/desktop/src/i18n/locales/`: `en.json` (the source
 
 ## The user manual
 
-`manual/IonHamChat-manual.pdf` is built from `manual/manual.html`. Buttons and settings are written there by their translation key, so they always read as they do in the app, and `manual.test.mjs` in the check gate fails when one no longer exists. The pictures are taken from the real app on its simulator: no radio is keyed.
+`manual/IonHamChat-manual.pdf` is built from `manual/manual.html`. Buttons and settings are written there by their translation key, so they always read as they do in the app, and `manual.test.mjs` in the check gate fails when one no longer exists. The pictures are taken from the real app on its simulator: no radio is keyed. Those of remote access come from its window with made-up answers (`scripts/manual-remote-shots.mjs`), so no computer's own address is in them.
 
 The same text is the manual inside the app: `apps/desktop/manualPlugin.mjs` builds it in, with the smaller pictures in `manual/pictures`. A picture that is not there yet is left out in the app.
 

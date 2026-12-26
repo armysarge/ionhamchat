@@ -2478,7 +2478,65 @@
       "no": "Não permitir",
       "yes": "Permitir"
     },
-    "badge": "Conectado a esta estação: {names}. Clique para ver os dispositivos."
+    "badge": "Conectado a esta estação: {names}. Clique para ver os dispositivos.",
+    "notAllowed": "O nível deste dispositivo não permite isso na estação.",
+    "stationOnly": "Isso só pode ser feito na própria estação.",
+    "unsupported": "A versão do IonHamChat da estação não consegue fazer isso.",
+    "late": "Isso chegou tarde demais à estação e não foi feito. Tente de novo.",
+    "tooLong": "A resposta da estação era longa demais para ser enviada.",
+    "uploadIncomplete": "O arquivo não chegou inteiro à estação. Tente de novo.",
+    "unknown": "A estação não respondeu. Ela pode ter feito isso ou não: verifique antes de tentar de novo.",
+    "notConnected": "Sem conexão com a estação."
+  },
+  "viewer": {
+    "title": "Conectar a uma estação",
+    "body": "Use neste computador uma estação que está em outro lugar. O rádio, o modem e o som ficam lá. Esta janela mostra as conversas, as estações ouvidas, o rádio e o espectro dela em vez dos deste computador.",
+    "first": "Minha estação está em outro lugar: conectar a ela",
+    "how": "Na estação, abra Configurações → Acesso remoto e pressione Parear um dispositivo. Copie o código como texto e cole-o aqui.",
+    "code": "Código de pareamento",
+    "deviceName": "Nome deste dispositivo, como a estação o mostra",
+    "pair": "Parear e conectar",
+    "waiting": "Agora pressione Permitir na estação. Ela pergunta sobre {name}.",
+    "connect": "Conectar",
+    "onScreen": "Na tela",
+    "nowOn": "Esta janela controla {name}.",
+    "notReached": "Esta janela mostra {name}, que não pode ser alcançada agora.",
+    "backToOwn": "Voltar à estação deste computador",
+    "address": "Endereço",
+    "addressOf": "Mudar o endereço de {name}",
+    "newAddress": "Novo endereço da estação, com a porta se ela mudou (por exemplo 192.168.1.20 ou shack.local:47810)",
+    "saveAddress": "Salvar o endereço",
+    "forget": "Esquecer",
+    "forgetAria": "Esquecer {name}",
+    "forgetQuestion": "Esquecer {name}? Será preciso parear este computador de novo para voltar. Para excluí-lo de vez, remova-o também na estação.",
+    "badge": "Controlando {name}",
+    "badgeTitle": "Esta janela é a tela de {name}. O que você faz aqui é feito lá. Clique para mudar.",
+    "connecting": "Conectando a {name}…",
+    "notConnected": "Sem conexão com {name}.",
+    "again": "O IonHamChat continua tentando.",
+    "tryNow": "Tentar agora",
+    "settingsOf": "Estas são as configurações de {name}.",
+    "levelNeeded": "Este dispositivo não pode mudá-las. O operador da estação pode aumentar o nível dele em Acesso remoto.",
+    "devicesOf": "Dispositivos de {name}",
+    "pairAtStation": "Novos dispositivos são pareados na própria estação.",
+    "inputsAtStation": "As entradas de som só podem ser listadas na estação.",
+    "saveCopy": "Salvar uma cópia aqui…",
+    "badAddress": "Isso não é um endereço. Digite um nome ou um endereço IP, seguido de : e da porta se necessário.",
+    "trouble": {
+      "unreachable": "A estação não responde. Ela está ligada, com o acesso remoto ativado, e este computador está na mesma rede ou rede privada?",
+      "lost": "A conexão caiu.",
+      "notAccepted": "A estação não aceitou este dispositivo. Talvez ele tenha sido removido lá, ou o código expirou: pareie-o de novo.",
+      "updateStation": "O IonHamChat da estação é antigo demais para este. Atualize a estação.",
+      "updateDevice": "O IonHamChat daqui é antigo demais para a estação. Atualize este computador.",
+      "full": "Há dispositivos demais conectados à estação.",
+      "replaced": "Outra cópia do IonHamChat se conectou à estação como este dispositivo.",
+      "notACode": "Esse não é um código de pareamento completo. Copie-o de novo na estação.",
+      "badCode": "O código já foi usado ou expirou. Pressione Parear um dispositivo na estação para obter outro.",
+      "declined": "A estação disse não.",
+      "ownStation": "Esse é o código deste próprio computador. Cole-o no outro dispositivo.",
+      "cancelled": "O pareamento foi interrompido.",
+      "other": "Algo deu errado com a conexão."
+    }
   },
   "help": {
     "about": "O ponto de interrogação no alto à direita, ou F1, explica aquilo em que você clicar.",
@@ -2634,7 +2692,8 @@
       "theme": "Cores, densidade e tamanho do texto. Vermelho noturno mantém seus olhos acostumados ao escuro, e os temas Alto contraste são os mais fáceis de ler.",
       "about": "A versão que você usa, links para o projeto, o tour e o manual.",
       "licences": "O software livre em que o IonHamChat se baseia, com a licença de cada parte.",
-      "diagnostics-file": "Um arquivo para enviar junto quando você relata um problema. Você vê o que há nele antes de salvar. Ele nunca contém suas mensagens, seus arquivos nem seu e-mail."
+      "diagnostics-file": "Um arquivo para enviar junto quando você relata um problema. Você vê o que há nele antes de salvar. Ele nunca contém suas mensagens, seus arquivos nem seu e-mail.",
+      "connect-station": "Mostra nesta janela uma estação que está em outro lugar, por uma conexão criptografada. O pareamento é feito uma vez, com o código da estação em Configurações → Acesso remoto."
     }
   }
 }

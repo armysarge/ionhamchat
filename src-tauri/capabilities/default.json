@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: only IonHamChat's own commands plus its own title bar (drag, minimise, maximise, close); no shell, fs or http plugins. About opens four named pages in the system browser (open_link), never a URL from the page. Desktop notifications: send, check and request permission only. Send file (M4): the system file picker (dialog open). Exports (M5): the system save dialog (dialog save); the core writes the file there. No message or fs access. App sounds (sounds.rs): its settings, the speaker list, and play, which the shell refuses on the radio's devices. Spectrum (sound_input.rs): the names of the sound inputs. This computer (A1): the sign-in start, background start and close setting, through IonHamChat's own commands (no autostart plugin permission); the tray's text. Spell check (spelling.rs): the window's language, the misspelled words in a text, and corrections for a word, from this computer's own dictionaries. Updates (U1): the status, Check now, the daily-check switch and Install now, through IonHamChat's own commands; the request to GitHub and the install are the shell's (no updater plugin permission). Remote access (remote.rs): its status, on and off with its port, the pairing code, the answer to a device that asks, and removing a device or changing its level; the shell runs the service.",
+  "description": "Main window: only IonHamChat's own commands plus its own title bar (drag, minimise, maximise, close); no shell, fs or http plugins. About opens four named pages in the system browser (open_link), never a URL from the page. Desktop notifications: send, check and request permission only. Send file (M4): the system file picker (dialog open). Exports (M5): the system save dialog (dialog save); the core writes the file there. No message or fs access. App sounds (sounds.rs): its settings, the speaker list, and play, which the shell refuses on the radio's devices. Spectrum (sound_input.rs): the names of the sound inputs. This computer (A1): the sign-in start, background start and close setting, through IonHamChat's own commands (no autostart plugin permission); the tray's text. Spell check (spelling.rs): the window's language, the misspelled words in a text, and corrections for a word, from this computer's own dictionaries. Updates (U1): the status, Check now, the daily-check switch and Install now, through IonHamChat's own commands; the request to GitHub and the install are the shell's (no updater plugin permission). Remote access (remote.rs): its status, on and off with its port, the pairing code, the answer to a device that asks, and removing a device or changing its level; the shell runs the service. Another station on this screen (viewer.rs): the stations this computer has paired with, pairing with one by its code, showing one or this computer's own, its address, forgetting it, saving a copy of a file it received, and its list of devices; the shell holds the connection.",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -47,6 +47,15 @@
     "allow-remote-pair-stop",
     "allow-remote-answer",
     "allow-remote-remove",
-    "allow-remote-role"
+    "allow-remote-role",
+    "allow-viewer-status",
+    "allow-viewer-pair",
+    "allow-viewer-pair-stop",
+    "allow-viewer-show",
+    "allow-viewer-forget",
+    "allow-viewer-address",
+    "allow-viewer-save-received",
+    "allow-viewer-devices",
+    "allow-viewer-remove-device"
   ]
 }

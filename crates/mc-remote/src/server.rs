@@ -73,6 +73,8 @@ pub struct StationOptions {
     /// Answer addresses on the public internet too, not only private ones.
     pub allow_internet: bool,
     pub app_version: String,
+    /// When the app started, RFC 3339.
+    pub started_utc: String,
     pub timing: Timing,
 }
 
@@ -126,6 +128,7 @@ struct Inner {
     dir: PathBuf,
     allow_internet: bool,
     app_version: String,
+    started_utc: String,
     timing: Timing,
     strangers: Arc<Semaphore>,
     connections: Arc<Semaphore>,
@@ -258,6 +261,7 @@ impl Station {
             dir: o.dir,
             allow_internet: o.allow_internet,
             app_version: o.app_version,
+            started_utc: o.started_utc,
             timing: o.timing,
             strangers: Arc::new(Semaphore::new(MAX_STRANGERS)),
             connections: Arc::new(Semaphore::new(MAX_CONNECTIONS)),

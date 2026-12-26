@@ -73,8 +73,8 @@ async function save() {
         <span class="label">{{ t("files.settings.receiveDir") }}</span>
         <span class="mono small dir">{{ dir ?? t("files.settings.receiveDefault") }}</span>
         <div class="actions">
-          <button type="button" class="quiet choose" @click="choose">{{ t("files.settings.choose") }}</button>
-          <button v-if="dir" type="button" class="quiet default" @click="dir = null">{{ t("files.settings.useDefault") }}</button>
+          <button v-needs="'showInFolder'" type="button" class="quiet choose" @click="choose">{{ t("files.settings.choose") }}</button>
+          <button v-if="dir" v-needs="'showInFolder'" type="button" class="quiet default" @click="dir = null">{{ t("files.settings.useDefault") }}</button>
         </div>
       </div>
       <label class="stack">

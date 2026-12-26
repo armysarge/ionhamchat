@@ -39,13 +39,13 @@ function onToggle(e: Event) {
     <template v-if="beacon">
       <label class="switch-row">
         <span>{{ t("beacon.periodic") }}</span>
-        <Switch input-class="beacon-toggle" :checked="beacon.active" :disabled="!activeProfile || (!beacon.active && !idle)" @change="onToggle" />
+        <Switch v-needs="'setBeacon'" input-class="beacon-toggle" :checked="beacon.active" :disabled="!activeProfile || (!beacon.active && !idle)" @change="onToggle" />
       </label>
       <p v-if="beacon.preferred && !beacon.active" class="warn small prompt">{{ t("beacon.prompt") }}</p>
       <div class="row">
         <label class="inline">
           {{ t("beacon.interval") }}
-          <select class="beacon-interval" :value="beacon.intervalMin" :disabled="!activeProfile" @change="setBeaconInterval(Number(($event.target as HTMLSelectElement).value))">
+          <select v-needs="'setBeaconInterval'" class="beacon-interval" :value="beacon.intervalMin" :disabled="!activeProfile" @change="setBeaconInterval(Number(($event.target as HTMLSelectElement).value))">
             <option v-for="m in INTERVALS" :key="m" :value="m">{{ t("beacon.minutes", { n: m }) }}</option>
           </select>
         </label>
@@ -53,7 +53,7 @@ function onToggle(e: Event) {
       </div>
       <label class="switch-row">
         <span>{{ t("beacon.includeGrid") }}</span>
-        <Switch input-class="beacon-grid" :checked="beacon.includeGrid" :disabled="!activeProfile" @change="setBeaconContent(($event.target as HTMLInputElement).checked)" />
+        <Switch v-needs="'setBeaconContent'" input-class="beacon-grid" :checked="beacon.includeGrid" :disabled="!activeProfile" @change="setBeaconContent(($event.target as HTMLInputElement).checked)" />
       </label>
       <p v-if="beacon.includeGrid && !hasGrid" class="muted small">{{ t("beacon.noGrid") }}</p>
       <div class="stat">

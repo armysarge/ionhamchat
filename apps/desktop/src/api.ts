@@ -22,9 +22,21 @@ import { t, te } from "./i18n";
 
 export const EVENT_CHANNEL = "mc://event";
 
+/** While the window shows another station (viewerState.ts): why this device may
+ *  not do a command there, as an i18n key, and what to do when no answer came. */
+export const elsewhere = { refuses: (_command: string): string => "", unknown: () => {} };
+
 /** Run one command. Rejects with an `AppError`. */
-export function call(cmd: AppCommand): Promise<CommandOk> {
-  return invoke<CommandOk>("app_call", { cmd });
+export async function call(cmd: AppCommand): Promise<CommandOk> {
+  const reason = elsewhere.refuses(cmd.type);
+  if (reason) throw { code: "refused", key: "errors.refused", reason, message: reason } satisfies AppError;
+  try {
+    return await invoke<CommandOk>("app_call", { cmd });
+  } catch (e) {
+    // It may or may not have been done: the station's own state says which.
+    if ((e as AppError | null)?.code === "refused" && (e as { reason?: string }).reason === "remote.unknown") elsewhere.unknown();
+    throw e;
+  }
 }
 
 export function eventsSince(seq: number): Promise<Since> {
@@ -51,8 +63,8 @@ export function describeError(e: unknown): string {
   if (e && typeof e === "object" && "code" in e) {
     const err = e as AppError;
     if (err.code === "validation" && err.errors.length) return err.errors.map((f) => `${f.field}: ${f.message}`).join("; ");
-    // Encryption, chat-extras, relay and update refusals have words of their own; the others show the core's.
-    if (err.code === "refused" && /^(encryption|extras|updates|psk|relay)\./.test(err.reason) && te(err.reason)) return t(err.reason);
+    // Encryption, chat-extras, relay, update and remote refusals have words of their own; the others show the core's.
+    if (err.code === "refused" && /^(encryption|extras|updates|psk|relay|remote|viewer)\./.test(err.reason) && te(err.reason)) return t(err.reason);
     if (te(err.key)) {
       return err.code === "notFound" ? t(err.key, { id: err.id }) : t(err.key, { message: "message" in err ? err.message : "" });
     }

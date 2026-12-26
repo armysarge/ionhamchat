@@ -19,6 +19,7 @@ use mc_remote::keys::{device_tls, Identity};
 use mc_remote::pairing::Code;
 use mc_remote::policy::Role;
 use mc_remote::server::{Station, StationOptions, Timing};
+use mc_remote::viewer::{Link, Trouble, Viewer, ViewerError, ViewerView};
 use mc_remote::wire::{self, Down, Fetch, Frame, FrameReader, Goodbye, Up};
 use mc_storage::Store;
 use mercury_adapter::fake::FakeNet;
@@ -105,6 +106,7 @@ async fn serve(app: &AppHandle, dir: &Path) -> Station {
         listen: "127.0.0.1:0".parse().unwrap(),
         allow_internet: false,
         app_version: APP.into(),
+        started_utc: "2026-12-26T12:00:00Z".into(),
         timing: timing(),
     })
     .await
@@ -396,6 +398,86 @@ async fn remote_access_is_kept_on_and_off() {
         (&json["on"], &json["devices"][0]["name"], &json["devices"][0]["role"]),
         (&json!(true), &json!("Phone"), &json!("view"))
     );
+}
+
+async fn sees(v: &Viewer, what: &str, pred: impl Fn(&ViewerView) -> bool) -> ViewerView {
+    let mut view = v.view();
+    let r = tokio::time::timeout(common::secs(20), view.wait_for(pred)).await;
+    match r {
+        Ok(v) => v.unwrap().clone(),
+        Err(_) => panic!("timed out waiting for {what}: {:?}", v.view().borrow().link),
+    }
+}
+
+/// The device side as the app runs it: pairs, shows the station, comes back
+/// by itself after a restart of either side, and lets go.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_station_stays_on_the_screen() {
+    let b = bench().await;
+    let port = b.station.addr().port();
+    let screen = tempfile::tempdir().unwrap();
+    let start = || Viewer::new(screen.path().into(), APP.into());
+    let v = start();
+    assert!(!v.is_on());
+    assert!(matches!(v.pair("QUATSCH", "x").await, Err(ViewerError::Pairing(Trouble::NotACode))));
+
+    // An address of another network first: it is not waited for.
+    let hosts = vec!["192.0.2.1".into(), "127.0.0.1".into()];
+    let code = b.station.open_pairing(Role::Operate, hosts.clone()).text();
+    let mut asking = b.station.view();
+    let operator = async {
+        let id = asking.wait_for(|v| v.asking.is_some()).await.unwrap().asking.clone().unwrap().id;
+        b.station.answer(&id, Some(Role::Operate));
+    };
+    let (id, ()) = tokio::join!(v.pair(&code, "Laptop"), operator);
+    let id = id.unwrap();
+    // On the list, not yet on the screen.
+    assert!(!v.is_on() && matches!(v.client(), Err(CallError::NotConnected)));
+
+    let up = |v: &ViewerView| matches!(v.link, Some(Link::Up { role: Role::Operate, .. }));
+    v.show(Some(&id)).unwrap();
+    let view = sees(&v, "a connection", up).await;
+    assert_eq!((view.stations[0].name.as_str(), &view.stations[0].hosts), (US, &hosts));
+    let mut events = v.events();
+    b.app.call(AppCommand::SetReceiveOnly { on: true }).await.unwrap();
+    let heard = async {
+        while !matches!(events.recv().await, Ok(ClientEvent::App(e)) if e["event"]["type"] == "receiveOnly") {}
+    };
+    tokio::time::timeout(common::secs(5), heard).await.unwrap();
+    assert_eq!(v.client().unwrap().call(&AppCommand::Snapshot).await.unwrap()["receiveOnly"], true);
+
+    // The app here is started anew: the same station is back on the screen.
+    drop(v);
+    let v = start();
+    assert_eq!(v.view().borrow().link, Some(Link::Connecting));
+    v.resume();
+    sees(&v, "the same station", up).await;
+
+    // The level changes at the station.
+    let device = b.station.view().borrow().devices[0].id.clone();
+    b.station.set_role(&device, Role::View).unwrap();
+    sees(&v, "the new level", |v| matches!(v.link, Some(Link::Up { role: Role::View, .. }))).await;
+
+    // The station goes and comes back at another port.
+    let Bench { station, app, dir, net: _net } = b;
+    drop(station);
+    sees(&v, "the loss", |v| matches!(v.link, Some(Link::Down { again: true, .. }))).await;
+    assert!(v.is_on() && matches!(v.client(), Err(CallError::NotConnected)));
+    let station = serve(&app, dir.path()).await;
+    assert_ne!(station.addr().port(), port);
+    assert!(matches!(v.set_address(&id, "no address"), Err(ViewerError::BadAddress)));
+    v.set_address(&id, &station.addr().to_string()).unwrap();
+    let view = sees(&v, "the new address", |v| matches!(v.link, Some(Link::Up { .. }))).await;
+    assert_eq!((view.stations[0].hosts[0].as_str(), view.stations[0].port), ("127.0.0.1", station.addr().port()));
+
+    // Removed at the station: said, and it stays on the list here.
+    station.remove(&device).unwrap();
+    let refused = |v: &ViewerView| matches!(v.link, Some(Link::Down { why: Trouble::NotAccepted, .. }));
+    sees(&v, "the refusal", refused).await;
+    v.show(None).unwrap();
+    assert!(!v.is_on() && v.view().borrow().link.is_none() && v.view().borrow().stations.len() == 1);
+    v.forget(&id).unwrap();
+    assert!(v.view().borrow().stations.is_empty() && start().view().borrow().stations.is_empty());
 }
 
 async fn free_port() -> u16 {
@@ -729,8 +811,8 @@ async fn over(driver: ModemDriver) {
     let got = loop {
         let mut got = Vec::new();
         match c.fetch(Fetch::Received { id: offer.id.clone() }, &mut got).await {
-            Ok((name, size)) => {
-                assert_eq!((name.as_str(), size), ("map.bin", bytes.len() as u64));
+            Ok(f) => {
+                assert_eq!((f.name.as_str(), f.size), ("map.bin", bytes.len() as u64));
                 break got;
             }
             Err(_) if Instant::now() < end => {}
@@ -740,7 +822,8 @@ async fn over(driver: ModemDriver) {
     };
     assert_eq!(got, bytes);
     let mut talk = Vec::new();
-    c.fetch(Fetch::Conversation { peer: PEER.into() }, &mut talk).await.unwrap();
+    let f = c.fetch(Fetch::Conversation { peer: PEER.into() }, &mut talk).await.unwrap();
+    assert!(f.count.is_some_and(|n| n > 0) && f.size == talk.len() as u64);
     assert!(String::from_utf8_lossy(&talk).contains("from the garden"));
     let tmp = p.dir.path().join("a/remote/tmp");
     let left = std::fs::read_dir(&tmp).unwrap().count();

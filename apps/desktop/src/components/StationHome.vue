@@ -65,19 +65,19 @@ const beaconSub = computed(() => (beacon.value?.active ? t("home.beaconsOn") : t
     <div class="top">
       <p v-if="modemCapabilities?.broadcast === false" class="muted">{{ t("features.noBroadcast") }}</p>
       <div v-else class="actions" role="group" :aria-label="t('home.actionsAria')">
-        <button type="button" data-help="cq" class="action send-cq" :disabled="!canSend || !!gapLeftFor('cq')" :title="gapTitle('cq') || t('home.cqBody')" @click="sendCq">
+        <button v-needs="'sendCq'" type="button" data-help="cq" class="action send-cq" :disabled="!canSend || !!gapLeftFor('cq')" :title="gapTitle('cq') || t('home.cqBody')" @click="sendCq">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12v.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13" /></svg>
           <span class="name">{{ t("home.cqTitle") }}<GapTime kind="cq" /></span>
           <span class="sub">{{ discovery.onAir === "cq" ? t("home.onAirNow") : t("home.cqSub") }}</span>
           <span v-if="encrypting" class="sub clear">{{ t("encryption.link.inClear") }}</span>
         </button>
-        <button type="button" data-help="broadcast" class="action open-broadcast" aria-haspopup="dialog" :disabled="modemDown" :title="modemDown ? t('home.modemDown') : undefined" @click="box = 'broadcast'">
+        <button v-needs="'sendBroadcastMessage'" type="button" data-help="broadcast" class="action open-broadcast" aria-haspopup="dialog" :disabled="modemDown" :title="modemDown ? t('home.modemDown') : undefined" @click="box = 'broadcast'">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l6 4V6L7 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11" /></svg>
           <span class="name">{{ t("home.broadcast") }}</span>
           <span class="sub">{{ t("home.broadcastSub") }}</span>
           <span v-if="encrypting" class="sub clear">{{ t("encryption.link.inClear") }}</span>
         </button>
-        <button type="button" data-help="beacons" :class="['action', 'open-beacons', { on: beacon?.active }]" aria-haspopup="dialog" :disabled="modemDown" :title="modemDown ? t('home.modemDown') : undefined" @click="box = 'beacons'">
+        <button v-needs="'setBeacon'" type="button" data-help="beacons" :class="['action', 'open-beacons', { on: beacon?.active }]" aria-haspopup="dialog" :disabled="modemDown" :title="modemDown ? t('home.modemDown') : undefined" @click="box = 'beacons'">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1M9 21h6M10 21l1-9h2l1 9M8 12h8" /></svg>
           <span class="name">{{ t("beacon.title") }}</span>
           <span class="sub">{{ beaconSub }}</span>
@@ -120,7 +120,7 @@ const beaconSub = computed(() => (beacon.value?.active ? t("home.beaconsOn") : t
     </Modal>
     <Modal help="beacons" :open="box === 'beacons'" :title="t('beacon.title')" @close="box = null">
       <BeaconControl :now="now" bare />
-      <button type="button" data-help="beacons" class="beacon-now" :disabled="!canSend || !!gapLeftFor('beacon')" :title="gapTitle('beacon') || undefined" @click="sendBeaconNow">{{ t("home.beaconNow") }}<GapTime kind="beacon" /></button>
+      <button v-needs="'sendBeaconNow'" type="button" data-help="beacons" class="beacon-now" :disabled="!canSend || !!gapLeftFor('beacon')" :title="gapTitle('beacon') || undefined" @click="sendBeaconNow">{{ t("home.beaconNow") }}<GapTime kind="beacon" /></button>
     </Modal>
   </section>
 </template>

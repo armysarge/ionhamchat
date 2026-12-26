@@ -25,6 +25,8 @@ import BroadcastMenu from "./components/BroadcastMenu.vue";
 import EncryptionSwitch from "./components/EncryptionSwitch.vue";
 import RemoteAsk from "./components/RemoteAsk.vue";
 import { remoteNames, startRemote } from "./remoteState";
+import StationLink from "./components/StationLink.vue";
+import { can, linkUp, otherStation, startViewer, stationReady, viewer } from "./viewerState";
 import HoldDialog from "./components/HoldDialog.vue";
 import Operate from "./views/Operate.vue";
 import Settings from "./views/Settings.vue";
@@ -236,9 +238,9 @@ const rigBanners = computed(() => {
   }));
 });
 
-const firstUse = computed(() => snapshot.value !== null && snapshot.value.profiles.length === 0);
+const firstUse = computed(() => snapshot.value !== null && snapshot.value.profiles.length === 0 && can("saveProfile"));
 /** The first-run wizard (M5 §6) until it is done, ahead of the plain setup screen. */
-const inWizard = computed(() => snapshot.value !== null && wizard.value !== null && !wizard.value.done);
+const inWizard = computed(() => snapshot.value !== null && wizard.value !== null && !wizard.value.done && can("setWizard"));
 /** Setting up: no strip, no sidebar, the rail only. */
 const setup = computed(() => firstUse.value || inWizard.value);
 /** What waits for a clear channel shows where a broadcast in flight shows (wait-for-clear design):
@@ -446,6 +448,13 @@ onMounted(async () => {
       startupError.value = info.value.startup_error;
       return;
     }
+    // Connected again to the other station on this screen: its state now.
+    await startViewer(() => void mirror.resync().catch((e) => console.warn("resync:", e)));
+    if (viewer.value?.current && !linkUp.value) {
+      // The splash gives way: the operator may want this computer's own station instead.
+      void invoke("ui_ready", { attention: false }).catch(() => {});
+      await stationReady();
+    }
     onAppEvent(notifyOn);
     startNotifier();
     await mirror.start();
@@ -525,7 +534,7 @@ onUnmounted(() => {
         <span v-if="!setup" class="chevron" aria-hidden="true">{{ stripOpen ? "▴" : "▾" }}</span>
       </button>
       <ModemPicker v-if="activeProfile && !inWizard && !setup" />
-      <span data-help="answering" v-if="activeProfile && !inWizard" class="station-mode" role="status" aria-live="polite">
+      <span data-help="answering" v-if="activeProfile && !inWizard" v-needs="'setReceiveOnly'" class="station-mode" role="status" aria-live="polite">
         <span :class="['mode-word', { rx: receiveOnly }]">{{ t(modeWordKey) }}</span>
         <label class="switch warn" :title="t(switchTitleKey)">
           <input type="checkbox" role="switch" :checked="receiveOnly" :disabled="modemState === 'unavailable'" :aria-label="t('mode.receiveOnly')" @change="toggleReceiveOnly" />
@@ -535,11 +544,16 @@ onUnmounted(() => {
       <EncryptionSwitch v-if="!inWizard && !setup" @failed="encryptionError = $event" />
       <BroadcastMenu v-if="!inWizard && !setup" />
       <!-- "I'm away" (chat extras): the badge while it is on; a click ends it. -->
-      <button v-if="away.on && !inWizard && !setup" data-help="away" class="away-badge small" :title="t('extras.away.badgeTitle')" @click="setAway(false)">
+      <button v-if="away.on && !inWizard && !setup" data-help="away" v-needs="'setAway'" class="away-badge small" :title="t('extras.away.badgeTitle')" @click="setAway(false)">
         {{ t(away.auto ? "extras.away.badgeAuto" : "extras.away.badge") }}
       </button>
+      <!-- This window is the screen of another station (viewerState.ts). -->
+      <button v-if="otherStation" type="button" data-help="connect-station" :class="['remote-badge', 'controlling', 'small', { lost: !linkUp }]" :title="t('viewer.badgeTitle', { name: otherStation.name })" @click="openRemote">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM9 20h6M12 16v4" /></svg>
+        <span class="remote-name">{{ t("viewer.badge", { name: otherStation.name }) }}</span>
+      </button>
       <!-- Another device is using this station (Settings → Remote access). -->
-      <button v-if="remoteNames.length && !setup" type="button" data-help="remote" class="remote-badge small" :title="t('remote.badge', { names: remoteNames.join(', ') })" :aria-label="t('remote.badge', { names: remoteNames.join(', ') })" @click="openRemote">
+      <button v-if="remoteNames.length && !otherStation && !setup" type="button" data-help="remote" class="remote-badge small" :title="t('remote.badge', { names: remoteNames.join(', ') })" :aria-label="t('remote.badge', { names: remoteNames.join(', ') })" @click="openRemote">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM9 20h6M12 16v4" /></svg>
         <span class="remote-name">{{ remoteNames[0] }}</span><b v-if="remoteNames.length > 1">+{{ remoteNames.length - 1 }}</b>
       </button>
@@ -548,8 +562,9 @@ onUnmounted(() => {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7" /></svg>
         <i18n-t keypath="header.beaconIn" tag="span" scope="global"><template #time><b class="mono">{{ beaconIn }}</b></template></i18n-t>
       </span>
-      <!-- The modem's state, the one place it is said (owner, 17 Nov): a long detail is cut with an ellipsis; hover shows it all. -->
-      <span data-help="modem-state" class="state" :data-tone="stateTone" role="status" aria-live="polite" :title="stateTitle" data-tauri-drag-region>
+      <!-- The modem's state, the one place it is said (owner, 17 Nov): a long detail is cut with an ellipsis; hover shows it all.
+           Not known while the other station on this screen does not answer. -->
+      <span v-if="!otherStation || linkUp" data-help="modem-state" class="state" :data-tone="stateTone" role="status" aria-live="polite" :title="stateTitle" data-tauri-drag-region>
         <span :class="['pill', modemState]"><span class="dot" aria-hidden="true"></span>{{ modemLabel }}</span>
         <span v-if="detail" class="detail muted small">{{ detail }}</span>
       </span>
@@ -574,13 +589,14 @@ onUnmounted(() => {
       {{ encryptionError }}
       <button class="quiet" @click="encryptionError = ''">{{ t("banner.dismiss") }}</button>
     </p>
+    <StationLink v-if="snapshot" />
     <RemoteAsk />
     <HoldDialog v-if="!setup" />
     <UpdateNotice v-if="!setup" />
     <div data-help="notice" v-if="banner" :class="['banner', banner.tone]" :role="banner.role">
       <span>{{ banner.text }}</span>
       <MoreDetails v-if="banner.more" :text="banner.more" />
-      <button v-if="banner.retry && activeProfile" class="retry" :disabled="retrying" @click="retryStation">{{ t("banner.retry") }}</button>
+      <button v-if="banner.retry && activeProfile" v-needs="'selectProfile'" class="retry" :disabled="retrying" @click="retryStation">{{ t("banner.retry") }}</button>
     </div>
     <p data-help="notice" v-if="voiceMode && !setup" class="banner warn voice-mode" role="alert">{{ t("banner.voiceMode", { mode: voiceMode }) }}</p>
     <p data-help="notice" v-for="b in rigBanners" :key="b.banner" :class="['banner', 'rig-banner', b.banner, b.tone]" role="alert">
@@ -628,7 +644,8 @@ onUnmounted(() => {
       <Sidebar v-if="snapshot && !setup" :class="{ open: app.drawer === 'peers' }" />
       <div v-if="app.drawer === 'peers'" class="scrim" @click="app.drawer = null"></div>
       <main class="view">
-        <p v-if="!snapshot || !wizardLoaded" class="muted loading">{{ t("app.loading") }}</p>
+        <StationLink v-if="!snapshot && otherStation && !linkUp" page />
+        <p v-else-if="!snapshot || !wizardLoaded" class="muted loading">{{ t("app.loading") }}</p>
         <Wizard v-else-if="inWizard" />
         <Welcome v-else-if="firstUse" />
         <Operate v-else-if="app.page === 'operate'" />
@@ -721,6 +738,9 @@ header[data-fit~="2"] > .state { flex: none; }
 .away-badge { min-height: 0; padding: 2px 10px; border-radius: 999px; border-color: var(--warning); color: var(--warning); white-space: nowrap; }
 .remote-badge { display: inline-flex; align-items: center; gap: 6px; min-height: 0; padding: 2px 10px; border-radius: 999px; border-color: var(--accent); white-space: nowrap; }
 .remote-badge svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.controlling { background: var(--accent); color: var(--accent-text); }
+.controlling.lost { background: transparent; color: var(--warning); border-color: var(--warning); }
+.controlling .remote-name { max-width: 28ch; }
 .remote-name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; }
 .detail { min-width: 6ch; max-width: 36ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .banner {
@@ -765,11 +785,12 @@ header[data-fit~="3"] .utc,
 header[data-fit~="4"] .station-pill .chips,
 header[data-fit~="6"] :deep(.encryption-switch .word),
 header[data-fit~="6"] :deep(.broadcast-toggle .label),
-header[data-fit~="6"] .remote-name,
+header[data-fit~="6"] .remote-badge:not(.controlling) .remote-name,
 header[data-fit~="7"] :is(.station-pill .divider, .pill-freq),
 header[data-fit~="8"] .beacon-in,
 header[data-fit~="9"] .mode-word,
 header[data-fit~="10"] .brand b,
+header[data-fit~="10"] .controlling .remote-name,
 header[data-fit~="11"] .mark { display: none; }
 /* The countdown keeps its icon and its time; the words are in its tooltip. */
 header[data-fit~="5"] .beacon-in > span { font-size: 0; }

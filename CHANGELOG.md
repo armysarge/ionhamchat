@@ -1,5 +1,16 @@
 # Planning changes
 
+## Unreleased
+
+### your station from another computer
+
+- **You can use your station from another computer**, for example a laptop in another room. Both run IonHamChat: the radio, the modem and the sound stay at the station, and the other computer is a screen for it. It works with Mercury, VARA HF, XARA HF and Data2G.
+- **Pair once** under Settings → Remote access, with a QR code or its text. The station asks before it lets a device in, and you choose whether it may only look, operate, or also change settings. You can remove a device at any time.
+- **The connection is encrypted**, and the station answers only on your own network or a private one such as Tailscale. The modem's own ports stay closed. Remote access is off until you switch it on.
+- **If the connection drops**, Tune stops after 5 seconds, a waiting transmission is dropped after 15, and a link you started ends after 2 minutes.
+- Check that your licence allows remote control.
+- **User manual:** a new part, "Your station from another computer".
+
 ## 0.5.0-beta.12 — 26 December 2026
 
 ### help inside the app

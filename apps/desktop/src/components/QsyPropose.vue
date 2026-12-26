@@ -58,7 +58,7 @@ async function send() {
     <p v-if="!rigUi.entries.length" class="muted small">{{ t("qsy.noEntries") }}</p>
     <label v-if="!props.to">{{ t("qsy.note") }} <input v-model="note" name="qsy-note" maxlength="64" autocomplete="off" /></label>
     <div class="row">
-      <button type="submit" class="primary qsy-send" :disabled="busy || !chosen.length || !!txWait || gapped" :title="(props.to && gapTitle('qsy')) || undefined">{{ t(props.to ? "qsy.suggestSend" : "qsy.proposeSend", chosen.length) }}<GapTime v-if="props.to" kind="qsy" /></button>
+      <button v-needs="'proposeQsy'" type="submit" class="primary qsy-send" :disabled="busy || !chosen.length || !!txWait || gapped" :title="(props.to && gapTitle('qsy')) || undefined">{{ t(props.to ? "qsy.suggestSend" : "qsy.proposeSend", chosen.length) }}<GapTime v-if="props.to" kind="qsy" /></button>
       <button type="button" @click="emit('done', false)">{{ t("settings.cancel") }}</button>
     </div>
   </form>

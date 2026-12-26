@@ -15,7 +15,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { headingPages, render } from "../manual/render.mjs";
-import { allShots, setupRun, simulatorRuns } from "../manual/shots.mjs";
+import { allShots, remoteRun, setupRun, simulatorRuns } from "../manual/shots.mjs";
 import { manualParts, picture } from "../manual/source.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -54,7 +54,7 @@ if (!noShots) {
   const photo = join(work, "shack.png");
   copyFileSync(join(root, "design", "screenshots", "operate-light.png"), photo);
   const runs = simulatorRuns(photo).map(({ env, ...list }, i) => run("screenshots.mjs", `run-${i}.json`, list, env));
-  const ended = await Promise.allSettled([...runs, run("manual-setup-shots.mjs", "setup.json", setupRun)]);
+  const ended = await Promise.allSettled([...runs, run("manual-setup-shots.mjs", "setup.json", setupRun), run("manual-remote-shots.mjs", "remote.json", remoteRun)]);
   const failed = ended.filter((r) => r.status === "rejected");
   if (failed.length) {
     for (const f of failed) console.error(f.reason.message);

@@ -31,8 +31,12 @@ import { app, setPskReporter, snapshot } from "../store";
 import { changeSwitch } from "../switchChange";
 import { back, canSkip, next, skip, stepsFor, type WizardPath } from "../wizard";
 import { saveWizard, wizard } from "../wizardState";
+import { otherStation } from "../viewerState";
+import ConnectStation from "../components/ConnectStation.vue";
 
 const { t } = useI18n();
+/** "Connect to a station" on Welcome is open: this computer needs no radio then. */
+const connecting = ref(false);
 
 const state = computed<WizardState>(() => wizard.value ?? { step: "welcome", draftProfileId: null, done: false, skipped: [], station: null });
 const draft = computed(() => snapshot.value?.profiles.find((p) => p.id === state.value.draftProfileId) ?? null);
@@ -224,6 +228,10 @@ const titleOf = (s: WizardStep) => t(`wizard.steps.${s}`);
         </ul>
         <p class="legal small">{{ t("wizard.welcome.legal") }}</p>
         <div class="welcome-language"><LanguagePicker /></div>
+        <div v-if="!otherStation" class="stack or-connect">
+          <button type="button" class="quiet open-connect" :aria-expanded="connecting" @click="connecting = !connecting">{{ t("viewer.first") }}</button>
+          <ConnectStation v-if="connecting" brief />
+        </div>
       </template>
 
       <!-- 2. Station -->

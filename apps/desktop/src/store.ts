@@ -3,6 +3,7 @@
 // typed command (api.ts) and comes back as an event.
 import { computed, reactive, ref, watch } from "vue";
 import { call, describeError, Mirror, type View } from "./api";
+import { can, why } from "./viewerState";
 import { askToCall } from "./callConfirmState";
 import { gapLeft } from "./channelWait";
 import type { BusySettings } from "./bindings/BusySettings";
@@ -136,7 +137,7 @@ export const modeWord = computed(() => {
 /** What waits for a clear channel (one at a time), if anything. */
 export const txWait = computed(() => snapshot.value?.txWait ?? null);
 /** Idle, with nothing else waiting for the channel (the core sends one at a time). */
-export const canCall = computed(() => (modemState.value === "ready" || modemState.value === "listening") && !txWait.value);
+export const canCall = computed(() => (modemState.value === "ready" || modemState.value === "listening") && !txWait.value && can("call"));
 export const inSession = computed(() => modemState.value === "negotiating" || modemState.value === "connected");
 export const canAbort = computed(() => inSession.value || ["calling", "draining"].includes(modemState.value));
 
@@ -313,7 +314,7 @@ export const sendFileBlock = computed(() => {
   const s = session.value;
   if (!s || modemState.value !== "connected") return t("files.send.noSession");
   if (!s.files) return t("files.send.unsupported");
-  return null;
+  return why("sendFile") || null;
 });
 
 /** Transfer events since the last reload asked: they may be newer than its reply. */

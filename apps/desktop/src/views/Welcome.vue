@@ -7,9 +7,12 @@ import { useI18n } from "vue-i18n";
 import ProfileForms from "../components/ProfileForms.vue";
 import { app } from "../store";
 import Switch from "../components/Switch.vue";
+import ConnectStation from "../components/ConnectStation.vue";
+import { otherStation } from "../viewerState";
 
 const { t } = useI18n();
 const startReceiveOnly = ref(false);
+const connecting = ref(false);
 </script>
 
 <template>
@@ -23,6 +26,10 @@ const startReceiveOnly = ref(false);
         <Switch input-class="start-receive-only" warn :checked="startReceiveOnly" @change="startReceiveOnly = ($event.target as HTMLInputElement).checked" />
       </label>
       <p class="muted small">{{ t("welcome.startReceiveOnlyNote") }}</p>
+      <div v-if="!otherStation" class="stack or-connect">
+        <button type="button" class="quiet open-connect" :aria-expanded="connecting" @click="connecting = !connecting">{{ t("viewer.first") }}</button>
+        <ConnectStation v-if="connecting" brief />
+      </div>
     </div>
     <ProfileForms :receive-only="startReceiveOnly" @done="app.page = 'operate'" />
   </div>
