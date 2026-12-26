@@ -69,7 +69,7 @@
 
 - **IonHamChat now works with a fifth modem, Aether HF** (beta), an open-source modem by KK4ODA. Chat with receipts, files, relaying, CQ, beacons, broadcasts, Tune and the spectrum are supported. Start Aether yourself, turn on *External programs* and *KISS programs* in its Setup, then choose **Aether HF (beta)** under Settings → Stations. Both stations need Aether HF.
 - Callsigns can have at most 9 characters with Aether HF. Aether FM does not work yet.
-- It has been tested against a stand-in that answers as Aether's source code says, not yet with the real program or on the air.
+- It has been tested with two real Aether HF programs on Aether's simulated channel, not yet with a radio.
 - **User manual:** Aether HF in "Choosing a modem" and wherever the modems are compared.
 
 ### menu and chat header

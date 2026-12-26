@@ -149,9 +149,9 @@ uses, which it finds by itself and opens beside the modem. On Linux with PipeWir
 found the input of a real XARA 0.1.2 and a real Data2G 0.6.2 program.
 
 **After beta 12,** [Aether HF](https://github.com/KK4ODA/aether-hf) joins them,
-asked for by its author in issue 137. It takes VARA HF's published commands. The
-adapter follows the source of Aether 0.3.0-beta.29 and was tested against a
-stand-in, not yet with the program itself.
+asked for by its author in issue 137. It takes VARA HF's published commands. Two
+real Aether 0.3.0-beta.29 programs passed calls, chat, files, resume and
+broadcasts on Aether's simulated channel. It has not been tried with a radio.
 
 ### Remaining modem work
 
