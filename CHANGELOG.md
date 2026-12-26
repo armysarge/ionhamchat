@@ -1,6 +1,6 @@
 # Planning changes
 
-## Unreleased
+## 0.5.0-beta.12 — 26 December 2026
 
 ### help inside the app
 
