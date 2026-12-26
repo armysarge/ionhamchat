@@ -162,13 +162,23 @@ struct Conn {
     stop: oneshot::Sender<Goodbye>,
 }
 
+/// What devices had started when a service stopped, for the one that takes its
+/// place ([`Station::take_up`]), or to be stopped ([`Handover::stop`]).
+pub struct Handover {
+    app: AppHandle,
+    left: Left,
+    heard: HashMap<Fingerprint, Instant>,
+}
+
 #[derive(Default)]
 struct Left {
     tune: Option<Fingerprint>,
-    wait: Option<(Fingerprint, WaitKind, Option<String>)>,
+    wait: Option<Wait>,
     /// The station called.
     link: Option<(Fingerprint, String)>,
 }
+
+type Wait = (Fingerprint, WaitKind, Option<String>);
 
 type Answer = Arc<Result<Value, Value>>;
 
@@ -305,6 +315,28 @@ impl Station {
         self.addr
     }
 
+    /// Close the port and every connection.
+    pub fn stop(self) -> Handover {
+        let mut s = self.inner.lock();
+        let (left, heard) = (std::mem::take(&mut s.left), std::mem::take(&mut s.heard));
+        drop(s);
+        Handover { app: self.inner.app.clone(), left, heard }
+    }
+
+    /// Go on minding what devices started before this service took the place
+    /// of another.
+    pub fn take_up(&self, from: Handover) {
+        let mut s = self.inner.lock();
+        // A device that is back already has been heard since.
+        for (id, at) in from.heard {
+            s.heard.entry(id).or_insert(at);
+        }
+        let left = &mut s.left;
+        left.tune = left.tune.or(from.left.tune);
+        left.wait = left.wait.take().or(from.left.wait);
+        left.link = left.link.take().or(from.left.link);
+    }
+
     /// The key that devices know this station by.
     pub fn key(&self) -> Fingerprint {
         self.inner.key
@@ -364,7 +396,7 @@ impl Station {
     /// The operator at the station did `cmd` in its own window: what a device
     /// had started is theirs now, and does not stop when the device goes.
     pub fn used_here(&self, cmd: &AppCommand) {
-        if policy::reads_only(cmd) {
+        if !policy::takes_over(cmd) {
             return;
         }
         let mut s = self.inner.lock();
@@ -499,10 +531,14 @@ async fn pair(
             let told = send(write, &Down::Asking).await;
             let answer = match &told {
                 Ok(()) => tokio::time::timeout(pairing::ANSWER_WITHIN, rx).await.ok().and_then(Result::ok).flatten(),
-                Err(_) => None,
+                Err(_) => {
+                    drop(rx);
+                    None
+                }
             };
             let mut s = inner.lock();
-            if s.asking.as_ref().is_some_and(|(a, _)| a.id == key.hex()) {
+            // Only this question: the device may have asked again meanwhile.
+            if s.asking.as_ref().is_some_and(|(_, reply)| reply.is_closed()) {
                 s.asking = None;
                 inner.publish(&s);
             }

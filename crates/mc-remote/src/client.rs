@@ -333,6 +333,7 @@ impl Client {
         let opened = self.answer(id, Up::Open { id, fetch }).await?;
         let handle = opened["handle"].as_u64().ok_or(CallError::Unknown)?;
         let name = mc_core::files::sanitize_name(opened["name"].as_str().unwrap_or_default());
+        let size = opened["size"].as_u64().ok_or(CallError::Unknown)?;
         let count = opened["count"].as_u64().and_then(|n| u32::try_from(n).ok());
         let mut offset = 0;
         let r = loop {
@@ -349,6 +350,10 @@ impl Client {
                     .await
                     .map(|()| Fetched { name, size: offset, count })
                     .map_err(|e| CallError::File(e.to_string()));
+            }
+            // More than it said there is: not a file, and it could go on for ever.
+            if offset + bytes.len() as u64 > size {
+                break Err(CallError::Unknown);
             }
             if let Err(e) = to.write_all(&bytes).await {
                 break Err(CallError::File(e.to_string()));

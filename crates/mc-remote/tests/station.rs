@@ -630,6 +630,32 @@ async fn a_command_that_was_held_up_is_not_done() {
 
 // ---- A device that goes silent ----
 
+/// A radio, and a modem that can tune.
+async fn with_rig(b: &Bench) -> FakeRigctld {
+    let rig = FakeRigctld::start().await;
+    let config = RigConfig::external("127.0.0.1", rig.addr.port());
+    b.app.call(AppCommand::SetRigConfig { config }).await.unwrap();
+    wait(&b.app, 10, "the rig and TUNE", |s| {
+        s.rig.link == RigLinkView::Up && s.rig.ptt != RigPttView::Unknown && s.tune.supported.is_some()
+    })
+    .await;
+    rig
+}
+
+/// Pair a device with a service as a program runs it.
+async fn paired_with(host: &Host) -> Paired {
+    host.pair().await.unwrap();
+    let mut code = Code::parse(&host.view().borrow().code.clone().unwrap().text).unwrap();
+    code.hosts = vec!["127.0.0.1".into()];
+    let (key, mut view) = (Identity::generate().unwrap(), host.view());
+    let operator = async {
+        let id = view.wait_for(|v| v.station.asking.is_some()).await.unwrap().station.asking.clone().unwrap().id;
+        assert!(host.answer(&id, Some(Role::Operate)).await);
+    };
+    let (r, ()) = tokio::join!(pair(&key, &code, "Phone", APP), operator);
+    Paired { key, known: r.unwrap().0 }
+}
+
 /// Tune, started from a device; the radio keys with the modem.
 async fn tune(b: &Bench, c: &Client, rig: &FakeRigctld) {
     c.call(&AppCommand::Tune { on: true }).await.unwrap();
@@ -672,6 +698,63 @@ async fn tune_stops_when_its_device_goes_silent() {
     sleep(timing().tune * 2).await;
     assert!(b.net.tuning(0).is_some(), "stopped what the station's operator runs");
     b.app.call(AppCommand::Tune { on: false }).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_tune_does_not_take_over_the_one_running() {
+    let b = bench().await;
+    let rig = with_rig(&b).await;
+    let (first, second) =
+        (paired(&b.station, "Phone", Role::Operate).await, paired(&b.station, "Laptop", Role::Operate).await);
+    let (c, _rx) = first.connect().await;
+    let (c2, _rx2) = second.connect().await;
+    tune(&b, &c, &rig).await;
+    c2.call(&AppCommand::Tune { on: true }).await.unwrap_err();
+    drop(c2);
+    sleep(timing().tune * 2).await;
+    assert!(b.net.tuning(0).is_some(), "stopped with its own device there: {:?}", log_texts(&b.app).await);
+    let (_c2, _rx2) = second.connect().await;
+    drop(c);
+    wait(&b.app, 10, "Tune stopped", |s| !s.tune.active).await;
+}
+
+/// The window at the station sends commands with nobody there: auto-away, and
+/// what an open settings page reads. They take nothing over.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_empty_shack_does_not_keep_a_devices_link() {
+    let p = two_stations(ModemDriver::Mercury).await;
+    let d = paired(&p.station, "Phone", Role::Operate).await;
+    let (c, _rx) = d.connect().await;
+    c.call(&AppCommand::Call { peer: PEER.into() }).await.unwrap();
+    wait(&p.us, 20, "Connected", |s| s.modem == ModemState::Connected).await;
+    for by_itself in [AppCommand::SetAway { on: true, auto: true }, AppCommand::CatLog] {
+        p.station.used_here(&by_itself);
+    }
+    drop(c);
+    wait(&p.us, 20, "the link ended", |s| s.modem != ModemState::Connected).await;
+}
+
+/// Switched off, or on another port: what a device started is not left behind.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_service_that_stops_leaves_nothing_running() {
+    let b = bench().await;
+    let rig = with_rig(&b).await;
+    let host = Host::new(b.app.clone(), b.dir.path().join("host"), APP.into());
+    let (one, two) = (free_port().await, free_port().await);
+    host.set(Settings { on: true, port: one, by_itself: false }).await.unwrap();
+    let d = paired_with(&host).await;
+    let (c, _rx) = d.connect().await;
+    tune(&b, &c, &rig).await;
+    host.set(Settings { on: true, port: two, by_itself: false }).await.unwrap();
+    wait(&b.app, 15, "Tune stopped after a change of port", |s| !s.tune.active).await;
+    rig.set_ptt(false);
+    wait(&b.app, 10, "the radio's receiving", |s| s.rig.ptt == RigPttView::Off).await;
+
+    let d = Paired { known: KnownStation { port: two, ..d.known }, ..d };
+    let (c, _rx) = d.connect().await;
+    tune(&b, &c, &rig).await;
+    host.set(Settings { on: false, port: two, by_itself: false }).await.unwrap();
+    wait(&b.app, 5, "Tune stopped when switched off", |s| !s.tune.active).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

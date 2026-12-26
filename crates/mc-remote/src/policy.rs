@@ -165,6 +165,13 @@ pub fn reads_only(cmd: &AppCommand) -> bool {
     need(cmd) == VIEW
 }
 
+/// Done by the operator at the station itself, `cmd` shows that they have taken
+/// over. What the station's window sends without anyone there does not: auto-away,
+/// and what its settings pages read.
+pub fn takes_over(cmd: &AppCommand) -> bool {
+    need(cmd) == OPERATE && !matches!(cmd, AppCommand::SetAway { auto: true, .. } | AppCommand::PskSpots { .. })
+}
+
 /// Worth a line in the activity log: what a device made the station do, not
 /// what it only looked at or was still typing.
 pub fn logged(cmd: &AppCommand) -> bool {
@@ -291,6 +298,14 @@ mod tests {
         assert!(with(|c| c.cat.tcp_addr = "192.168.1.9:4992".into()));
         assert!(!with(|c| c.cat.tcp_addr = "|sh:1".into()) && !with(|c| c.cat.tcp_addr = "/etc/passwd".into()));
         assert!(!with(|c| c.ptt.ptt_port = "/etc/passwd".into()));
+    }
+
+    #[test]
+    fn an_empty_shack_takes_nothing_over() {
+        assert!(takes_over(&AppCommand::SetAway { on: false, auto: false }) && takes_over(&AppCommand::SendCq));
+        for by_itself in [AppCommand::SetAway { on: true, auto: true }, AppCommand::CatLog, AppCommand::Snapshot] {
+            assert!(!takes_over(&by_itself), "{by_itself:?}");
+        }
     }
 
     #[test]

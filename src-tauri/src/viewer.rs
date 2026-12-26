@@ -106,11 +106,11 @@ pub async fn call(viewer: &Viewer, own: &Core, cmd: AppCommand) -> Result<Reply<
         cmd => {
             let snapshot = matches!(cmd, AppCommand::Snapshot);
             let mut answer = client.call(&cmd).await;
-            if let (true, Ok(theirs)) = (snapshot, &mut answer) {
+            if let (true, Some(theirs)) = (snapshot, answer.as_mut().ok().and_then(Value::as_object_mut)) {
                 let ours = own.call(AppCommand::Snapshot).await.ok().and_then(|s| serde_json::to_value(s).ok());
                 for field in WINDOWS_OWN {
                     if let Some(v) = ours.as_ref().and_then(|o| o.get(field)) {
-                        theirs[field] = v.clone();
+                        theirs.insert(field.into(), v.clone());
                     }
                 }
             }
