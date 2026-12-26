@@ -1,6 +1,7 @@
 //! The service as a program runs it: switched on and off, with its settings
 //! kept, and with everything a screen shows about it in one [`HostView`].
 
+use crate::devices::now_utc;
 use crate::keys::Fingerprint;
 use crate::policy::Role;
 use crate::server::{Station, StationOptions, StationView, Timing};
@@ -22,11 +23,13 @@ const LOWEST_PORT: u16 = 1024;
 pub struct Settings {
     pub on: bool,
     pub port: u16,
+    /// A station without a window goes on with nobody connected.
+    pub by_itself: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { on: false, port: DEFAULT_PORT }
+        Settings { on: false, port: DEFAULT_PORT, by_itself: false }
     }
 }
 
@@ -75,6 +78,8 @@ pub struct Host {
     app: AppHandle,
     dir: PathBuf,
     app_version: String,
+    started_utc: String,
+    windowless: bool,
     state: Mutex<State>,
     view: watch::Sender<HostView>,
 }
@@ -90,7 +95,18 @@ impl Host {
             .unwrap_or_default();
         let view = HostView { on: settings.on, port: settings.port, ..HostView::default() };
         let state = Mutex::new(State { settings, station: None, passing: None });
-        Host { app, dir, app_version, state, view: watch::channel(view).0 }
+        Host { app, dir, app_version, started_utc: now_utc(), windowless: false, state, view: watch::channel(view).0 }
+    }
+
+    /// For a program without a window: nobody can stop the station but over a
+    /// connection, so with nobody connected it holds back what it would do by
+    /// itself, unless [`Settings::by_itself`] allows it.
+    pub fn windowless(self) -> Self {
+        Host { windowless: true, ..self }
+    }
+
+    pub async fn settings(&self) -> Settings {
+        self.state.lock().await.settings
     }
 
     pub fn view(&self) -> watch::Receiver<HostView> {
@@ -136,12 +152,20 @@ impl Host {
     }
 
     async fn start(&self, s: &mut State) {
+        let needs_operator = self.windowless && !s.settings.by_itself;
+        if self.windowless {
+            if let Err(e) = self.app.set_unattended(needs_operator) {
+                tracing::warn!("station service: {e}");
+            }
+        }
         let options = StationOptions {
             app: self.app.clone(),
             dir: self.dir.clone(),
             listen: SocketAddr::from((Ipv4Addr::UNSPECIFIED, s.settings.port)),
             allow_internet: false,
             app_version: self.app_version.clone(),
+            started_utc: self.started_utc.clone(),
+            needs_operator,
             timing: Timing::default(),
         };
         match Station::start(options).await {
@@ -246,7 +270,7 @@ fn hosts() -> Vec<String> {
     hosts
 }
 
-fn computer_name() -> Option<String> {
+pub(crate) fn computer_name() -> Option<String> {
     let name = std::env::var("COMPUTERNAME").ok().or_else(|| std::fs::read_to_string("/etc/hostname").ok())?;
     let name = name.trim().split('.').next().unwrap_or_default().to_ascii_lowercase();
     let plain = !name.is_empty() && name.len() <= 63 && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');

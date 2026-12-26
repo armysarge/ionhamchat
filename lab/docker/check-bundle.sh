@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Check a built-in modem bundle (M5 Task 1): the programs MercuryChat ships for
 # one target, inside mercurychat-bundle:jammy.
-#   check-bundle.sh <bundle dir> <linux-amd64|windows-x64> <hamlib version>
+#   check-bundle.sh <bundle dir> <linux-amd64|linux-arm64|windows-x64> <hamlib version>
 # Exits non-zero, naming the first failed check.
 set -uo pipefail
 dir=${1:?bundle dir}; target=${2:?target}; want=${3:?hamlib version}
@@ -20,7 +20,7 @@ present=$(find . -type f ! -name MANIFEST.sha256 | sed 's|^\./||' | sort)
 ok "manifest covers $(echo "$present" | wc -l) files"
 
 case "$target" in
-  linux-amd64)
+  linux-amd64 | linux-arm64)
     for p in mercury rigctld; do [ -x "$p" ] || fail "no $p"; done
     ver=$(./rigctld --version)
     grep -q "Hamlib $want" <<< "$ver" || fail "rigctld is not Hamlib $want: $(./rigctld --version | head -1)"
@@ -29,7 +29,7 @@ case "$target" in
     ok "rigctld lists the dummy rig"
     # Our Hamlib is linked in: no system libhamlib, and only libraries every
     # supported distro has (Ubuntu 22.04/24.04, Debian 12, Arch).
-    allowed='^(linux-vdso|libc|libm|libpthread|libdl|librt|libgcc_s|libstdc\+\+|ld-linux-x86-64|libpulse|libpulse-simple|libasound|libssl|libcrypto|libz)\.so'
+    allowed='^(linux-vdso|libc|libm|libpthread|libdl|librt|libgcc_s|libstdc\+\+|ld-linux-x86-64|ld-linux-aarch64|libpulse|libpulse-simple|libasound|libssl|libcrypto|libz)\.so'
     for p in mercury rigctld; do
       deps=$(ldd "$p")
       grep -qi hamlib <<< "$deps" && fail "$p links a system libhamlib"

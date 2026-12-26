@@ -71,9 +71,9 @@ function openSettings() {
           <span v-if="isHeld(i)">{{ t("relay.page.until", { time: when(i.expiresUtc) }) }}</span>
         </p>
         <div v-if="isHeld(i)" class="actions">
-          <button v-if="i.state === 'review'" type="button" class="primary pass" :disabled="busy === key(i)" @click="decide(i, true)">{{ t("relay.page.pass") }}</button>
-          <button v-if="i.state === 'waiting'" type="button" class="call-next" :disabled="!canCall || linkPeer === i.next || !relay.settings?.on" @click="callStation(i.next)">{{ t("relay.page.call", { peer: i.next }) }}</button>
-          <button type="button" class="quiet refuse" :disabled="busy === key(i)" @click="decide(i, false)">{{ t("relay.page.refuse") }}</button>
+          <button v-if="i.state === 'review'" v-needs="'decideRelay'" type="button" class="primary pass" :disabled="busy === key(i)" @click="decide(i, true)">{{ t("relay.page.pass") }}</button>
+          <button v-if="i.state === 'waiting'" v-needs="'call'" type="button" class="call-next" :disabled="!canCall || linkPeer === i.next || !relay.settings?.on" @click="callStation(i.next)">{{ t("relay.page.call", { peer: i.next }) }}</button>
+          <button v-needs="'decideRelay'" type="button" class="quiet refuse" :disabled="busy === key(i)" @click="decide(i, false)">{{ t("relay.page.refuse") }}</button>
         </div>
       </li>
     </ul>

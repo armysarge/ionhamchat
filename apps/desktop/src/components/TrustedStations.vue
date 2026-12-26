@@ -72,11 +72,11 @@ const remove = (callsign: string) =>
           <button type="button" class="danger confirm-remove" :disabled="busy" @click="remove(s.callsign)">{{ t("encryption.trusted.removeConfirm", { callsign: s.callsign }) }}</button>
           <button type="button" :disabled="busy" @click="removing = null">{{ t("settings.cancel") }}</button>
         </template>
-        <button v-else type="button" class="quiet remove-trusted" :disabled="busy" :aria-label="t('encryption.trusted.removeAria', { callsign: s.callsign })" @click="removing = s.callsign">{{ t("encryption.trusted.remove") }}</button>
+        <button v-else v-needs="'removeTrustedStation'" type="button" class="quiet remove-trusted" :disabled="busy" :aria-label="t('encryption.trusted.removeAria', { callsign: s.callsign })" @click="removing = s.callsign">{{ t("encryption.trusted.remove") }}</button>
       </li>
     </ul>
     <p v-else class="muted small">{{ t("encryption.trusted.empty") }}</p>
-    <div v-if="!adding"><button type="button" class="add-trusted" :disabled="busy" @click="choose">{{ t("encryption.trusted.add") }}</button></div>
+    <div v-if="!adding"><button v-needs="'addTrustedStation'" type="button" class="add-trusted" :disabled="busy" @click="choose">{{ t("encryption.trusted.add") }}</button></div>
     <form v-else class="stack add-form" @submit.prevent="add">
       <label class="stack">
         <span>{{ t("encryption.trusted.callsign") }}</span>

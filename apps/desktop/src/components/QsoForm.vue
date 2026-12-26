@@ -112,7 +112,7 @@ async function finalise() {
 </script>
 
 <template>
-  <form class="qso-form stack" @submit.prevent="save" @input="dirty = true; status = ''">
+  <form v-needs="'updateQso'" class="qso-form stack" @submit.prevent="save" @input="dirty = true; status = ''">
     <div class="pair">
       <label>{{ t("qso.rstSent") }} <input v-model="form.rstSent" name="rstSent" class="mono" maxlength="8" autocomplete="off" :disabled="final()" /></label>
       <label>{{ t("qso.rstRcvd") }} <input v-model="form.rstRcvd" name="rstRcvd" class="mono" maxlength="8" autocomplete="off" :disabled="final()" /></label>

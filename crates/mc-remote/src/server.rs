@@ -73,6 +73,11 @@ pub struct StationOptions {
     /// Answer addresses on the public internet too, not only private ones.
     pub allow_internet: bool,
     pub app_version: String,
+    /// When the app started, RFC 3339.
+    pub started_utc: String,
+    /// With no device connected that may operate, the station answers no
+    /// calls and starts nothing by itself: for one without a window.
+    pub needs_operator: bool,
     pub timing: Timing,
 }
 
@@ -126,6 +131,8 @@ struct Inner {
     dir: PathBuf,
     allow_internet: bool,
     app_version: String,
+    started_utc: String,
+    needs_operator: bool,
     timing: Timing,
     strangers: Arc<Semaphore>,
     connections: Arc<Semaphore>,
@@ -145,6 +152,8 @@ struct State {
     /// What devices started that must not outlive them.
     left: Left,
     answers: HashMap<Fingerprint, Answers>,
+    /// Whether the app was last told that nobody is there.
+    unattended: Option<bool>,
     serial: u64,
 }
 
@@ -258,6 +267,8 @@ impl Station {
             dir: o.dir,
             allow_internet: o.allow_internet,
             app_version: o.app_version,
+            started_utc: o.started_utc,
+            needs_operator: o.needs_operator,
             timing: o.timing,
             strangers: Arc::new(Semaphore::new(MAX_STRANGERS)),
             connections: Arc::new(Semaphore::new(MAX_CONNECTIONS)),
@@ -269,6 +280,7 @@ impl Station {
                 heard: HashMap::new(),
                 left: Left::default(),
                 answers: HashMap::new(),
+                unattended: None,
                 serial: 0,
             }),
             view: latest::channel(StationView::default()).0,

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-viewer-status"
+description = "Enables the viewer_status command without any pre-configured scope."
+commands.allow = ["viewer_status"]
+
+[[permission]]
+identifier = "deny-viewer-status"
+description = "Denies the viewer_status command without any pre-configured scope."
+commands.deny = ["viewer_status"]

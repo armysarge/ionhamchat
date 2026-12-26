@@ -44,14 +44,15 @@ import type { WizardStep } from "../bindings/WizardStep";
 import { restartWizard, wizard } from "../wizardState";
 import { askToSwitch } from "../switchConfirmState";
 import { SETTINGS_HELP } from "../help";
+import { can, otherStation } from "../viewerState";
 
 const { t } = useI18n();
 
 const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "chat", "files", "relay", "remote", "notifications", "encryption", "computer", "updates", "appearance", "about"] as const;
 type Tab = (typeof TABS)[number];
+/** About this computer, whichever station is on the screen. */
+const OWN_TABS: readonly Tab[] = ["remote", "notifications", "computer", "updates", "appearance", "about"];
 const TAB_KEY = "mc.settingsTab";
-/** Remote access waits for the other device's side of it: until then only development builds show it. */
-const shownTabs = computed(() => TABS.filter((name) => name !== "remote" || info.value?.simulator));
 const tab = ref<Tab>(
   (() => {
     const asked = settingsTabRequest.value;
@@ -80,7 +81,7 @@ watch(tab, (v) => {
 const tabList = ref<HTMLElement | null>(null);
 /** Arrow keys, Home and End move between tabs (and choose them). */
 async function onTabKey(e: KeyboardEvent) {
-  const tabs = shownTabs.value;
+  const tabs = TABS;
   const i = tabs.indexOf(tab.value);
   const moves: Record<string, number> = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 };
   const next = moves[e.key];
@@ -163,7 +164,7 @@ async function chooseFinalise(on: boolean) {
     <h1>{{ t("settings.title") }}</h1>
     <div ref="tabList" class="tabs" role="tablist" :aria-label="t('settings.tabs.aria')" @keydown="onTabKey">
       <button
-        v-for="name in shownTabs"
+        v-for="name in TABS"
         :id="`tab-${name}`"
         :key="name"
         role="tab"
@@ -174,6 +175,10 @@ async function chooseFinalise(on: boolean) {
         @click="tab = name"
       >{{ t(`settings.tabs.${name}`) }}</button>
     </div>
+    <!-- Whose settings these are, while the window shows another station. -->
+    <p v-if="otherStation && !OWN_TABS.includes(tab)" class="small whose" role="status">
+      {{ t("viewer.settingsOf", { name: otherStation.name }) }} <template v-if="otherStation.role !== 'settings'">{{ t("viewer.levelNeeded") }}</template>
+    </p>
     <div v-show="tab === 'appearance'" :data-help="SETTINGS_HELP.appearance" id="panel-appearance" class="panel" role="tabpanel" aria-labelledby="tab-appearance">
     <section data-help="language" class="card stack" aria-labelledby="h-appearance">
       <h2 id="h-appearance">{{ t("appearance.title") }}</h2>
@@ -184,17 +189,17 @@ async function chooseFinalise(on: boolean) {
     </div>
     <div v-show="tab === 'station'" :data-help="SETTINGS_HELP.station" id="panel-station" class="panel" role="tabpanel" aria-labelledby="tab-station">
     <StationInfo />
-    <PskSettings />
+    <PskSettings v-needs="'setPskReporter'" />
     <section data-help="auto-log" v-if="activeProfile" class="card stack" aria-labelledby="h-logbook">
       <h2 id="h-logbook">{{ t("logbook.title") }}</h2>
       <label class="switch-row">
         <span>{{ t("logbook.finaliseOnDisconnect") }}</span>
-        <Switch input-class="finalise-on-disconnect" :checked="snapshot?.finaliseOnDisconnect ?? false" @change="chooseFinalise(($event.target as HTMLInputElement).checked)" />
+        <Switch v-needs="'setFinaliseOnDisconnect'" input-class="finalise-on-disconnect" :checked="snapshot?.finaliseOnDisconnect ?? false" @change="chooseFinalise(($event.target as HTMLInputElement).checked)" />
       </label>
       <p class="muted small">{{ t("logbook.finaliseNote") }}</p>
       <p v-if="finaliseError" class="err" role="alert">{{ finaliseError }}</p>
     </section>
-    <MacroEditor class="span-all" />
+    <MacroEditor v-needs="'saveMacro'" class="span-all" />
     </div>
     <div v-show="tab === 'profiles'" :data-help="SETTINGS_HELP.profiles" id="panel-profiles" class="panel" role="tabpanel" aria-labelledby="tab-profiles">
     <section data-help="profiles" class="card stack span-all" aria-labelledby="h-profiles">
@@ -218,16 +223,16 @@ async function chooseFinalise(on: boolean) {
           </template>
           <template v-else>
             <!-- Not mid-link, as the station strip's switch (audit 2 H1). -->
-            <button v-if="p.id === snapshot.activeProfileId" :disabled="working || stationSwitchBlocked" @click="select(null)">{{ t("settings.stopUsing") }}</button>
-            <button v-else :disabled="working || stationSwitchBlocked" @click="select(p.id)">{{ t("settings.use") }}</button>
-            <button class="quiet" :disabled="working || (stationSwitchBlocked && p.id === snapshot.activeProfileId)" :aria-label="t('settings.deleteAria', { callsign: p.callsign })" @click="confirming = p.id">{{ t("settings.delete") }}</button>
+            <button v-if="p.id === snapshot.activeProfileId" v-needs="'selectProfile'" :disabled="working || stationSwitchBlocked" @click="select(null)">{{ t("settings.stopUsing") }}</button>
+            <button v-else v-needs="'selectProfile'" :disabled="working || stationSwitchBlocked" @click="select(p.id)">{{ t("settings.use") }}</button>
+            <button v-needs="'deleteProfile'" class="quiet" :disabled="working || (stationSwitchBlocked && p.id === snapshot.activeProfileId)" :aria-label="t('settings.deleteAria', { callsign: p.callsign })" @click="confirming = p.id">{{ t("settings.delete") }}</button>
           </template>
         </li>
       </ul>
       <p v-else class="muted">{{ t("settings.noProfile") }}</p>
       <p v-if="error" class="err" role="alert">{{ error }}</p>
     </section>
-    <section data-help="setup-guide" class="card stack span-all setup" aria-labelledby="h-setup">
+    <section data-help="setup-guide" v-needs="'setWizard'" class="card stack span-all setup" aria-labelledby="h-setup">
       <h2 id="h-setup">{{ t("settings.setup.title") }}</h2>
       <p class="muted small">{{ t("settings.setup.body") }}</p>
       <div v-if="skippedSteps.length" class="skipped-steps">
@@ -241,7 +246,7 @@ async function chooseFinalise(on: boolean) {
       <p v-if="setupError" class="err" role="alert">{{ setupError }}</p>
     </section>
     <h2 data-help="add-station" class="span-all">{{ t("settings.addStation") }}</h2>
-    <ProfileForms class="span-all" />
+    <ProfileForms v-needs="'saveProfile'" class="span-all" />
     </div>
     <div v-show="tab === 'modem'" :data-help="SETTINGS_HELP.modem" id="panel-modem" class="panel" role="tabpanel" aria-labelledby="tab-modem">
       <section data-help="modem-menu" v-if="modemCapabilities && activeProfile" class="card stack modem-features">
@@ -250,7 +255,7 @@ async function chooseFinalise(on: boolean) {
         <p class="small muted">{{ t("features.hint") }}</p>
         <ModemFeatures />
       </section>
-      <ModemLaunchSettings v-if="tab === 'modem'" />
+      <ModemLaunchSettings v-if="tab === 'modem' && can('setModemLaunch')" />
       <section data-help="modem-info" class="card stack modem-info" aria-labelledby="h-modem">
         <h2 id="h-modem">{{ t("modem.title") }}</h2>
         <template v-if="builtin?.available">
@@ -267,22 +272,22 @@ async function chooseFinalise(on: boolean) {
         <h2 id="h-lbt">{{ t("modem.lbtTitle") }}</h2>
         <label class="switch-row">
           <span>{{ t("modem.lbt") }}<span class="hint">{{ t("modem.lbtHint") }}</span></span>
-          <Switch input-class="busy-detect" :checked="snapshot?.busyDetect ?? true" :disabled="!activeProfile" @change="changeBusyDetect" />
+          <Switch v-needs="'setBusyDetect'" input-class="busy-detect" :checked="snapshot?.busyDetect ?? true" :disabled="!activeProfile" @change="changeBusyDetect" />
         </label>
         <p v-if="lbtError" class="err small" role="alert">{{ lbtError }}</p>
       </section>
-      <BusyTuning v-if="activeProfile && modemCapabilities?.busyControl" />
+      <BusyTuning v-needs="'setBusySettings'" v-if="activeProfile && modemCapabilities?.busyControl" />
     </div>
     <div v-show="tab === 'rig'" :data-help="SETTINGS_HELP.rig" id="panel-rig" class="panel" role="tabpanel" aria-labelledby="tab-rig">
       <RigSettings />
     </div>
     <div v-show="tab === 'audio'" :data-help="SETTINGS_HELP.audio" id="panel-audio" class="panel" role="tabpanel" aria-labelledby="tab-audio">
       <!-- Mounted only while shown: it asks the core for Mercury's devices every 2 s. -->
-      <AudioSettings v-if="tab === 'audio'" />
+      <AudioSettings v-needs="'setAudio'" v-if="tab === 'audio'" />
     </div>
     <div v-show="tab === 'beacon'" :data-help="SETTINGS_HELP.beacon" id="panel-beacon" class="panel" role="tabpanel" aria-labelledby="tab-beacon">
       <p v-if="modemCapabilities?.broadcast === false" class="muted">{{ t("features.unsupported") }}</p>
-      <BeaconSettings v-else-if="tab === 'beacon'" />
+      <BeaconSettings v-needs="'setBeaconFields'" v-else-if="tab === 'beacon'" />
     </div>
     <!-- Writing messages, asking before calling, and away: no longer under Appearance (owner, 9 Dec 2026). -->
     <div v-show="tab === 'chat'" :data-help="SETTINGS_HELP.chat" id="panel-chat" class="panel" role="tabpanel" aria-labelledby="tab-chat">
@@ -290,14 +295,14 @@ async function chooseFinalise(on: boolean) {
     </div>
     <div v-show="tab === 'files'" :data-help="SETTINGS_HELP.files" id="panel-files" class="panel" role="tabpanel" aria-labelledby="tab-files">
       <p v-if="modemCapabilities?.files === false" class="muted">{{ t("features.unsupported") }}</p>
-      <FileSettings v-else />
+      <FileSettings v-needs="'setFileSettings'" v-else />
     </div>
     <!-- Every modem: relaying only uses the link. -->
     <div v-show="tab === 'relay'" :data-help="SETTINGS_HELP.relay" id="panel-relay" class="panel" role="tabpanel" aria-labelledby="tab-relay">
-      <RelaySettings v-if="tab === 'relay'" />
+      <RelaySettings v-needs="'setRelaySettings'" v-if="tab === 'relay'" />
     </div>
     <div v-show="tab === 'remote'" :data-help="SETTINGS_HELP.remote" id="panel-remote" class="panel" role="tabpanel" aria-labelledby="tab-remote">
-      <RemoteAccess v-if="tab === 'remote' && info?.simulator" />
+      <RemoteAccess v-if="tab === 'remote'" />
     </div>
     <div v-show="tab === 'notifications'" :data-help="SETTINGS_HELP.notifications" id="panel-notifications" class="panel" role="tabpanel" aria-labelledby="tab-notifications">
       <NotificationSettings />
@@ -305,7 +310,7 @@ async function chooseFinalise(on: boolean) {
     </div>
     <div v-show="tab === 'encryption'" :data-help="SETTINGS_HELP.encryption" id="panel-encryption" class="panel" role="tabpanel" aria-labelledby="tab-encryption">
       <p v-if="modemCapabilities?.encryption === false" class="muted">{{ t("features.unsupported") }}</p>
-      <EncryptionSettings v-else />
+      <EncryptionSettings v-needs="'setSigningOn'" v-else />
     </div>
     <div v-show="tab === 'computer'" :data-help="SETTINGS_HELP.computer" id="panel-computer" class="panel" role="tabpanel" aria-labelledby="tab-computer">
       <ThisComputer v-if="tab === 'computer'" />
@@ -316,7 +321,7 @@ async function chooseFinalise(on: boolean) {
     <div v-show="tab === 'about'" :data-help="SETTINGS_HELP.about" id="panel-about" class="panel" role="tabpanel" aria-labelledby="tab-about">
       <About />
       <Licences />
-      <DiagnosticsFile />
+      <DiagnosticsFile v-if="can('saveDiagnostics')" />
     </div>
   </div>
 </template>

@@ -8,6 +8,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { otherStation } from "../viewerState";
 import { describeError } from "../api";
 import type { SpectrumSource } from "../bindings/SpectrumSource";
 import { isPairedModem, pairedModemNames, XARA_PAGE_PORT } from "../modems";
@@ -39,6 +40,8 @@ watch(() => JSON.stringify([activeProfile.value?.id, modem.value?.kind, modem.va
 }, { immediate: true });
 
 async function refresh() {
+  // The inputs listed would be this computer's, not the station's.
+  if (otherStation.value) return;
   try {
     inputs.value = await invoke<string[]>("sound_inputs");
   } catch (e) {
@@ -51,7 +54,7 @@ onMounted(refresh);
 /** Look for the modem's own input, when that is what is chosen. */
 async function find() {
   const m = modem.value;
-  if (!m || from.value !== "auto") return;
+  if (!m || from.value !== "auto" || otherStation.value) return;
   const answer = await invoke<string>("modem_sound_input", { host: m.host, controlPort: m.controlPort })
     .then((name) => ({ name }), (e) => ({ reason: describeError(e) }));
   if (m === modem.value || JSON.stringify(m) === JSON.stringify(modem.value)) found.value = answer;
@@ -100,9 +103,9 @@ async function save() {
           <p v-if="found && 'name' in found" class="small spectrum-found" role="status">{{ t("spectrumSource.found", { modem: name, name: found.name }) }}</p>
           <p v-else-if="found" class="warn small spectrum-found" role="status">{{ t("spectrumSource.notFound", { modem: name, reason: found.reason }) }}</p>
           <p class="muted small">{{ t("spectrumSource.autoHint", { modem: name }) }}</p>
-          <div><button type="button" class="quiet small find-input" @click="find">{{ t("spectrumSource.find") }}</button></div>
+          <div v-if="!otherStation"><button type="button" class="quiet small find-input" @click="find">{{ t("spectrumSource.find") }}</button></div>
         </div>
-        <label class="source"><input v-model="from" type="radio" name="spectrum-from" value="input" class="from-input" /> {{ t("spectrumSource.input") }}</label>
+        <label class="source"><input v-model="from" type="radio" name="spectrum-from" value="input" class="from-input" :disabled="!!otherStation && !input" /> {{ t("spectrumSource.input") }}</label>
         <div v-if="from === 'input'" class="detail stack">
           <label class="field">
             {{ t("spectrumSource.device") }}
@@ -114,7 +117,8 @@ async function save() {
           </label>
           <p v-if="inputs?.length === 0" class="warn small no-inputs" role="status">{{ t("spectrumSource.noInputs") }}</p>
           <p class="muted small">{{ t("spectrumSource.inputHint", { modem: name }) }}</p>
-          <div><button type="button" class="quiet small refresh-inputs" @click="refresh">{{ t("spectrumSource.refresh") }}</button></div>
+          <p v-if="otherStation" class="muted small">{{ t("viewer.inputsAtStation") }}</p>
+          <div v-else><button type="button" class="quiet small refresh-inputs" @click="refresh">{{ t("spectrumSource.refresh") }}</button></div>
         </div>
         <label class="source"><input v-model="from" type="radio" name="spectrum-from" value="off" class="from-off" /> {{ t("spectrumSource.off") }}</label>
       </fieldset>

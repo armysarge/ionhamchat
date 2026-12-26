@@ -90,6 +90,7 @@ pub(super) async fn run(
         app: inner.app_version.clone(),
         role: device.role,
         commands: policy::allowed(device.role),
+        started_utc: inner.started_utc.clone(),
         beat: 0,
         beat_ms: u32::try_from(inner.timing.beat.as_millis()).unwrap_or(u32::MAX),
     };
@@ -285,7 +286,8 @@ impl Connection {
             }
             Frame::Spectrum(_) => return Err(WireError::Malformed),
         };
-        let opened = |o: Opened| serde_json::json!({ "handle": o.handle, "name": o.name, "size": o.size });
+        let opened =
+            |o: Opened| serde_json::json!({ "handle": o.handle, "name": o.name, "size": o.size, "count": o.count });
         match up {
             Up::Beat => {}
             Up::Command { id, beat, cmd } => self.command(id, beat, cmd).await,

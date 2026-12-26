@@ -8,6 +8,8 @@
 //!   It also stops what a device left running when that device goes silent.
 //! - [`host`]: the station side as the app runs it, with its settings.
 //! - [`client`]: the device side, used by the desktop app and by Mobile.
+//! - [`viewer`]: the device side as the app runs it: the stations it knows and
+//!   the one it controls.
 //! - [`pairing`]: the code a new device reads from the station's screen.
 //! - [`wire`]: the messages and their limits.
 
@@ -18,6 +20,7 @@ pub mod keys;
 pub mod pairing;
 pub mod policy;
 pub mod server;
+pub mod viewer;
 pub mod wire;
 
 /// The port the station listens on unless the operator picks another.

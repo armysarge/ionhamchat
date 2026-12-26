@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-viewer-devices"
+description = "Enables the viewer_devices command without any pre-configured scope."
+commands.allow = ["viewer_devices"]
+
+[[permission]]
+identifier = "deny-viewer-devices"
+description = "Denies the viewer_devices command without any pre-configured scope."
+commands.deny = ["viewer_devices"]
