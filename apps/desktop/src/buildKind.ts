@@ -1,6 +1,7 @@
 // What kind of build this is, as the shell reports it (diag.ts AppInfo).
 // Diagnostics is on the rail for development builds only, not for a beta or
-// a release (owner, 26 Dec). No Vue here: tested on its own.
+// a release (owner, 26 Dec). The header says "beta" only in a pre-release. No
+// Vue here: tested on its own.
 
 /** The shell's facts this needs. */
 export type BuildFacts = { app_version: string; simulator: boolean };

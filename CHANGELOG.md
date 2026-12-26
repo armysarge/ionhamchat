@@ -4,6 +4,8 @@
 
 - **The line under the callsign in a chat is shorter**: it no longer says who called. The Session panel still does.
 - **The Diagnostics page is gone from the menu.** The diagnostics file for a report is still under Settings → About.
+- **The window's own buttons no longer run off the right edge of a narrow window.** With the encryption switch, beacons and "I'm away" on, Close was cut off below about 800 pixels wide, or with the display enlarged. "I'm away" and Contacts now become icons when there is no room for their words.
+- The "beta" mark beside the name shows only in beta versions.
 
 ## 0.5.0-beta.12 — 26 December 2026
 

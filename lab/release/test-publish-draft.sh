@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests publish-draft.sh with a stub `gh`: nothing reaches GitHub. It must only
-# ever create a DRAFT pre-release, from files whose checksums verify, for a tag
+# ever create a DRAFT release, from files whose checksums verify, for a tag
 # that matches every version in the repository and is not already a release.
 #   bash lab/release/test-publish-draft.sh
 set -uo pipefail
@@ -92,6 +92,14 @@ if grep -q 'IonHamChat 0.5.0-beta.1 (beta)' "$work/uploaded/.notes.md" && grep -
 
 # 4. It never publishes, edits or deletes anything.
 if ! grep -qE 'release (edit|delete|upload)|draft=false|--latest' "$work/gh.log"; then ok "it never publishes, edits or deletes a release"; else bad "it never publishes, edits or deletes a release"; fi
+
+# 4b. A version without a suffix is a full release: still a draft, but no pre-release and not called a beta.
+full="$work/full/0.6.0"; mkdir -p "$work/full"; cp -r "$rel" "$full"; cp -r "$root" "$work/root-beta"
+(cd "$full" && for f in IonHamChat_*; do mv "$f" "${f/0.5.0-beta.1/0.6.0}"; done)
+sed -i 's/0\.5\.0-beta\.1/0.6.0/' "$root"/Cargo.toml "$root"/package.json "$root"/src-tauri/tauri.conf.json "$root"/apps/desktop/package.json
+if run v0.6.0 "$full" && grep -q -- '--draft' "$work/gh.log" && ! grep -q -- '--prerelease' "$work/gh.log" \
+  && grep -q -- '--title IonHamChat 0.6.0 --notes-file' "$work/gh.log" && ! grep -q '(beta)\|This is a beta' "$work/uploaded/.notes.md"; then ok "a version without a suffix is a full release, still a draft"; else bad "a version without a suffix is a full release, still a draft"; fi
+rm -r "$root"; mv "$work/root-beta" "$root"
 
 # 5. A tag that is not v<folder version> is refused before anything is created.
 if ! run v0.5.0-beta.2 && ! grep -q '^gh release create' "$work/gh.log" && grep -qi 'not v0.5.0-beta.1' "$work/out"; then ok "a tag that does not match the release folder is refused"; else bad "a tag that does not match the release folder is refused"; fi
