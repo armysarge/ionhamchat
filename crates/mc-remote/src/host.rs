@@ -4,7 +4,7 @@
 use crate::devices::now_utc;
 use crate::keys::Fingerprint;
 use crate::policy::Role;
-use crate::server::{Station, StationOptions, StationView, Timing};
+use crate::server::{Handover, Station, StationOptions, StationView, Timing};
 use crate::DEFAULT_PORT;
 use mc_core::app::{AppCommand, AppHandle};
 use qrcodegen::{QrCode, QrCodeEcc};
@@ -135,20 +135,26 @@ impl Host {
         let as_it_is = new == s.settings && s.station.is_some() == new.on;
         s.settings = new;
         if !as_it_is {
-            self.stop(&mut s);
+            let from = self.stop(&mut s);
             if new.on {
                 self.start(&mut s).await;
+            }
+            // What devices had started: minded by the new one, or stopped.
+            match (from, &s.station) {
+                (Some(from), Some(station)) => station.take_up(from),
+                (Some(from), None) => from.stop(!self.windowless).await,
+                (None, _) => {}
             }
         }
         Ok(())
     }
 
-    fn stop(&self, s: &mut State) {
+    fn stop(&self, s: &mut State) -> Option<Handover> {
         if let Some(p) = s.passing.take() {
             p.abort();
         }
-        s.station = None;
         self.view.send_replace(HostView { on: s.settings.on, port: s.settings.port, ..HostView::default() });
+        s.station.take().map(Station::stop)
     }
 
     async fn start(&self, s: &mut State) {

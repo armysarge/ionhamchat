@@ -10,6 +10,7 @@
 - **If the connection drops**, Tune stops after 5 seconds, a waiting transmission is dropped after 15, and a link you started ends after 2 minutes.
 - **The station can be a Raspberry Pi without a screen**, or another Linux computer. The new program `ionhamchat-station` has Mercury built in and starts with the computer. You pair from its terminal, then set up everything from your own computer.
 - **With nobody connected, a station without a screen stays quiet**: it answers no calls and sends no beacons until you allow it to go on by itself.
+- **Switching remote access off stops what a device had running**, such as Tune.
 - Check that your licence allows remote control.
 - **User manual:** a new part, "Your station from another computer".
 

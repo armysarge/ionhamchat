@@ -476,11 +476,16 @@ async fn carry_out(inner: &Inner, key: Fingerprint, name: &str, cmd: AppCommand)
         _ => None,
     };
     let waits = policy::may_wait_as(&cmd);
-    if tunes {
-        // Before it starts: the carrier never runs without someone to stop it.
-        inner.lock().left.tune = Some(key);
-    }
+    // Before it starts: the carrier never runs without someone to stop it.
+    let whose = if tunes { inner.lock().left.tune.replace(key) } else { None };
     let done = inner.app.call(cmd).await;
+    if tunes && done.is_err() {
+        // Refused: one that runs already stays with whoever started it.
+        let mut s = inner.lock();
+        if s.left.tune == Some(key) {
+            s.left.tune = whose;
+        }
+    }
     if done.is_ok() {
         if tunes {
             // Again: a device removed meanwhile has been forgotten already.

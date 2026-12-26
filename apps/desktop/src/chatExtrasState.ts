@@ -1,7 +1,7 @@
 // The chat extras in the window (9 Dec 2026): ping (get report), "is typing",
 // reactions and "I'm away". The rules are in chatExtras.ts; this keeps what the
 // core reported and sends the commands. The core decides what goes on the air.
-import { computed, reactive } from "vue";
+import { computed, reactive, watch } from "vue";
 import { call, describeError } from "./api";
 import type { ChatMessage } from "./bindings/ChatMessage";
 import { askToCall } from "./callConfirmState";
@@ -10,6 +10,7 @@ import { sendTyping } from "./chatPrefs";
 import { t } from "./i18n";
 import { menuNote } from "./stationMenu";
 import { act, chat, onAppEvent, session, snapshot } from "./store";
+import { can } from "./viewerState";
 
 /** The MCH/1 capability the extras need on both sides. */
 export const CAP_EXTRAS = "extras/1";
@@ -169,10 +170,19 @@ export async function saveAwaySettings(text: string, autoMinutes: number): Promi
 let lastInputAt = Date.now();
 let timer: ReturnType<typeof setInterval> | undefined;
 
+// Someone is back, at this window or another of this station's: this one starts
+// counting again, or it would call the station away at its next tick.
+watch(
+  () => away.value.on,
+  (on) => {
+    if (!on) lastInputAt = Date.now();
+  },
+);
+
 /** Keyboard or mouse input: auto-away ends here. */
 export function noteInput() {
   lastInputAt = Date.now();
-  if (away.value.on && away.value.auto) void setAway(false);
+  if (away.value.on && away.value.auto && can("setAway")) void setAway(false);
 }
 
 /** Start the 5 s clock (typing line, auto-away). */
@@ -181,7 +191,8 @@ export function startExtras() {
   void loadAwaySettings();
   timer = setInterval(() => {
     extrasUi.now = Date.now();
-    if (!away.value.on && snapshot.value?.activeProfileId && autoAwayDue(lastInputAt, extrasUi.autoMinutes, extrasUi.now)) {
+    // A device that may only look at another station does not set it away.
+    if (!away.value.on && can("setAway") && snapshot.value?.activeProfileId && autoAwayDue(lastInputAt, extrasUi.autoMinutes, extrasUi.now)) {
       void setAway(true, true);
     }
   }, 5000);
