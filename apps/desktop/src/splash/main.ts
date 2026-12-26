@@ -3,15 +3,14 @@
 // (the core's setting is not readable yet while the splash is up).
 import { createApp } from "vue";
 import { applyLanguage, i18n, storedLanguage } from "../i18n";
-import "../tokens.css";
-import "../ui.css";
 import { invoke } from "@tauri-apps/api/core";
 import { applySaved, parseSaved } from "../themes/apply.ts";
 import { midnight, presetById } from "../themes/presets.ts";
 import Splash from "./Splash.vue";
 
 applyLanguage(storedLanguage());
-// The saved theme, read from the data root by the shell (the core is not open yet).
+// The saved theme. The shell has already put its colours on the page (windows.rs);
+// this also follows the system's light or dark setting as it is now.
 async function paint() {
   try {
     const text = await invoke<string | null>("appearance_load");
@@ -21,4 +20,6 @@ async function paint() {
     // No saved theme (or not in the shell): the stylesheet defaults stand.
   }
 }
-void paint().finally(() => createApp(Splash).use(i18n).mount("#app"));
+// Not after paint(): the shell may be busy, and the splash must not wait for it.
+createApp(Splash).use(i18n).mount("#app");
+void paint();
