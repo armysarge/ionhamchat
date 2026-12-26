@@ -585,3 +585,26 @@ async fn busy_detect_is_on_by_default_and_can_be_turned_off() {
     }
     assert!(!snapshot(&h).await.busy_detect);
 }
+
+/// A station without a window: with nobody there it answers nobody, and the
+/// profile's own choice stays what it is.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unattended_station_answers_no_calls() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let options = AppOptions { unattended: true, ..opts(dir.path()) };
+    let h = spawn_app(Store::open_in_memory().unwrap(), options);
+    let mut rx = select(&h, existing(net.a_base)).await;
+    until(&mut rx, ModemState::Ready).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let s = snapshot(&h).await;
+    assert!(!s.listening && !s.receive_only);
+    assert_eq!(listen_ons(&net), 0);
+
+    h.set_unattended(false).unwrap();
+    until(&mut rx, ModemState::Listening).await;
+    assert!(net.listening(0));
+    h.set_unattended(true).unwrap();
+    until(&mut rx, ModemState::Ready).await;
+    assert!(!net.listening(0));
+}

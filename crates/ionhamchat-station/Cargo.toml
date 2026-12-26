@@ -1,0 +1,24 @@
+[package]
+name = "ionhamchat-station"
+description = "An IonHamChat station without a window, used from another device"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+mc-core = { path = "../mc-core" }
+mc-remote = { path = "../mc-remote" }
+mc-sound = { path = "../mc-sound" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tracing = "0.1"
+
+[features]
+# The simulator, as in the desktop app: a release leaves it out.
+default = ["simulator"]
+simulator = ["mc-core/sim"]
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["process"] }
