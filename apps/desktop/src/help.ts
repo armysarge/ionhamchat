@@ -119,6 +119,8 @@ export const HELP = {
   writing: topic("chatSettings.title", "writing"),
   "file-settings": topic("files.settings.title", "files"),
   "relay-settings": topic("relay.settings.title", "relaying"),
+  remote: topic("remote.title", "settings"),
+  "remote-devices": topic("remote.devices", "settings"),
   notifications: topic("notifySettings.title", "notifications"),
   sounds: topic("sounds.title", "notifications"),
   encryption: topic("encryption.title", "encryption"),
@@ -139,7 +141,7 @@ export type HelpId = keyof typeof HELP;
 /** The topic of each settings page: its tab, and what is on the page outside its cards. */
 export const SETTINGS_HELP = {
   station: "station-details", profiles: "profiles", modem: "modem-menu", rig: "cat", audio: "audio", beacon: "beacon-content", chat: "writing",
-  files: "file-settings", relay: "relay-settings", notifications: "notifications", encryption: "encryption", computer: "computer",
+  files: "file-settings", relay: "relay-settings", remote: "remote", notifications: "notifications", encryption: "encryption", computer: "computer",
   updates: "updates", appearance: "theme", about: "about",
 } as const satisfies Record<string, HelpId>;
 

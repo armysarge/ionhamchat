@@ -87,7 +87,7 @@ pub enum StartError {
 }
 
 /// A device that showed the right code and waits for the operator.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Asking {
     pub id: String,
     pub name: String,
@@ -96,7 +96,7 @@ pub struct Asking {
 }
 
 /// What the station's own screen shows.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize)]
 pub struct StationView {
     pub devices: Vec<Device>,
     /// The ids of the devices connected now.
@@ -291,6 +291,11 @@ impl Station {
 
     pub fn addr(&self) -> SocketAddr {
         self.addr
+    }
+
+    /// The key that devices know this station by.
+    pub fn key(&self) -> Fingerprint {
+        self.inner.key
     }
 
     pub fn view(&self) -> latest::Receiver<StationView> {

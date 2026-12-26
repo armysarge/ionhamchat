@@ -59,6 +59,13 @@ fn main() {
         "update_check",
         "update_set_enabled",
         "update_install",
+        "remote_status",
+        "remote_set",
+        "remote_pair",
+        "remote_pair_stop",
+        "remote_answer",
+        "remote_remove",
+        "remote_role",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest)).expect("tauri-build failed");
 }

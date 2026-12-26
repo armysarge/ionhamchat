@@ -14,7 +14,9 @@ use mc_core::app::{
 use mc_core::files::PhotoSize;
 use mc_core::profile::{ModemTarget, StationProfile};
 use mc_remote::client::{new_id, pair, CallError, Client, ClientEvent, ConnectError, KnownStation};
+use mc_remote::host::{Host, HostError, Settings};
 use mc_remote::keys::{device_tls, Identity};
+use mc_remote::pairing::Code;
 use mc_remote::policy::Role;
 use mc_remote::server::{Station, StationOptions, Timing};
 use mc_remote::wire::{self, Down, Fetch, Frame, FrameReader, Goodbye, Up};
@@ -340,6 +342,64 @@ async fn a_second_connection_of_a_device_replaces_the_first() {
     assert_eq!(ended(&mut rx).await, Some(Goodbye::Replaced));
     second.call(&AppCommand::Snapshot).await.unwrap();
     assert_eq!(b.station.view().borrow().connected.len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn remote_access_is_kept_on_and_off() {
+    let b = bench().await;
+    let dir = b.dir.path().join("host");
+    let port = free_port().await;
+    let host = || Host::new(b.app.clone(), dir.clone(), APP.into());
+    let h = host();
+    let view = h.view();
+    assert_eq!((view.borrow().on, view.borrow().port), (false, mc_remote::DEFAULT_PORT));
+    assert!(matches!(h.pair().await, Err(HostError::Off)));
+    assert!(matches!(h.set(Settings { on: true, port: 80 }).await, Err(HostError::BadPort)));
+
+    // The port is taken: on, and it says so.
+    let taken = tokio::net::TcpListener::bind(("0.0.0.0", port)).await.unwrap();
+    h.set(Settings { on: true, port }).await.unwrap();
+    assert!(view.borrow().error.as_ref().unwrap().contains(&port.to_string()), "{:?}", view.borrow().error);
+    drop(taken);
+    // The same choice again tries again.
+    h.set(Settings { on: true, port }).await.unwrap();
+    assert_eq!(view.borrow().error, None);
+
+    // A device pairs with the code as text, and the code is gone.
+    h.pair().await.unwrap();
+    let code = view.borrow().code.clone().unwrap();
+    let mut code = Code::parse(&code.text.to_lowercase()).unwrap();
+    code.hosts.insert(0, "127.0.0.1".into());
+    let key = Identity::generate().unwrap();
+    let mut asked = h.view();
+    let yes = async {
+        let v = asked.wait_for(|v| v.station.asking.is_some()).await.unwrap().clone();
+        assert_eq!(v.code, None);
+        assert!(h.answer(&v.station.asking.unwrap().id, Some(Role::View)).await);
+    };
+    let (r, ()) = tokio::join!(pair(&key, &code, "Phone", APP), yes);
+    let d = Paired { key, known: r.unwrap().0 };
+    let (_c, mut rx) = d.connect().await;
+
+    h.set(Settings { on: false, port }).await.unwrap();
+    ended(&mut rx).await;
+    assert!(matches!(d.refused().await, ConnectError::Unreachable));
+    h.set(Settings { on: true, port }).await.unwrap();
+    drop(h);
+
+    // After a restart it is on again, and knows its device.
+    let h = host();
+    h.resume().await;
+    d.connect().await;
+    let json = serde_json::to_value(h.view().borrow().clone()).unwrap();
+    assert_eq!(
+        (&json["on"], &json["devices"][0]["name"], &json["devices"][0]["role"]),
+        (&json!(true), &json!("Phone"), &json!("view"))
+    );
+}
+
+async fn free_port() -> u16 {
+    tokio::net::TcpListener::bind("0.0.0.0:0").await.unwrap().local_addr().unwrap().port()
 }
 
 // ---- Frames a well-behaved device never sends ----

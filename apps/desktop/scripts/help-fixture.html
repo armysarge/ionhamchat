@@ -53,13 +53,24 @@
     if (!questions.includes(cmd.type)) window.sent.push(cmd.type);
     return { type: "done" };
   }
+  // ?remote: a station two devices may use, one of them connected; =code shows a pairing code, =ask a device that asks.
+  const device = (id, name, role, lastUtc) => ({ id, name, role, addedUtc: at(9000), lastUtc });
+  const rows = Array.from({ length: 57 }, (_, y) => Array.from({ length: 57 }, (_, x) => ((x * 7 + y * 13 + x * y) % 3 ? "0" : "1")).join(""));
+  const remote = {
+    on: options.get("remote") !== "off", port: 47810, error: null, hosts: ["192.168.1.20", "shack-pc.local"], pairing: options.get("remote") === "code",
+    code: options.get("remote") === "code" ? { text: "IONHAM1BAC2", qr: rows, endsUtc: at(-4) } : null,
+    devices: [device("a1", "Garden laptop", "operate", at(1)), device("b2", "Kitchen tablet", "view", at(3000))], connected: ["a1"],
+    asking: options.get("remote") === "ask" ? { id: "c3", name: "New laptop", address: "192.168.1.31", role: "operate" } : null,
+  };
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
   window.__TAURI_INTERNALS__ = {
     metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } },
     transformCallback: () => 1,
     invoke: async (name, args) => {
       if (name === "app_call") return structuredClone(core(args.cmd));
-      if (name === "app_info") return { app_version: "0.5.0", build: "test", startup_error: null };
+      if (name === "app_info") return { app_version: "0.5.0", build: "test", startup_error: null, simulator: options.has("remote") };
+      if (name === "remote_status") return options.has("remote") ? remote : null;
+      if (name.startsWith("remote_")) window.sent.push(`${name} ${JSON.stringify(args)}`);
       if (name === "events_since") return { type: "events", events: [] };
       if (name === "open_link") window.sent.push(`open_link ${args.link}`);
       return null;

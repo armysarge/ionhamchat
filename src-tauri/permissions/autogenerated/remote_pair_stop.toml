@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-remote-pair-stop"
+description = "Enables the remote_pair_stop command without any pre-configured scope."
+commands.allow = ["remote_pair_stop"]
+
+[[permission]]
+identifier = "deny-remote-pair-stop"
+description = "Denies the remote_pair_stop command without any pre-configured scope."
+commands.deny = ["remote_pair_stop"]
