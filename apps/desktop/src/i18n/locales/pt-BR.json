@@ -547,7 +547,8 @@
       "encryption": "Criptografia e assinatura",
       "computer": "Este computador",
       "updates": "Atualizações",
-      "relay": "Retransmissão"
+      "relay": "Retransmissão",
+      "remote": "Acesso remoto"
     },
     "setup": {
       "title": "Configuração guiada",
@@ -2432,6 +2433,53 @@
       "rules": "Verifique o que sua licença diz sobre repassar mensagens de outras estações antes de ligar."
     }
   },
+  "remote": {
+    "title": "Acesso remoto",
+    "body": "Use esta estação de outro computador. O rádio, o modem e o som ficam aqui; o outro dispositivo é só uma tela. A conexão é criptografada, e só os dispositivos que você permitir podem se conectar.",
+    "on": "Permitir que os dispositivos pareados usem esta estação",
+    "reach": "Ela responde só na sua própria rede, ou numa rede privada como Tailscale ou WireGuard quando você está fora. As portas do modem continuam fechadas. Na primeira vez, o Windows pode perguntar se o IonHamChat pode usar a rede: permita as redes privadas.",
+    "licence": "Confira se a sua licença permite o controle remoto: você continua responsável por tudo o que a sua estação transmite. Se a sua própria rede funciona por radioamador, a criptografia pode não ser permitida nela.",
+    "port": "Porta",
+    "portRange": "A porta deve ser um número inteiro de {min} a {max}.",
+    "address": "Endereços desta estação:",
+    "notStarted": "Não foi possível iniciar o acesso remoto: {reason}. Outro programa pode estar usando a porta. Escolha outra porta, ou desligue e ligue de novo.",
+    "devices": "Dispositivos",
+    "none": "Nenhum dispositivo pareado ainda.",
+    "pair": "Parear um dispositivo",
+    "scan": "No outro dispositivo, escolha conectar a uma estação e escaneie este código, ou cole-o como texto.",
+    "qrAlt": "Código QR que pareia um dispositivo com esta estação",
+    "codeEnds": "O código serve uma vez, por mais {time}.",
+    "copy": "Copiar o código como texto",
+    "copied": "Copiado",
+    "copyFailed": "Não foi possível copiar o código.",
+    "stop": "Parar de parear",
+    "secret": "Não mostre nem envie este código a mais ninguém. Você é consultado aqui antes de um dispositivo entrar.",
+    "connected": "Conectado agora",
+    "last": "Última conexão: {time}",
+    "never": "Ainda não se conectou",
+    "levelOf": "O que {name} pode fazer",
+    "remove": "Remover",
+    "removeAria": "Remover {name}",
+    "removeQuestion": "Remover {name}? Ele é desconectado na hora e precisa ser pareado de novo para voltar.",
+    "level": {
+      "view": "Só ver",
+      "operate": "Operar",
+      "settings": "Operar e mudar configurações"
+    },
+    "levelHint": {
+      "view": "Lê as conversas, a lista de ouvidas, o livro de registro, o rádio e o espectro. Não envia nada.",
+      "operate": "Além disso, chama, conversa, envia arquivos, CQ e beacons, sintoniza e muda a frequência.",
+      "settings": "Além disso, muda as configurações de estação, modem, rádio e retransmissão, e remove dispositivos."
+    },
+    "ask": {
+      "title": "Permitir {name}?",
+      "body": "Este dispositivo, em {address}, quer usar a sua estação. Permita só se você o estiver pareando agora.",
+      "may": "Ele pode",
+      "no": "Não permitir",
+      "yes": "Permitir"
+    },
+    "badge": "Conectado a esta estação: {names}. Clique para ver os dispositivos."
+  },
   "help": {
     "about": "O ponto de interrogação no alto à direita, ou F1, explica aquilo em que você clicar.",
     "button": "O que é isto?",
@@ -2572,6 +2620,8 @@
       "writing": "A ortografia usa o dicionário deste computador, no idioma do aplicativo. As outras chaves avisam a outra estação que você está digitando e perguntam antes de chamar, porque uma chamada transmite.",
       "file-settings": "O maior arquivo que você aceita, a pasta dos recebidos e quanto as fotos são reduzidas antes do envio. HF é lento, então use arquivos pequenos.",
       "relay-settings": "Se a sua estação guarda mensagens de outros e as entrega depois. Fica desligado até você ligar. Confira antes se a sua licença permite: você é responsável por tudo o que a sua estação transmite.",
+      "remote": "Permite que outro computador use esta estação por uma conexão criptografada. O rádio, o modem e o som ficam aqui. Fica desligado até você ligar, e responde só na sua rede ou numa rede privada.",
+      "remote-devices": "Os dispositivos que podem usar esta estação, o que cada um pode fazer e quando se conectou pela última vez. Um dispositivo novo só entra depois que você permitir aqui. Remover um corta a conexão na hora.",
       "notifications": "Quais eventos mostram um aviso na sua área de trabalho, como, e as horas em que ficam em silêncio.",
       "sounds": "Sons curtos para mensagens e outros eventos. Nunca tocam na placa de som do rádio nem durante a transmissão. Se você não ouve nada, escolha um alto-falante pelo nome.",
       "encryption": "A assinatura prova que uma mensagem veio de você, e todos ainda podem lê-la. A criptografia esconde conversas e arquivos dos outros, o que é ilegal nas faixas de radioamador na maioria dos países. As duas ficam desligadas até você ligar e usam a mesma chave.",

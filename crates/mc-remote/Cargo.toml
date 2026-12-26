@@ -18,6 +18,8 @@ rand = "0.9"
 uuid = { version = "1", features = ["v4"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 tokio = { version = "1", features = ["net", "io-util", "sync", "time", "rt", "macros", "fs"] }
+# The pairing code as a QR code: one file of plain Rust, no dependencies; pinned.
+qrcodegen = "=1.8.0"
 # TLS 1.3 with the `ring` provider the updater already ships; the wrapper that
 # drives it over a tokio socket is also in the build already.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }

@@ -546,7 +546,8 @@
       "encryption": "Encryption & signing",
       "computer": "This computer",
       "updates": "Updates",
-      "relay": "Relay"
+      "relay": "Relay",
+      "remote": "Remote access"
     },
     "setup": {
       "title": "Setup",
@@ -2431,6 +2432,53 @@
       "rules": "Check what your licence says about passing on messages for other stations before you turn this on."
     }
   },
+  "remote": {
+    "title": "Remote access",
+    "body": "Use this station from another computer. The radio, the modem and the sound stay here; the other device is only a screen. The connection is encrypted, and only devices you allow can connect.",
+    "on": "Let paired devices use this station",
+    "reach": "It answers only on your own network, or on a private network such as Tailscale or WireGuard when you are away. The modem's own ports stay closed. The first time, Windows may ask whether IonHamChat may use the network: allow private networks.",
+    "licence": "Check that your licence allows remote control: you stay responsible for everything your station transmits. If your network itself runs over amateur radio, encryption may not be allowed there.",
+    "port": "Port",
+    "portRange": "The port must be a whole number from {min} to {max}.",
+    "address": "This station's addresses:",
+    "notStarted": "Remote access could not start: {reason}. Another program may be using the port. Choose another port, or switch it off and on again.",
+    "devices": "Devices",
+    "none": "No device is paired yet.",
+    "pair": "Pair a device",
+    "scan": "On the other device, choose to connect to a station and scan this code, or paste it as text.",
+    "qrAlt": "QR code that pairs a device with this station",
+    "codeEnds": "The code works once, for another {time}.",
+    "copy": "Copy the code as text",
+    "copied": "Copied",
+    "copyFailed": "The code could not be copied.",
+    "stop": "Stop pairing",
+    "secret": "Do not show or send this code to anyone else. You are asked here before a device is let in.",
+    "connected": "Connected now",
+    "last": "Last connected {time}",
+    "never": "Not connected yet",
+    "levelOf": "What {name} may do",
+    "remove": "Remove",
+    "removeAria": "Remove {name}",
+    "removeQuestion": "Remove {name}? It is disconnected at once and must be paired again to come back.",
+    "level": {
+      "view": "View only",
+      "operate": "Operate",
+      "settings": "Operate and change settings"
+    },
+    "levelHint": {
+      "view": "Reads chats, the heard list, the logbook, the radio and the spectrum. Sends nothing.",
+      "operate": "Also calls, chats, sends files, CQ and beacons, tunes and changes the frequency.",
+      "settings": "Also changes the station, modem, radio and relay settings, and removes devices."
+    },
+    "ask": {
+      "title": "Allow {name}?",
+      "body": "This device, at {address}, wants to use your station. Allow it only if you are pairing it now.",
+      "may": "It may",
+      "no": "Don't allow",
+      "yes": "Allow"
+    },
+    "badge": "Connected to this station: {names}. Click for the devices."
+  },
   "help": {
     "about": "The question mark at the top right, or F1, explains anything you click.",
     "button": "What is this?",
@@ -2571,6 +2619,8 @@
       "writing": "Spelling uses this computer's own dictionary, in the language of the app. The other switches tell the other station that you are typing, and ask you before a call, because a call transmits.",
       "file-settings": "The largest file you accept, the folder for received files, and how far photos are shrunk before you send them. HF is slow, so keep files small.",
       "relay-settings": "Whether your station holds messages for others and hands them on later. It is off until you switch it on. Check first that your licence allows it: you are responsible for everything your station transmits.",
+      "remote": "Lets another computer use this station over an encrypted connection. The radio, modem and sound stay here. It is off until you switch it on, and answers only on your own or a private network.",
+      "remote-devices": "The devices that may use this station, what each may do, and when it last connected. A new device is let in only after you allow it here. Removing one cuts it off at once.",
       "notifications": "Which events show a notice on your desktop, how, and the hours in which they stay quiet.",
       "sounds": "Short sounds for messages and other events. They are never played on the radio's sound card or while transmitting. If you hear nothing, pick a speaker by name.",
       "encryption": "Signing proves that a message came from you, and everyone can still read it. Encryption hides chats and files from everyone else, which is illegal on amateur bands in most countries. Both are off until you turn them on, and use the same key.",

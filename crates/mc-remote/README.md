@@ -2,7 +2,10 @@
 
 One device controls the station that runs on another. This crate holds both
 sides: `server` in front of the station's app, and `client` in the device.
-The desktop app does not start it yet.
+The desktop app runs the station side (`host`), switched on under Settings →
+Remote access, which only development builds show until the app can also be
+the device. `cargo run -p mc-remote --example device` is a device on the
+command line.
 
 It is not used on the air, and the modem's own ports are never exposed: a
 device sends the app's commands, and the station decides on each one.

@@ -206,8 +206,34 @@ const scenarios = {
     await p.locator(".manual-text").waitFor();
     assert.equal(await p.evaluate(() => window.sent.join()), "");
   },
+
+  async "remote access shows its devices, and removing one is asked first"(p) {
+    await p.click(".remote-badge");
+    const row = p.locator("[data-device='Garden laptop']");
+    await row.locator(".remove").click();
+    assert.equal(await p.evaluate(() => window.sent.length), 0, "removed without asking");
+    await row.locator(".remove-yes").click();
+    await p.locator("[data-device='Kitchen tablet'] select").selectOption("operate");
+    await p.fill(".remote-port", "80");
+    await p.locator(".remote-port").blur();
+    await p.locator(".remote-access .err").waitFor();
+    await p.click(".stop-pairing");
+    assert.deepEqual(await p.evaluate(() => window.sent), [
+      'remote_remove {"id":"a1"}', 'remote_role {"id":"b2","role":"operate"}', "remote_pair_stop {}",
+    ]);
+    assert.ok(await p.locator(".qr path").getAttribute("d"));
+  },
+
+  async "a device that asks to connect is let in only by Allow"(p) {
+    assert.ok(await p.locator(".ask-no").evaluate((e) => e === document.activeElement), "Don't allow has the focus");
+    await p.keyboard.press("Escape");
+    await p.check("input[name=remote-level][value=view]");
+    await p.click(".ask-yes");
+    assert.deepEqual(await p.evaluate(() => window.sent), ['remote_answer {"id":"c3","role":null}', 'remote_answer {"id":"c3","role":"view"}']);
+  },
 };
-const OPTIONS = { "during a link the chat's own buttons stay in reach": "?linked", "during the setup guide": "?new" };
+const OPTIONS = { "during a link the chat's own buttons stay in reach": "?linked", "during the setup guide": "?new",
+  "remote access shows its devices, and removing one is asked first": "?remote=code", "a device that asks to connect is let in only by Allow": "?remote=ask" };
 
 const server = await createServer({ server: { port: 0, strictPort: false, host: "127.0.0.1", hmr: false } });
 await server.listen();
