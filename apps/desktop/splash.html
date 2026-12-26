@@ -5,9 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="/ionhamchat.svg" type="image/svg+xml" />
     <title>IonHamChat</title>
+    <link rel="stylesheet" href="/src/tokens.css" />
+    <link rel="stylesheet" href="/src/ui.css" />
+    <link rel="stylesheet" href="/src/splash/splash.css" />
   </head>
   <body>
-    <div id="app"></div>
+    <!-- The same as Splash.vue's first picture, so the page is never blank while its script loads. -->
+    <div id="app">
+      <main class="splash">
+        <img class="mark" src="/ionhamchat.svg" width="56" height="56" alt="" draggable="false" />
+        <b class="name">IonHamChat</b>
+        <p class="status small muted"></p>
+        <div class="bar"><i></i></div>
+      </main>
+    </div>
     <script type="module" src="/src/splash/main.ts"></script>
   </body>
 </html>

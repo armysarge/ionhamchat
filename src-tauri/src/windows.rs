@@ -1,7 +1,8 @@
-//! The two windows: a small splash that appears at once, and the main window,
+//! The two windows: a small splash that appears once its page is drawn, and the main window,
 //! which stays hidden until the UI has its first snapshot. The main window's
 //! position and size are remembered (`window_state`).
 
+use crate::appearance::Appearance;
 use crate::desktop;
 use crate::window_state::{self, MonitorArea, Size, WindowRect};
 use serde::Serialize;
@@ -9,18 +10,21 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use tauri::webview::PageLoadEvent;
 use tauri::{
     AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 
 pub const SPLASH: &str = "splash";
 pub const MAIN: &str = "main";
-/// The splash stays at least this long, so the bar is seen rather than flashed.
+/// Once on screen, the splash stays at least this long, so the bar is seen rather than flashed.
 /// `MC_SPLASH_MIN_MS` overrides it (the lab holds the splash to inspect it).
 const SPLASH_MIN: Duration = Duration::from_millis(700);
 /// If nothing has been shown by then, the splash says start-up is taking too
 /// long and offers Close. `MC_STARTUP_TIMEOUT_MS` overrides it (lab and tests).
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(20);
+/// The splash is shown when its page has loaded, or after this long without it.
+const SPLASH_LOAD_LIMIT: Duration = Duration::from_secs(5);
 /// Moves and resizes are saved once the window has been still for this long.
 const SAVE_DELAY: Duration = Duration::from_millis(500);
 
@@ -41,22 +45,54 @@ pub enum Stage {
 /// Shared by the splash page (it polls `splash_status`) and the hand-over.
 pub struct Splash {
     stage: Mutex<Stage>,
-    opened: Instant,
+    /// Its page has loaded, so there is something to show: until then the
+    /// window would be an empty block of colour.
+    loaded: AtomicBool,
+    /// When it came on screen, if it has.
+    shown: Mutex<Option<Instant>>,
     revealed: AtomicBool,
     /// A background start (A1): no splash on screen, and the main window stays
     /// in the tray, unless something needs the operator. A second launch clears it.
     hidden: AtomicBool,
 }
 
+fn saved_appearance(app: &AppHandle) -> Option<Appearance> {
+    let json = crate::appearance::load(&crate::data_root(app).ok()?)?;
+    serde_json::from_str(&json).ok()
+}
+
+/// A script that puts the saved theme on the page before anything is drawn.
+/// `a` has been validated: names are slugs and every value is a hex colour.
+fn theme_script(a: &Appearance) -> Option<String> {
+    let look = serde_json::json!({
+        "tokens": a.tokens,
+        "scheme": a.scheme,
+        "density": a.density,
+        "scale": f64::from(a.font_scale) / 100.0,
+    });
+    let look = serde_json::to_string(&look).ok()?;
+    Some(format!(
+        r#"(() => {{
+  const look = {look};
+  const put = () => {{
+    const root = document.documentElement;
+    if (!root) return false;
+    for (const [k, v] of Object.entries(look.tokens)) root.style.setProperty("--" + k, v);
+    root.style.setProperty("color-scheme", look.scheme);
+    root.style.setProperty("--font-scale", String(look.scale));
+    root.setAttribute("data-density", look.density);
+    return true;
+  }};
+  if (!put()) new MutationObserver((_, o) => {{ if (put()) o.disconnect(); }}).observe(document, {{ childList: true }});
+}})();"#
+    ))
+}
+
 /// The theme's canvas colour (the saved appearance), else the default dark one:
 /// the window is painted with it before the page is, so there is no white flash.
 pub fn canvas_colour(app: &AppHandle) -> tauri::window::Color {
     const DEFAULT: (u8, u8, u8) = (0x0b, 0x10, 0x18);
-    let hex = crate::data_root(app)
-        .ok()
-        .and_then(|root| crate::appearance::load(&root))
-        .and_then(|json| serde_json::from_str::<crate::appearance::Appearance>(&json).ok())
-        .and_then(|a| a.tokens.get("canvas").cloned());
+    let hex = saved_appearance(app).and_then(|a| a.tokens.get("canvas").cloned());
     let (r, g, b) = hex.as_deref().and_then(parse_hex_rgb).unwrap_or(DEFAULT);
     tauri::window::Color(r, g, b, 255)
 }
@@ -85,16 +121,22 @@ fn window<'a>(app: &'a AppHandle, label: &str, url: WebviewUrl) -> WebviewWindow
     }
 }
 
-/// The splash, on screen unless this is a background start (`hidden`): then it
-/// is built unseen, and shown only if start-up fails or times out.
+/// The splash, built unseen and shown once its page has loaded (the browser
+/// takes a second or so to start, and the window is blank until then). In a
+/// background start (`hidden`) it is shown only if start-up fails or times out.
 pub fn open_splash(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
     app.manage(Splash {
         stage: Mutex::new(Stage::Opening),
-        opened: Instant::now(),
+        loaded: AtomicBool::new(false),
+        shown: Mutex::new(None),
         revealed: AtomicBool::new(false),
         hidden: AtomicBool::new(hidden),
     });
-    window(app, SPLASH, WebviewUrl::App("splash.html".into()))
+    let mut splash = window(app, SPLASH, WebviewUrl::App("splash.html".into()));
+    if let Some(script) = saved_appearance(app).as_ref().and_then(theme_script) {
+        splash = splash.initialization_script(script);
+    }
+    splash
         .title("IonHamChat")
         .inner_size(360.0, 180.0)
         .background_color(canvas_colour(app))
@@ -102,17 +144,45 @@ pub fn open_splash(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
         .decorations(false)
         .center()
         .always_on_top(true)
-        .visible(!hidden)
-        .focused(!hidden)
+        .visible(false)
+        .focused(false)
+        .on_page_load(|win, load| {
+            if load.event() == PageLoadEvent::Finished {
+                splash_loaded(win.app_handle());
+            }
+        })
         .build()?;
+    // A page that never loads must not leave the operator with nothing at all.
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(SPLASH_LOAD_LIMIT);
+        splash_loaded(&app);
+    });
     Ok(())
 }
 
-/// Put the splash on screen (a failure or timeout the operator must read).
+/// The splash has something to show: put it on screen if it is still wanted.
+fn splash_loaded(app: &AppHandle) {
+    let Some(splash) = app.try_state::<Splash>() else { return };
+    if splash.loaded.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    if !splash.hidden.load(Ordering::SeqCst) {
+        show_splash(app);
+    }
+}
+
+/// Put the splash on screen, unless its page is still loading (`splash_loaded`
+/// then does it) or the main window has already taken over.
 fn show_splash(app: &AppHandle) {
+    let Some(splash) = app.try_state::<Splash>() else { return };
+    if !splash.loaded.load(Ordering::SeqCst) || splash.revealed.load(Ordering::SeqCst) {
+        return;
+    }
     if let Some(s) = app.get_webview_window(SPLASH) {
         let _ = s.show();
         let _ = s.set_focus();
+        splash.shown.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Instant::now);
     }
 }
 
@@ -159,8 +229,11 @@ pub fn set_stage(app: &AppHandle, stage: Stage) {
     let failed = matches!(stage, Stage::Failed { .. });
     if let Some(s) = app.try_state::<Splash>() {
         *s.stage.lock().unwrap_or_else(|e| e.into_inner()) = stage;
+        // A failure is read on the splash, also after a background start.
+        if failed {
+            s.hidden.store(false, Ordering::SeqCst);
+        }
     }
-    // A failure is read on the splash, also after a background start.
     if failed {
         show_splash(app);
     }
@@ -361,6 +434,11 @@ pub fn reveal(app: &AppHandle, attention: bool) {
     }
 }
 
+/// How much longer the splash stays: nothing when it was never on screen.
+fn splash_wait(shown: Option<Instant>, min: Duration) -> Duration {
+    shown.map(|at| min.saturating_sub(at.elapsed())).unwrap_or_default()
+}
+
 /// The UI has its first snapshot: reveal the window once the splash has been up long enough.
 pub fn reveal_when_due(app: &AppHandle, attention: bool) {
     let min = std::env::var("MC_SPLASH_MIN_MS")
@@ -368,7 +446,10 @@ pub fn reveal_when_due(app: &AppHandle, attention: bool) {
         .and_then(|v| v.parse().ok())
         .map(Duration::from_millis)
         .unwrap_or(SPLASH_MIN);
-    let wait = app.try_state::<Splash>().map(|s| min.saturating_sub(s.opened.elapsed())).unwrap_or_default();
+    let wait = app
+        .try_state::<Splash>()
+        .map(|s| splash_wait(*s.shown.lock().unwrap_or_else(|e| e.into_inner()), min))
+        .unwrap_or_default();
     let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(wait);
@@ -393,7 +474,29 @@ mod colour_tests {
 
 #[cfg(test)]
 mod reveal_tests {
-    use super::reveal_shows_main;
+    use super::{reveal_shows_main, splash_wait, theme_script};
+    use std::time::{Duration, Instant};
+
+    /// A splash that was never seen holds nothing up; one just shown stays its time.
+    #[test]
+    fn splash_stays_only_once_seen() {
+        let min = Duration::from_millis(700);
+        assert_eq!(splash_wait(None, min), Duration::ZERO);
+        assert!(splash_wait(Some(Instant::now()), min) > Duration::from_millis(500));
+        assert_eq!(splash_wait(Instant::now().checked_sub(min * 2), min), Duration::ZERO);
+    }
+
+    #[test]
+    fn theme_script_carries_the_saved_look() {
+        let a = crate::appearance::parse(
+            r##"{"version":1,"theme":"night-red","scheme":"dark","tokens":{"canvas":"#060000"},"density":"compact","fontScale":110}"##,
+        )
+        .unwrap();
+        let js = theme_script(&a).unwrap();
+        for part in [r##""canvas":"#060000""##, r#""density":"compact""#, r#""scale":1.1"#, r#""scheme":"dark""#] {
+            assert!(js.contains(part), "missing {part} in {js}");
+        }
+    }
 
     /// A background start keeps the window in the tray unless the operator is needed.
     #[test]

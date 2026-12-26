@@ -21,4 +21,8 @@ state: string,
  * `peer report` when the peer's answer filled the field (M3c B6); none
  * when the operator typed it.
  */
-rstRcvdSource: string | null, nameSource: string | null, qthSource: string | null, };
+rstRcvdSource: string | null, nameSource: string | null, qthSource: string | null, 
+/**
+ * The modem's name; none for a record made before it was kept.
+ */
+modem: string | null, };
