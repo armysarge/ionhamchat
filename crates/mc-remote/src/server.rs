@@ -315,8 +315,13 @@ impl Station {
         self.addr
     }
 
-    /// Close the port and every connection.
-    pub fn stop(self) -> Handover {
+    /// Close the port and every connection. The port is free once this is done,
+    /// so another service can take it at once.
+    pub async fn stop(mut self) -> Handover {
+        for task in std::mem::take(&mut self.tasks) {
+            task.abort();
+            let _ = task.await;
+        }
         let mut s = self.inner.lock();
         let (left, heard) = (std::mem::take(&mut s.left), std::mem::take(&mut s.heard));
         drop(s);
