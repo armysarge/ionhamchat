@@ -15,7 +15,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { headingPages, render } from "../manual/render.mjs";
-import { allShots, remoteRun, setupRun, simulatorRuns } from "../manual/shots.mjs";
+import { allShots, phoneShots, remoteRun, setupRun, simulatorRuns } from "../manual/shots.mjs";
 import { manualParts, picture } from "../manual/source.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -61,13 +61,15 @@ if (!noShots) {
     process.exit(1);
   }
 }
-for (const name of allShots) if (!existsSync(join(shots, `${name}.png`))) throw new Error(`no picture ${name}: run without --no-shots`);
+/** Those taken here. */
+const taken = allShots.filter((n) => !phoneShots.includes(n));
+for (const name of taken) if (!existsSync(join(shots, `${name}.png`))) throw new Error(`no picture ${name}: run without --no-shots`);
 
 const made = manualParts();
 const parts = {
   ...made,
   values: { ...made.values, version, date: new Date().toLocaleDateString("en-GB", { month: "long", year: "numeric" }) },
-  image: (name) => pathToFileURL(join(shots, `${name}.png`)).href,
+  image: (name) => pathToFileURL(phoneShots.includes(name) ? picture(name) : join(shots, `${name}.png`)).href,
   css: read("manual/manual.css"),
   logo: read("apps/desktop/public/ionhamchat.svg").replace(/<\?xml[^>]*\?>/, ""),
 };
@@ -76,7 +78,7 @@ const page = join(work, "manual.html");
 /** The pictures for reading the manual inside the app: the same ones, at half their size (manual/pictures). */
 async function savePictures(tab) {
   mkdirSync(dirname(picture("x")), { recursive: true });
-  for (const name of allShots) {
+  for (const name of taken) {
     const png = readFileSync(join(shots, `${name}.png`)).toString("base64");
     const webp = await tab.evaluate(async (png) => {
       const image = new Image();
