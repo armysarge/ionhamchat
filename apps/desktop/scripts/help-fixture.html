@@ -82,6 +82,9 @@
   const heardBy = {};
   window.viewerNow = viewer;
   window.shell = (event, payload) => (heardBy[event] ?? []).forEach((id) => callbacks[id]({ event, id, payload }));
+  // An event of the core's, in its turn: window.coreSays({ type: "activity", entry: {...} }).
+  let seq = snapshot.seq;
+  window.coreSays = (event) => window.shell("mc://event", { seq: ++seq, generation: snapshot.generation, event });
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
   window.__TAURI_INTERNALS__ = {
     metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } },

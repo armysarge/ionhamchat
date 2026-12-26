@@ -4,7 +4,7 @@
 // node --test apps/desktop/scripts/onAir.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isBusyRefusal, nextOnAir } from "../src/onAir.ts";
+import { isBusyRefusal, keyed, nextOnAir } from "../src/onAir.ts";
 
 const submitted = { type: "submitted" };
 const transmitted = { type: "transmitted" };
@@ -33,4 +33,14 @@ test("the busy refusal is recognised, in an error text too", () => {
   assert.ok(isBusyRefusal("That cannot be done right now: not sent: a broadcast is still being sent"));
   assert.ok(!isBusyRefusal(refusedOther.reason));
   assert.ok(!isBusyRefusal(""));
+});
+
+test("on air is what is keyed, not what was sent to the modem", () => {
+  const off = { modemKeyed: false, tuning: false, rigOn: false, rigStuck: false };
+  assert.equal(keyed(off), false);
+  assert.equal(keyed({ ...off, modemKeyed: true }), true);
+  assert.equal(keyed({ ...off, tuning: true }), true);
+  assert.equal(keyed({ ...off, rigOn: true }), false, "a late reading after the modem's PTT off");
+  assert.equal(keyed({ ...off, rigOn: true, rigStuck: true }), true, "a radio that stayed keyed");
+  assert.equal(keyed({ ...off, rigStuck: true }), false, "a radio that never keyed");
 });

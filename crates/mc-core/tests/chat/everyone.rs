@@ -239,6 +239,35 @@ async fn a_cq_goes_out_and_is_seen_to_go_out() {
     }
 }
 
+/// The window shows that the radio is on the air from two things, with every
+/// modem: the PTT line at once, and the rig view that says the same a moment
+/// later. The rig view alone takes it back when the modem is lost.
+#[tokio::test]
+async fn the_window_learns_when_the_radio_is_keyed() {
+    for driver in MODEMS {
+        let mut m = modem(driver).await;
+        for on in [true, false] {
+            m.say(if on { "PTT ON\r" } else { "PTT OFF\r" }).await;
+            let line = if on { "PTT on" } else { "PTT off" };
+            let what = format!("{line} from {driver:?}");
+            m.wait(&what, |e| match e {
+                AppEvent::Activity { entry } => (entry.kind == "ptt").then(|| entry.text.clone()),
+                _ => None,
+            })
+            .await
+            .eq(line)
+            .then_some(())
+            .expect(&what);
+            m.wait(&what, |e| matches!(e, AppEvent::Rig { rig } if rig.modem_keyed == on).then_some(())).await;
+        }
+        m.say("PTT ON\r").await;
+        m.wait("keyed", |e| matches!(e, AppEvent::Rig { rig } if rig.modem_keyed).then_some(())).await;
+        // Its control connection is gone: no PTT OFF can come.
+        m.says = mpsc::channel(1).0;
+        m.wait("no longer keyed", |e| matches!(e, AppEvent::Rig { rig } if !rig.modem_keyed).then_some(())).await;
+    }
+}
+
 /// Connecting when a station is next heard, on every modem: its CQ starts the
 /// call that delivers what is queued for it.
 #[tokio::test]

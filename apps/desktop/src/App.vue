@@ -12,7 +12,7 @@ import { currentLocale, t } from "./i18n";
 import { setSpellLanguage } from "./spellState";
 import {
   activeProfile, app, gameRevision, badges, canAbort, chat, detail, selectProfile, forgetStation, discovery, linkPeer, mirror, modemLabel, modemState, modeWord, offerFile, onAppEvent, openPeer, reloadChat, reloadDiscovery,
-  relay, reloadRelay, reloadTransfers, session, snapshot, stopTimers, txWait, type ViewName,
+  onAirNow, relay, reloadRelay, reloadTransfers, session, snapshot, stopTimers, txWait, type ViewName,
 } from "./store";
 import Conversations from "./views/Conversations.vue";
 import MapView from "./views/Map.vue";
@@ -33,6 +33,7 @@ import Settings from "./views/Settings.vue";
 import Welcome from "./views/Welcome.vue";
 import Wizard from "./views/Wizard.vue";
 import AppLogo from "./components/AppLogo.vue";
+import TxWave from "./components/TxWave.vue";
 import MoreDetails from "./components/MoreDetails.vue";
 import { hasMore, summaryLine } from "./errorText";
 import BroadcastDetail from "./components/BroadcastDetail.vue";
@@ -502,6 +503,8 @@ onUnmounted(() => {
     <!-- This header is the frameless window's title bar. The drag attributes
          handle dragging on platforms without WebView2's native drag region. -->
     <header data-help="top-bar" ref="headerEl" data-tauri-drag-region>
+      <!-- Waves from the logo while the radio transmits, behind everything in the header. -->
+      <TxWave :on="onAirNow && (!otherStation || linkUp)" />
       <div class="brand" data-tauri-drag-region>
         <AppLogo class="mark" :size="28" data-tauri-drag-region />
         <b>IonHamChat</b><span class="alpha small">{{ t("app.alpha") }}</span>
@@ -684,8 +687,11 @@ header {
   padding: 0 0 0 calc(var(--space) * 2); background: var(--surface); border-bottom: 1px solid var(--border);
   user-select: none; -webkit-user-select: none;
   app-region: drag;
+  position: relative;
 }
 header > * { flex: none; }
+/* TxWave.vue comes first, so everything after it lies over it. No z-index: the menus in here keep theirs. */
+header > :not(.tx-wave) { position: relative; }
 /* With the whole header a native drag region, every control in it must opt out or it stops taking clicks. */
 header button, header input, header label, header select, header a { app-region: no-drag; }
 header > .grow { flex: 1; align-self: stretch; }
