@@ -220,7 +220,7 @@
     "aborted": "Sessão interrompida: {reason}. Confira as mensagens marcadas como incertas.",
     "callFailed": "A chamada falhou: {reason}",
     "dismiss": "Dispensar",
-    "otherSession": "Sessão com {peer} ({direction}).",
+    "otherSession": "Sessão com {peer}.",
     "open": "Abrir",
     "receiveOnlyFailed": "Não foi possível alterar Somente recepção: {reason}",
     "rig": {
@@ -278,9 +278,7 @@
   },
   "direction": {
     "outgoing": "Nós chamamos",
-    "incoming": "Eles chamaram",
-    "outgoingInline": "nós chamamos",
-    "incomingInline": "eles chamaram"
+    "incoming": "Eles chamaram"
   },
   "operate": {
     "conversationsAria": "Conversas",
@@ -289,7 +287,6 @@
     "noConversation": "Nenhuma conversa",
     "typeCallsign": "Digite um indicativo em Conversas",
     "unknownApp": "Aplicativo desconhecido",
-    "subtitle": "{app} · MCH/1 · {direction}",
     "settingUp": "Estabelecendo o enlace",
     "historyOnly": "Sem conexão · as mensagens ficam na fila",
     "peers": "Contatos",
@@ -309,7 +306,7 @@
     "export": "Exportar",
     "exportHint": "Salva esta conversa como arquivo de texto, com horários UTC. Os arquivos são listados pelo nome, não incluídos.",
     "exported": "{n} mensagem exportada com {peer}. | {n} mensagens exportadas com {peer}.",
-    "subtitleLive": "Conectado · {app} · MCH/1 · {direction} · desde {since} UTC",
+    "subtitleLive": "Conectado · {app} · MCH/1 · desde {since} UTC",
     "qsoRecord": "Registro do QSO"
   },
   "composer": {
@@ -2153,7 +2150,7 @@
       },
       "more": {
         "title": "Todo o resto",
-        "body": "Arquivos, Transmissões e o Logbook ficam aqui, com Diagnóstico para quando algo dá errado."
+        "body": "Arquivos, Transmissões e o Logbook ficam aqui."
       },
       "settings": {
         "title": "Configurações",

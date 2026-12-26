@@ -1,19 +1,19 @@
 // Unit tests for src/buildKind.ts: Diagnostics is on the rail for development
-// and pre-release builds, not for a release out of beta (owner, 1 Dec).
+// builds only, not for a beta or a release (owner, 26 Dec).
 // Run from the repo root: node --test apps/desktop/scripts/buildKind.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { showDiagnostics } from "../src/buildKind.ts";
 
-test("a beta or other pre-release shows Diagnostics", () => {
-  assert.equal(showDiagnostics({ app_version: "0.5.0-beta.1", simulator: false }), true);
-  assert.equal(showDiagnostics({ app_version: "1.0.0-rc.2", simulator: false }), true);
-  assert.equal(showDiagnostics({ app_version: "1.0.0-alpha", simulator: false }), true);
+test("a beta or other pre-release does not show Diagnostics", () => {
+  assert.equal(showDiagnostics({ app_version: "0.5.0-beta.1", simulator: false }), false);
+  assert.equal(showDiagnostics({ app_version: "1.0.0-rc.2", simulator: false }), false);
+  assert.equal(showDiagnostics({ app_version: "1.0.0-alpha", simulator: false }), false);
 });
 
-test("a release out of beta does not", () => {
+test("a release does not either", () => {
   assert.equal(showDiagnostics({ app_version: "1.0.0", simulator: false }), false);
-  assert.equal(showDiagnostics({ app_version: "2.3.1+build.7", simulator: false }), false, "build metadata is not a pre-release");
+  assert.equal(showDiagnostics({ app_version: "2.3.1+build.7", simulator: false }), false);
 });
 
 test("a development build always does", () => {
