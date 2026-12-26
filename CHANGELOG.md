@@ -1,5 +1,10 @@
 # Planning changes
 
+## Unreleased
+
+- **The line under the callsign in a chat is shorter**: it no longer says who called. The Session panel still does.
+- **The Diagnostics page is gone from the menu.** The diagnostics file for a report is still under Settings → About.
+
 ## 0.5.0-beta.12 — 26 December 2026
 
 ### help inside the app
