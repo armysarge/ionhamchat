@@ -25,10 +25,11 @@
 - **Pair once** under Settings → Remote access, with a QR code or its text. The station asks before it lets a device in, and you choose whether it may only look, operate, or also change settings. You can remove a device at any time.
 - **The connection is encrypted**, and the station answers only on your own network or a private one such as Tailscale. The modem's own ports stay closed. Remote access is off until you switch it on.
 - **If the connection drops**, Tune stops after 5 seconds, a waiting transmission is dropped after 15, and a link you started ends after 2 minutes.
-- **The station can be a Raspberry Pi without a screen**, or another Linux computer. The new program `ionhamchat-station` has Mercury built in and starts with the computer. You pair from its terminal, then set up everything from your own computer.
+- **The station can be a Raspberry Pi without a screen**, or another Linux computer. The new program `ionhamchat-station` has Mercury built in and starts with the computer. You pair from its terminal, then set up everything from your own computer. Its package is not among this release's downloads yet: it still has to be tried on a real Raspberry Pi.
 - **With nobody connected, a station without a screen stays quiet**: it answers no calls and sends no beacons until you allow it to go on by itself.
 - **Switching remote access off stops what a device had running**, such as Tune.
 - Check that your licence allows remote control.
+- It has been tried with two copies of IonHamChat on one computer, not yet between two computers or with a radio.
 - **User manual:** a new part, "Your station from another computer".
 
 ### the top bar
@@ -41,6 +42,7 @@
 - **Changing from External Mercury to the built-in one works while IonHamChat controls the radio.** Its own radio control held port 4532, so the app said the port was in use, stayed on External Mercury and went on reporting that it could not attach.
 - **If the built-in Mercury stops just after it starts, it is started once more**, and if it stops again you see Mercury's own reason. Before, the app only said that the connection was refused.
 - **Closing IonHamChat now stops the Mercury it started before the app ends.** A Mercury you started yourself keeps running.
+- This was tested with a real Mercury, but not yet on Windows with a radio.
 - **User manual:** what "could not attach" means.
 
 ### when something is not switched on yet
@@ -53,6 +55,7 @@
 - The built-in Mercury is restarted again after a later fault, if it had run well for ten minutes. Before, it got one restart until you chose the station again.
 - If you close another program's rigctld that IonHamChat was using, IonHamChat starts its own.
 - CQ and beacons work when the modem opens its broadcast port late.
+- This was tested with pretend radios, not yet with a real one.
 
 ### radio control and the rig test
 
@@ -69,7 +72,7 @@
 
 - **IonHamChat now works with a fifth modem, Aether HF** (beta), an open-source modem by KK4ODA. Chat with receipts, files, relaying, CQ, beacons, broadcasts, Tune and the spectrum are supported. Start Aether yourself, turn on *External programs* and *KISS programs* in its Setup, then choose **Aether HF (beta)** under Settings → Stations. Both stations need Aether HF.
 - Callsigns can have at most 9 characters with Aether HF. Aether FM does not work yet.
-- It has been tested against a stand-in that answers as Aether's source code says, not yet with the real program or on the air.
+- It has been tested with two real Aether HF programs on Aether's simulated channel, not yet with a radio.
 - **User manual:** Aether HF in "Choosing a modem" and wherever the modems are compared.
 
 ### menu and chat header
