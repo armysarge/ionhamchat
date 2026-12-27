@@ -223,17 +223,19 @@ async fn a_list_pick_holds_a_call_until_the_mode_is_set_too() {
         CommandOk::Frequencies { entries } => entries.into_iter().next().expect("a suggested entry"),
         other => panic!("{other:?}"),
     };
-    rig.delay(Duration::from_millis(400));
+    // Well under the 1 s a call is held (CALL_HOLD): a poll the rig is still
+    // answering delays both sets, and past 1 s the call is given up.
+    rig.delay(Duration::from_millis(200));
     let t0 = Instant::now();
     h.call(AppCommand::TuneToEntry { id: entry.id.clone() }).await.unwrap();
     h.call(AppCommand::Call { peer: "ZS6XYZ".into() }).await.unwrap();
-    // 15 s: a slow runner delays every rigctld command by the same 400 ms, polls included.
+    // 15 s: a slow runner delays every rigctld command by the same 200 ms, polls included.
     let at =
         connect_sent(&net, 15).await.unwrap_or_else(|| panic!("no CONNECT in 15 s; the modem saw {:?}", net.log()));
     let waited = at.saturating_duration_since(t0);
     assert!(
-        waited >= Duration::from_millis(700),
-        "CONNECT after {waited:?}: before the mode set (2 x 400 ms) finished"
+        waited >= Duration::from_millis(350),
+        "CONNECT after {waited:?}: before the mode set (2 x 200 ms) finished"
     );
 }
 

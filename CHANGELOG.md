@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The window's own buttons no longer run off the right edge of a narrow window.** With the encryption switch, beacons and "I'm away" on, Close was cut off below about 800 pixels wide, or with the display enlarged. "I'm away" and Contacts now become icons when there is no room for their words.
+- The "beta" mark beside the name shows only in beta versions.
+
 ### your station from another computer
 
 - **You can use your station from another computer**, for example a laptop in another room. Both run IonHamChat: the radio, the modem and the sound stay at the station, and the other computer is a screen for it. It works with Mercury, VARA HF, XARA HF and Data2G.
@@ -14,6 +17,11 @@
 - Check that your licence allows remote control.
 - **User manual:** a new part, "Your station from another computer".
 
+### the top bar
+
+- **You can see on every page when your radio transmits.** Waves run from the logo along the top bar for as long as the PTT is on, with Mercury, VARA HF, XARA HF and Data2G, and while tuning. If your computer is set to show less motion, the bar lights up instead.
+- If the modem is lost while it transmits, the On air list no longer goes on counting "Transmitting".
+
 ### radio control and the rig test
 
 - **The rig test no longer shows `RPRT -11` beside the mode with built-in radio control.** Built-in control cannot read the radio's mode, which is no fault; the test now shows a dash and says so.
@@ -24,6 +32,13 @@
 - **Save and test** no longer says "read only", and with built-in radio control it no longer waits 15 seconds before it tests.
 - **Import a CAT commands file** now says it is for a radio that is not listed.
 - **User manual:** what that dash means, the speed of the Xiegu G90, and the PTT test on a busy channel.
+
+### Aether HF
+
+- **IonHamChat now works with a fifth modem, Aether HF** (beta), an open-source modem by KK4ODA. Chat with receipts, files, relaying, CQ, beacons, broadcasts, Tune and the spectrum are supported. Start Aether yourself, turn on *External programs* and *KISS programs* in its Setup, then choose **Aether HF (beta)** under Settings → Stations. Both stations need Aether HF.
+- Callsigns can have at most 9 characters with Aether HF. Aether FM does not work yet.
+- It has been tested against a stand-in that answers as Aether's source code says, not yet with the real program or on the air.
+- **User manual:** Aether HF in "Choosing a modem" and wherever the modems are compared.
 
 ### menu and chat header
 

@@ -73,6 +73,8 @@ node --test apps/desktop/scripts/logExport.test.mjs
 node --test apps/desktop/scripts/broadcastList.test.mjs
 node --test apps/desktop/scripts/onAir.test.mjs
 node --test apps/desktop/scripts/onAirLog.test.mjs
+# The waves in the header while the radio transmits (txWave.ts).
+node --test apps/desktop/scripts/txWave.test.mjs
 # Relay: the carried messages' order and the words under a relayed message (relay.ts).
 node --test apps/desktop/scripts/relay.test.mjs
 # Remote access: the port, the QR code's shape and who is connected (remote.ts).
