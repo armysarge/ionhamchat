@@ -20,6 +20,12 @@ pub fn check_free(p: &BuiltInPorts) -> Result<(), PortTaken> {
     check(p, true)
 }
 
+/// As [`check_free`], with IonHamChat's own radio control listening on `ours`:
+/// it moves to the built-in modem with the station, so that port is not taken.
+pub fn check_free_but(p: &BuiltInPorts, ours: Option<u16>) -> Result<(), PortTaken> {
+    check(p, ours != Some(p.rigctld))
+}
+
 /// As [`check_free`], for Mercury's own ports: the rigctld port is the
 /// rigctld's to check (it may be IonHamChat's own rigctld already there).
 pub fn check_mercury_free(p: &BuiltInPorts) -> Result<(), PortTaken> {

@@ -358,6 +358,9 @@ const FILES_END_WAIT: Duration = Duration::from_secs(3);
 /// After a hand-over, how long an attach that finds Mercury still occupied
 /// (by the predecessor's just-closed sockets) is retried.
 const HANDOVER_ATTACH: Duration = Duration::from_secs(5);
+/// How long an attach to the built-in Mercury is retried when it is not there:
+/// its keeper restarts it once (2 s, then up to 10 s until it answers).
+const RESTART_ATTACH: Duration = Duration::from_secs(20);
 
 /// The operator's choices a modem task reads whenever it acts on them.
 #[derive(Clone)]
@@ -688,13 +691,13 @@ async fn run(
                 SpectrumSource::Auto => SideLink::Sound(SoundSource::OfModem { host: host.clone(), control_port }),
             };
             let t = Target { driver, host, control_port, data_port, broadcast_port: Some(kiss_port), side };
-            attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, Duration::ZERO, switches).await
+            attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, Duration::ZERO, None, switches).await
         }
         ModemTarget::Existing { host, control_port, data_port, broadcast_port, telemetry_url } => {
             let side = telemetry_url.map_or(SideLink::Off, SideLink::Mercury);
             let t = Target { driver, host, control_port, data_port, broadcast_port, side };
             let patience = if handed_over { HANDOVER_ATTACH } else { Duration::ZERO };
-            attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, patience, switches).await
+            attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, patience, None, switches).await
         }
         // M5 §5.4: IonHamChat's own Mercury (after its rigctld), then attached
         // as any Mercury on 127.0.0.1. The keeper stops it before the slot goes.
@@ -712,7 +715,19 @@ async fn run(
                 side: SideLink::Mercury(format!("ws://127.0.0.1:{}/websocket", ports.ui)),
             };
             // Mercury may still see the start check's connection for a moment.
-            attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, HANDOVER_ATTACH, switches).await;
+            attach(
+                t,
+                &opts,
+                cmds,
+                &r,
+                &station_dir,
+                call,
+                &mut forwarders,
+                HANDOVER_ATTACH,
+                Some(keeper.gave_up.clone()),
+                switches,
+            )
+            .await;
             keeper.stop().await;
         }
         ModemTarget::Simulator => {
@@ -749,7 +764,9 @@ enum SideLink {
 
 /// Attach to a real modem (MOD-02's endpoint lock held throughout), open
 /// its broadcast port and telemetry, and serve until stopped. An attach that
-/// finds Mercury occupied is retried for `patience`.
+/// finds Mercury occupied is retried for `patience`. `gave_up` is the built-in
+/// Mercury's: one that stops while being attached to is waited for until its
+/// keeper has given up on it (and said why).
 #[allow(clippy::too_many_arguments)]
 async fn attach(
     t: Target,
@@ -760,6 +777,7 @@ async fn attach(
     call: Callsign,
     forwarders: &mut Forwarders,
     patience: Duration,
+    gave_up: Option<Arc<AtomicBool>>,
     switches: Switches,
 ) {
     let Target { driver, host, control_port, data_port, broadcast_port, side } = t;
@@ -798,7 +816,9 @@ async fn attach(
     // Mercury may still see a predecessor's sockets for a moment after they
     // close: "occupied" is retried for `patience`.
     let attach = async {
-        let deadline = tokio::time::Instant::now() + patience;
+        let start = tokio::time::Instant::now();
+        let deadline = start + patience;
+        let stopped = || gave_up.as_ref().is_some_and(|g| g.load(Ordering::SeqCst));
         loop {
             let res = station.attach_with_driver(driver).await;
             tracing::debug!(ok = res.is_ok(), err = ?res.as_ref().err(), "attach: tried");
@@ -808,12 +828,21 @@ async fn attach(
                 {
                     tokio::time::sleep(Duration::from_millis(100)).await
                 }
+                Err(StationError::Attach(_) | StationError::Command(CommandError::Closed))
+                    if gave_up.is_some() && !stopped() && start.elapsed() < RESTART_ATTACH =>
+                {
+                    tokio::time::sleep(Duration::from_millis(100)).await
+                }
                 other => return other,
             }
         }
     };
     tokio::select! {
         res = attach => if let Err(e) = res {
+            // Its keeper has said why it stopped, with Mercury's own words.
+            if gave_up.as_ref().is_some_and(|g| g.load(Ordering::SeqCst)) {
+                return;
+            }
             if let (StationError::Wrong(w), Some(why)) = (&e, driver.adapter().bandwidth_refused()) {
                 if w.starts_with("BW") {
                     return r.fault(why.into()).await;
@@ -937,12 +966,16 @@ async fn start_builtin(
 struct Keeper {
     stop: Option<oneshot::Sender<()>>,
     task: tokio::task::JoinHandle<()>,
+    /// Mercury is down for good; the reason has been reported.
+    gave_up: Arc<AtomicBool>,
 }
 
 impl Keeper {
     fn spawn(sup: Supervisor, cfg: BuiltInStart, chosen: Arc<AtomicBool>, r: Reporter) -> Keeper {
         let (tx, rx) = oneshot::channel();
-        Keeper { stop: Some(tx), task: tokio::spawn(keep(sup, cfg, chosen, r, rx)) }
+        let gave_up = Arc::new(AtomicBool::new(false));
+        let task = tokio::spawn(keep(sup, cfg, chosen, r, rx, gave_up.clone()));
+        Keeper { stop: Some(tx), task, gave_up }
     }
 
     /// Stop Mercury (asked, then ended) and return once it has gone.
@@ -967,6 +1000,7 @@ async fn keep(
     chosen: Arc<AtomicBool>,
     r: Reporter,
     mut stop: oneshot::Receiver<()>,
+    gave_up: Arc<AtomicBool>,
 ) {
     let mut restarted = false;
     loop {
@@ -981,6 +1015,7 @@ async fn keep(
             let reason =
                 if info.log_tail.trim().is_empty() { format!("Mercury exited ({code})") } else { info.log_tail };
             mercury_stopped(&r, reason).await;
+            gave_up.store(true, Ordering::SeqCst);
             let _ = stop.await;
             return;
         }
@@ -1003,6 +1038,7 @@ async fn keep(
             }
             Some(Err(e)) => {
                 mercury_stopped(&r, start_error_text(&e)).await;
+                gave_up.store(true, Ordering::SeqCst);
                 let _ = stop.await;
                 return;
             }

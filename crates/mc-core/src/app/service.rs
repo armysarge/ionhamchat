@@ -1269,10 +1269,12 @@ impl App {
             | AppCommand::SerialPorts
             | AppCommand::DiagnosticsPreview
             | AppCommand::SaveDiagnostics { .. } => Err(AppError::Internal { message: "checked off the actor".into() }),
-            AppCommand::CheckBuiltInPorts { ports } => Ok(match crate::app::builtin::ports::check_free(&ports) {
-                Ok(()) => CommandOk::PortCheck { taken: None, suggestion: None },
-                Err(t) => CommandOk::PortCheck { taken: Some(t.port), suggestion: Some(t.suggestion) },
-            }),
+            AppCommand::CheckBuiltInPorts { ports } => {
+                Ok(match crate::app::builtin::ports::check_free_but(&ports, self.rig.own_port()) {
+                    Ok(()) => CommandOk::PortCheck { taken: None, suggestion: None },
+                    Err(t) => CommandOk::PortCheck { taken: Some(t.port), suggestion: Some(t.suggestion) },
+                })
+            }
             AppCommand::GetWizard => Ok(CommandOk::Wizard(self.wizard())),
             AppCommand::ExportLogbook { format, finalised_only, path } => {
                 self.export_logbook(format, finalised_only, path)

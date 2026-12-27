@@ -136,6 +136,23 @@ async fn main() {
         say("fake-mercury: dying");
         std::process::exit(3);
     }
+    // Dies as soon as it has answered the start check: at every start, or only
+    // at the first (`once`).
+    if let Some(when) = flag(&args, "--die-once-checked") {
+        let died = log_path.as_ref().map(|l| l.with_file_name("fake-mercury.died"));
+        if when != "once" || died.as_ref().is_some_and(|d| !d.exists()) {
+            while !net.log().iter().any(|l| l.ends_with("> VERSION")) {
+                tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+            }
+            // Time for its answer to be read.
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            if let Some(d) = died {
+                let _ = std::fs::write(d, "");
+            }
+            say("fake-mercury: dying");
+            std::process::exit(3);
+        }
+    }
     if std::env::var_os("MC_FAKE_NOISE").is_some() {
         send_noise(&ws).await;
     }

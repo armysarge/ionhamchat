@@ -671,6 +671,67 @@ async fn dead_mercury_restarts_once_then_stops() {
     assert_eq!(st.starts().len(), 2, "no third start");
 }
 
+/// A Mercury that dies between its start check and our attach is restarted, as
+/// one that dies later, not reported as "connection refused".
+#[tokio::test(flavor = "multi_thread")]
+async fn mercury_dying_before_the_attach_is_restarted() {
+    let root = tempfile::tempdir().unwrap();
+    let st = station(root.path(), test_bundle(root.path()), "--die-once-checked once").await;
+    st.select().await;
+    snap_until(&st.h, 30, "listening after a restart", listening).await;
+    assert_eq!(st.starts().len(), 2);
+}
+
+/// ... and when it dies again, Mercury's own last words are what is said.
+#[tokio::test(flavor = "multi_thread")]
+async fn mercury_that_keeps_dying_before_the_attach_says_why() {
+    let root = tempfile::tempdir().unwrap();
+    let st = station(root.path(), test_bundle(root.path()), "--die-once-checked always").await;
+    st.select().await;
+    let s = snap_until(&st.h, 30, "Mercury stopped", |s| {
+        matches!(s.builtin_detail, Some(ModemDetail::MercuryStopped { .. }))
+    })
+    .await;
+    let Some(ModemDetail::MercuryStopped { reason }) = s.builtin_detail else { unreachable!() };
+    assert!(reason.contains("fake-mercury: dying"), "{reason}");
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let detail = snap(&st.h).await.modem_detail.unwrap_or_default();
+    assert!(!detail.contains("could not attach"), "the reason is not written over: {detail}");
+    assert_eq!(st.starts().len(), 2, "one restart only");
+}
+
+/// Quitting answers only once the Mercury we started has gone.
+#[tokio::test(flavor = "multi_thread")]
+async fn quitting_stops_our_mercury_first() {
+    let root = tempfile::tempdir().unwrap();
+    let st = station(root.path(), test_bundle(root.path()), "").await;
+    st.select().await;
+    snap_until(&st.h, 20, "listening", listening).await;
+    st.h.call(AppCommand::Shutdown).await.unwrap();
+    assert!(tokio::net::TcpStream::connect(("127.0.0.1", st.ports.control)).await.is_err(), "Mercury is gone");
+}
+
+/// Changing to the built-in Mercury: the port our own radio control holds is
+/// not "in use", since it goes over with the station. Anybody else's is.
+#[tokio::test(flavor = "multi_thread")]
+async fn our_own_radio_control_does_not_take_the_built_in_ports() {
+    let root = tempfile::tempdir().unwrap();
+    let st = station(root.path(), test_bundle(root.path()), "").await;
+    st.select().await;
+    snap_until(&st.h, 20, "listening", listening).await;
+    st.h.call(AppCommand::SetRigConfig { config: managed_dummy() }).await.unwrap();
+    snap_until(&st.h, 20, "our rigctld", |s| s.rig.daemon.as_deref() == Some("running")).await;
+    let wanted = BuiltInPorts { rigctld: st.ports.rigctld, ..fresh_ports() };
+    let check = |ports| st.h.call(AppCommand::CheckBuiltInPorts { ports });
+    assert_eq!(check(wanted).await.unwrap(), CommandOk::PortCheck { taken: None, suggestion: None });
+    let theirs = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = theirs.local_addr().unwrap().port();
+    let CommandOk::PortCheck { taken, .. } = check(BuiltInPorts { rigctld: port, ..wanted }).await.unwrap() else {
+        panic!("a port check")
+    };
+    assert_eq!(taken, Some(port));
+}
+
 /// Review Focus 3: Mercury refusing a sound card is its answer, not a crash.
 #[tokio::test(flavor = "multi_thread")]
 async fn audio_error_is_not_a_crash() {
