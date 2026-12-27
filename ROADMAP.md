@@ -14,6 +14,7 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 | Beta 10 | Released 22 December 2026 |
 | Beta 11 | [Released 23 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.11) |
 | Beta 12 | [Released 26 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.12) |
+| Beta 13 | [Released 27 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.13) |
 | 0.6.0 | The first release out of beta, with the features listed under "Before 1.0" |
 | 1.0 | February 2027 |
 
@@ -49,7 +50,7 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 
 ## Before 1.0
 
-- **Encryption** is *in the beta* for the Mercury modem, which encrypts by itself, and comes to VARA HF, XARA HF, Data2G and Aether HF in the next version, where IonHamChat encrypts: messages and files between two stations that hold each other's public key, never on by default. Setting up keys for your own Mercury comes later (see below). Encrypting amateur radio traffic is illegal in most countries. IonHamChat shows this warning, and encryption stays off until you have acknowledged it. Lawful use is your responsibility.
+- **Encryption** is *in the beta* for the Mercury modem, which encrypts by itself, and since 0.5.0-beta.13 for VARA HF, XARA HF, Data2G and Aether HF, where IonHamChat encrypts: messages and files between two stations that hold each other's public key, never on by default. Setting up keys for your own Mercury comes later (see below). Encrypting amateur radio traffic is illegal in most countries. IonHamChat shows this warning, and encryption stays off until you have acknowledged it. Lawful use is your responsibility.
 - **Done:** **signed messages** (in 0.5.0-beta.4), so that field testing covers them: "Sign my messages" (off by default) signs each link once at its start and each broadcast with a second frame, with the station key encryption uses; signatures received are always checked against the trusted stations.
 - **Field testing on air** between two stations with real radios, including longer sessions on links of varying quality.
 - **Modem benchmark:** Mercury against VARA HF over the same simulated channels.
@@ -60,7 +61,7 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 These were planned for after 1.0 and moved before it (owner's decision, 23 December 2026). Each item needs its own protocol proposal and tests before it ships.
 
 1. **Animated tour** of the app for new users. *Done early: in the beta, offered once and under Settings → About.*
-2. **Network station service:** your station (the desktop app, or a Raspberry Pi with no screen) can be controlled from another device over an encrypted connection. Devices are paired with a QR code and can be revoked. The modem's own ports are never exposed. *Built, and coming in 0.6.0. Not tried yet on a real Raspberry Pi or with a radio.*
+2. **Network station service:** your station (the desktop app, or a Raspberry Pi with no screen) can be controlled from another device over an encrypted connection. Devices are paired with a QR code and can be revoked. The modem's own ports are never exposed. *In 0.5.0-beta.13: your station from another computer. The Raspberry Pi package is built and comes later. Not tried yet on a real Raspberry Pi or with a radio.*
 3. **IonHamChat Mobile:** an Android app first, then iOS, working as a remote screen for your station. The radio, modem and audio stay with the station.
 4. **MercuryMail:** addressed mail that is delivered later, with mailbox limits, expiry and delivery states, kept separate from chat.
 5. **Relay:** reach a station you cannot hear by passing a message through one that hears you both. *First part done: in 0.5.0-beta.12, through one station in between, with receipts. Tested with simulated stations only, not on the air.*
