@@ -64,6 +64,7 @@
 
 - **The logbook now names the modem of each contact.** ADIF and CSV exports said MERCURY for every contact, also those made with VARA HF, XARA HF or Data2G. Contacts already in the logbook still say MERCURY, because their modem was not kept.
 - **A slow radio connection no longer falls behind during a long transmission.** Questions to the radio piled up, so its frequency and meters were shown late, and it stayed busy after the transmission ended.
+- **A call that comes in at the very moment the last connection ends now connects.** Its first data could be thrown away with the leftovers of the old connection, and both stations then waited for each other.
 - Empty files offered by another station no longer fill the list of refused files without limit.
 - **User manual:** the modem in the logbook export.
 
