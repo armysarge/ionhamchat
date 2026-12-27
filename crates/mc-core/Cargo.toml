@@ -35,6 +35,14 @@ x25519-dalek = { version = "2", features = ["static_secrets", "zeroize"] }
 # Signing with the station key (XEdDSA): the curve x25519-dalek is built on.
 curve25519-dalek = { version = "4", features = ["zeroize"] }
 zeroize = "1"
+# Link encryption for modems without their own: Noise KK on X25519, ChaCha20-Poly1305 and SHA-256 only.
+snow = { version = "0.10.3", default-features = false, features = [
+  "std",
+  "use-curve25519",
+  "use-chacha20poly1305",
+  "use-sha2",
+  "use-getrandom",
+] }
 zstd = "0.13"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 # PSK Reporter lookups (psk_query, app::psk_lookup): a small blocking HTTP client with rustls.

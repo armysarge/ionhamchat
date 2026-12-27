@@ -437,8 +437,7 @@
     "busy": "Terminez l’appel ou la transmission et attendez la fin du PTT avant de changer.",
     "history": "Cette station conserve ses conversations et ses brouillons. Les messages en attente partiront à la prochaine connexion.",
     "keep": "Appliquer ces réglages de modem à {call} et conserver son historique si l’indicatif correspond.",
-    "configure": "Configurer un modem",
-    "encrypted": "Désactivez le chiffrement de liaison avant de passer à un modem qui ne le prend pas en charge."
+    "configure": "Configurer un modem"
   },
   "features": {
     "title": "Fonctions du modem",
@@ -476,7 +475,7 @@
     "varaHf": "VARA HF (beta)",
     "useVaraHf": "Utiliser VARA HF",
     "varaHfBody": "Démarrez VARA HF séparément et configurez-y l’audio et le PTT. Réservez les deux ports à IonHamChat. Les deux stations doivent utiliser IonHamChat et VARA HF. Le chat, les accusés de réception, les transferts de fichiers, le CQ, les balises et les diffusions fonctionnent.",
-    "data2gBody": "Démarrez Data2G séparément et configurez le son et le PTT dans Data2G. Réservez ces ports. La connexion remplace tout autre client. Les deux stations doivent utiliser IonHamChat. Réglage et chiffrement Mercury indisponibles.",
+    "data2gBody": "Démarrez Data2G séparément et configurez le son et le PTT dans Data2G. Réservez ces ports. La connexion remplace tout autre client. Les deux stations doivent utiliser IonHamChat. Réglage indisponible.",
     "existingTitle": "Mercury externe",
     "existingBody": "Un modem Mercury déjà lancé, sur cet ordinateur ou un autre que vous indiquez. IonHamChat se connecte à ses ports de contrôle et de données ; il répond aux appels entrants sauf si vous activez Réception seule.",
     "host": "Hôte",
@@ -1896,7 +1895,7 @@
   "encryption": {
     "title": "Chiffrement et signature",
     "encryptionTitle": "Chiffrement",
-    "intro": "Facultatif. Le modem Mercury chiffre la messagerie et les fichiers d'une connexion entre deux stations qui détiennent la clé publique l'une de l'autre. Chiffrement désactivé, tout est émis en clair.",
+    "intro": "Facultatif. La messagerie et les fichiers d'une connexion sont chiffrés entre deux stations qui détiennent la clé publique l'une de l'autre : par le modem Mercury lui-même et, avec tous les autres modems, par IonHamChat. Chiffrement désactivé, tout est émis en clair.",
     "noticeTitle": "À lire d'abord",
     "notice": "Dans la plupart des pays, la réglementation radioamateur interdit de chiffrer ce que vous émettez. N'activez le chiffrement que là où votre licence le permet. Vous êtes seul responsable de son usage légal.",
     "acknowledge": "Je comprends le risque juridique",
@@ -1972,6 +1971,10 @@
     },
     "hold": {
       "text": "La liaison avec {peer} n'est pas chiffrée. Vos messages, fichiers et informations de station sont retenus.",
+      "reason": {
+        "noKey": "Vous ne détenez aucune clé de {peer}. Ajoutez-la dans Réglages → Chiffrement et signature avant le prochain appel.",
+        "notOffered": "{peer} n'a pas proposé de chiffrement : son interrupteur est désactivé, cette station ne détient pas votre clé, ou son IonHamChat est trop ancien."
+      },
       "send": "Envoyer sans chiffrement"
     },
     "composer": {

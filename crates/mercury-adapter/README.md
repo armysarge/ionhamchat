@@ -96,7 +96,8 @@ conversation. The receiving operator accepts the offer, and the sender sees
 transfer is interrupted, connect to the same station again. When both stations
 support resume, IonHamChat continues from the bytes the receiver saved and
 verifies the full file before sending the completion receipt. Spectrum
-telemetry, tuning and link encryption are unavailable.
+telemetry and tuning are unavailable. IonHamChat encrypts the link itself
+when both stations have encryption on.
 
 ### Repeat the VARA HF audio test
 
@@ -217,7 +218,7 @@ HELLO_ACK.
 3. Check **Settings → Modem**. This adapter supports connected text chat, file transfers, CQ, beacons and broadcasts. For a first test, use two IonHamChat stations on matching Data2G settings with isolated loopback audio. Call the other station by callsign, exchange messages, check delivery receipts, disconnect and reverse the call.
 4. If the modem disconnects, check for other clients, then deselect and reselect the station. IonHamChat avoids reconnecting automatically because doing so could take over another session.
 
-Both ends need the IonHamChat application protocol. Selecting Data2G does not make a Mercury station compatible on air. The beta adapter leaves telemetry, tuning and Mercury link encryption unavailable. The capability list describes adapter and port support. A running modem may also refuse individual commands.
+Both ends need the IonHamChat application protocol. Selecting Data2G does not make a Mercury station compatible on air. The beta adapter leaves telemetry and tuning unavailable. IonHamChat encrypts the link itself. The capability list describes adapter and port support. A running modem may also refuse individual commands.
 
 ## Switch modems
 
@@ -280,7 +281,9 @@ impl ModemAdapter for Example {
             tune: false,
             tune_level: false,
             telemetry: false,
-            encryption: false,
+            // Every modem has it: with no encryption of its own, the app encrypts.
+            encryption: true,
+            native_encryption: false,
             busy_control: false,
         }
     }

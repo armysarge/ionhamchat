@@ -253,7 +253,7 @@
   <tr><th>Tune</th><td>Yes, at a level you set</td><td>VARA HF, XARA HF and Aether HF: yes, at the modem's own transmit level. Data2G: no</td></tr>
   <tr><th>Spectrum and waterfall</th><td>Yes</td><td>Yes, <a href="#spectrum-source">by itself</a> when the modem runs on this computer. XARA HF: on another computer too</td></tr>
   <tr><th><a href="#busy-modems">Busy detection</a></th><td>Yes, and you can adjust it</td><td>Yes, but only the modem itself controls it</td></tr>
-  <tr><th>Encryption</th><td>Yes</td><td>No</td></tr>
+  <tr><th><a href="#encryption">Encryption</a></th><td>Yes, by the modem</td><td>Yes, by IonHamChat</td></tr>
 </table>
 <p>Both stations need the same modem. To add one, go to {{nav.settings}} → {{settings.tabs.profiles}}, choose it under {{profile.externalModem}} and fill in its ports.</p>
 <ul>
@@ -514,6 +514,13 @@
 <div class="note warn"><b>In most countries, amateur radio rules forbid encrypting what you transmit.</b> Turn it on only where your licence allows it. You alone are responsible for using it lawfully.</div>
 <p>Read the notice and press {{encryption.acknowledge}}. A switch then appears at the top of the window. It cannot be changed during a call. Both stations need each other's key and the switch on.</p>
 <p>If a link comes up without encryption while your switch is on, nothing of yours is sent. You then choose {{encryption.hold.send}} or {{operate.disconnect}}.</p>
+<p>It works with every modem. Mercury encrypts by itself. With Data2G, VARA HF, XARA HF and Aether HF, IonHamChat does it, and three things differ:</p>
+<ul>
+  <li>Both stations need a version of IonHamChat that can do this. With an older one the link is held.</li>
+  <li>When a link is held, the notice says why: you have no key for the other station, or that station did not offer encryption.</li>
+  <li>If a key is wrong, the link ends soon after it starts and your messages stay queued. Compare the fingerprints again.</li>
+</ul>
+<p>Callsigns, CQ, beacons and broadcasts are always sent in the clear.</p>
 <p>If you run your own Mercury, set up its encryption keys in Mercury itself.</p>
 
 <h1 id="remote-access">Your station from another computer</h1>

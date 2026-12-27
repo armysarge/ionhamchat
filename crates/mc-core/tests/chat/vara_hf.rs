@@ -65,7 +65,7 @@ async fn test_vara_hf_startup(old_link: bool) {
     };
     let caps = snapshot.modem_capabilities[&app.id];
     assert!(caps.connected_chat && caps.files && caps.broadcast && caps.tune);
-    assert!(!caps.tune_level && !caps.telemetry && !caps.encryption && !caps.busy_control);
+    assert!(!caps.tune_level && !caps.telemetry && !caps.native_encryption && !caps.busy_control);
     shutdown.send(()).unwrap();
     contract.await.unwrap();
 }

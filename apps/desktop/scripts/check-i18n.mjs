@@ -265,6 +265,8 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     "encryption.unavailable.": () => ["noStation", "ownModem", "noEncryption"],
     // The live link's encryption (LinkSecurity.vue, SessionPanel.vue, Composer.vue).
     "encryption.link.state.": () => unionOf("LinkState.ts").filter((k) => k !== "plain"),
+    // Why a link is held, when the app knows (HoldDialog.vue).
+    "encryption.hold.reason.": () => unionOf("HoldReason.ts"),
     "encryption.composer.": () => ["unknown", "heldClear"],
     // PSK Reporter: why reports cannot go (the core's PskView.whyNot).
     "psk.whyNot.": () => ["noStation", "noLocator", "simulator"],

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### encryption with every modem
+
+- **Chats and files can now be encrypted with VARA HF, XARA HF, Data2G and Aether HF too.** These modems have no encryption that IonHamChat can use, so IonHamChat does it. Mercury still encrypts by itself.
+- **You set it up as before**: the same key, trusted stations and switch, and still off until you read the notice and turn it on. In most countries amateur radio rules forbid encrypting what you transmit, and lawful use is your responsibility.
+- **Both stations need this version**, each other's key and the switch on. Otherwise the link is held, as with Mercury: nothing of yours is sent until you choose "Send unencrypted" or disconnect. With these modems the notice now says why.
+- **If the keys do not match, the link ends** and your messages stay queued. It never falls back to sending in the clear.
+- **It costs a little time on the air:** 152 bytes when a link starts, and 18 bytes for each message, receipt or piece of a file. Over clean virtual audio that was 1 to 3 seconds at the start and about 1 second for a message with its receipt.
+- CQ, beacons, broadcasts and your callsign are always sent in the clear, and a relayed message cannot be encrypted.
+- You can switch between modems without turning encryption off first.
+- It has been tested with real Data2G and XARA HF programs over virtual audio, with real Aether HF programs over Aether's own simulated channel, and with a simulated VARA HF. It has not been tried with the real VARA HF program or on the air.
+- **User manual:** encryption with the other modems.
+
+### window header
+
 - **The window's own buttons no longer run off the right edge of a narrow window.** With the encryption switch, beacons and "I'm away" on, Close was cut off below about 800 pixels wide, or with the display enlarged. "I'm away" and Contacts now become icons when there is no room for their words.
 - The "beta" mark beside the name shows only in beta versions.
 
@@ -50,6 +64,7 @@
 
 - **The logbook now names the modem of each contact.** ADIF and CSV exports said MERCURY for every contact, also those made with VARA HF, XARA HF or Data2G. Contacts already in the logbook still say MERCURY, because their modem was not kept.
 - **A slow radio connection no longer falls behind during a long transmission.** Questions to the radio piled up, so its frequency and meters were shown late, and it stayed busy after the transmission ended.
+- **A call that comes in at the very moment the last connection ends now connects.** Its first data could be thrown away with the leftovers of the old connection, and both stations then waited for each other.
 - Empty files offered by another station no longer fill the list of refused files without limit.
 - **User manual:** the modem in the logbook export.
 

@@ -91,7 +91,9 @@ async fn data2g_connected_chat_in_both_directions() {
     until(&mut bob.rx, ModemState::Connected, 15).await;
     let CommandOk::Snapshot(snapshot) = alice.h.call(AppCommand::Snapshot).await.unwrap() else { panic!() };
     let caps = snapshot.modem_capabilities[&alice.id];
-    assert!(caps.connected_chat && caps.files && caps.broadcast && !caps.encryption && !caps.tune);
+    assert!(
+        caps.connected_chat && caps.files && caps.broadcast && caps.encryption && !caps.native_encryption && !caps.tune
+    );
     assert!(snapshot.session.unwrap().files);
     let net = FakeNet::start().await;
     let target = existing(net.a_base).modem;

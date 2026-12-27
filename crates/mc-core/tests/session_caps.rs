@@ -90,6 +90,44 @@ async fn pair_ping(dir: &Path, b_minor: u8, b_caps: &[&str], ping: bool) -> (Arc
     (net, run(a, ia), run(b, ib.unwrap()))
 }
 
+/// A call that comes in just as the last link ends: the clearing out of that
+/// link's late bytes leaves the new link's HELLO alone. Without it both
+/// stations waited for each other until the HELLO wait ran out.
+#[tokio::test(flavor = "multi_thread")]
+async fn clearing_stale_data_keeps_a_new_links_hello() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let defaults = default_capabilities();
+    let caps: Vec<&str> = defaults.iter().map(String::as_str).collect();
+    let mut a = station(&net, A, net.a_base, &dir.path().join("a"), mch_protocol::MINOR, &caps);
+    let mut b = station(&net, B, net.b_base, &dir.path().join("b"), mch_protocol::MINOR, &caps);
+    a.attach().await.unwrap();
+    b.attach().await.unwrap();
+    b.set_listen(true).await.unwrap();
+    // With no link up, late bytes still go.
+    net.inject(0, b"late bytes".to_vec());
+    assert_eq!(b.discard_stale_data(Duration::from_millis(100)).await, 10);
+
+    let before = net.delivered();
+    let ia = a.call(&Callsign::parse(B).unwrap(), Duration::from_secs(10)).await.unwrap();
+    let mut a = run(a, ia);
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while net.delivered() == before {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("A's HELLO is on its way");
+    // B is still busy with the end of its last link, twice over.
+    for _ in 0..2 {
+        assert_eq!(b.discard_stale_data(Duration::from_millis(100)).await, 0);
+    }
+    let ib = b.wait_incoming(Duration::from_secs(10)).await.unwrap();
+    let mut b = run(b, ib);
+    a.negotiated().await;
+    b.negotiated().await;
+}
+
 fn every_peer_msg(id: ObjectId) -> Vec<PeerMsg> {
     let cand = QsyCandidate { freq_hz: 7_105_000, mode: "USB".into(), passband_hz: 0, name: "40m".into() };
     vec![

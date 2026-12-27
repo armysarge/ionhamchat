@@ -22,7 +22,8 @@ impl ModemAdapter for Xara {
             tune_level: false,
             telemetry: true,
             spectrum: true,
-            encryption: false,
+            encryption: true,
+            native_encryption: false,
             busy_control: false,
         }
     }

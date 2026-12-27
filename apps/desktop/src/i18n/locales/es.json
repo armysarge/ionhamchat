@@ -437,8 +437,7 @@
     "busy": "Termina la llamada o transmisión y espera a que se desactive el PTT antes de cambiar.",
     "history": "Esta estación conserva sus conversaciones y borradores. Los mensajes en cola se enviarán en la próxima conexión.",
     "keep": "Usar esta configuración de módem con {call} y conservar el historial si coincide el indicativo.",
-    "configure": "Configurar un módem",
-    "encrypted": "Desactiva el cifrado de enlace antes de cambiar a un módem que no lo admita."
+    "configure": "Configurar un módem"
   },
   "features": {
     "title": "Funciones del módem",
@@ -476,7 +475,7 @@
     "varaHf": "VARA HF (beta)",
     "useVaraHf": "Usar VARA HF",
     "varaHfBody": "Inicia VARA HF por separado y configura allí el audio y el PTT. Reserva ambos puertos para IonHamChat. Ambas estaciones necesitan IonHamChat y VARA HF. Funcionan el chat, las confirmaciones de entrega, las transferencias de archivos, el CQ, las balizas y la difusión.",
-    "data2gBody": "Inicia Data2G por separado y configura allí el audio y el PTT. Usa puertos exclusivos. La conexión sustituye a cualquier otro cliente. Ambas estaciones necesitan IonHamChat. No hay sintonización ni cifrado de Mercury.",
+    "data2gBody": "Inicia Data2G por separado y configura allí el audio y el PTT. Usa puertos exclusivos. La conexión sustituye a cualquier otro cliente. Ambas estaciones necesitan IonHamChat. No hay sintonización.",
     "existingTitle": "Mercury externo",
     "existingBody": "Un módem Mercury que ya está en marcha, en este ordenador o en otro que indiques. IonHamChat se conecta a sus puertos de control y de datos; responde a las llamadas entrantes salvo que actives Solo recepción.",
     "host": "Host",
@@ -1896,7 +1895,7 @@
   "encryption": {
     "title": "Cifrado y firma",
     "encryptionTitle": "Cifrado",
-    "intro": "Opcional. El módem Mercury cifra el chat y los archivos de una conexión entre dos estaciones que tienen la clave pública de la otra. Con el cifrado desactivado, todo se envía sin cifrar.",
+    "intro": "Opcional. El chat y los archivos de una conexión se cifran entre dos estaciones que tienen la clave pública de la otra: lo hace el propio módem Mercury y, con los demás módems, IonHamChat. Con el cifrado desactivado, todo se envía sin cifrar.",
     "noticeTitle": "Lee esto primero",
     "notice": "En la mayoría de los países, las normas del radioaficionado prohíben cifrar lo que transmites. Activa el cifrado solo donde tu licencia lo permita. Eres el único responsable de usarlo legalmente.",
     "acknowledge": "Entiendo el riesgo legal",
@@ -1972,6 +1971,10 @@
     },
     "hold": {
       "text": "El enlace con {peer} no está cifrado. Sus mensajes, archivos y datos de estación quedan retenidos.",
+      "reason": {
+        "noKey": "No tiene ninguna clave de {peer}. Añádala en Ajustes → Cifrado y firma antes de la próxima llamada.",
+        "notOffered": "{peer} no ofreció cifrado: tiene el interruptor desactivado, no tiene su clave o su IonHamChat es demasiado antiguo."
+      },
       "send": "Enviar sin cifrar"
     },
     "composer": {

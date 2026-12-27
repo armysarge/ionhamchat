@@ -22,7 +22,8 @@ impl ModemAdapter for Aether {
             tune_level: false,
             telemetry: false,
             spectrum: true,
-            encryption: false,
+            encryption: true,
+            native_encryption: false,
             busy_control: false,
         }
     }

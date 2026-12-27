@@ -24,7 +24,10 @@ const release = () =>
 
 <template>
   <div data-help="held" v-if="session?.security === 'heldClear'" class="banner warn hold" role="alert">
-    <span>{{ t("encryption.hold.text", { peer: session.peer }) }}</span>
+    <span>
+      {{ t("encryption.hold.text", { peer: session.peer }) }}
+      <template v-if="session.holdReason">{{ t(`encryption.hold.reason.${session.holdReason}`, { peer: session.peer }) }}</template>
+    </span>
     <button v-needs="'sendUnencrypted'" type="button" class="send-unencrypted" :disabled="busy" @click="release">{{ t("encryption.hold.send") }}</button>
     <button v-needs="'disconnect'" type="button" class="hold-disconnect" @click="disconnect">{{ t("operate.disconnect") }}</button>
     <span v-if="error" class="err small">{{ error }}</span>
