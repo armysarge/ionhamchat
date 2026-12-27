@@ -222,20 +222,28 @@ async fn send_events(
     out: Out,
 ) {
     loop {
+        let mut news = true;
         let m = match events.recv().await {
             Ok(env) if *watching.borrow() && !is_news(&env.event) => continue,
-            Ok(env) => match serde_json::to_value(&env) {
-                Ok(envelope) => Down::Event { envelope },
-                Err(e) => {
-                    tracing::warn!("station service: an event could not be sent: {e}");
-                    Down::Missed
+            Ok(env) => {
+                news = is_news(&env.event);
+                match serde_json::to_value(&env) {
+                    Ok(envelope) => Down::Event { envelope },
+                    Err(e) => {
+                        tracing::warn!("station service: an event could not be sent: {e}");
+                        Down::Missed
+                    }
                 }
-            },
+            }
             Err(broadcast::error::RecvError::Lagged(_)) => Down::Missed,
             Err(broadcast::error::RecvError::Closed) => return,
         };
-        if out.send(wire::message(&m)).await.is_err() {
-            return;
+        let Ok(place) = out.reserve().await else { return };
+        // The device may have been put away meanwhile. Held until the event is
+        // on its way: nothing but news follows the answer to that.
+        let watches = watching.borrow();
+        if news || !*watches {
+            place.send(wire::message(&m));
         }
     }
 }

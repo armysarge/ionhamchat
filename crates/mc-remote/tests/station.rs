@@ -822,7 +822,8 @@ async fn a_device_that_watches_gets_the_news_and_nothing_else() {
     b.app.call(AppCommand::SetReceiveOnly { on: false }).await.unwrap();
     // Longer than an operator's device may be silent.
     sleep(timing().gone * 3 / 2).await;
-    assert!(rx.try_recv().is_err());
+    let got = rx.try_recv();
+    assert!(got.is_err(), "{got:?}");
     assert_eq!(b.station.view().borrow().connected.len(), 1);
 
     // It may look and stop, and do nothing else.
