@@ -17,6 +17,11 @@
 - Check that your licence allows remote control.
 - **User manual:** a new part, "Your station from another computer".
 
+### the top bar
+
+- **You can see on every page when your radio transmits.** Waves run from the logo along the top bar for as long as the PTT is on, with Mercury, VARA HF, XARA HF and Data2G, and while tuning. If your computer is set to show less motion, the bar lights up instead.
+- If the modem is lost while it transmits, the On air list no longer goes on counting "Transmitting".
+
 ### radio control and the rig test
 
 - **The rig test no longer shows `RPRT -11` beside the mode with built-in radio control.** Built-in control cannot read the radio's mode, which is no fault; the test now shows a dash and says so.

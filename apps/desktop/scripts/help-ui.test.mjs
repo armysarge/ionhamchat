@@ -279,6 +279,65 @@ const scenarios = {
     ]);
   },
 
+  async "waves run in the header while the radio is keyed, and only then"(p) {
+    const wave = p.locator("header .tx-wave");
+    /** How much of the picture is painted. */
+    const lit = () => wave.evaluate((c) => c.getContext("2d").getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 4 === 3 && v > 0).length);
+    const ptt = (on) => p.evaluate((o) => window.coreSays({ type: "activity", entry: { kind: "ptt", text: o ? "PTT on" : "PTT off", atUtc: new Date().toISOString() } }), on);
+    const header = () => p.locator("header").evaluate((e) => [e.offsetHeight, e.dataset.fit, ...[...e.children].map((c) => c.getBoundingClientRect().x)].join());
+    const before = await header();
+    assert.equal(await lit(), 0);
+    // A send the modem has only taken is not on the air yet.
+    await p.evaluate(() => { window.store.discovery.onAir = "cq"; });
+    await p.waitForTimeout(300);
+    assert.equal(await lit(), 0);
+    await ptt(true);
+    await p.waitForTimeout(400);
+    assert.ok((await lit()) > 1000);
+    assert.equal(await header(), before, "nothing in the header moved");
+    assert.equal(await p.locator(".tx-ring").count(), 1);
+    // Every control is still the one a click lands on: the header's, and the menu that opens from it.
+    for (const s of [".station-pill", ".broadcast-toggle", ".help-toggle", ".station-mode .switch"]) {
+      const at = await middle(p, s);
+      assert.ok(await p.evaluate(([x, y, q]) => !!document.elementFromPoint(x, y)?.closest(q), [...at, s]), s);
+    }
+    await p.click(".broadcast-toggle");
+    const menu = await middle(p, ".broadcast-menu button:not(.broadcast-toggle)");
+    assert.ok(await p.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".broadcast-menu"), menu));
+    await p.keyboard.press("Escape");
+    await ptt(false);
+    await p.waitForTimeout(500);
+    assert.equal(await lit(), 0);
+    // The same over goes on: no second wide ring.
+    await p.waitForTimeout(800);
+    await ptt(true);
+    await p.waitForTimeout(200);
+    assert.ok((await lit()) > 1000);
+    assert.equal(await p.locator(".tx-ring").count(), 0);
+    // The modem is lost while keyed: no PTT off comes, and the core takes its PTT back.
+    await p.evaluate(() => window.coreSays({ type: "rig", rig: { ...window.store.snapshot.value.rig, modemKeyed: false } }));
+    await p.waitForTimeout(500);
+    assert.equal(await lit(), 0);
+    assert.equal(await p.evaluate(() => window.store.onAirLog.pttSince), null);
+  },
+
+  async "with reduced motion the header lights up and stands still"(p) {
+    const picture = () => p.locator("header .tx-wave").evaluate((c) => c.toDataURL());
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    const key = (on) => p.evaluate((o) => window.coreSays({ type: "activity", entry: { kind: "ptt", text: o ? "PTT on" : "PTT off", atUtc: new Date().toISOString() } }), on);
+    await key(true);
+    await p.waitForTimeout(200);
+    const lit = await picture();
+    const painted = () => p.locator("header .tx-wave").evaluate((c) => c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some((v) => v > 0));
+    assert.ok(await painted());
+    await p.waitForTimeout(300);
+    assert.ok((await picture()) === lit, "it moves");
+    assert.equal(await p.locator(".tx-ring").count(), 0);
+    await key(false);
+    await p.waitForTimeout(100);
+    assert.ok(!(await painted()));
+  },
+
   async "the first page offers a station somewhere else"(p) {
     await p.click(".open-connect");
     assert.equal(await p.locator(".device-name").inputValue(), "Garden laptop");
