@@ -46,6 +46,12 @@ A station without a window has nobody at it. When no device that may operate has
 
 Using the station's own window takes these over from the device. A command names the last beat the device saw, and one more than 10 seconds old is refused, except a command that stops something. A command also has a random number: the station carries it out once, and answers a repeat with the first answer.
 
+## A phone that was put away
+
+A device can say that it only watches. The station then sends it a beat a minute and only what is news to its operator: a session, a message, a file, a favourite heard, a call that failed, a fault. It gets no spectrum. For everything in the table above it counts as silent from that moment, so nobody is at a station that is only watched. It may still read and still stop something. Once its operator is back it says so, gets a fresh beat, and is in charge again. After two and a half minutes without a word from it, the connection ends.
+
+The station's welcome says whether it knows this. A device lets go of one that does not, rather than hold its place while nobody looks.
+
 These rules come on top of the app's and the modem's own limits. IonHamChat never holds the transmit key itself.
 
 ## Tests

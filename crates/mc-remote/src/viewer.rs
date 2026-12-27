@@ -25,6 +25,11 @@ const KEY: &str = "device.key";
 /// Between two attempts: the first, and the longest.
 const RETRY: Duration = Duration::from_secs(1);
 const RETRY_AT_MOST: Duration = Duration::from_secs(20);
+/// While the device is put away, a station that is off costs little battery.
+const RETRY_WATCHING: Duration = Duration::from_secs(5 * 60);
+/// How long the station has to say that it knows the operator is back, before
+/// the connection is made anew.
+const BACK_WITHIN: Duration = Duration::from_secs(4);
 /// The spectrum's pace on a screen of this computer.
 const SPECTRUM_EVERY: Duration = Duration::from_millis(200);
 const EVENTS_KEPT: usize = 1024;
@@ -164,6 +169,8 @@ struct State {
     /// Keeps the connection.
     task: Option<JoinHandle<()>>,
     spectrum: bool,
+    /// Nobody is at this device: see [`Viewer::watch`].
+    watching: bool,
     serial: u64,
     /// Counts what [`State::task`] has been: one that was stopped while it
     /// ran on another thread changes nothing any more.
@@ -232,7 +239,7 @@ impl Inner {
     /// Connected: what the station said of itself is kept with it.
     fn up(&self, turn: u64, id: &str, client: Arc<Client>, callsign: Option<String>) {
         let Some(mut s) = self.turn(turn) else { return };
-        let Welcome { app, role, commands, started_utc } = client.welcome.clone();
+        let Welcome { app, role, commands, started_utc, .. } = client.welcome.clone();
         let r = self.change(&mut s, |k| {
             if let Some(k) = k.stations.iter_mut().find(|k| k.id == id) {
                 k.role = role;
@@ -253,8 +260,16 @@ impl Inner {
         let mut wait = RETRY;
         loop {
             let Some(to) = self.known(&id) else { return };
+            let watching = self.lock().watching;
             let why = match self.identity() {
-                Ok(me) => match Client::connect(&me, &to, &self.app_version).await {
+                Ok(me) => match Client::connect_as(&me, &to, &self.app_version, watching).await {
+                    // Nobody is here, and this station would take it otherwise.
+                    Ok((client, _)) if watching && !client.welcome.can_watch => {
+                        if let Some(_s) = self.turn(turn) {
+                            self.show(Link::Connecting);
+                        }
+                        return;
+                    }
                     Ok((client, events)) => {
                         let since = Instant::now();
                         let why = self.stay(turn, &id, client, events).await;
@@ -279,7 +294,7 @@ impl Inner {
                 return;
             }
             tokio::time::sleep(wait).await;
-            wait = (wait * 2).min(RETRY_AT_MOST);
+            wait = (wait * 2).min(if self.lock().watching { RETRY_WATCHING } else { RETRY_AT_MOST });
         }
     }
 
@@ -491,6 +506,55 @@ impl Viewer {
     /// The connection to the station on the screen.
     pub fn client(&self) -> Result<Arc<Client>, CallError> {
         self.0.lock().client.clone().ok_or(CallError::NotConnected)
+    }
+
+    /// This device was put away and only watches: its station sends what is
+    /// news, and minds what the device left running as if it were gone. Or
+    /// its operator is back. A station that does not know watching is let go
+    /// meanwhile. Answers whether it is watched now.
+    pub async fn watch(&self, on: bool) -> bool {
+        let client = {
+            let mut s = self.0.lock();
+            if s.watching == on {
+                return on && s.client.is_some();
+            }
+            s.watching = on;
+            s.client.clone()
+        };
+        let told = match &client {
+            Some(c) => matches!(tokio::time::timeout(BACK_WITHIN, c.watch(on)).await, Ok(Ok(()))),
+            None => false,
+        };
+        let again = {
+            let mut s = self.0.lock();
+            // Changed again meanwhile: the last word counts.
+            if s.watching != on {
+                return false;
+            }
+            if on && client.as_ref().is_some_and(|c| !c.welcome.can_watch) {
+                drop(s);
+                self.rest();
+                return false;
+            } else if !on && !told {
+                if let Some(id) = s.kept.current.clone() {
+                    self.go(&mut s, id);
+                }
+            }
+            !on && told && s.spectrum
+        };
+        if let (true, Some(c)) = (again, client) {
+            let _ = c.spectrum(true, SPECTRUM_EVERY).await;
+        }
+        on && told
+    }
+
+    /// This device was put away and does not watch: its station is let go, and
+    /// taken up again by `watch(false)`.
+    pub fn rest(&self) {
+        let mut s = self.0.lock();
+        s.watching = true;
+        self.stop(&mut s);
+        self.0.view.send_modify(|v| v.link = v.current.as_ref().map(|_| Link::Connecting));
     }
 
     /// The screen shows the spectrum, or not; kept over a new connection.

@@ -57,6 +57,9 @@ pub enum Up {
     Hello {
         protocol: u16,
         app: String,
+        /// It only watches from the start: see [`Up::Watch`].
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        watch: bool,
     },
     /// The first message of a new device: the pairing code's secret.
     Pair {
@@ -67,6 +70,12 @@ pub enum Up {
     },
     /// Still here.
     Beat,
+    /// The device was put away and only watches, or its operator is back. Only
+    /// for a station whose welcome has a `watch_ms`.
+    Watch {
+        id: u64,
+        on: bool,
+    },
     /// One of the app's commands. `id` is random; the station carries out an
     /// id once and answers a repeat with the first answer. `beat` is the
     /// station's last beat the device has seen.
@@ -160,6 +169,10 @@ pub enum Down {
         /// sends its own as often.
         beat: u64,
         beat_ms: u32,
+        /// How often a beat comes, both ways, while the device only watches.
+        /// Missing: this station does not know watching.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        watch_ms: Option<u32>,
     },
     /// The operator allowed the new device; it connects again to begin.
     Paired {
@@ -362,7 +375,7 @@ mod tests {
     fn the_messages_keep_their_words() {
         let json = |m: &Up| serde_json::to_string(m).unwrap();
         assert_eq!(
-            json(&Up::Hello { protocol: 1, app: "0.6.0".into() }),
+            json(&Up::Hello { protocol: 1, app: "0.6.0".into(), watch: false }),
             r#"{"type":"hello","protocol":1,"app":"0.6.0"}"#
         );
         assert_eq!(json(&Up::Spectrum { on: true, every_ms: 200 }), r#"{"type":"spectrum","on":true,"everyMs":200}"#);
@@ -381,7 +394,7 @@ mod tests {
     async fn a_long_or_broken_frame_is_refused() {
         // Announced as 4 GiB: refused on the length alone.
         assert!(matches!(read_up(&[0xff; 4], MAX_UP).await, Err(WireError::TooLong { .. })));
-        let hello = message(&Up::Hello { protocol: 1, app: "x".repeat(MAX_FIRST) });
+        let hello = message(&Up::Hello { protocol: 1, app: "x".repeat(MAX_FIRST), watch: false });
         assert!(matches!(read_up(&hello, MAX_FIRST).await, Err(WireError::TooLong { .. })));
         for bad in [&frame(JSON, &[b"{"])[..], &frame(9, &[b"x"]), &frame(PIECE, &[b"short"]), &[0, 0, 0, 0]] {
             assert!(matches!(read_up(bad, MAX_UP).await, Err(WireError::Malformed)), "{bad:?}");
