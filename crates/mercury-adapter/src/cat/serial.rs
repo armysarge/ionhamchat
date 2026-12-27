@@ -14,32 +14,69 @@ const ACK_WAIT: Duration = Duration::from_millis(100);
 /// At most this many reads to empty what is left of an earlier reply.
 const DRAIN_READS: usize = 8;
 
+/// The wait between attempts to open a port that has gone.
+const REOPEN_EVERY: Duration = Duration::from_secs(1);
+
+/// The radio's port. One that is lost while in use (the cable pulled out, the
+/// radio switched off) is opened again at a later command, once it is back.
 pub struct SerialRadio {
-    port: Box<dyn SerialPort>,
+    path: String,
+    baud: u32,
+    port: Option<Box<dyn SerialPort>>,
+    /// Sent first to a port that was opened again.
+    on_reopen: Vec<Vec<u8>>,
+    /// Why the port is closed, and when it was last tried.
+    lost: Option<(String, Instant)>,
 }
 
 impl SerialRadio {
     /// Open `path` (`COM3`, `/dev/ttyUSB0`) at `baud`, 8N1 with no flow control.
     pub fn open(path: &str, baud: u32) -> io::Result<SerialRadio> {
-        let port = serialport::new(path, baud)
-            .timeout(Duration::from_millis(20))
-            .open()
-            .map_err(|e| io::Error::other(format!("{path}: {e}")))?;
-        Ok(SerialRadio { port })
+        let port = Some(open(path, baud)?);
+        Ok(SerialRadio { path: path.into(), baud, port, on_reopen: vec![], lost: None })
     }
-}
 
-impl SerialRadio {
+    /// What a radio whose port was lost gets first when it is back: its start
+    /// commands and its stop command, as it may have been left transmitting.
+    pub fn on_reopen(mut self, commands: Vec<Vec<u8>>) -> SerialRadio {
+        self.on_reopen = commands;
+        self
+    }
+
+    fn reopen(&mut self) -> io::Result<()> {
+        if let Some((why, at)) = &self.lost {
+            if at.elapsed() < REOPEN_EVERY {
+                return Err(io::Error::other(why.clone()));
+            }
+        }
+        match open(&self.path, self.baud) {
+            Ok(p) => self.port = Some(p),
+            Err(e) => {
+                self.lost = Some((e.to_string(), Instant::now()));
+                return Err(e);
+            }
+        }
+        for c in self.on_reopen.clone() {
+            if let Err(e) = self.exchange(&c, Reply::None) {
+                self.port = None;
+                self.lost = Some((format!("{}: {e}", self.path), Instant::now()));
+                return Err(e);
+            }
+        }
+        self.lost = None;
+        Ok(())
+    }
+
     /// Wait until a CI-V radio has answered `cmd`, whatever it says. Its
     /// answer and the next command share one line on many radios, and a slow
     /// one (the Xiegu G90) misses a command sent while it is still answering:
     /// the PTT, which follows the data mode at once.
-    fn await_ack(&mut self, cmd: &[u8]) {
+    fn await_ack(port: &mut dyn SerialPort, cmd: &[u8]) {
         let mut got = Vec::new();
         let mut buf = [0u8; 64];
         let start = Instant::now();
         while start.elapsed() < ACK_WAIT && !civ_answered(&got, cmd) {
-            match self.port.read(&mut buf) {
+            match port.read(&mut buf) {
                 Ok(n) => got.extend_from_slice(&buf[..n]),
                 Err(e) if e.kind() == io::ErrorKind::TimedOut => {}
                 // The command has gone out; a real fault shows at the next one.
@@ -47,6 +84,13 @@ impl SerialRadio {
             }
         }
     }
+}
+
+fn open(path: &str, baud: u32) -> io::Result<Box<dyn SerialPort>> {
+    serialport::new(path, baud)
+        .timeout(Duration::from_millis(20))
+        .open()
+        .map_err(|e| io::Error::other(format!("{path}: {e}")))
 }
 
 /// An Icom CI-V frame (Icom and Xiegu radios).
@@ -61,10 +105,27 @@ fn civ_answered(got: &[u8], cmd: &[u8]) -> bool {
 
 impl Port for SerialRadio {
     fn transact(&mut self, cmd: &[u8], reply: Reply) -> io::Result<Vec<u8>> {
-        self.port.clear(ClearBuffer::Input).map_err(io::Error::other)?;
+        let done = match self.port {
+            Some(_) => self.exchange(cmd, reply),
+            None => self.reopen().and_then(|()| self.exchange(cmd, reply)),
+        };
+        if let Err(e) = &done {
+            // A radio that says nothing is still connected. After any other
+            // error the port is dead for good, even once it is plugged in again.
+            if e.kind() != io::ErrorKind::TimedOut && self.port.take().is_some() {
+                self.lost = Some((format!("{}: {e}", self.path), Instant::now()));
+            }
+        }
+        done
+    }
+}
+
+impl SerialRadio {
+    fn exchange(&mut self, cmd: &[u8], reply: Reply) -> io::Result<Vec<u8>> {
+        let port = self.port.as_mut().ok_or_else(|| io::Error::other("the radio's port is closed"))?;
+        port.clear(ClearBuffer::Input).map_err(io::Error::other)?;
         // The IC-7300's USB driver keeps bytes the clear should have dropped (a
         // late `FB FD`), so read away whatever is still waiting.
-        let port = &mut self.port;
         let pending = port.bytes_to_read().map_err(io::Error::other)?;
         if pending > 0 {
             drain(pending, |buf| {
@@ -72,12 +133,12 @@ impl Port for SerialRadio {
                 Ok((n, port.bytes_to_read().map_err(io::Error::other)?))
             })?;
         }
-        self.port.write_all(cmd)?;
-        self.port.flush()?;
+        port.write_all(cmd)?;
+        port.flush()?;
         let want = match reply {
             Reply::None => {
                 if is_civ(cmd) {
-                    self.await_ack(cmd);
+                    Self::await_ack(port.as_mut(), cmd);
                 }
                 return Ok(vec![]);
             }
@@ -88,7 +149,7 @@ impl Port for SerialRadio {
         let start = Instant::now();
         let mut last = Instant::now();
         loop {
-            match self.port.read(&mut buf) {
+            match port.read(&mut buf) {
                 Ok(n) if n > 0 => {
                     got.extend_from_slice(&buf[..n]);
                     last = Instant::now();
@@ -148,6 +209,46 @@ mod tests {
         assert!(civ_answered(&ack, &cmd), "a radio that does not echo");
     }
 
+    #[cfg(unix)]
+    fn over(port: serialport::TTYPort) -> SerialRadio {
+        SerialRadio { path: "test".into(), baud: 19200, port: Some(Box::new(port)), on_reopen: vec![], lost: None }
+    }
+
+    /// The cable pulled out and put back: the same port works again without
+    /// restarting anything, and the radio is told to stop transmitting first.
+    #[cfg(unix)]
+    #[test]
+    fn a_port_that_comes_back_is_opened_again() {
+        use serialport::TTYPort;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("radio");
+        let plug = || {
+            let _ = std::fs::remove_file(&path);
+            let (mut radio, app) = TTYPort::pair().unwrap();
+            radio.set_timeout(Duration::from_millis(500)).unwrap();
+            std::os::unix::fs::symlink(app.name().unwrap(), &path).unwrap();
+            // Kept open, but not locked: the radio's end reads as gone while
+            // nobody has it.
+            let app = std::fs::File::open(&path).unwrap();
+            (radio, app)
+        };
+        let cable = plug();
+        let mut port = SerialRadio::open(path.to_str().unwrap(), 19200).unwrap().on_reopen(vec![b"RX;".to_vec()]);
+        port.transact(b"ID;", Reply::None).unwrap();
+        drop(cable);
+        std::fs::remove_file(&path).unwrap();
+        assert!(port.transact(b"ID;", Reply::None).is_err());
+        std::thread::sleep(REOPEN_EVERY + Duration::from_millis(50));
+        let why = port.transact(b"ID;", Reply::None).unwrap_err().to_string();
+        assert!(why.contains("radio"), "it names the port: {why}");
+        let (mut radio, _app) = plug();
+        std::thread::sleep(REOPEN_EVERY + Duration::from_millis(50));
+        port.transact(b"TX;", Reply::None).unwrap();
+        let mut got = [0u8; 6];
+        radio.read_exact(&mut got).unwrap();
+        assert_eq!(&got, b"RX;TX;");
+    }
+
     /// A radio that loses what is sent to it while it is busy answering, as
     /// on one shared line: every command of a key-up must still reach it.
     #[cfg(unix)]
@@ -179,7 +280,7 @@ mod tests {
         });
         let g90 = builtin().into_iter().find(|r| r.name == "Xiegu G90").unwrap();
         let want = [g90.modes["PKTUSB"].clone(), g90.ptt_on.clone()].concat();
-        let mut engine = Engine::new(g90, Box::new(SerialRadio { port: Box::new(app_end) }));
+        let mut engine = Engine::new(g90, Box::new(over(app_end)));
         heard.lock().unwrap().clear();
         engine.set_ptt(true).unwrap();
         assert_eq!(*heard.lock().unwrap(), want);

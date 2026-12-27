@@ -372,3 +372,26 @@ async fn a_lost_link_answers_every_open_request() {
     answered.sort();
     assert_eq!(answered, [41, 42, 43], "{msgs:?}");
 }
+
+/// A radio switched off, with rigctld still there, is lost and not "connected"
+/// with its last frequency; it is back by itself. While transmitting, a radio
+/// may be silent.
+#[tokio::test]
+async fn a_radio_that_goes_silent_is_lost_until_it_answers() {
+    let mut rig = start().await;
+    up(&mut rig).await;
+    rig.cmds.send(RigClientCmd::Rate(PollRate::Active)).await.unwrap();
+    collect(&mut rig, Duration::from_millis(300)).await;
+    rig.fake.silent(true);
+    let msgs = collect(&mut rig, Duration::from_millis(4500)).await;
+    assert!(!msgs.iter().any(|m| matches!(m, RigMsg::Link(_))), "{msgs:?}");
+    rig.cmds.send(RigClientCmd::Rate(PollRate::Idle)).await.unwrap();
+    until(
+        &mut rig,
+        Duration::from_secs(6),
+        |m| matches!(m, RigMsg::Link(RigLink::Lost { reason }) if reason.contains("does not answer")),
+    )
+    .await;
+    rig.fake.silent(false);
+    up(&mut rig).await;
+}

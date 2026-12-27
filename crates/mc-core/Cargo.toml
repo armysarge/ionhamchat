@@ -73,6 +73,8 @@ filetime = "0.2"
 mercury-adapter = { path = "../mercury-adapter", features = ["fake"] }
 tokio = { version = "1", features = ["full", "test-util"] }
 tempfile = "3"
+# A pretend serial port with a radio on it.
+serialport = { version = "4", default-features = false }
 # Same version as mc-storage: lets a test break the peer's store on purpose.
 rusqlite = { version = "0.41", features = ["bundled"] }
 

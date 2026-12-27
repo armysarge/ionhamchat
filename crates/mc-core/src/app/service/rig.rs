@@ -33,6 +33,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::mpsc::{self, UnboundedReceiver};
 use tokio::task::AbortHandle;
@@ -124,6 +125,8 @@ const MODEM_STOP_WAIT: Duration = Duration::from_secs(6);
 /// answers once the radio is unkeyed and its port is closed. Dropping it stops
 /// the engine too, without anyone waiting.
 struct CatEngine {
+    /// Why the radio's port is not open, while it is not.
+    closed: Arc<std::sync::Mutex<Option<String>>>,
     stop: Option<tokio::sync::oneshot::Sender<tokio::sync::oneshot::Sender<()>>>,
 }
 
@@ -135,6 +138,31 @@ impl CatEngine {
         }
         done
     }
+}
+
+/// The wait before a radio's port that did not open is tried again.
+const ENGINE_RETRY: Duration = Duration::from_secs(3);
+
+/// Open the radio's port and start IonHamChat's own CAT engine on it.
+async fn start_engine(
+    radio: mercury_adapter::cat::file::Radio,
+    port: &str,
+    baud: u32,
+    listen: std::net::SocketAddr,
+    stop_owed: bool,
+    limit_out: mpsc::Sender<RigMsg>,
+) -> Result<mercury_adapter::cat::server::CatServer, String> {
+    use mercury_adapter::cat::{serial::SerialRadio, server};
+    let path = port.to_string();
+    let opened = tokio::task::spawn_blocking(move || SerialRadio::open(&path, baud)).await;
+    let line = opened.map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
+    let line = line.on_reopen([radio.start.clone(), radio.ptt_off.clone()].concat());
+    let mut engine = server::Engine::new(radio, Box::new(line));
+    tokio::spawn(forward_tx_limit(engine.limit_events(), limit_out));
+    if stop_owed {
+        engine.owe_stop();
+    }
+    server::CatServer::start(listen, engine).await.map_err(|e| e.to_string())
 }
 
 struct AbortOnDrop(AbortHandle);
@@ -549,8 +577,11 @@ impl App {
                             let (port, baud) = (cfg.cat.serial_port.trim().to_string(), cfg.cat.baud);
                             let failed = out_tx.clone();
                             let limit_out = out_tx.clone();
+                            let closed = Arc::new(std::sync::Mutex::new(None));
+                            let why_closed = closed.clone();
                             let stop_owed = r.policy.owes_tx_stop();
-                            let (stop, stop_rx) = tokio::sync::oneshot::channel::<tokio::sync::oneshot::Sender<()>>();
+                            let (stop, mut stop_rx) =
+                                tokio::sync::oneshot::channel::<tokio::sync::oneshot::Sender<()>>();
                             // Our rigctld may have the same serial port: it is
                             // stopped, and gone, before the port is opened (audit 2 A2-8).
                             let previous_daemon = previous.take();
@@ -563,42 +594,43 @@ impl App {
                                 if let Some(prev) = previous {
                                     let _ = tokio::time::timeout(Duration::from_secs(3), prev).await;
                                 }
-                                let opened = tokio::task::spawn_blocking(move || {
-                                    mercury_adapter::cat::serial::SerialRadio::open(&port, baud)
-                                })
-                                .await;
-                                let started = match opened {
-                                    Ok(Ok(p)) => {
-                                        let mut engine = mercury_adapter::cat::server::Engine::new(radio, Box::new(p));
-                                        tokio::spawn(forward_tx_limit(engine.limit_events(), limit_out));
-                                        if stop_owed {
-                                            engine.owe_stop();
-                                        }
-                                        mercury_adapter::cat::server::CatServer::start(listen, engine)
-                                            .await
-                                            .map_err(|e| e.to_string())
+                                // The radio may be off or unplugged, or its port in use: it is
+                                // tried again until it opens.
+                                let mut said = None;
+                                let server = loop {
+                                    let limit_out = limit_out.clone();
+                                    let started =
+                                        start_engine(radio.clone(), &port, baud, listen, stop_owed, limit_out).await;
+                                    let reason = match started {
+                                        Ok(server) => break server,
+                                        Err(reason) => reason,
+                                    };
+                                    if said.as_ref() != Some(&reason) {
+                                        let lost = RigLink::Lost { reason: reason.clone() };
+                                        *why_closed.lock().unwrap() = Some(reason.clone());
+                                        let _ = failed.send(RigMsg::Link(lost)).await;
+                                        said = Some(reason);
                                     }
-                                    Ok(Err(e)) => Err(e.to_string()),
-                                    Err(e) => Err(e.to_string()),
+                                    tokio::select! {
+                                        ack = &mut stop_rx => {
+                                            if let Ok(ack) = ack {
+                                                let _ = ack.send(());
+                                            }
+                                            return;
+                                        }
+                                        _ = tokio::time::sleep(ENGINE_RETRY) => {}
+                                    }
                                 };
-                                match started {
-                                    Ok(server) => {
-                                        // Until stopped (or dropped), then the radio goes back as found.
-                                        let ack = stop_rx.await.ok();
-                                        server.shutdown().await;
-                                        if let Some(ack) = ack {
-                                            let _ = ack.send(());
-                                        }
-                                    }
-                                    Err(reason) => {
-                                        let _ = failed.send(RigMsg::Link(RigLink::Lost { reason })).await;
-                                        if let Ok(ack) = stop_rx.await {
-                                            let _ = ack.send(());
-                                        }
-                                    }
+                                *why_closed.lock().unwrap() = None;
+                                drop((failed, limit_out));
+                                // Until stopped (or dropped), then the radio goes back as found.
+                                let ack = stop_rx.await.ok();
+                                server.shutdown().await;
+                                if let Some(ack) = ack {
+                                    let _ = ack.send(());
                                 }
                             });
-                            r.cat_engine = Some(CatEngine { stop: Some(stop) });
+                            r.cat_engine = Some(CatEngine { closed, stop: Some(stop) });
                             Some(RigClient::spawn_every(listen.to_string(), read_every, cmd_rx, out_tx))
                         }
                     }
@@ -727,10 +759,8 @@ impl App {
             return;
         };
         tokio::spawn(async move {
-            let mut cmd = tokio::process::Command::new(&exe);
-            cmd.arg("-l").stdin(std::process::Stdio::null()).kill_on_drop(true);
-            #[cfg(windows)]
-            cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+            let mut cmd = mercury_adapter::child::command(&exe);
+            cmd.arg("-l");
             let result = match tokio::time::timeout(MODEL_LIST_TIMEOUT, cmd.output()).await {
                 Ok(Ok(out)) => {
                     let models = parse_model_list(&String::from_utf8_lossy(&out.stdout))
@@ -1117,15 +1147,35 @@ impl App {
         }
     }
 
+    /// Why our own CAT engine has no radio, for the built-in Mercury that waits
+    /// for it.
+    fn engine_trouble(&self, reason: Option<String>) {
+        if self.rig.cat_engine.is_some() {
+            if let Some(Ok(mut why)) = self.rigctld_why.as_ref().map(|w| w.lock()) {
+                *why = reason;
+            }
+        }
+    }
+
     /// Something the rigctld client said.
     pub(super) fn on_rig(&mut self, msg: RigMsg) {
         let msg = match msg {
             RigMsg::Daemon(state) => return self.on_daemon(state),
             RigMsg::Freq(dial) => RigMsg::Freq(to_display(dial, self.rig.cfg.offset_hz)),
+            // Nobody listens because the radio's port is closed: that is the
+            // reason, not the refused connection.
+            RigMsg::Link(RigLink::Lost { reason }) => {
+                let closed = self.rig.cat_engine.as_ref().and_then(|e| e.closed.lock().unwrap().clone());
+                RigMsg::Link(RigLink::Lost { reason: closed.unwrap_or(reason) })
+            }
             other => other,
         };
         match &msg {
-            RigMsg::Link(RigLink::Lost { reason }) => self.rig.cat_note(format!("rig link lost: {reason}")),
+            RigMsg::Link(RigLink::Lost { reason }) => {
+                self.rig.cat_note(format!("rig link lost: {reason}"));
+                self.engine_trouble(Some(reason.clone()));
+            }
+            RigMsg::Link(RigLink::Up) => self.engine_trouble(None),
             RigMsg::Done { result: Err(e), .. } => self.rig.cat_note(format!("request failed: {e}")),
             _ => {}
         }
