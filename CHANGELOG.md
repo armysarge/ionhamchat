@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### encryption with every modem
+
+- **Chats and files can now be encrypted with VARA HF, XARA HF, Data2G and Aether HF too.** These modems have no encryption that IonHamChat can use, so IonHamChat does it. Mercury still encrypts by itself.
+- **You set it up as before**: the same key, trusted stations and switch, and still off until you read the notice and turn it on. In most countries amateur radio rules forbid encrypting what you transmit, and lawful use is your responsibility.
+- **Both stations need this version**, each other's key and the switch on. Otherwise the link is held, as with Mercury: nothing of yours is sent until you choose "Send unencrypted" or disconnect. With these modems the notice now says why.
+- **If the keys do not match, the link ends** and your messages stay queued. It never falls back to sending in the clear.
+- **It costs a little time on the air:** 152 bytes when a link starts, and 18 bytes for each message, receipt or piece of a file. Over clean virtual audio that was 1 to 3 seconds at the start and about 1 second for a message with its receipt.
+- CQ, beacons, broadcasts and your callsign are always sent in the clear, and a relayed message cannot be encrypted.
+- You can switch between modems without turning encryption off first.
+- It has been tested with real Data2G and XARA HF programs over virtual audio, with real Aether HF programs over Aether's own simulated channel, and with a simulated VARA HF. It has not been tried with the real VARA HF program or on the air.
+- **User manual:** encryption with the other modems.
+
+### window header
+
+- **The window's own buttons no longer run off the right edge of a narrow window.** With the encryption switch, beacons and "I'm away" on, Close was cut off below about 800 pixels wide, or with the display enlarged. "I'm away" and Contacts now become icons when there is no room for their words.
+- The "beta" mark beside the name shows only in beta versions.
+
 ### your station from another computer
 
 - **You can use your station from another computer**, for example a laptop in another room. Both run IonHamChat: the radio, the modem and the sound stay at the station, and the other computer is a screen for it. It works with Mercury, VARA HF, XARA HF and Data2G.
@@ -14,6 +31,29 @@
 - Check that your licence allows remote control.
 - **User manual:** a new part, "Your station from another computer".
 
+### the top bar
+
+- **You can see on every page when your radio transmits.** Waves run from the logo along the top bar for as long as the PTT is on, with Mercury, VARA HF, XARA HF and Data2G, and while tuning. If your computer is set to show less motion, the bar lights up instead.
+- If the modem is lost while it transmits, the On air list no longer goes on counting "Transmitting".
+
+### radio control and the rig test
+
+- **The rig test no longer shows `RPRT -11` beside the mode with built-in radio control.** Built-in control cannot read the radio's mode, which is no fault; the test now shows a dash and says so.
+- **Built-in radio control now lets an Icom or Xiegu radio answer each command before it sends the next.** Keying sends the data mode and then PTT; sent without a pause, a slower radio such as the Xiegu G90 can miss the PTT. Not yet confirmed on a real G90.
+- **When the radio does not answer, the rig test says so in words** and names what to check, beside the error number.
+- **Rig settings can be saved while a PTT test waits for a clear channel.** Saving was refused with "Not while tuning" although nothing was on the air. The waiting test is now cancelled.
+- **The PTT test says when it waits for a clear channel**, beside its button, with Send now. Stop ends the wait too.
+- **Save and test** no longer says "read only", and with built-in radio control it no longer waits 15 seconds before it tests.
+- **Import a CAT commands file** now says it is for a radio that is not listed.
+- **User manual:** what that dash means, the speed of the Xiegu G90, and the PTT test on a busy channel.
+
+### Aether HF
+
+- **IonHamChat now works with a fifth modem, Aether HF** (beta), an open-source modem by KK4ODA. Chat with receipts, files, relaying, CQ, beacons, broadcasts, Tune and the spectrum are supported. Start Aether yourself, turn on *External programs* and *KISS programs* in its Setup, then choose **Aether HF (beta)** under Settings → Stations. Both stations need Aether HF.
+- Callsigns can have at most 9 characters with Aether HF. Aether FM does not work yet.
+- It has been tested against a stand-in that answers as Aether's source code says, not yet with the real program or on the air.
+- **User manual:** Aether HF in "Choosing a modem" and wherever the modems are compared.
+
 ### menu and chat header
 
 - **The line under the callsign in a chat is shorter**: it no longer says who called. The Session panel still does.
@@ -24,6 +64,7 @@
 
 - **The logbook now names the modem of each contact.** ADIF and CSV exports said MERCURY for every contact, also those made with VARA HF, XARA HF or Data2G. Contacts already in the logbook still say MERCURY, because their modem was not kept.
 - **A slow radio connection no longer falls behind during a long transmission.** Questions to the radio piled up, so its frequency and meters were shown late, and it stayed busy after the transmission ended.
+- **A call that comes in at the very moment the last connection ends now connects.** Its first data could be thrown away with the leftovers of the old connection, and both stations then waited for each other.
 - Empty files offered by another station no longer fill the list of refused files without limit.
 - **User manual:** the modem in the logbook export.
 

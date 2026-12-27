@@ -1,7 +1,7 @@
 import type { ModemTarget } from "./bindings/ModemTarget";
 import type { SpectrumSource } from "./bindings/SpectrumSource";
 
-export const pairedModemNames = { data2g: "Data2G", varaHf: "VARA HF", xara: "XARA HF" } as const;
+export const pairedModemNames = { data2g: "Data2G", varaHf: "VARA HF", xara: "XARA HF", aether: "Aether HF" } as const;
 export type PairedModemKind = keyof typeof pairedModemNames;
 /** Where XARA's Windows and Linux apps serve their web page. */
 export const XARA_PAGE_PORT = 8080;

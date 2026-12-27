@@ -45,11 +45,12 @@ export function notes({ changelog, build, version }) {
   const news = unreleasedSections(changelog)
     .map((s) => (s.title ? `### ${s.title}\n\n${s.body}` : s.body))
     .join("\n\n");
-  return `# IonHamChat ${version} (beta)
+  const beta = version.includes("-");
+  return `# IonHamChat ${version}${beta ? " (beta)" : ""}
 
 IonHamChat is the new name for MercuryChat. Existing station data and settings carry over.
 
-**This is a beta. IonHamChat has not yet been tested on the air beyond one radio (an Icom IC-7300).** Please try it, and tell us what happens, good or bad.
+${beta ? "**This is a beta. IonHamChat has not yet been tested on the air beyond one radio (an Icom IC-7300).** " : ""}Please try it, and tell us what happens, good or bad.
 
 ## Download
 

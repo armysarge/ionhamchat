@@ -12,7 +12,7 @@ import type { AppEvent } from "./bindings/AppEvent";
 import { Badges } from "./badges";
 import { dropBefore, upsertLatest } from "./broadcastList";
 import { applyBroadcastSignature } from "./signing";
-import { isBusyRefusal, nextOnAir } from "./onAir";
+import { isBusyRefusal, keyed, nextOnAir } from "./onAir";
 import { OnAirLog } from "./onAirLog";
 import { Chimes } from "./chimes";
 import { playSound } from "./sounds";
@@ -205,6 +205,9 @@ export const mirror = new Mirror((v) => (app.view = v), {
   },
   activity: (e) => {
     onAirLog.activity(e.kind, e.text, Date.now());
+    // The rig event that says the same may be half a second behind this line.
+    const rig = snapshot.value?.rig;
+    if (e.kind === "ptt" && rig) mirror.patch({ rig: { ...rig, modemKeyed: e.text === "PTT on" } });
     discovery.activity.unshift(e);
     if (discovery.activity.length > ACTIVITY_MAX) discovery.activity.length = ACTIVITY_MAX;
   },
@@ -483,6 +486,15 @@ export const onAirLog = reactive(new OnAirLog());
 /** Something is on air that the window knows of: a key-up, a broadcast, the
  *  tuning carrier. The shell checks the rig's PTT and the carrier too. */
 export const transmitting = computed(() => onAirLog.pttSince !== null || !!discovery.onAir || !!snapshot.value?.tune.active);
+
+/** The radio is keyed at this moment (TxWave.vue), with any modem: each reports its PTT. */
+export const onAirNow = computed(() => {
+  const s = snapshot.value;
+  return !!s && keyed({ modemKeyed: s.rig.modemKeyed, tuning: s.tune.active, rigOn: s.rig.ptt === "on", rigStuck: s.rig.fault === "pttNotFollowing" });
+});
+// A modem that is lost while keyed sends no PTT off. The core then takes its PTT
+// back, and the On air log must not go on counting.
+watch(() => snapshot.value?.rig.modemKeyed, (on) => { if (!on) onAirLog.ptt(false, Date.now()); });
 
 // App sounds (owner, 1 Dec): chimes.ts picks the events; the shell plays them,
 // never on the radio's devices and never while transmitting (sounds.rs).

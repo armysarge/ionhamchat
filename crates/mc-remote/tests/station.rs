@@ -953,6 +953,11 @@ async fn holds_back_xara() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn holds_back_aether() {
+    holds_back(ModemDriver::Aether).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn holds_back_data2g() {
     holds_back(ModemDriver::Data2g).await;
 }
@@ -1089,6 +1094,11 @@ async fn operates_vara_hf() {
 #[tokio::test(flavor = "multi_thread")]
 async fn operates_xara() {
     over(ModemDriver::Xara).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn operates_aether() {
+    over(ModemDriver::Aether).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

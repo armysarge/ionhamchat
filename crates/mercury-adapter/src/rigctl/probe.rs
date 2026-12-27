@@ -17,6 +17,21 @@ pub struct ProbeStep {
 
 /// What `t` answers when rigctld has no way to read PTT.
 pub const RPRT_PTT_UNREADABLE: i32 = -11;
+/// What `m` answers when the mode cannot be read (Hamlib's RIG_ENAVAIL).
+const RPRT_MODE_UNREADABLE: i32 = -11;
+
+/// What an error to `f` means, for the operator: the radio is reached through
+/// the serial port, so it is nearly always one of its settings.
+fn explain_no_reading(e: &str) -> Option<String> {
+    let code: i32 = e.strip_prefix("RPRT ")?.parse().ok()?;
+    let what = match code {
+        -5 | -6 => "the radio did not answer",
+        -7 => "Hamlib could not read from the radio",
+        -8 | -9 => "the radio's answer could not be used",
+        _ => return None,
+    };
+    Some(format!("{what} ({e}): check that it is on, the serial port, the speed and the chosen radio"))
+}
 
 fn step(name: &'static str, ok: Option<bool>, detail: impl Into<String>) -> ProbeStep {
     ProbeStep { name, ok, detail: detail.into() }
@@ -81,13 +96,17 @@ pub async fn probe(addr: &str, timeout: Duration) -> Vec<ProbeStep> {
     let reqs = [RigRequest::DumpCaps, RigRequest::GetFreq, RigRequest::GetMode, RigRequest::GetPtt];
     let mut usable = true;
     let mut vfo_mode = false;
+    let mut mode_unreadable = false;
     for (name, req) in names.into_iter().zip(reqs) {
         if !usable {
             steps.push(step(name, None, "skipped: the connection stopped answering"));
             continue;
         }
         let s = match ask(&mut sock, &req, timeout, &mut vfo_mode).await {
-            Ok(RigReply::Caps(c)) => step(name, Some(true), format!("{} ({} modes)", c.model, c.modes.len())),
+            Ok(RigReply::Caps(c)) => {
+                mode_unreadable = !c.can_get_mode;
+                step(name, Some(true), format!("{} ({} modes)", c.model, c.modes.len()))
+            }
             Ok(RigReply::Freq(hz)) => step(name, Some(true), format!("{:.6} MHz", hz as f64 / 1e6)),
             Ok(RigReply::Mode { mode, passband_hz }) => step(name, Some(true), format!("{mode}, {passband_hz} Hz")),
             Ok(RigReply::Ptt(on)) => step(name, Some(true), if on { "transmitting" } else { "receiving" }),
@@ -97,9 +116,15 @@ pub async fn probe(addr: &str, timeout: Duration) -> Vec<ProbeStep> {
                 Some(false),
                 "rigctld cannot read PTT: start it with -P RIG (or your rig's PTT type), or IonHamChat cannot check transmissions",
             ),
+            // Built-in radio control knows only a mode it has set itself, and
+            // says in its caps that it cannot read one: nothing is wrong.
+            Err(e) if name == "mode" && mode_unreadable && e == format!("RPRT {RPRT_MODE_UNREADABLE}") => {
+                step(name, None, "not checked: this radio control cannot read the mode from the radio")
+            }
             Err(e) => {
                 usable = e.starts_with("RPRT");
-                step(name, Some(false), e)
+                let detail = (name == "frequency").then(|| explain_no_reading(&e)).flatten().unwrap_or(e);
+                step(name, Some(false), detail)
             }
         };
         steps.push(s);

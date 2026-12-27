@@ -135,6 +135,7 @@ pub fn flrig_caps() -> RigCaps {
         model: "FLRig".into(),
         can_set_freq: true,
         can_set_mode: true,
+        can_get_mode: true,
         can_set_vfo: false,
         can_split: false,
         can_get_ptt: true,

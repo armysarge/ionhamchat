@@ -437,8 +437,7 @@
     "busy": "Encerre a chamada ou a transmissão e aguarde a liberação do PTT antes de trocar.",
     "history": "A estação mantém as conversas e os rascunhos. As mensagens na fila serão enviadas na próxima conexão.",
     "keep": "Usar estas configurações de modem com {call} e manter o histórico se o indicativo for igual.",
-    "configure": "Configurar um modem",
-    "encrypted": "Desative a criptografia do enlace antes de mudar para um modem que não ofereça esse recurso."
+    "configure": "Configurar um modem"
   },
   "features": {
     "title": "Recursos do modem",
@@ -470,10 +469,13 @@
     "xara": "XARA HF (beta)",
     "useXara": "Usar XARA HF",
     "xaraBody": "Inicie o XARA no modo HF e configure nele o áudio e o PTT. Reserve as duas portas para o IonHamChat. As duas estações precisam usar o IonHamChat e o XARA HF para conversar, transferir arquivos e confirmar a entrega.",
+    "aether": "Aether HF (beta)",
+    "useAether": "Usar Aether HF",
+    "aetherBody": "Inicie o Aether separadamente e configure nele o áudio e o PTT. Na tela Setup dele, ative External programs para o chat e KISS programs para as balizas e difusões. As duas estações precisam usar IonHamChat e Aether HF. O Aether FM ainda não funciona. Um indicativo pode ter no máximo 9 caracteres.",
     "varaHf": "VARA HF (beta)",
     "useVaraHf": "Usar VARA HF",
     "varaHfBody": "Inicie o VARA HF separadamente e configure nele o áudio e o PTT. Reserve as duas portas para o IonHamChat. As duas estações precisam usar IonHamChat e VARA HF. Funcionam o chat, as confirmações de entrega, as transferências de arquivos, o CQ, as balizas e a difusão.",
-    "data2gBody": "Inicie o Data2G separadamente e configure nele o áudio e o PTT. Use portas exclusivas. A conexão substitui qualquer outro cliente. As duas estações precisam usar o IonHamChat. Sintonia e criptografia do Mercury indisponíveis.",
+    "data2gBody": "Inicie o Data2G separadamente e configure nele o áudio e o PTT. Use portas exclusivas. A conexão substitui qualquer outro cliente. As duas estações precisam usar o IonHamChat. Sintonia indisponível.",
     "existingTitle": "Mercury externo",
     "existingBody": "Um modem Mercury que já está em execução, neste computador ou em outro que você indicar. O IonHamChat se conecta às portas de controle e de dados dele; atende as chamadas recebidas, a menos que você ative Somente recepção.",
     "host": "Host",
@@ -1259,17 +1261,18 @@
     "flrig": "FLRig",
     "flrigHint": "O FLRig só ajusta frequência e modo; escolha um método de PTT separado.",
     "hamlibBuiltIn": "rigctld: Hamlib {version}, integrado",
-    "testOwn": "Salvar e testar (somente leitura)",
+    "testOwn": "Salvar e testar",
     "testOwnHint": "Salva e depois lê o rádio pelo rigctld do próprio IonHamChat. Nada é alterado no rádio.",
     "laterInSettings": "Depois, em Configurações → Rádio: níveis de TX e de sintonia, a lista de frequências, um deslocamento de frequência, a frequência de leitura do rádio, o modo de dados e o registro CAT.",
     "catFile": "Controle de rádio integrado",
     "radio": "Rádio",
     "radioChoose": "Escolha seu rádio",
     "importFile": "Importar um arquivo de comandos CAT",
+    "importHint": "Seu rádio não está na lista? Envie aqui o arquivo de comandos CAT dele. Depois ele aparece na lista acima.",
     "imported": "{n} rádio(s) adicionado(s).",
     "importSkipped": "{n} não puderam ser lidos.",
     "importTooLarge": "Esse arquivo é grande demais para ser um arquivo de comandos CAT.",
-    "catFileHint": "O IonHamChat fala com a porta serial do rádio usando os comandos do próprio rádio, sem precisar do Hamlib. Seu rádio não está na lista? Importe um arquivo de comandos CAT."
+    "catFileHint": "O IonHamChat fala com a porta serial do rádio usando os comandos do próprio rádio, sem precisar do Hamlib."
   },
   "freqList": {
     "title": "Lista de frequências",
@@ -1892,7 +1895,7 @@
   "encryption": {
     "title": "Criptografia e assinatura",
     "encryptionTitle": "Criptografia",
-    "intro": "Opcional. O modem Mercury cifra o chat e os arquivos de uma conexão entre duas estações que têm a chave pública uma da outra. Com a cifragem desligada, tudo é enviado às claras.",
+    "intro": "Opcional. O chat e os arquivos de uma conexão são criptografados entre duas estações que têm a chave pública uma da outra: pelo próprio modem Mercury e, com todos os outros modems, pelo IonHamChat. Com a criptografia desligada, tudo é enviado em claro.",
     "noticeTitle": "Leia isto primeiro",
     "notice": "Na maioria dos países, as regras do radioamadorismo proíbem criptografar o que você transmite. Ative a criptografia apenas onde sua licença permitir. Só você é responsável por usá-la legalmente.",
     "acknowledge": "Entendo o risco legal",
@@ -1968,6 +1971,10 @@
     },
     "hold": {
       "text": "O enlace com {peer} não está criptografado. Suas mensagens, arquivos e dados da estação estão retidos.",
+      "reason": {
+        "noKey": "Você não tem nenhuma chave de {peer}. Adicione-a em Configurações → Criptografia e assinatura antes da próxima chamada.",
+        "notOffered": "{peer} não ofereceu criptografia: a chave liga/desliga está desligada, a estação não tem a sua chave ou o IonHamChat dela é antigo demais."
+      },
       "send": "Enviar sem criptografia"
     },
     "composer": {
@@ -2101,7 +2108,7 @@
       },
       "status": {
         "title": "O que o modem está fazendo",
-        "body": "Escutando, Chamando, Conectado e os demais, num relance. Quando algo dá errado, aparece aqui, com os detalhes ao passar o mouse."
+        "body": "Escutando, Chamando, Conectado e os demais, num relance. Quando algo dá errado, o problema aparece aqui, com os detalhes ao passar o mouse."
       },
       "encryption": {
         "title": "Criptografia",
@@ -2649,8 +2656,8 @@
       "psk": "O PSK Reporter é um mapa público de quem ouve quem. Enquanto está ligado, os indicativos que você ouve, e o seu indicativo e localizador, vão para lá pela internet. Suas mensagens e arquivos, nunca. Consultar uma estação envia só o indicativo dela.",
       "auto-log": "Fecha o registro de cada contato assim que o link termina. Um registro fechado não pode mais ser alterado, então deixe desligado se você acrescenta notas depois.",
       "profiles": "Cada perfil é uma estação: um indicativo com seu modem, rádio, conversas e logbook. Só um é usado por vez.",
-      "add-station": "O modem integrado serve para a maioria das estações. Escolha um modem externo se você mesmo roda um: Mercury, Data2G, VARA HF ou XARA HF. Duas estações precisam do mesmo modem para conversar.",
-      "ports": "Os números pelos quais o IonHamChat fala com o modem. Deixe como estão, a menos que você os tenha mudado no modem ou outro programa use um deles. Com Data2G, VARA HF e XARA HF, ligue também o KISS no modem: beacons e transmissões a todos precisam dele.",
+      "add-station": "O modem integrado serve para a maioria das estações. Escolha um modem externo se você mesmo roda um: Mercury, Data2G, VARA HF, XARA HF ou Aether HF. Duas estações precisam do mesmo modem para conversar.",
+      "ports": "Os números pelos quais o IonHamChat fala com o modem. Deixe como estão, a menos que você os tenha mudado no modem ou outro programa use um deles. Com Data2G, VARA HF, XARA HF e Aether HF, ligue também o KISS no modem: beacons e transmissões a todos precisam dele.",
       "modem-launch": "Inicia o seu modem externo neste computador sempre que esta estação é escolhida, para você não precisar iniciá-lo.",
       "modem-info": "As versões do Mercury e do Hamlib que vieram com o IonHamChat, e se os arquivos continuam como foram entregues.",
       "listen-first": "O Mercury ouve antes de transmitir, e suas chamadas esperam enquanto há alguém na frequência. Deixe ligado. Se só o ruído mantém o canal ocupado, use o detector abaixo.",

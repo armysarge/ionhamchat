@@ -11,7 +11,8 @@
 use super::broadcast::{broadcast_gate, BroadcastKind, GateRefusal};
 use super::builtin::{BuiltInRun, BuiltInStart, StartError, Supervisor};
 use super::chat::ChatMessage;
-use super::events::{LinkState, ModemDetail, ModemState, SessionDirection, SessionInfo};
+use super::events::{HoldReason, LinkState, ModemDetail, ModemState, SessionDirection, SessionInfo};
+use crate::crypto::link::LinkCryptoError;
 use crate::profile::{ModemTarget, SpectrumSource, StationProfile};
 use crate::session::relay::RelayEvent;
 use crate::session::{PeerMsg, SessionCommand, SessionEnd, SessionEvent};
@@ -675,7 +676,8 @@ async fn run(
     match profile.modem.clone() {
         ModemTarget::Data2g { host, control_port, kiss_port, spectrum }
         | ModemTarget::VaraHf { host, control_port, kiss_port, spectrum }
-        | ModemTarget::Xara { host, control_port, kiss_port, spectrum } => {
+        | ModemTarget::Xara { host, control_port, kiss_port, spectrum }
+        | ModemTarget::Aether { host, control_port, kiss_port, spectrum } => {
             let Some(data_port) = control_port.checked_add(1) else {
                 return r.fault(format!("Invalid {} control port", driver.adapter().name())).await;
             };
@@ -812,6 +814,11 @@ async fn attach(
     };
     tokio::select! {
         res = attach => if let Err(e) = res {
+            if let (StationError::Wrong(w), Some(why)) = (&e, driver.adapter().bandwidth_refused()) {
+                if w.starts_with("BW") {
+                    return r.fault(why.into()).await;
+                }
+            }
             return r.fault(format!("could not attach to {} at {host}:{control_port}: {e}", driver.adapter().name())).await;
         },
         _ = stopped(&mut cmds, r) => return,
@@ -1374,7 +1381,8 @@ async fn serve(
                         }
                     }
                     Calling::Answered(Err(e)) => {
-                        let keys = st.encryption() == Some(true)
+                        let keys = st.modem_encrypts()
+                            && st.encryption() == Some(true)
                             && matches!(e, StationError::CallFailed | StationError::Timeout(_));
                         let mut reason = match e {
                             StationError::CallFailed => format!("{} did not answer", peer.as_str()),
@@ -1383,6 +1391,15 @@ async fn serve(
                             }
                             StationError::Command(CommandError::Timeout | CommandError::NeedsReconcile) => {
                                 "the modem did not answer the call command; attaching to it again".into()
+                            }
+                            StationError::Wrong(_) if peer.as_str().len() > st.driver().adapter().callsign_max() => {
+                                let modem = st.driver().adapter();
+                                format!(
+                                    "{} cannot call {}: it takes callsigns of at most {} characters",
+                                    modem.name(),
+                                    peer.as_str(),
+                                    modem.callsign_max()
+                                )
                             }
                             StationError::Wrong(_) if !st.cfg.callsign.can_call() => cannot_call(&st.cfg.callsign),
                             other => other.to_string(),
@@ -1582,8 +1599,11 @@ struct Link {
     chats: mpsc::Sender<SessionCommand>,
     submitted: HashSet<[u8; 16]>,
     negotiated: bool,
+    /// The link's encryption could not start with the keys of the two stations.
+    keys_differ: bool,
     /// The session's link state, as it reports it.
     security: LinkState,
+    hold_reason: Option<HoldReason>,
     /// A relayed message or status waits for the peer's answer.
     relay_awaiting: bool,
 }
@@ -1672,6 +1692,7 @@ impl Link {
                     peer_max_file: max_file,
                     caps,
                     security: self.security,
+                    hold_reason: self.hold_reason,
                     ping,
                     signature: None,
                     relays,
@@ -1697,6 +1718,8 @@ impl Link {
             SessionEvent::Relay(RelayEvent::Awaiting(on)) => self.relay_awaiting = on,
             SessionEvent::Relay(ev) => r.send(ReportKind::Relay(ev)).await,
             SessionEvent::Peer(m) => r.send(ReportKind::Peer(m)).await,
+            // Only before negotiation: the session then carries it.
+            SessionEvent::HoldReason(why) => self.hold_reason = Some(why),
             SessionEvent::Security(s) => {
                 self.security = s;
                 if self.negotiated {
@@ -1725,7 +1748,8 @@ impl Link {
                 }
                 r.send(ReportKind::Signature(check)).await;
             }
-            SessionEvent::PeerSendRefused { what: "link signature", reason } => {
+            SessionEvent::PeerSendRefused { what: what @ ("link signature" | "link encryption"), reason } => {
+                self.keys_differ |= what == "link encryption";
                 r.send(ReportKind::SigningNote(reason)).await;
             }
             SessionEvent::PeerSendRefused { what, reason } => {
@@ -1770,7 +1794,9 @@ async fn link(
         chats: chat_tx,
         submitted: HashSet::new(),
         negotiated: false,
+        keys_differ: false,
         security: LinkState::Plain,
+        hold_reason: None,
         relay_awaiting: false,
     };
     let mut aborted = false;
@@ -1984,6 +2010,8 @@ async fn link(
         let reason = match &end {
             SessionEnd::HelloTimeout => NO_HELLO.to_string(),
             SessionEnd::Protocol(m) => format!("the session could not start: {m}"),
+            // The peer hung up at once, and that was seen before its reason.
+            _ if link.keys_differ => format!("the session could not start: {}", LinkCryptoError::Handshake),
             _ => "the link ended before the session started".to_string(),
         };
         r.call_failed(&info.peer, reason).await;

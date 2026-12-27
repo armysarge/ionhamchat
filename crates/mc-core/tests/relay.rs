@@ -2,13 +2,15 @@
 //! to B through R; every rule about who keeps what is checked at the stores.
 
 use mc_core::crypto::keys::{self, PrivateKey};
+use mc_core::crypto::link::SealKeys;
+use mc_core::files::{prepare, PhotoSize, Prepared};
 use mc_core::session::relay::{self, RelayPolicy, RelaySource, RelayWho};
 use mc_core::session::{
     default_capabilities, LinkSigning, LinkState, ModemSignal, Session, SessionCommand, SessionConfig, SessionEnd,
     SessionEvent,
 };
 use mc_core::signing::TrustedKeys;
-use mc_storage::{RelayState, Store};
+use mc_storage::{Direction, RelayState, Store};
 use mch_protocol::payload::{Hello, HelloAck};
 use mch_protocol::relay::{AnswerCode, Answered, Sealed, Status, StatusCode};
 use mch_protocol::{encode, Decoder, Frame, FrameType, ObjectId};
@@ -25,6 +27,8 @@ struct Peer {
     caps: Vec<String>,
     key: Option<PrivateKey>,
     peer_key: Option<[u8; 32]>,
+    seal: Option<SealKeys>,
+    file: Option<Prepared>,
     link: LinkState,
     ping: bool,
     events: Vec<SessionEvent>,
@@ -35,7 +39,8 @@ fn station(call: &'static str) -> Peer {
     let store = Store::open(&dir.path().join("station.db")).unwrap();
     let relay = RelaySource::new(RelayPolicy::default(), TrustedKeys::new(Some(dir.path())));
     let (key, peer_key, link) = (None, None, LinkState::Plain);
-    Peer { call, dir, store, relay, caps: default_capabilities(), key, peer_key, link, ping: false, events: vec![] }
+    let caps = default_capabilities();
+    Peer { call, dir, store, relay, caps, key, peer_key, seal: None, file: None, link, ping: false, events: vec![] }
 }
 
 /// A relay for anyone, that does not ask.
@@ -60,7 +65,7 @@ impl Peer {
             tmp_dir: self.dir.path().join("tmp"),
             max_file: 1 << 20,
             chunk: 1024,
-            auto_accept_files: false,
+            auto_accept_files: true,
             offer_timeout: Duration::from_secs(120),
             free_space: mc_core::station::FreeSpace::fixed(1 << 30),
             hello_timeout: Duration::from_secs(30),
@@ -73,6 +78,8 @@ impl Peer {
             link_line_wait: Duration::from_secs(60),
             signing: LinkSigning { key: self.key.clone(), peer_key: self.peer_key },
             relay: self.relay.clone(),
+            seal: self.seal.clone(),
+            hold_reason: None,
         }
     }
     fn send(&mut self, to: &str, via: &str, text: &str) -> ObjectId {
@@ -154,12 +161,16 @@ async fn side(
     let (ev_tx, mut ev_rx) = mpsc::unbounded_channel();
     let peer = cfg.peer_call.clone();
     let path = p.dir.path().join("station.db");
+    let mut file = p.file.take();
     let feed = async {
         let mut all = vec![];
         while let Some(ev) = ev_rx.recv().await {
             if matches!(ev, SessionEvent::Negotiated { .. }) {
                 for m in Store::open(&path).unwrap().queued_for(&peer).unwrap() {
                     let _ = cmd_tx.send(SessionCommand::SendChat { id: ObjectId(m.wire_id), text: m.body }).await;
+                }
+                if let Some(prepared) = file.take() {
+                    let _ = cmd_tx.send(SessionCommand::SendFile { id: ObjectId::random(), prepared }).await;
                 }
             }
             all.push(ev);
@@ -529,4 +540,62 @@ async fn an_unasked_answer_or_a_malformed_message_does_no_harm() {
     let (_, end) = by_hand(&mut r, "ZS6A", vec![broken]).await;
     assert!(matches!(end, SessionEnd::Protocol(_)));
     assert!(r.store.relay_carried(10).unwrap().is_empty());
+}
+
+/// Two stations whose modem has no encryption, set up to encrypt their link.
+fn sealing_pair() -> (Peer, Peer) {
+    let (mut a, mut b) = (station("ZS6A"), station("ZS6B"));
+    let ((ka, pa), (kb, pb)) = (mc_core::crypto::keys::generate(), mc_core::crypto::keys::generate());
+    for (p, own, peer) in [(&mut a, ka, pb), (&mut b, kb, pa)] {
+        std::fs::create_dir_all(p.dir.path().join("files")).unwrap();
+        p.seal = Some(SealKeys { own, peer });
+        p.caps.extend([mch_protocol::CAP_SEAL.into(), mch_protocol::CAP_FILE_RESUME.into()]);
+        p.link = LinkState::Unknown;
+    }
+    (a, b)
+}
+
+fn encrypted(p: &Peer) -> bool {
+    p.events.iter().any(|e| matches!(e, SessionEvent::Security(LinkState::Encrypted)))
+}
+
+#[tokio::test(start_paused = true)]
+async fn nothing_is_relayed_on_a_link_the_app_encrypts() {
+    let (mut a, mut b) = sealing_pair();
+    b.relay.set_policy(RelayPolicy { on: true, who: RelayWho::Anyone, ask: false, max_held: 50 });
+    let id = a.send("ZS6C", "ZS6B", "hi");
+    link(&mut a, &mut b).await;
+    assert!(encrypted(&a) && encrypted(&b));
+    let m = a.store.message("ZS6C", &id.0).unwrap().unwrap();
+    assert_eq!((m.state.as_str(), m.relay_detail.as_deref()), ("relay_waiting", Some("encrypted")));
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_encrypted_file_cut_off_goes_on_with_the_next_link() {
+    // Nothing zstd can shrink.
+    let body: Vec<u8> = (0..1_875).flat_map(|_| ObjectId::random().0).collect();
+    // From inside the greeting and the key exchange to near the end.
+    for cut in [1, 300, 600, 700, 5_000, 12_345, 20_001, 29_000] {
+        let (mut a, mut b) = sealing_pair();
+        let src = a.dir.path().join("log.bin");
+        std::fs::write(&src, &body).unwrap();
+        a.file = Some(prepare(&src, PhotoSize::Original, &a.dir.path().join("tmp"), 1 << 20).unwrap());
+        link_cut(&mut a, &mut b, cut).await;
+        let held = b.store.paused_transfer(Direction::In).unwrap().map_or(0, |t| t.bytes_done);
+        if cut >= 5_000 {
+            assert!(held > 0, "nothing kept of a link cut at {cut}");
+        }
+        if a.store.paused_transfer(Direction::Out).unwrap().is_none() {
+            a.file = Some(prepare(&src, PhotoSize::Original, &a.dir.path().join("tmp"), 1 << 20).unwrap());
+        }
+        let crossed = link(&mut a, &mut b).await;
+        assert!(encrypted(&a) && encrypted(&b), "cut at {cut}");
+        let got: Vec<_> = std::fs::read_dir(b.dir.path().join("files"))
+            .unwrap()
+            .filter_map(|e| Some(e.unwrap().path()).filter(|p| p.is_file()))
+            .collect();
+        assert_eq!(got.len(), 1, "cut at {cut}: {:?} {:?}", a.events, b.events);
+        assert_eq!(std::fs::read(&got[0]).unwrap(), body, "cut at {cut}");
+        assert!(crossed < 34_000 - held as usize, "cut at {cut}: {crossed} bytes for what was left");
+    }
 }

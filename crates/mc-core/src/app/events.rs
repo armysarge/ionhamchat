@@ -16,7 +16,7 @@ use super::rig::{RigView, TuneView};
 use super::schedule::ScheduleNext;
 use super::station_id::StationIdView;
 use super::telemetry::TelemetryView;
-pub use crate::session::LinkState;
+pub use crate::session::{HoldReason, LinkState};
 use serde::Serialize;
 use std::collections::VecDeque;
 use ts_rs::TS;
@@ -69,6 +69,8 @@ pub struct SessionInfo {
     pub peer_max_file: u64,
     /// Encryption of this link; operator content waits while it is held.
     pub security: LinkState,
+    /// Why it is not encrypted with the switch on, when the app knows.
+    pub hold_reason: Option<HoldReason>,
     /// The link is a ping (chat extras): a report only, no QSO record.
     pub ping: bool,
     /// The peer's link signature, once checked; `None` while unsigned.

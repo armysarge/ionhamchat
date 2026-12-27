@@ -44,14 +44,15 @@ pub struct StationProfile {
     pub about: Option<String>,
 }
 
-/// The KISS port Data2G, VARA HF and XARA open unless told otherwise.
+/// The KISS port Data2G, VARA HF, XARA and Aether HF open unless told otherwise.
 pub const KISS_PORT: u16 = 8100;
 
 fn kiss_port() -> u16 {
     KISS_PORT
 }
 
-/// Where the spectrum and waterfall come from with Data2G, VARA HF or XARA.
+/// Where the spectrum and waterfall come from with Data2G, VARA HF, XARA or
+/// Aether HF.
 /// Mercury sends its own with its telemetry.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -104,7 +105,7 @@ impl SpectrumSource {
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum ModemTarget {
     /// External Data2G uses the port immediately after control for data, and
-    /// its KISS port for beacons and broadcasts, as do the next two.
+    /// its KISS port for beacons and broadcasts, as do the next three.
     Data2g {
         host: String,
         control_port: u16,
@@ -129,6 +130,15 @@ pub enum ModemTarget {
         #[serde(default = "kiss_port")]
         kiss_port: u16,
         #[serde(default = "SpectrumSource::xara")]
+        spectrum: SpectrumSource,
+    },
+    /// External Aether HF. Data uses the port immediately after control.
+    Aether {
+        host: String,
+        control_port: u16,
+        #[serde(default = "kiss_port")]
+        kiss_port: u16,
+        #[serde(default)]
         spectrum: SpectrumSource,
     },
     /// A Mercury the operator runs (SET-03).
@@ -336,7 +346,17 @@ impl StationProfile {
 
         // Edges are trimmed (pasted input); anything inside must be a callsign.
         match Callsign::parse(self.callsign.trim()) {
-            Ok(c) => p.callsign = c.as_str().to_string(),
+            Ok(c) => {
+                p.callsign = c.as_str().to_string();
+                let adapter = p.modem.driver().adapter();
+                if p.callsign.len() > adapter.callsign_max() {
+                    // Not under "callsign": the setup guide asks for that on another page.
+                    errors.push(err(
+                        "modemKind",
+                        &format!("{} takes callsigns of at most {} characters", adapter.name(), adapter.callsign_max()),
+                    ));
+                }
+            }
             Err(_) => errors.push(err("callsign", "Use 1–15 letters, digits, / or -")),
         }
 
@@ -356,7 +376,8 @@ impl StationProfile {
 
         if let ModemTarget::Data2g { control_port, kiss_port, .. }
         | ModemTarget::VaraHf { control_port, kiss_port, .. }
-        | ModemTarget::Xara { control_port, kiss_port, .. } = &p.modem
+        | ModemTarget::Xara { control_port, kiss_port, .. }
+        | ModemTarget::Aether { control_port, kiss_port, .. } = &p.modem
         {
             if matches!(*control_port, 0 | u16::MAX) {
                 errors.push(err("controlPort", "Use a control port from 1 to 65534"));
@@ -370,7 +391,8 @@ impl StationProfile {
         let xara = matches!(p.modem, ModemTarget::Xara { .. });
         if let ModemTarget::Data2g { control_port, kiss_port, spectrum, .. }
         | ModemTarget::VaraHf { control_port, kiss_port, spectrum, .. }
-        | ModemTarget::Xara { control_port, kiss_port, spectrum, .. } = &mut p.modem
+        | ModemTarget::Xara { control_port, kiss_port, spectrum, .. }
+        | ModemTarget::Aether { control_port, kiss_port, spectrum, .. } = &mut p.modem
         {
             if let Some(why) =
                 spectrum_error(spectrum, xara, [*control_port, control_port.saturating_add(1), *kiss_port])
@@ -381,6 +403,7 @@ impl StationProfile {
         if let ModemTarget::Data2g { host, .. }
         | ModemTarget::VaraHf { host, .. }
         | ModemTarget::Xara { host, .. }
+        | ModemTarget::Aether { host, .. }
         | ModemTarget::Existing { host, .. } = &mut p.modem
         {
             *host = host.trim().to_string();
@@ -470,6 +493,14 @@ pub fn to_row(p: &StationProfile) -> ProfileRow {
             Some(*kiss_port),
             Some(spectrum.to_column()),
         ),
+        ModemTarget::Aether { host, control_port, kiss_port, spectrum } => (
+            "aether",
+            Some(host.clone()),
+            Some(*control_port),
+            control_port.checked_add(1),
+            Some(*kiss_port),
+            Some(spectrum.to_column()),
+        ),
         ModemTarget::VaraHf { host, control_port, kiss_port, spectrum } => (
             "vara_hf",
             Some(host.clone()),
@@ -544,6 +575,15 @@ pub fn from_row(r: &ProfileRow) -> Result<StationProfile, FieldError> {
             kiss_port: r.broadcast_port.unwrap_or(KISS_PORT),
             spectrum: SpectrumSource::from_column(r.telemetry_url.as_deref()).unwrap_or_else(SpectrumSource::xara),
         },
+        "aether" => ModemTarget::Aether {
+            host: r.host.clone().unwrap_or_default(),
+            control_port: r
+                .control_port
+                .filter(|port| (1..u16::MAX).contains(port))
+                .ok_or_else(|| err("controlPort", "Invalid Aether HF port"))?,
+            kiss_port: r.broadcast_port.unwrap_or(KISS_PORT),
+            spectrum: SpectrumSource::from_column(r.telemetry_url.as_deref()).unwrap_or_default(),
+        },
         "vara_hf" => ModemTarget::VaraHf {
             host: r.host.clone().unwrap_or_default(),
             control_port: r
@@ -598,7 +638,8 @@ impl ModemTarget {
     pub fn probe_would_disrupt(&self, host: &str, port: u16) -> bool {
         let (Self::Data2g { host: saved, control_port, .. }
         | Self::VaraHf { host: saved, control_port, .. }
-        | Self::Xara { host: saved, control_port, .. }) = self
+        | Self::Xara { host: saved, control_port, .. }
+        | Self::Aether { host: saved, control_port, .. }) = self
         else {
             return false;
         };
@@ -615,6 +656,7 @@ impl ModemTarget {
             Self::Data2g { .. } => ModemDriver::Data2g,
             Self::VaraHf { .. } => ModemDriver::VaraHf,
             Self::Xara { .. } => ModemDriver::Xara,
+            Self::Aether { .. } => ModemDriver::Aether,
             Self::Existing { .. } | Self::BuiltIn { .. } | Self::Simulator => ModemDriver::Mercury,
         }
     }
@@ -623,9 +665,10 @@ impl ModemTarget {
     /// with its telemetry.
     pub fn spectrum_source(&self) -> Option<&SpectrumSource> {
         match self {
-            Self::Data2g { spectrum, .. } | Self::VaraHf { spectrum, .. } | Self::Xara { spectrum, .. } => {
-                Some(spectrum)
-            }
+            Self::Data2g { spectrum, .. }
+            | Self::VaraHf { spectrum, .. }
+            | Self::Xara { spectrum, .. }
+            | Self::Aether { spectrum, .. } => Some(spectrum),
             Self::Existing { .. } | Self::BuiltIn { .. } | Self::Simulator => None,
         }
     }

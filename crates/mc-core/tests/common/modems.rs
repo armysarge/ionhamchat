@@ -53,7 +53,9 @@ async fn control(
         let answer = if let Some(calls) = cmd.strip_prefix("CONNECT ") {
             let linked = format!("CONNECTED {calls} 2300\r");
             other.send(linked.clone()).await.unwrap();
-            format!("OK\r{linked}BUFFER 0\r")
+            // VARA HF says this of its own encryption, which is not ours.
+            let own = if driver == ModemDriver::VaraHf { "UNENCRYPTED LINK\r" } else { "" };
+            format!("OK\r{linked}{own}BUFFER 0\r")
         } else if cmd == "DISCONNECT" {
             other.send(gone.into()).await.unwrap();
             format!("OK\r{gone}")
@@ -87,19 +89,58 @@ pub fn target(driver: ModemDriver, port: u16) -> ModemTarget {
         ModemDriver::Xara => {
             ModemTarget::Xara { host, control_port: port, kiss_port: 8100, spectrum: Default::default() }
         }
+        ModemDriver::Aether => {
+            ModemTarget::Aether { host, control_port: port, kiss_port: 8100, spectrum: Default::default() }
+        }
     }
 }
 
+/// What crossed between two scripted modems, both ways, in order.
+pub type Tap = std::sync::Arc<std::sync::Mutex<Vec<u8>>>;
+
+/// Something between the stations that changes what passes.
+pub type Meddle = fn(&mut Vec<u8>);
+
 /// Two linked modems of one kind that is not Mercury; their control ports.
+#[allow(dead_code)]
 pub async fn linked(driver: ModemDriver) -> [u16; 2] {
+    linked_through(driver, Tap::default(), |_| {}).await
+}
+
+/// As [`linked`], with everything on the air heard by `tap` once `meddle` has
+/// had it. A new link may follow an ended one.
+pub async fn linked_through(driver: ModemDriver, tap: Tap, meddle: Meddle) -> [u16; 2] {
     let ((ca, da), (cb, db)) = (bind_host_ports().await, bind_host_ports().await);
     let ports = [ca.local_addr().unwrap().port(), cb.local_addr().unwrap().port()];
     let ((ta, ra), (tb, rb)) = (mpsc::channel(8), mpsc::channel(8));
-    tokio::spawn(control(ca, driver, tb, ra));
-    tokio::spawn(control(cb, driver, ta, rb));
+    tokio::spawn(control(ca, driver, tb.clone(), ra));
+    tokio::spawn(control(cb, driver, ta.clone(), rb));
     tokio::spawn(async move {
-        let ((mut a, _), (mut b, _)) = tokio::try_join!(da.accept(), db.accept()).unwrap();
-        let _ = tokio::io::copy_bidirectional(&mut a, &mut b).await;
+        let ((a, _), (b, _)) = tokio::try_join!(da.accept(), db.accept()).unwrap();
+        let ((ar, aw), (br, bw)) = (a.into_split(), b.into_split());
+        tokio::join!(carry(ar, bw, ta, &tap, meddle), carry(br, aw, tb, &tap, meddle));
     });
     ports
+}
+
+/// Carry one way, telling the sender that its buffer filled and drained, as
+/// every one of these modems does.
+async fn carry(
+    mut from: tokio::net::tcp::OwnedReadHalf,
+    mut to: tokio::net::tcp::OwnedWriteHalf,
+    sender: mpsc::Sender<String>,
+    tap: &Tap,
+    meddle: Meddle,
+) {
+    use tokio::io::AsyncReadExt;
+    let mut buf = [0u8; 4096];
+    while let Ok(n @ 1..) = from.read(&mut buf).await {
+        let mut bytes = buf[..n].to_vec();
+        meddle(&mut bytes);
+        tap.lock().unwrap().extend_from_slice(&bytes);
+        if to.write_all(&bytes).await.is_err() {
+            return;
+        }
+        let _ = sender.send(format!("BUFFER {n}\rBUFFER 0\r")).await;
+    }
 }

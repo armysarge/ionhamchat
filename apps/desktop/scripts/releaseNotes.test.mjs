@@ -49,6 +49,13 @@ test("the build file's key=value lines are read, comments and blanks ignored", (
   assert.equal(b.mercury_commit, "abc");
 });
 
+test("a release out of beta is not called one, and keeps its limits", () => {
+  const text = notes({ changelog: CHANGELOG, build: buildInfo(BUILD), version: "0.6.0" });
+  assert.match(text, /^# IonHamChat 0\.6\.0\n/);
+  assert.doesNotMatch(text, /This is a beta/);
+  assert.match(text, /## Known limits\n\n- Only the Icom IC-7300/);
+});
+
 test("the notes carry the version, the honest caveats, the news, the modem versions and the checksum how-to", () => {
   const text = notes({ changelog: CHANGELOG, build: buildInfo(BUILD), version: "0.5.0-beta.1" });
   assert.match(text, /^# IonHamChat 0\.5\.0-beta\.1 \(beta\)/);

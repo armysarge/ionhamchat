@@ -385,6 +385,7 @@ fn paired_modems_keep_a_kiss_port() {
             ModemTarget::Data2g { host: host.clone(), control_port: 8300, kiss_port, spectrum: Default::default() },
             ModemTarget::VaraHf { host: host.clone(), control_port: 8300, kiss_port, spectrum: Default::default() },
             ModemTarget::Xara { host: host.clone(), control_port: 8300, kiss_port, spectrum: Default::default() },
+            ModemTarget::Aether { host: host.clone(), control_port: 8300, kiss_port, spectrum: Default::default() },
         ]
     };
     for (kept, default) in modems(8105).into_iter().zip(modems(8100)) {
@@ -414,13 +415,19 @@ fn paired_modems_keep_where_their_spectrum_comes_from() {
         match kind {
             "data2g" => ModemTarget::Data2g { host, control_port, kiss_port, spectrum },
             "varaHf" => ModemTarget::VaraHf { host, control_port, kiss_port, spectrum },
+            "aether" => ModemTarget::Aether { host, control_port, kiss_port, spectrum },
             _ => ModemTarget::Xara { host, control_port, kiss_port, spectrum },
         }
     };
     let input = |name: &str| SpectrumSource::Input { name: name.into() };
     let page = |port| SpectrumSource::Modem { port };
     let mut p = StationProfile::new_existing("ZS6ABC");
-    for (kind, own) in [("data2g", SpectrumSource::Auto), ("varaHf", SpectrumSource::Auto), ("xara", page(8080))] {
+    for (kind, own) in [
+        ("data2g", SpectrumSource::Auto),
+        ("varaHf", SpectrumSource::Auto),
+        ("aether", SpectrumSource::Auto),
+        ("xara", page(8080)),
+    ] {
         // A name may hold the mark that divides the kept text.
         for kept in [SpectrumSource::Auto, SpectrumSource::Off, input("Line: USB Codec"), input("off"), own.clone()] {
             p.modem = modem(kind, kept);
@@ -445,4 +452,26 @@ fn paired_modems_keep_where_their_spectrum_comes_from() {
             assert_eq!(fields(&p.validate().unwrap_err()), ["spectrum"], "{:?}", p.modem);
         }
     }
+}
+
+/// Aether HF carries callsigns of up to 9 characters, the other modems more.
+#[test]
+fn a_callsign_too_long_for_aether_is_refused() {
+    let target = |aether: bool| {
+        let (host, control_port, kiss_port, spectrum) = ("localhost".to_string(), 8300, 8100, Default::default());
+        if aether {
+            ModemTarget::Aether { host, control_port, kiss_port, spectrum }
+        } else {
+            ModemTarget::VaraHf { host, control_port, kiss_port, spectrum }
+        }
+    };
+    let mut p = StationProfile::new_existing("ZS6ABC-10");
+    p.modem = target(true);
+    assert!(p.validate().is_ok());
+    p.callsign = "VK2/ZS6ABC".into();
+    let errors = p.validate().unwrap_err();
+    assert_eq!(fields(&errors), ["modemKind"]);
+    assert!(errors[0].message.contains("at most 9 characters"), "{}", errors[0].message);
+    p.modem = target(false);
+    assert!(p.validate().is_ok());
 }

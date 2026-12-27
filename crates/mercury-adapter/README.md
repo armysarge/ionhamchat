@@ -63,6 +63,26 @@ directions. The IonHamChat scenarios verify both call directions, exact
 message text and file contents, matching receipts, and interrupted transfers
 resumed from a saved offset.
 
+## Try Aether HF
+
+[Aether HF](https://github.com/KK4ODA/aether-hf) takes VARA HF's published
+commands. In Aether's Setup, step 5, turn on **External programs** (port 8300,
+data on 8301) and **KISS programs** (port 8100). In **Settings → Stations →
+External modem**, choose **Aether HF (beta)**. Both stations need IonHamChat and
+Aether HF.
+
+It differs from VARA HF in these ways:
+
+- Callsigns have at most 9 characters.
+- `PENDING` announces only a call coming in, so a CQ is seen by its PTT.
+- `TUNE <dB>` ignores the level and stops after 10 seconds.
+- Aether FM refuses the `BW` commands, so it is refused when IonHamChat attaches.
+
+The adapter follows the source of Aether 0.3.0-beta.29. Two real Aether programs
+have not been tried yet: start them joined by Aether's simulated channel, with
+their KISS ports 10 above their control ports, then run
+`everyone_audio_loopback` with `ION_EVERYONE_LAB=aether`.
+
 ## Try VARA HF in beta 8
 
 1. Install and start [VARA HF](https://rosmodem.wordpress.com/) separately at each station. Configure audio and PTT in VARA HF and reserve its host ports for IonHamChat.
@@ -76,7 +96,8 @@ conversation. The receiving operator accepts the offer, and the sender sees
 transfer is interrupted, connect to the same station again. When both stations
 support resume, IonHamChat continues from the bytes the receiver saved and
 verifies the full file before sending the completion receipt. Spectrum
-telemetry, tuning and link encryption are unavailable.
+telemetry and tuning are unavailable. IonHamChat encrypts the link itself
+when both stations have encryption on.
 
 ### Repeat the VARA HF audio test
 
@@ -197,7 +218,7 @@ HELLO_ACK.
 3. Check **Settings → Modem**. This adapter supports connected text chat, file transfers, CQ, beacons and broadcasts. For a first test, use two IonHamChat stations on matching Data2G settings with isolated loopback audio. Call the other station by callsign, exchange messages, check delivery receipts, disconnect and reverse the call.
 4. If the modem disconnects, check for other clients, then deselect and reselect the station. IonHamChat avoids reconnecting automatically because doing so could take over another session.
 
-Both ends need the IonHamChat application protocol. Selecting Data2G does not make a Mercury station compatible on air. The beta adapter leaves telemetry, tuning and Mercury link encryption unavailable. The capability list describes adapter and port support. A running modem may also refuse individual commands.
+Both ends need the IonHamChat application protocol. Selecting Data2G does not make a Mercury station compatible on air. The beta adapter leaves telemetry and tuning unavailable. IonHamChat encrypts the link itself. The capability list describes adapter and port support. A running modem may also refuse individual commands.
 
 ## Switch modems
 
@@ -260,7 +281,9 @@ impl ModemAdapter for Example {
             tune: false,
             tune_level: false,
             telemetry: false,
-            encryption: false,
+            // Every modem has it: with no encryption of its own, the app encrypts.
+            encryption: true,
+            native_encryption: false,
             busy_control: false,
         }
     }
@@ -344,7 +367,7 @@ npm --prefix apps/desktop run build
 Start two hosts of one modem on crossed virtual audio, each with its KISS port
 10 above its control port. The test sends a CQ, a beacon and a broadcast each
 way and checks that the other station lists them. `ION_EVERYONE_LAB` is
-`data2g`, `varaHf` or `xara`:
+`data2g`, `varaHf`, `xara` or `aether`:
 
 ```sh
 ION_EVERYONE_LAB=data2g ION_EVERYONE_PORTS=18300,18400 \

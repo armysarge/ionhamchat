@@ -7,7 +7,8 @@ import type { TrustedStation } from "./TrustedStation";
 export type EncryptionState = { 
 /**
  * This station's keys are set up in the app: it runs the built-in modem
- * (or the simulator). Your own Mercury is configured by you.
+ * (or the simulator), or a modem whose links the app encrypts. Your own
+ * Mercury is configured by you.
  */
 available: boolean, hasKey: boolean, 
 /**

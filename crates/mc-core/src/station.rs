@@ -5,13 +5,16 @@
 //! recovery the station re-attaches with bounded backoff, quarantines a
 //! possibly surviving RF session with ABORT, and never re-calls or resends.
 
-use crate::session::{LinkState, ModemSignal, Session, SessionCommand, SessionConfig, SessionEnd, SessionEvent};
+use crate::session::{
+    HoldReason, LinkState, ModemSignal, Session, SessionCommand, SessionConfig, SessionEnd, SessionEvent,
+};
 use mc_storage::Store;
 use mercury_adapter::{
     monitor::{parse_broadcast, parse_cq, MonitorBroadcast, MonitorCq},
     Ack, AdapterEvent, Attachment, Bandwidth, BusySettings, Callsign, Command, ControlEvent, Endpoint, ModemDriver,
     Timeouts, TncClient,
 };
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::time::Duration;
 use tokio::sync::mpsc;
@@ -298,6 +301,9 @@ pub struct Station {
     pub store: Store,
     driver: ModemDriver,
     att: Option<Attachment>,
+    /// Events that arrived while stale data was being discarded, for the next
+    /// wait. A CONNECTED is always the last of them.
+    early: VecDeque<AdapterEvent>,
     started: std::time::Instant,
     pub transcript: Vec<TranscriptLine>,
     pub ptt_events: u64,
@@ -344,6 +350,7 @@ impl Station {
             store,
             driver: ModemDriver::Mercury,
             att: None,
+            early: VecDeque::new(),
             started: std::time::Instant::now(),
             transcript: Vec::new(),
             ptt_events: 0,
@@ -460,10 +467,13 @@ impl Station {
         let deadline = tokio::time::Instant::now() + timeout;
         loop {
             let att = self.att.as_mut().ok_or(StationError::Detached)?;
-            let ev = match tokio::time::timeout_at(deadline, att.events.recv()).await {
-                Err(_) => return Err(StationError::Timeout(what)),
-                Ok(None) => return Err(StationError::ControlLost),
-                Ok(Some(ev)) => ev,
+            let ev = match self.early.pop_front() {
+                Some(ev) => ev,
+                None => match tokio::time::timeout_at(deadline, att.events.recv()).await {
+                    Err(_) => return Err(StationError::Timeout(what)),
+                    Ok(None) => return Err(StationError::ControlLost),
+                    Ok(Some(ev)) => ev,
+                },
             };
             self.note(&ev);
             match ev {
@@ -486,9 +496,11 @@ impl Station {
     pub async fn attach_with_driver(&mut self, driver: ModemDriver) -> Result<(), StationError> {
         self.driver = driver;
         self.att = None;
+        self.early.clear();
         let att = TncClient::attach_with_driver(&self.cfg.endpoint, self.cfg.timeouts, self.driver).await?;
         tracing::debug!("attach: connected to both ports");
         self.att = Some(att);
+        self.early.clear();
         self.init_modem().await
     }
 
@@ -587,6 +599,7 @@ impl Station {
             return Err(StationError::Detached);
         }
         self.att = None;
+        self.early.clear();
         let n = self.store.mark_in_flight_uncertain()?;
         self.store.transfers_interrupt_unfinished()?;
         self.store.log_event("recovery", &format!("{n} message(s) marked uncertain"))?;
@@ -602,6 +615,7 @@ impl Station {
             {
                 Ok(att) => {
                     self.att = Some(att);
+                    self.early.clear();
                     Ok(())
                 }
                 Err(e) => Err(StationError::from(e)),
@@ -714,11 +728,9 @@ impl Station {
     /// links are in the clear. Send it only while not listening: the wait for
     /// the status would otherwise take an incoming CONNECTED.
     pub async fn set_encryption(&mut self, on: bool) -> Result<(), StationError> {
-        if !self.driver.adapter().capabilities().encryption {
-            if on {
-                return Err(StationError::Wrong("This modem does not support link encryption".into()));
-            }
-            self.encrypt = Some(false);
+        if !self.modem_encrypts() {
+            // The app does it, link by link: the modem is told nothing.
+            self.encrypt = Some(on);
             return Ok(());
         }
         self.encrypt = Some(on);
@@ -745,6 +757,11 @@ impl Station {
                 Err(e) => return Err(e),
             }
         }
+    }
+
+    /// The modem encrypts its links itself (Mercury); otherwise the app does.
+    pub fn modem_encrypts(&self) -> bool {
+        self.driver.adapter().capabilities().native_encryption
     }
 
     /// The switch as Mercury was last told it (`None`: never).
@@ -898,17 +915,56 @@ impl Station {
     }
 
     /// Read and discard data-socket bytes until `quiet` passes with none.
-    /// Bytes outside an application session never reach a decoder.
+    /// Bytes outside an application session never reach a decoder. A link that
+    /// comes up meanwhile ends it: what follows is that link's own data, its
+    /// HELLO first, and without that both stations would wait for each other.
     pub async fn discard_stale_data(&mut self, quiet: Duration) -> u64 {
-        use tokio::io::AsyncReadExt;
         let Some(att) = self.att.as_mut() else { return 0 };
+        let linked = |ev: &AdapterEvent| matches!(ev, AdapterEvent::Control(ControlEvent::Connected { .. }));
+        if self.early.back().is_some_and(linked) {
+            return 0;
+        }
         let mut buf = [0u8; 4096];
         let mut n_total = 0u64;
-        while let Ok(Ok(n)) = tokio::time::timeout(quiet, att.data.read(&mut buf)).await {
-            if n == 0 {
-                break;
+        let mut deadline = tokio::time::Instant::now() + quiet;
+        // The two ports are read by different tasks, so data can be seen before
+        // the CONNECTED sent ahead of it: the first bytes wait out `quiet`.
+        let mut waited = false;
+        loop {
+            tokio::select! {
+                biased;
+                ev = att.events.recv() => {
+                    let Some(ev) = ev else { break };
+                    let up = linked(&ev);
+                    self.early.push_back(ev);
+                    if up {
+                        break;
+                    }
+                }
+                _ = tokio::time::sleep_until(deadline) => {
+                    // Quiet, unless there are bytes that were waiting it out.
+                    match att.data.try_read(&mut buf) {
+                        Ok(n) if n > 0 => n_total += n as u64,
+                        _ => break,
+                    }
+                    waited = true;
+                    deadline = tokio::time::Instant::now() + quiet;
+                }
+                ready = att.data.readable(), if waited => {
+                    if ready.is_err() {
+                        break;
+                    }
+                    match att.data.try_read(&mut buf) {
+                        Ok(0) => break,
+                        Ok(n) => {
+                            n_total += n as u64;
+                            deadline = tokio::time::Instant::now() + quiet;
+                        }
+                        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {}
+                        Err(_) => break,
+                    }
+                }
             }
-            n_total += n as u64;
         }
         n_total
     }
@@ -916,6 +972,7 @@ impl Station {
     /// Drop the sockets without telling the modem (simulates a host crash).
     pub fn drop_sockets(&mut self) {
         self.att = None;
+        self.early.clear();
     }
 
     /// Run one MCH/1 session on the established link. Returns when the link
@@ -942,8 +999,19 @@ impl Station {
         if adapter.prefers_compact_hello_ack() {
             capabilities.push(mch_protocol::CAP_COMPACT_HELLO_ACK.into());
         }
+        let mut link = self.link_state();
+        let (mut seal, mut hold_reason) = (None, None);
+        if link == LinkState::Unknown && !self.modem_encrypts() {
+            seal = self.cfg.signing.as_ref().and_then(|s| s.seal_keys(&info.peer));
+            if seal.is_some() {
+                capabilities.push(mch_protocol::CAP_SEAL.into());
+            } else {
+                link = LinkState::HeldClear;
+                hold_reason = Some(HoldReason::NoKey);
+            }
+        }
         let scfg = SessionConfig {
-            link: self.link_state(),
+            link,
             local_call: self.cfg.callsign.as_str().into(),
             peer_call: info.peer.clone(),
             generation,
@@ -963,6 +1031,8 @@ impl Station {
             link_line_wait: crate::session::LINK_LINE_WAIT,
             signing,
             relay: self.cfg.relay.clone(),
+            seal,
+            hold_reason,
         };
         let Some(att) = self.att.as_mut() else { return SessionEnd::ControlLost };
         let (sig_tx, mut sig_rx) = mpsc::channel(256);
@@ -1032,6 +1102,7 @@ impl Station {
             // The session future is dropped here; record truthful states.
             self.session_dropped();
             self.att = None;
+            self.early.clear();
         }
         end
     }

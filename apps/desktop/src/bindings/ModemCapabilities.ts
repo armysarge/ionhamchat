@@ -18,4 +18,12 @@ tuneLevel: boolean, telemetry: boolean,
  * A spectrum and waterfall. Every modem can have one: Mercury and XARA
  * send their own, and the app can make one from the radio's sound.
  */
-spectrum: boolean, encryption: boolean, busyControl: boolean, };
+spectrum: boolean, 
+/**
+ * Links can be encrypted: by the modem, or else by the app.
+ */
+encryption: boolean, 
+/**
+ * The modem does it itself, with its own key exchange (Mercury).
+ */
+nativeEncryption: boolean, busyControl: boolean, };

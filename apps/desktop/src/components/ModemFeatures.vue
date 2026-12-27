@@ -7,8 +7,9 @@ const { t } = useI18n();
 const features = computed<Record<string, boolean>>(() => {
   const caps = modemCapabilities.value;
   if (!caps) return {};
-  // Who sets Tune's level is not a feature of its own.
-  const { tuneLevel: _, ...shown } = caps;
+  // Who sets Tune's level, and who does the encrypting, are not features of
+  // their own.
+  const { tuneLevel: _, nativeEncryption: __, ...shown } = caps;
   return {
     ...shown,
     tune: caps.tune && snapshot.value?.tune?.supported !== false,
