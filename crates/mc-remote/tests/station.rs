@@ -392,17 +392,33 @@ async fn remote_access_is_kept_on_and_off() {
     ended(&mut rx).await;
     assert!(matches!(d.refused().await, ConnectError::Unreachable));
     h.set(Settings { on: true, port, by_itself: false }).await.unwrap();
+    assert_eq!(view.borrow().error, None);
     drop(h);
+    port_is_free(port).await;
 
     // After a restart it is on again, and knows its device.
     let h = host();
     h.resume().await;
+    assert_eq!(h.view().borrow().error, None);
     d.connect().await;
     let json = serde_json::to_value(h.view().borrow().clone()).unwrap();
     assert_eq!(
         (&json["on"], &json["devices"][0]["name"], &json["devices"][0]["role"]),
         (&json!(true), &json!("Phone"), &json!("view"))
     );
+}
+
+/// The port is let go before the next service asks for it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_changed_setting_never_finds_its_own_port_taken() {
+    let b = bench().await;
+    let port = free_port().await;
+    let h = Host::new(b.app.clone(), b.dir.path().join("host"), APP.into());
+    let view = h.view();
+    for n in 0..100 {
+        h.set(Settings { on: true, port, by_itself: n % 2 == 0 }).await.unwrap();
+        assert_eq!(view.borrow().error, None, "change {n}");
+    }
 }
 
 async fn sees(v: &Viewer, what: &str, pred: impl Fn(&ViewerView) -> bool) -> ViewerView {
@@ -483,6 +499,16 @@ async fn a_station_stays_on_the_screen() {
     assert!(!v.is_on() && v.view().borrow().link.is_none() && v.view().borrow().stations.len() == 1);
     v.forget(&id).unwrap();
     assert!(v.view().borrow().stations.is_empty() && start().view().borrow().stations.is_empty());
+}
+
+/// A service that was dropped closes its port a moment later.
+async fn port_is_free(port: u16) {
+    let free = async {
+        while tokio::net::TcpListener::bind(("0.0.0.0", port)).await.is_err() {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(common::secs(20), free).await.expect("the port is still taken");
 }
 
 async fn free_port() -> u16 {
