@@ -206,12 +206,12 @@ async fn sim_peer_echoes() {
     assert_eq!(got, "hi 👋");
 }
 
-/// Two free ports, control and control + 1, with nothing on them.
+/// Two free ports, control and control + 1, with nothing on them. Not from the
+/// range that outgoing connections use: another test's client could take one.
 fn closed_ports() -> u16 {
     loop {
-        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = l.local_addr().unwrap().port();
-        if port < 65000 && std::net::TcpListener::bind(("127.0.0.1", port + 1)).is_ok() {
+        let port = mercury_adapter::fake_rig::listen_addr().port();
+        if mercury_adapter::fake_rig::listen_addr().port() == port + 1 {
             return port;
         }
     }
