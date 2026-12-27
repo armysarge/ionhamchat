@@ -14,6 +14,7 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 | Beta 10 | Released 22 December 2026 |
 | Beta 11 | [Released 23 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.11) |
 | Beta 12 | [Released 26 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.12) |
+| 0.6.0 | The first release out of beta, with the features listed under "Before 1.0" |
 | 1.0 | February 2027 |
 
 ## Built so far

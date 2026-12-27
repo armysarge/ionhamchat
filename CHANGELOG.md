@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The window's own buttons no longer run off the right edge of a narrow window.** With the encryption switch, beacons and "I'm away" on, Close was cut off below about 800 pixels wide, or with the display enlarged. "I'm away" and Contacts now become icons when there is no room for their words.
+- The "beta" mark beside the name shows only in beta versions.
+
 ### your station from another computer
 
 - **You can use your station from another computer**, for example a laptop in another room. Both run IonHamChat: the radio, the modem and the sound stay at the station, and the other computer is a screen for it. It works with Mercury, VARA HF, XARA HF and Data2G.

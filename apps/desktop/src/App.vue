@@ -60,7 +60,7 @@ import { stripOpen } from "./stripState";
 import { keepFitted } from "./headerFit";
 import { badgeText, type BadgeItem } from "./badges";
 import { away, noteInput, setAway, startExtras, stopExtras } from "./chatExtrasState";
-import { showDiagnostics } from "./buildKind";
+import { isPreRelease, showDiagnostics } from "./buildKind";
 import Relay from "./views/Relay.vue";
 import { isHeld, toDecide } from "./relay";
 import { loadWizard, wizard, wizardLoaded } from "./wizardState";
@@ -504,10 +504,11 @@ onUnmounted(() => {
     <header data-help="top-bar" ref="headerEl" data-tauri-drag-region>
       <div class="brand" data-tauri-drag-region>
         <AppLogo class="mark" :size="28" data-tauri-drag-region />
-        <b>IonHamChat</b><span class="alpha small">{{ t("app.alpha") }}</span>
+        <b>IonHamChat</b><span v-if="info && isPreRelease(info.app_version)" class="alpha small">{{ t("app.alpha") }}</span>
       </div>
-      <button v-if="!setup" data-help="heard" class="toggle-sidebar quiet" :aria-expanded="app.drawer === 'peers'" @click="app.drawer = app.drawer === 'peers' ? null : 'peers'">
-        {{ t("sidebar.toggle") }}
+      <button v-if="!setup" data-help="heard" class="toggle-sidebar quiet" :title="t('sidebar.toggle')" :aria-expanded="app.drawer === 'peers'" @click="app.drawer = app.drawer === 'peers' ? null : 'peers'">
+        <svg class="narrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+        <span class="words">{{ t("sidebar.toggle") }}</span>
         <!-- Below 960 px the heard list is in this drawer: its count is here (the rail has no Heard). -->
         <span v-if="badges.count('heard')" :key="badges.count('heard')" class="rail-badge toggle-badge">
           <span aria-hidden="true">{{ badgeText(badges.count("heard")) }}</span><span class="sr-only">{{ t("sidebar.heardNew", badges.count("heard")) }}</span>
@@ -545,7 +546,8 @@ onUnmounted(() => {
       <BroadcastMenu v-if="!inWizard && !setup" />
       <!-- "I'm away" (chat extras): the badge while it is on; a click ends it. -->
       <button v-if="away.on && !inWizard && !setup" data-help="away" v-needs="'setAway'" class="away-badge small" :title="t('extras.away.badgeTitle')" @click="setAway(false)">
-        {{ t(away.auto ? "extras.away.badgeAuto" : "extras.away.badge") }}
+        <svg class="narrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3.5 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0" /></svg>
+        <span class="words">{{ t(away.auto ? "extras.away.badgeAuto" : "extras.away.badge") }}</span>
       </button>
       <!-- This window is the screen of another station (viewerState.ts). -->
       <button v-if="otherStation" type="button" data-help="connect-station" :class="['remote-badge', 'controlling', 'small', { lost: !linkUp }]" :title="t('viewer.badgeTitle', { name: otherStation.name })" @click="openRemote">
@@ -797,6 +799,18 @@ header[data-fit~="5"] .beacon-in b { font-size: calc(12px * var(--font-scale)); 
 header[data-fit~="5"] { gap: var(--space); }
 header[data-fit~="11"] { gap: 4px; }
 header[data-fit~="11"] .help-toggle { margin: 0; }
+/* Last, the words of these two buttons: an icon stands for them, and a screen reader still reads them. */
+.narrow { display: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+header[data-fit~="12"] .away-badge .narrow,
+header[data-fit~="13"] .toggle-sidebar .narrow { display: inline-block; vertical-align: middle; }
+header[data-fit~="12"] .away-badge .words,
+header[data-fit~="13"] .toggle-sidebar .words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+header[data-fit~="12"] .away-badge { position: relative; padding: 2px 8px; }
+/* And when this window also shows another station: everything stays, in less room. */
+header[data-fit~="14"] { padding-left: var(--space); }
+header[data-fit~="14"] .station-pill { padding: 0 8px; }
+header[data-fit~="14"] .station-pill .chevron { display: none; }
+header[data-fit~="14"] :deep(.winctl button) { width: 32px; }
 @media (max-width: 1279px) {
   .station-pill .chips { display: none; }
 }

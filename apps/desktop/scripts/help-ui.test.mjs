@@ -328,10 +328,11 @@ try {
     };
     for (const [name, body] of Object.entries(scenarios)) await run(name, OPTIONS[name] ?? "", { width: 1280, height: 800 }, body);
     // The button and the window's own buttons fit in every language, also zoomed to 200 %.
+    // With everything on, too (?full), as lab/windows/header-check.mjs measures in the real app.
     for (const lang of ["en", "es", "fr", "pt-BR"]) {
-      for (const width of [680, 911, 1180]) {
-        await run(`the header fits: ${lang}, ${width} px`, `?linked&viewer=operate&lang=${lang}`, { width, height: 700 }, async (p) => {
-          const right = await p.evaluate(() => Math.max(...[...document.querySelectorAll("header :is(.help-toggle, .window-controls, .window-controls button)")].map((e) => e.getBoundingClientRect().right)));
+      for (const [width, what] of [680, 768, 911, 1180].flatMap((w) => ["linked&viewer=operate", "full", "full&remote", "full&viewer=operate"].map((q) => [w, q]))) {
+        await run(`the header fits: ${lang}, ${width} px, ${what}`, `?${what}&lang=${lang}`, { width, height: 700 }, async (p) => {
+          const right = await p.evaluate(() => Math.max(...[...document.querySelectorAll("header :is(.help-toggle, .winctl, .winctl button)")].map((e) => e.getBoundingClientRect().right)));
           assert.ok(right <= width, `the last button ends at ${right}`);
         });
       }
