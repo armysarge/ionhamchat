@@ -397,7 +397,7 @@ async fn mercury_restart_rule_is_the_callers() {
 
 use mc_core::app::{
     spawn_app, AppCommand, AppHandle, AppOptions, AppSnapshot, AudioSettingsView, CatLink, CommandOk, FreqControl,
-    ModemDetail, ModemState, PttMethod, RigConfig, RigLinkView,
+    ModemDetail, ModemState, PttMethod, RigConfig,
 };
 use mc_core::bundle::Bundle;
 use mc_core::profile::{ModemTarget, StationProfile};
@@ -665,6 +665,7 @@ async fn a_radio_that_comes_back_is_used_again() {
     let root = tempfile::tempdir().unwrap();
     let st = station(root.path(), test_bundle(root.path()), "").await;
     let port = root.path().join("ttyRADIO");
+    use mc_core::app::RigLinkView;
     let up = |s: &AppSnapshot| matches!(s.rig.link, RigLinkView::Up);
     let lost = |s: &AppSnapshot| matches!(&s.rig.link, RigLinkView::Lost { reason, .. } if reason.contains("ttyRADIO"));
     st.select().await;

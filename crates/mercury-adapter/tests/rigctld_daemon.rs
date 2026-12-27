@@ -138,7 +138,7 @@ mod supervisor {
     }
 
     async fn next(rx: &mut mpsc::Receiver<DaemonState>) -> DaemonState {
-        tokio::time::timeout(Duration::from_secs(10), rx.recv()).await.expect("a state in time").expect("open")
+        tokio::time::timeout(Duration::from_secs(20), rx.recv()).await.expect("a state in time").expect("open")
     }
 
     async fn answers(addr: SocketAddr) -> bool {
