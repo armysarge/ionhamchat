@@ -55,7 +55,7 @@ IonHamChat is in beta. Only an Icom IC-7300 has been tried on air so far, and co
 
 ## Coming next
 
-**0.6.0** will let you use your station from another computer, or run it on a Raspberry Pi without a screen. Both are built and need testing. A phone app, mail and GPS are also planned. See the [roadmap](ROADMAP.md).
+**0.6.0** will let you use your station from another computer, or run it on a Raspberry Pi without a screen. Both are built and need testing. It also adds a fifth modem, [Aether HF](https://github.com/KK4ODA/aether-hf). A phone app, mail and GPS are also planned. See the [roadmap](ROADMAP.md).
 
 ## Help out
 
