@@ -558,7 +558,7 @@
 </ul>
 <p>If the station did not answer something you asked, the app tells you that it may or may not have been done. Look before you try again.</p>
 <h2 id="station-without-window">A station without a screen</h2>
-<p>A Raspberry Pi 4 or 5 with a 64-bit system can be the station, with no screen or keyboard: only the radio, its sound card and the network. Another Linux computer with Debian or Ubuntu can be one too. It is a program of its own, <code>ionhamchat-station</code>, with Mercury built in. You type a few commands on it once, for example over SSH. Everything else you do from the other computer.</p>
+<p>A Raspberry Pi 4 or 5 with a 64-bit system can be the station, with no screen or keyboard: only the radio, its sound card and the network. Another Linux computer with Debian or Ubuntu can be one too. It is a program of its own, <code>ionhamchat-station</code>, with Mercury built in. Its package is not among the downloads yet, because it still has to be tried on a real Raspberry Pi. You type a few commands on it once, for example over SSH. Everything else you do from the other computer.</p>
 <ol>
   <li>Install the package: <code>sudo apt install ./ionhamchat-station_*.deb</code></li>
   <li>Start the station, now and each time you sign in: <code>systemctl --user enable --now ionhamchat-station</code></li>
