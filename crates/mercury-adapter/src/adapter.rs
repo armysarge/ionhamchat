@@ -3,6 +3,7 @@
 use crate::control::parse_event;
 use crate::kiss::{CMD_DATA_STD, WRAPPED_CAPACITY};
 use crate::{Command, ControlEvent};
+mod aether;
 mod data2g;
 mod mercury;
 mod vara_hf;
@@ -71,6 +72,18 @@ pub trait ModemAdapter: Sync {
     fn idle(&self, bw: crate::Bandwidth) -> Vec<Command> {
         vec![Command::Listen(false), Command::Bw(bw)]
     }
+    /// What to tell the operator when the modem refuses the bandwidth at attach.
+    fn bandwidth_refused(&self) -> Option<&'static str> {
+        None
+    }
+    /// How long the modem's tuning carrier lasts, if less than the app lets it.
+    fn tune_max(&self) -> Option<Duration> {
+        None
+    }
+    /// The longest callsign the modem takes, its own station's or another's.
+    fn callsign_max(&self) -> usize {
+        15
+    }
     fn optional_setup(&self, _busy: bool) -> Vec<Command> {
         Vec::new()
     }
@@ -122,6 +135,7 @@ pub enum ModemDriver {
     Data2g,
     VaraHf,
     Xara,
+    Aether,
 }
 
 impl ModemDriver {
@@ -131,6 +145,7 @@ impl ModemDriver {
             Self::Data2g => &data2g::Data2g,
             Self::VaraHf => &vara_hf::VaraHf,
             Self::Xara => &xara::Xara,
+            Self::Aether => &aether::Aether,
         }
     }
 }
@@ -140,7 +155,8 @@ mod tests {
     use super::*;
     use crate::{Bandwidth, Callsign};
 
-    const ALL: [ModemDriver; 4] = [ModemDriver::Mercury, ModemDriver::Data2g, ModemDriver::VaraHf, ModemDriver::Xara];
+    const ALL: [ModemDriver; 5] =
+        [ModemDriver::Mercury, ModemDriver::Data2g, ModemDriver::VaraHf, ModemDriver::Xara, ModemDriver::Aether];
 
     /// A feature for everyone on the air works with every modem.
     #[test]

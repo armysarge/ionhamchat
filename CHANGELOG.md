@@ -4,15 +4,20 @@
 
 ### encryption with every modem
 
-- **Chats and files can now be encrypted with VARA HF, XARA HF and Data2G too.** These modems have no encryption that IonHamChat can use, so IonHamChat does it. Mercury still encrypts by itself.
+- **Chats and files can now be encrypted with VARA HF, XARA HF, Data2G and Aether HF too.** These modems have no encryption that IonHamChat can use, so IonHamChat does it. Mercury still encrypts by itself.
 - **You set it up as before**: the same key, trusted stations and switch, and still off until you read the notice and turn it on. In most countries amateur radio rules forbid encrypting what you transmit, and lawful use is your responsibility.
 - **Both stations need this version**, each other's key and the switch on. Otherwise the link is held, as with Mercury: nothing of yours is sent until you choose "Send unencrypted" or disconnect. With these modems the notice now says why.
 - **If the keys do not match, the link ends** and your messages stay queued. It never falls back to sending in the clear.
 - **It costs a little time on the air:** 152 bytes when a link starts, and 18 bytes for each message, receipt or piece of a file. Over clean virtual audio that was 1 to 3 seconds at the start and about 1 second for a message with its receipt.
 - CQ, beacons, broadcasts and your callsign are always sent in the clear, and a relayed message cannot be encrypted.
 - You can switch between modems without turning encryption off first.
-- It has been tested with real Data2G and XARA HF programs over virtual audio, and with a simulated VARA HF. It has not been tried with the real VARA HF program or on the air.
+- It has been tested with real Data2G and XARA HF programs over virtual audio, with real Aether HF programs over Aether's own simulated channel, and with a simulated VARA HF. It has not been tried with the real VARA HF program or on the air.
 - **User manual:** encryption with the other modems.
+
+### window header
+
+- **The window's own buttons no longer run off the right edge of a narrow window.** With the encryption switch, beacons and "I'm away" on, Close was cut off below about 800 pixels wide, or with the display enlarged. "I'm away" and Contacts now become icons when there is no room for their words.
+- The "beta" mark beside the name shows only in beta versions.
 
 ### your station from another computer
 
@@ -26,6 +31,11 @@
 - Check that your licence allows remote control.
 - **User manual:** a new part, "Your station from another computer".
 
+### the top bar
+
+- **You can see on every page when your radio transmits.** Waves run from the logo along the top bar for as long as the PTT is on, with Mercury, VARA HF, XARA HF and Data2G, and while tuning. If your computer is set to show less motion, the bar lights up instead.
+- If the modem is lost while it transmits, the On air list no longer goes on counting "Transmitting".
+
 ### radio control and the rig test
 
 - **The rig test no longer shows `RPRT -11` beside the mode with built-in radio control.** Built-in control cannot read the radio's mode, which is no fault; the test now shows a dash and says so.
@@ -36,6 +46,13 @@
 - **Save and test** no longer says "read only", and with built-in radio control it no longer waits 15 seconds before it tests.
 - **Import a CAT commands file** now says it is for a radio that is not listed.
 - **User manual:** what that dash means, the speed of the Xiegu G90, and the PTT test on a busy channel.
+
+### Aether HF
+
+- **IonHamChat now works with a fifth modem, Aether HF** (beta), an open-source modem by KK4ODA. Chat with receipts, files, relaying, CQ, beacons, broadcasts, Tune and the spectrum are supported. Start Aether yourself, turn on *External programs* and *KISS programs* in its Setup, then choose **Aether HF (beta)** under Settings → Stations. Both stations need Aether HF.
+- Callsigns can have at most 9 characters with Aether HF. Aether FM does not work yet.
+- It has been tested against a stand-in that answers as Aether's source code says, not yet with the real program or on the air.
+- **User manual:** Aether HF in "Choosing a modem" and wherever the modems are compared.
 
 ### menu and chat header
 

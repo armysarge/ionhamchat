@@ -1,5 +1,5 @@
-//! CQ, beacons and broadcasts on Data2G, VARA HF and XARA: one test for all
-//! three, against a modem that answers and reports as each of them does.
+//! CQ, beacons and broadcasts on Data2G, VARA HF, XARA and Aether HF: one test for
+//! all four, against a modem that answers and reports as each of them does.
 use super::vara_hf::snapshot;
 use super::*;
 use mc_core::app::{BroadcastKind, BroadcastOutcome, HeardStation};
@@ -10,7 +10,7 @@ use mercury_adapter::ModemDriver;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 
-const MODEMS: [ModemDriver; 3] = [ModemDriver::Data2g, ModemDriver::VaraHf, ModemDriver::Xara];
+const MODEMS: [ModemDriver; 4] = [ModemDriver::Data2g, ModemDriver::VaraHf, ModemDriver::Xara, ModemDriver::Aether];
 
 /// The transmit level set in the modem, which nothing may change.
 const OWN_LEVEL: &str = "-7";
@@ -26,9 +26,9 @@ fn kiss_command(driver: ModemDriver) -> u8 {
 }
 
 /// How the modem shows a transmission nobody called for: VARA HF and XARA say
-/// PENDING around a CQ, Data2G does not.
+/// PENDING around a CQ, Data2G and Aether HF do not.
 fn cq_sent(driver: ModemDriver) -> &'static str {
-    if driver == ModemDriver::Data2g {
+    if matches!(driver, ModemDriver::Data2g | ModemDriver::Aether) {
         "PTT ON\rPTT OFF\r"
     } else {
         "PENDING\rPTT ON\rPTT OFF\rCANCELPENDING\r"
@@ -72,6 +72,8 @@ async fn control(
             "BCAST OPEN IONHAMCHAT" if driver == ModemDriver::Data2g => bcast_open.into(),
             "BUFFER" => "BUFFER 0\r".into(),
             _ if cmd.starts_with("BCAST") => "WRONG\r".into(),
+            // Aether HF says REGISTERED only once a link is up.
+            _ if cmd.starts_with("MYCALL ") && driver == ModemDriver::Aether => "OK\r".into(),
             _ if cmd.starts_with("MYCALL ") => format!("OK\rREGISTERED {}\r", &cmd[7..]),
             _ if cmd.starts_with("CQFRAME ") => format!("OK\r{}", cq_sent(driver)),
             "TUNE ?" if driver != ModemDriver::Data2g => format!("TUNE {OWN_LEVEL}\r"),
@@ -138,6 +140,7 @@ pub(super) async fn modem_showing(
         ModemDriver::Data2g => ModemTarget::Data2g { host, control_port: port, kiss_port, spectrum },
         ModemDriver::VaraHf => ModemTarget::VaraHf { host, control_port: port, kiss_port, spectrum },
         ModemDriver::Xara => ModemTarget::Xara { host, control_port: port, kiss_port, spectrum },
+        ModemDriver::Aether => ModemTarget::Aether { host, control_port: port, kiss_port, spectrum },
         ModemDriver::Mercury => panic!("Mercury has tests of its own"),
     };
     let root = tempfile::tempdir().unwrap();
@@ -192,7 +195,7 @@ impl Modem {
 /// so Tune gives them back the level they say they have.
 #[tokio::test]
 async fn tune_keys_the_modem_at_its_own_level() {
-    for driver in [ModemDriver::VaraHf, ModemDriver::Xara] {
+    for driver in [ModemDriver::VaraHf, ModemDriver::Xara, ModemDriver::Aether] {
         let mut m = modem(driver).await;
         let snap = snapshot(&m.app.h).await;
         assert_eq!(snap.tune.supported, Some(true), "{driver:?}");
@@ -236,6 +239,35 @@ async fn a_cq_goes_out_and_is_seen_to_go_out() {
         assert_eq!(sent.last().map(String::as_str), Some("CQFRAME ZS6ABC 2300"), "{driver:?}: {sent:?}");
         // Without CHAT ON, VARA HF and XARA keep the CQs they hear to themselves.
         assert!(sent.iter().any(|c| c == "CHAT ON"), "{driver:?}: {sent:?}");
+    }
+}
+
+/// The window shows that the radio is on the air from two things, with every
+/// modem: the PTT line at once, and the rig view that says the same a moment
+/// later. The rig view alone takes it back when the modem is lost.
+#[tokio::test]
+async fn the_window_learns_when_the_radio_is_keyed() {
+    for driver in MODEMS {
+        let mut m = modem(driver).await;
+        for on in [true, false] {
+            m.say(if on { "PTT ON\r" } else { "PTT OFF\r" }).await;
+            let line = if on { "PTT on" } else { "PTT off" };
+            let what = format!("{line} from {driver:?}");
+            m.wait(&what, |e| match e {
+                AppEvent::Activity { entry } => (entry.kind == "ptt").then(|| entry.text.clone()),
+                _ => None,
+            })
+            .await
+            .eq(line)
+            .then_some(())
+            .expect(&what);
+            m.wait(&what, |e| matches!(e, AppEvent::Rig { rig } if rig.modem_keyed == on).then_some(())).await;
+        }
+        m.say("PTT ON\r").await;
+        m.wait("keyed", |e| matches!(e, AppEvent::Rig { rig } if rig.modem_keyed).then_some(())).await;
+        // Its control connection is gone: no PTT OFF can come.
+        m.says = mpsc::channel(1).0;
+        m.wait("no longer keyed", |e| matches!(e, AppEvent::Rig { rig } if !rig.modem_keyed).then_some(())).await;
     }
 }
 
@@ -395,7 +427,8 @@ async fn everyone_audio_loopback() {
             Ok("data2g") => ModemTarget::Data2g { host, control_port, kiss_port, spectrum: Default::default() },
             Ok("varaHf") => ModemTarget::VaraHf { host, control_port, kiss_port, spectrum: Default::default() },
             Ok("xara") => ModemTarget::Xara { host, control_port, kiss_port, spectrum: Default::default() },
-            other => panic!("ION_EVERYONE_LAB must be data2g, varaHf or xara, not {other:?}"),
+            Ok("aether") => ModemTarget::Aether { host, control_port, kiss_port, spectrum: Default::default() },
+            other => panic!("ION_EVERYONE_LAB must be data2g, varaHf, xara or aether, not {other:?}"),
         }
     };
     let (left, right) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());

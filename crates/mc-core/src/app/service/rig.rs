@@ -1537,11 +1537,17 @@ impl App {
         }
     }
 
+    /// How long Tune lasts: our limit, or the modem's own if that is shorter.
+    fn tune_limit(&self) -> Duration {
+        let own = self.active_profile().and_then(|p| p.modem.driver().adapter().tune_max());
+        own.map_or(self.rig.tune_limit, |max| max.min(self.rig.tune_limit))
+    }
+
     /// Key the modem's tuning carrier, its checks passed.
     pub(super) fn start_tune(&mut self) -> Result<CommandOk, AppError> {
         let (_, level) = self.band_tune_level();
         self.command_modem(ModemCmd::Tune(TuneArg::Level(level)))?;
-        let limit = self.rig.tune_limit;
+        let limit = self.tune_limit();
         let ahead = chrono::Duration::from_std(limit).unwrap_or_default();
         let ends = (chrono::Utc::now() + ahead).format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
         let t = &mut self.rig.tune;
@@ -1619,7 +1625,7 @@ impl App {
         if !t.active || t.off_sent || t.until.as_ref().is_none_or(|u| now < u.0) {
             return;
         }
-        let secs = self.rig.tune_limit.as_secs_f32();
+        let secs = self.tune_limit().as_secs_f32();
         let sent = self.command_modem(ModemCmd::Tune(TuneArg::Off)).is_ok();
         if !sent && self.task.is_some() {
             // The modem's queue is full: the next tick tries again, rather

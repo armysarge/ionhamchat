@@ -124,6 +124,11 @@ async fn relay_works_over_xara() {
 }
 
 #[tokio::test]
+async fn relay_works_over_aether() {
+    over(ModemDriver::Aether).await;
+}
+
+#[tokio::test]
 async fn relay_works_over_data2g() {
     over(ModemDriver::Data2g).await;
 }

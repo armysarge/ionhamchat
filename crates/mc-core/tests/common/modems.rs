@@ -89,6 +89,9 @@ pub fn target(driver: ModemDriver, port: u16) -> ModemTarget {
         ModemDriver::Xara => {
             ModemTarget::Xara { host, control_port: port, kiss_port: 8100, spectrum: Default::default() }
         }
+        ModemDriver::Aether => {
+            ModemTarget::Aether { host, control_port: port, kiss_port: 8100, spectrum: Default::default() }
+        }
     }
 }
 

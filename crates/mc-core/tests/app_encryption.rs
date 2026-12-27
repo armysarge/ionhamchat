@@ -1,5 +1,5 @@
 //! Link encryption by the app, for the modems with none of their own: two
-//! apps on scripted VARA HF, XARA HF and Data2G modems, with everything that
+//! apps on scripted VARA HF, XARA HF, Data2G and Aether HF modems, with everything that
 //! crosses between them heard by the test. Nothing the operator wrote may be
 //! readable there unless they chose "Send unencrypted".
 #![cfg(feature = "sim")]
@@ -23,7 +23,7 @@ use tokio::sync::broadcast::Receiver;
 
 const A: &str = "ZS6ABC";
 const B: &str = "SIM1";
-const DRIVERS: [ModemDriver; 3] = [ModemDriver::VaraHf, ModemDriver::Xara, ModemDriver::Data2g];
+const DRIVERS: [ModemDriver; 4] = [ModemDriver::VaraHf, ModemDriver::Xara, ModemDriver::Data2g, ModemDriver::Aether];
 
 struct App {
     h: AppHandle,
@@ -349,7 +349,7 @@ async fn a_frame_in_the_clear_on_an_encrypted_link_ends_it() {
 }
 
 /// Two real modems of one kind on crossed virtual audio, never on the air.
-/// `ION_ENCRYPT_LAB` names the modem (data2g, varaHf or xara) and
+/// `ION_ENCRYPT_LAB` names the modem (data2g, varaHf, xara or aether) and
 /// `ION_ENCRYPT_PORTS` the two control ports; `ION_ENCRYPT_OFF` leaves the
 /// switch off, to compare the times.
 #[tokio::test(flavor = "multi_thread")]
@@ -359,7 +359,8 @@ async fn encrypted_audio_loopback() {
         Ok("data2g") => ModemDriver::Data2g,
         Ok("varaHf") => ModemDriver::VaraHf,
         Ok("xara") => ModemDriver::Xara,
-        other => panic!("ION_ENCRYPT_LAB must be data2g, varaHf or xara, not {other:?}"),
+        Ok("aether") => ModemDriver::Aether,
+        other => panic!("ION_ENCRYPT_LAB must be data2g, varaHf, xara or aether, not {other:?}"),
     };
     let ports = std::env::var("ION_ENCRYPT_PORTS").unwrap_or("18300,18400".into());
     let (pa, pb) = ports.split_once(',').expect("two control ports");

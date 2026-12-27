@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings → Audio with VARA HF, XARA HF or Data2G: they keep their own sound
+// Settings → Audio with VARA HF, XARA HF, Data2G or Aether HF: they keep their own sound
 // settings, so what is chosen here is only where the spectrum comes from.
 // XARA has one on its web page; for the others, and as another way for XARA,
 // the app listens to the sound input the modem uses, which it finds by itself

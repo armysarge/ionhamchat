@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Creates a DRAFT pre-release on GitHub from a built release folder (the
+# Creates a DRAFT release on GitHub from a built release folder (the
 # workflow's `package` job lays it out). It never publishes: the owner reads the
 # draft and presses Publish. Refuses when the tag is not v<folder version>, when
 # any version in the repository differs, when the tag already has a release, or
@@ -65,14 +65,14 @@ rm -f "$stage/SHA256SUMS"
 notes="$stage.notes.md"
 node "$here/release-notes.mjs" "$root/CHANGELOG.md" "$dir/BUILD-windows-x64.txt" "$version" > "$notes"
 
-# Pre-release while the version has a suffix or is below 1.0.
-pre=()
-case "$version" in 0.*|*-*) pre=(--prerelease) ;; esac
+# A version with a suffix (0.5.0-beta.12) is a beta: a pre-release, named so.
+pre=(); title="IonHamChat $version"
+case "$version" in *-*) pre=(--prerelease); title="$title (beta)" ;; esac
 
 gh release create "$tag" "$stage"/* \
   --draft "${pre[@]}" \
   --target "${GITHUB_SHA:-$(git -C "$root" rev-parse HEAD)}" \
-  --title "IonHamChat $version (beta)" \
+  --title "$title" \
   --notes-file "$notes"
 rm -f "$notes"
 echo "A DRAFT release for $tag was created. Read it on GitHub, then press Publish yourself."

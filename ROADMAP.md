@@ -14,6 +14,7 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 | Beta 10 | Released 22 December 2026 |
 | Beta 11 | [Released 23 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.11) |
 | Beta 12 | [Released 26 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.12) |
+| 0.6.0 | The first release out of beta, with the features listed under "Before 1.0" |
 | 1.0 | February 2027 |
 
 ## Built so far
@@ -48,7 +49,7 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 
 ## Before 1.0
 
-- **Encryption** is *in the beta* for the Mercury modem, which encrypts by itself, and comes to VARA HF, XARA HF and Data2G in the next version, where IonHamChat encrypts: messages and files between two stations that hold each other's public key, never on by default. Setting up keys for your own Mercury comes later (see below). Encrypting amateur radio traffic is illegal in most countries: IonHamChat says so and requires you to acknowledge it, and lawful use is your responsibility.
+- **Encryption** is *in the beta* for the Mercury modem, which encrypts by itself, and comes to VARA HF, XARA HF, Data2G and Aether HF in the next version, where IonHamChat encrypts: messages and files between two stations that hold each other's public key, never on by default. Setting up keys for your own Mercury comes later (see below). Encrypting amateur radio traffic is illegal in most countries: IonHamChat says so and requires you to acknowledge it, and lawful use is your responsibility.
 - **Done:** **signed messages** (in 0.5.0-beta.4), so that field testing covers them: "Sign my messages" (off by default) signs each link once at its start and each broadcast with a second frame, with the station key encryption uses; signatures received are always checked against the trusted stations.
 - **Field testing on air** between two stations with real radios, including longer sessions on links of varying quality.
 - **Modem benchmark:** Mercury against VARA HF over the same simulated channels.
@@ -147,6 +148,11 @@ For VARA HF and Data2G, IonHamChat makes one from the sound input the modem
 uses, which it finds by itself and opens beside the modem. On Linux with PipeWire it
 found the input of a real XARA 0.1.2 and a real Data2G 0.6.2 program.
 
+**After beta 12,** [Aether HF](https://github.com/KK4ODA/aether-hf) joins them,
+asked for by its author in issue 137. It takes VARA HF's published commands. The
+adapter follows the source of Aether 0.3.0-beta.29 and was tested against a
+stand-in, not yet with the program itself.
+
 ### Remaining modem work
 
 1. **Qualify VARA HF on air.** Check on-air calls, PTT release on real
@@ -154,9 +160,12 @@ found the input of a real XARA 0.1.2 and a real Data2G 0.6.2 program.
    and settings tested.
 2. **Qualify XARA HF on air.** Check calls, file transfers, delivery receipts,
    radio PTT and interrupted-transfer resume.
-3. **Evaluate VARA FM for VHF/UHF.** Check its separate host behavior and
+3. **Qualify Aether HF.** Check calls, files, resume, CQ, beacons, broadcasts and
+   Tune between two real Aether HF programs, first on simulated audio, then on
+   air. Aether FM belongs to the VHF/UHF work.
+4. **Evaluate VARA FM for VHF/UHF.** Check its separate host behavior and
    audio settings as part of the VHF/UHF work.
-4. **Add JS8Call for weak-signal text chat.** [JS8Call](https://js8call.com/) is
+5. **Add JS8Call for weak-signal text chat.** [JS8Call](https://js8call.com/) is
    based on FT8 but made for typed messages, and gets through when conditions
    are too poor for Mercury or VARA HF. IonHamChat would connect to a JS8Call
    that the operator installs separately, and could then also reach people who

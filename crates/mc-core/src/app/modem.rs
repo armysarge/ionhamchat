@@ -675,7 +675,8 @@ async fn run(
     match profile.modem.clone() {
         ModemTarget::Data2g { host, control_port, kiss_port, spectrum }
         | ModemTarget::VaraHf { host, control_port, kiss_port, spectrum }
-        | ModemTarget::Xara { host, control_port, kiss_port, spectrum } => {
+        | ModemTarget::Xara { host, control_port, kiss_port, spectrum }
+        | ModemTarget::Aether { host, control_port, kiss_port, spectrum } => {
             let Some(data_port) = control_port.checked_add(1) else {
                 return r.fault(format!("Invalid {} control port", driver.adapter().name())).await;
             };
@@ -812,6 +813,11 @@ async fn attach(
     };
     tokio::select! {
         res = attach => if let Err(e) = res {
+            if let (StationError::Wrong(w), Some(why)) = (&e, driver.adapter().bandwidth_refused()) {
+                if w.starts_with("BW") {
+                    return r.fault(why.into()).await;
+                }
+            }
             return r.fault(format!("could not attach to {} at {host}:{control_port}: {e}", driver.adapter().name())).await;
         },
         _ = stopped(&mut cmds, r) => return,
@@ -1384,6 +1390,15 @@ async fn serve(
                             }
                             StationError::Command(CommandError::Timeout | CommandError::NeedsReconcile) => {
                                 "the modem did not answer the call command; attaching to it again".into()
+                            }
+                            StationError::Wrong(_) if peer.as_str().len() > st.driver().adapter().callsign_max() => {
+                                let modem = st.driver().adapter();
+                                format!(
+                                    "{} cannot call {}: it takes callsigns of at most {} characters",
+                                    modem.name(),
+                                    peer.as_str(),
+                                    modem.callsign_max()
+                                )
                             }
                             StationError::Wrong(_) if !st.cfg.callsign.can_call() => cannot_call(&st.cfg.callsign),
                             other => other.to_string(),

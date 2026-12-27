@@ -24,6 +24,7 @@ const label = (m: ModemTarget) => {
     case "data2g": return t("profile.data2g");
     case "varaHf": return t("profile.varaHf");
     case "xara": return t("profile.xara");
+    case "aether": return t("profile.aether");
     case "simulator": return t("settings.simulator");
   }
 };
@@ -79,6 +80,7 @@ function configure() {
         <p v-if="alternatives.some(m => m.kind === 'data2g')" class="muted">{{ t("profile.data2gBody") }}</p>
         <p v-if="alternatives.some(m => m.kind === 'varaHf')" class="muted">{{ t("profile.varaHfBody") }}</p>
         <p v-if="alternatives.some(m => m.kind === 'xara')" class="muted">{{ t("profile.xaraBody") }}</p>
+        <p v-if="alternatives.some(m => m.kind === 'aether')" class="muted">{{ t("profile.aetherBody") }}</p>
         <button class="quiet" @click="configure">{{ t("switching.configure") }}</button>
         <p v-if="error" class="err" role="alert">{{ error }}</p>
       </div>
