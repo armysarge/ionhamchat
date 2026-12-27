@@ -12,6 +12,7 @@ use super::broadcast::{broadcast_gate, BroadcastKind, GateRefusal};
 use super::builtin::{BuiltInRun, BuiltInStart, StartError, Supervisor};
 use super::chat::ChatMessage;
 use super::events::{HoldReason, LinkState, ModemDetail, ModemState, SessionDirection, SessionInfo};
+use crate::crypto::link::LinkCryptoError;
 use crate::profile::{ModemTarget, SpectrumSource, StationProfile};
 use crate::session::relay::RelayEvent;
 use crate::session::{PeerMsg, SessionCommand, SessionEnd, SessionEvent};
@@ -1598,6 +1599,8 @@ struct Link {
     chats: mpsc::Sender<SessionCommand>,
     submitted: HashSet<[u8; 16]>,
     negotiated: bool,
+    /// The link's encryption could not start with the keys of the two stations.
+    keys_differ: bool,
     /// The session's link state, as it reports it.
     security: LinkState,
     hold_reason: Option<HoldReason>,
@@ -1745,7 +1748,8 @@ impl Link {
                 }
                 r.send(ReportKind::Signature(check)).await;
             }
-            SessionEvent::PeerSendRefused { what: "link signature" | "link encryption", reason } => {
+            SessionEvent::PeerSendRefused { what: what @ ("link signature" | "link encryption"), reason } => {
+                self.keys_differ |= what == "link encryption";
                 r.send(ReportKind::SigningNote(reason)).await;
             }
             SessionEvent::PeerSendRefused { what, reason } => {
@@ -1790,6 +1794,7 @@ async fn link(
         chats: chat_tx,
         submitted: HashSet::new(),
         negotiated: false,
+        keys_differ: false,
         security: LinkState::Plain,
         hold_reason: None,
         relay_awaiting: false,
@@ -2005,6 +2010,8 @@ async fn link(
         let reason = match &end {
             SessionEnd::HelloTimeout => NO_HELLO.to_string(),
             SessionEnd::Protocol(m) => format!("the session could not start: {m}"),
+            // The peer hung up at once, and that was seen before its reason.
+            _ if link.keys_differ => format!("the session could not start: {}", LinkCryptoError::Handshake),
             _ => "the link ended before the session started".to_string(),
         };
         r.call_failed(&info.peer, reason).await;

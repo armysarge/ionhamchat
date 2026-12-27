@@ -291,6 +291,21 @@ async fn a_wrong_key_at_either_station_ends_the_link() {
     refused_link(ModemDriver::Data2g, &k, sa, Setup { trusts: wrong, ..sb }, |_| {}).await;
 }
 
+/// The hang-up goes by the control port, so it can be seen before the reason
+/// that was sent ahead of it: the operator is still told of the keys.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_wrong_key_is_named_when_the_hang_up_is_seen_first() {
+    let k = make_keys();
+    let (sa, sb) = both(&k);
+    let wrong = Setup { trusts: Some(keys::generate().1), ..sb };
+    refused_link(ModemDriver::VaraHf, &k, sa, wrong, |bytes| {
+        if bytes.windows(6).any(|w| w == b"\"keys\"") {
+            std::thread::sleep(Duration::from_millis(60));
+        }
+    })
+    .await;
+}
+
 fn swap(bytes: &mut [u8], from: &[u8], to: &[u8]) {
     assert_eq!(from.len(), to.len());
     if let Some(at) = bytes.windows(from.len()).position(|w| w == from) {
