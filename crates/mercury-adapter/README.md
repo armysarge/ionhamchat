@@ -63,6 +63,26 @@ directions. The IonHamChat scenarios verify both call directions, exact
 message text and file contents, matching receipts, and interrupted transfers
 resumed from a saved offset.
 
+## Try Aether HF
+
+[Aether HF](https://github.com/KK4ODA/aether-hf) takes VARA HF's published
+commands. In Aether's Setup, step 5, turn on **External programs** (port 8300,
+data on 8301) and **KISS programs** (port 8100). In **Settings → Stations →
+External modem**, choose **Aether HF (beta)**. Both stations need IonHamChat and
+Aether HF.
+
+It differs from VARA HF in these ways:
+
+- Callsigns have at most 9 characters.
+- `PENDING` announces only a call coming in, so a CQ is seen by its PTT.
+- `TUNE <dB>` ignores the level and stops after 10 seconds.
+- Aether FM refuses the `BW` commands, so it is refused when IonHamChat attaches.
+
+The adapter follows the source of Aether 0.3.0-beta.29. Two real Aether programs
+have not been tried yet: start them joined by Aether's simulated channel, with
+their KISS ports 10 above their control ports, then run
+`everyone_audio_loopback` with `ION_EVERYONE_LAB=aether`.
+
 ## Try VARA HF in beta 8
 
 1. Install and start [VARA HF](https://rosmodem.wordpress.com/) separately at each station. Configure audio and PTT in VARA HF and reserve its host ports for IonHamChat.
@@ -344,7 +364,7 @@ npm --prefix apps/desktop run build
 Start two hosts of one modem on crossed virtual audio, each with its KISS port
 10 above its control port. The test sends a CQ, a beacon and a broadcast each
 way and checks that the other station lists them. `ION_EVERYONE_LAB` is
-`data2g`, `varaHf` or `xara`:
+`data2g`, `varaHf`, `xara` or `aether`:
 
 ```sh
 ION_EVERYONE_LAB=data2g ION_EVERYONE_PORTS=18300,18400 \

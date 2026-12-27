@@ -25,6 +25,13 @@
 - **Import a CAT commands file** now says it is for a radio that is not listed.
 - **User manual:** what that dash means, the speed of the Xiegu G90, and the PTT test on a busy channel.
 
+### Aether HF
+
+- **IonHamChat now works with a fifth modem, Aether HF** (beta), an open-source modem by KK4ODA. Chat with receipts, files, relaying, CQ, beacons, broadcasts, Tune and the spectrum are supported. Start Aether yourself, turn on *External programs* and *KISS programs* in its Setup, then choose **Aether HF (beta)** under Settings → Stations. Both stations need Aether HF.
+- Callsigns can have at most 9 characters with Aether HF. Aether FM does not work yet.
+- It has been tested against a stand-in that answers as Aether's source code says, not yet with the real program or on the air.
+- **User manual:** Aether HF in "Choosing a modem" and wherever the modems are compared.
+
 ### menu and chat header
 
 - **The line under the callsign in a chat is shorter**: it no longer says who called. The Session panel still does.
