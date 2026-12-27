@@ -2105,7 +2105,7 @@
       },
       "status": {
         "title": "Ce que fait le modem",
-        "body": "À l'écoute, Appel, Connecté et les autres, d'un coup d'œil. En cas de problème, c'est dit ici, avec les détails au survol."
+        "body": "À l'écoute, Appel, Connecté et les autres, d'un coup d'œil. En cas de problème, il est affiché ici, avec les détails au survol."
       },
       "encryption": {
         "title": "Chiffrement",

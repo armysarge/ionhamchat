@@ -1,73 +1,64 @@
 # <img align="absmiddle" src="apps/desktop/public/ionhamchat.svg" width="60" height="60" alt="IonHamChat logo" /> IonHamChat
 
-**IonHamChat was formerly MercuryChat.** [Visit the website](https://armysarge.github.io/ionhamchat/).
-
-Open-source radio messaging for Windows and Linux, with support for several HF modems. [Mercury](https://github.com/Rhizomatica/mercury), a free, open-source modem from the Rhizomatica project, is built in; Data2G, VARA HF and XARA HF also work (beta).
-
-Founded by ZS6SHZ. Updates: [releases](https://github.com/armysarge/ionhamchat/releases).
+**Chat over HF radio, on Windows and Linux.** An open-source alternative to VarAC, developed by ZS6SHZ. Formerly MercuryChat.
 
 [![Status: Beta](https://img.shields.io/badge/status-beta-B45309)](ROADMAP.md)
-[![Platform: Windows and Linux](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-24657D)](src-tauri/tauri.conf.json)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-31595F)](Cargo.toml)
+[![Platform: Windows and Linux](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-24657D)](https://github.com/armysarge/ionhamchat/releases)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-31595F)](LICENSE)
 
-[![Rust](https://img.shields.io/badge/Rust-backend-A6442E?logo=rust)](https://www.rust-lang.org/)
-[![Tauri 2](https://img.shields.io/badge/Tauri%202-desktop-24657D?logo=tauri)](https://v2.tauri.app/)
-[![Vue 3](https://img.shields.io/badge/Vue%203-UI-237A57?logo=vuedotjs)](https://vuejs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-frontend-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![SQLite](https://img.shields.io/badge/SQLite-storage-285771?logo=sqlite)](https://sqlite.org/)
+**[Download](https://github.com/armysarge/ionhamchat/releases)** · **[User manual](manual/IonHamChat-manual.pdf)** · **[Website](https://armysarge.github.io/ionhamchat/)** · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/armysarge/ionhamchat/issues)
 
-[User manual (PDF)](manual/IonHamChat-manual.pdf) · [Roadmap](#roadmap) · [Changelog](CHANGELOG.md) · [Modem lab](lab/README.md) · [CI workflow](.github/workflows/ci.yml) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/armysarge/ionhamchat/issues)
+![A chat with SIM1 in the dark theme, with delivered messages and the QSO record beside it](design/screenshots/operate-dark.png)
 
-**Status:** the beta features are built and tested against a built-in simulator, real Mercury modems over virtual audio and Hamlib dummy rigs. Only one radio, an Icom IC-7300, has been tried on air so far, and field testing between two stations is still to be done. Raspberry Pi testing is still to be done.
+## What you can do
 
-## Features
+- **Chat** with delivery receipts, and queue messages for later
+- **Send files** and photos
+- **Call CQ**, send beacons and see who you hear, in a list or on a map
+- **Relay** a message through another station
+- **Control your radio** with Hamlib, FLRig or built-in CAT
+- **Log contacts** and export them as ADIF or CSV
+- **Play games** over the air
+- **Sign** your messages, or encrypt them where your licence allows it
 
-- **Chat** with calls and auto-answer, a saved outbox and delivery receipts from the other station. After a failure, unconfirmed messages are marked uncertain and are not resent by themselves.
-- **Encryption (optional, off by default):** chats and files can be encrypted by the Mercury modem itself, between two stations that hold each other’s public key. Amateur radio rules forbid encrypted traffic in most countries; IonHamChat says so and makes you acknowledge it first, and lawful use is up to you. It has not been tried on the air.
-- **Discovery:** CQ, opt-in beacons, a heard list, short messages to everyone, and a list of the latest ones heard with their S/N. No broadcast is ever shown as confirmed received.
-- **Relaying:** send a message through another station when you cannot reach the one it is for. Carrying messages for others is off until you switch it on. Some countries restrict passing on messages for others, so check your licence first. It has not been tried on the air.
-- **Files:** the receiver accepts or declines first. Files are compressed, photos are shrunk with their metadata removed, and a file that fails its checksum is not saved.
-- **Rig control:** the bundled or your own Hamlib `rigctld`, FLRig, or built-in CAT control with importable command files (Icom IC-7300, Yaesu FT-991A and Kenwood TS-590S/SG included). Built-in CAT control sends the radio its stop command after 60 seconds of transmitting; it does not check that the radio obeyed. That cannot help if the computer freezes or sleeps, or IonHamChat crashes, so also turn on your radio's own transmit time-out if it has one.
-- **Station tools:** QSO logging with ADIF and CSV export, QSY proposals, SNR and station information requests, macros, history search and notifications.
-- **Setup:** a built-in Mercury modem or your own, a first-run wizard and a diagnostics file.
-- **Help inside the app:** a question mark button explains whatever you click next without pressing it, and the user manual opens beside what you are doing.
-- **Languages:** English, Spanish, French and Brazilian Portuguese.
+Available in English, Spanish, French and Brazilian Portuguese.
 
-## At a glance
+## Play over the air
 
-![The Operate view in the Midnight theme: heard stations, a connected chat with SIM1 and the QSO record](design/screenshots/operate-dark.png)
+Chess, Battleships, Four in a Row and tic-tac-toe travel as short chat messages. Your moves wait until the two stations are connected, so a game can last days.
 
-![The idle station home: Call CQ, Broadcast and Beacons buttons beside the station's state, the spectrum, and the On air log, with SIM1 in the heard list](design/screenshots/station-home.png)
+![A chess game against SIM1 on a 3D board](design/screenshots/games-chess.png)
 
-![A connected chat in the Daylight theme, with the chat list and the filled-in QSO record](design/screenshots/operate-light.png)
+## More screenshots
 
-| QSO record | Logbook |
+| Map | Four in a Row, light theme |
 | --- | --- |
-| ![The QSO record for a session with SIM1: frequency, band, RST, name, QTH and notes](design/screenshots/qso-card.png) | ![The Logbook listing a draft record for SIM1, with ADIF export](design/screenshots/logbook.png) |
+| ![Stations on a world map with the Maidenhead grid](design/screenshots/map.png) | ![A Four in a Row game against SIM1 in the light theme](design/screenshots/games-four.png) |
+| **Chat, light theme** | **Logbook** |
+| ![A chat with SIM1 in the light theme](design/screenshots/operate-light.png) | ![The logbook with a contact with SIM1](design/screenshots/logbook.png) |
 
-![The map: your station and the stations heard or worked as pins with callsigns, joined to yours by lines, on a world outline with the Maidenhead grid](design/screenshots/map.png)
+## Modems
 
-![Settings, Station tab: station information and what is shared with other stations](design/screenshots/settings-station.png)
+[Mercury](https://github.com/Rhizomatica/mercury) is free, open source and built in. You can also use VARA HF, XARA HF or Data2G (beta), which you install yourself. Both stations need IonHamChat and the same modem.
 
-![Settings, Rig tab: the external rigctld address and a link test with every step passing](design/screenshots/settings-rig.png)
+| | Mercury | VARA HF | XARA HF | Data2G |
+| --- | :---: | :---: | :---: | :---: |
+| Chat, files, relay and games | ✓ | ✓ | ✓ | ✓ |
+| CQ, beacons and broadcasts | ✓ | ✓ | ✓ | ✓ |
+| Spectrum and waterfall | ✓ | ✓ | ✓ | ✓ |
+| Tune | ✓ | ✓ | ✓ | |
+| Encryption | ✓ | | | |
 
-## Design aim
+## Testers wanted
 
-IonHamChat should feel like the chat apps people already use every day: a conversation list, message bubbles, a composer that is always ready, and clear delivery status. It should not feel like a wall of modem controls. Radio detail is there when you want it and out of the way when you don't. Screens stay calm and uncluttered, readable at a glance, and friendly to newcomers, while experienced operators keep the controls they rely on.
+IonHamChat is in beta. Only an Icom IC-7300 has been tried on air so far, and contacts between two stations still need field testing. Relaying, signing and encryption have not been tried on air. If you have another radio, please try it and [tell us how it went](https://github.com/armysarge/ionhamchat/issues), good or bad.
 
-## Roadmap
+## Coming next
 
-| When | What |
-| --- | --- |
-| **Public beta**, out since 6 December 2026 | Windows and Linux: chat, discovery, files, rig control, logging, signed messages and turn-based games. The latest is [0.5.0-beta.12](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.12) (26 December 2026), with help inside the app, relaying messages through another station, a portable copy for Windows, and CQ, beacons and a spectrum with every modem. The security and optimization audit is done; a clean install test on a fresh Windows machine is still open. |
-| **1.0**, February 2027 | On-air field testing (including encryption and signed messages), a benchmark against VARA HF, remote station control and a mobile app, mail, a GPS link for the map, other integrations, frequency slots, Raspberry Pi support and an SDR tuner page. |
-| **More modems** | Data2G shipped in beta 7, VARA HF in beta 8 and XARA HF in beta 9. JS8Call, for slow weak-signal text chat, is planned. See the [modem roadmap](ROADMAP.md#more-modems). |
-| **Later** | Ideas with no date yet: VHF and UHF on FM, and Winlink. |
+**0.6.0** will let you use your station from another computer, or run it on a Raspberry Pi without a screen. Both are built and need testing. It also adds a fifth modem, [Aether HF](https://github.com/KK4ODA/aether-hf). A phone app, mail and GPS are also planned. See the [roadmap](ROADMAP.md).
 
-These dates are targets, not promises. See the [full roadmap](ROADMAP.md).
+## Help out
 
-## Contributing
+Translations, radio definitions, on-air tests and code are all welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems as described in [SECURITY.md](SECURITY.md). Developers can start with the [modem adapter guide](crates/mercury-adapter/README.md) and the [modem lab](lab/README.md).
 
-[How to add a modem adapter and run the audio loopback tests](crates/mercury-adapter/README.md)
-
-Help is welcome, and you do not need to write code: translations (Spanish, French and Brazilian Portuguese are machine drafts), definitions for more radios, tests on a real radio and bug reports all matter. Read [CONTRIBUTING.md](CONTRIBUTING.md) to start, and [SECURITY.md](SECURITY.md) before you report a security problem. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
+Built with Rust, Tauri, Vue and SQLite.

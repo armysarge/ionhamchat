@@ -2105,7 +2105,7 @@
       },
       "status": {
         "title": "O que o modem está fazendo",
-        "body": "Escutando, Chamando, Conectado e os demais, num relance. Quando algo dá errado, aparece aqui, com os detalhes ao passar o mouse."
+        "body": "Escutando, Chamando, Conectado e os demais, num relance. Quando algo dá errado, o problema aparece aqui, com os detalhes ao passar o mouse."
       },
       "encryption": {
         "title": "Criptografia",
