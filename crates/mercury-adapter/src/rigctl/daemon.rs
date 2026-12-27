@@ -100,11 +100,18 @@ pub fn parse_model_list(stdout: &str) -> Vec<HamlibModel> {
 
 /// How long rigctld has to answer after it starts.
 pub const READY_WITHIN: Duration = Duration::from_secs(5);
-/// The wait before the one restart.
+/// The wait before the restart that follows at once.
 pub const RESTART_AFTER: Duration = Duration::from_secs(2);
+/// The wait before every later start, once a restart did not help (the radio
+/// is off, or its cable is out): it may be back by then.
+pub const TRY_AGAIN_EVERY: Duration = Duration::from_secs(10);
+/// A rigctld that ran this long was well: its exit is a new fault.
+const STEADY: Duration = Duration::from_secs(60);
 /// Lines of rigctld's stderr kept for the CAT log.
 pub const LOG_LINES: usize = 200;
 const PROBE_TIMEOUT: Duration = Duration::from_secs(1);
+/// How often a rigctld that someone else runs is looked for.
+const LOOK_EVERY: Duration = Duration::from_secs(5);
 
 const EXE: &str = if cfg!(windows) { "rigctld.exe" } else { "rigctld" };
 
@@ -127,6 +134,8 @@ pub enum DaemonState {
     Running,
     /// It exited or did not answer; one more start follows.
     Restarting,
+    /// That start failed too. Said once for each reason; it is tried again
+    /// every [`TRY_AGAIN_EVERY`], unless the radio is keyed by a serial line.
     Failed {
         reason: String,
     },
@@ -290,38 +299,75 @@ async fn supervise(
     mut stop: watch::Receiver<bool>,
     owned: bool,
 ) {
-    if *stop.borrow() {
-        return;
-    }
-    if owned {
-        let taken = answers_as_rigctld(spec.listen).await || std::net::TcpListener::bind(spec.listen).is_err();
-        if taken {
-            let reason = format!(
-                "port {} is already in use: a built-in station uses only the rigctld IonHamChat starts",
-                spec.listen.port()
-            );
-            let _ = events.send(DaemonState::Failed { reason }).await;
+    let args = rigctld_args(&spec);
+    // Opening the port can move DTR and RTS: not again and again on a radio
+    // that they key.
+    let keeps_trying = !matches!(spec.ptt_type, "DTR" | "RTS");
+    // Starts that failed since rigctld was last well, and what was said of it.
+    let mut failures = 0;
+    let mut said: Option<String> = None;
+    loop {
+        if *stop.borrow() {
             return;
         }
-    } else if answers_as_rigctld(spec.listen).await {
-        let _ = events.send(DaemonState::Reused).await;
-        return;
-    }
-    let args = rigctld_args(&spec);
-    let _ = events.send(DaemonState::Starting).await;
-    for attempt in 0..2 {
-        if attempt == 1 {
+        let why =
+            if owned && (answers_as_rigctld(spec.listen).await || std::net::TcpListener::bind(spec.listen).is_err()) {
+                failures = failures.max(1); // no quick restart helps here
+                format!(
+                    "port {} is already in use: a built-in station uses only the rigctld IonHamChat starts",
+                    spec.listen.port()
+                )
+            } else if !owned && answers_as_rigctld(spec.listen).await {
+                let _ = events.send(DaemonState::Reused).await;
+                tokio::select! {
+                    _ = gone(spec.listen) => {}
+                    _ = stopped(&mut stop) => return,
+                }
+                // Whoever ran it has stopped it: ours takes its place.
+                (failures, said) = (0, None);
+                continue;
+            } else {
+                if failures == 0 {
+                    let _ = events.send(DaemonState::Starting).await;
+                }
+                let since = tokio::time::Instant::now();
+                let Some(why) = run_once(&exe, &args, &env, spec.listen, &events, &log, &mut stop).await else {
+                    return; // stopped
+                };
+                if since.elapsed() >= STEADY {
+                    (failures, said) = (0, None);
+                }
+                why
+            };
+        failures += 1;
+        let wait = if failures == 1 {
             let _ = events.send(DaemonState::Restarting).await;
-            tokio::select! {
-                _ = tokio::time::sleep(RESTART_AFTER) => {}
-                _ = stopped(&mut stop) => return,
+            RESTART_AFTER
+        } else {
+            if said.as_ref() != Some(&why) {
+                let _ = events.send(DaemonState::Failed { reason: why.clone() }).await;
+                said = Some(why);
             }
-        }
-        let Some(why) = run_once(&exe, &args, &env, spec.listen, &events, &log, &mut stop, owned).await else {
-            return; // stopped
+            if !keeps_trying {
+                return;
+            }
+            TRY_AGAIN_EVERY
         };
-        if attempt == 1 {
-            let _ = events.send(DaemonState::Failed { reason: why }).await;
+        tokio::select! {
+            _ = tokio::time::sleep(wait) => {}
+            _ = stopped(&mut stop) => return,
+        }
+    }
+}
+
+/// Resolves once nothing listens at `addr` any more. It only connects: a
+/// rigctld whose radio is off is still there.
+async fn gone(addr: SocketAddr) {
+    loop {
+        tokio::time::sleep(LOOK_EVERY).await;
+        let look = tokio::net::TcpStream::connect(addr);
+        if matches!(tokio::time::timeout(PROBE_TIMEOUT * 3, look).await, Ok(Err(_))) {
+            return;
         }
     }
 }
@@ -364,24 +410,11 @@ async fn run_once(
     events: &mpsc::Sender<DaemonState>,
     log: &Arc<Mutex<VecDeque<String>>>,
     stop: &mut watch::Receiver<bool>,
-    owned: bool,
 ) -> Option<String> {
-    // A built-in station's rigctld is tied to the app; the M3b.1 one is not
-    // (an M3b.1 one may be someone's to keep; ours is stopped, unkeying first).
-    let mut cmd = if owned { crate::child::command(exe) } else { tokio::process::Command::new(exe) };
-    cmd.args(args)
-        .envs(env.iter().map(|(k, v)| (k, v)))
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
-    #[cfg(windows)]
-    {
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
-    let spawned = if owned { crate::child::spawn(&mut cmd) } else { cmd.spawn() };
-    let mut child = match spawned {
+    // Tied to the app: one left behind by a crash would hold the radio's port.
+    let mut cmd = crate::child::command(exe);
+    cmd.args(args).envs(env.iter().map(|(k, v)| (k, v))).stderr(Stdio::piped());
+    let mut child = match crate::child::spawn(&mut cmd) {
         Ok(c) => c,
         Err(e) => return Some(format!("{}: {e}", exe.display())),
     };

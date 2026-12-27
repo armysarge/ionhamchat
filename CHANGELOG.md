@@ -43,6 +43,17 @@
 - **Closing IonHamChat now stops the Mercury it started before the app ends.** A Mercury you started yourself keeps running.
 - **User manual:** what "could not attach" means.
 
+### when something is not switched on yet
+
+- **It no longer matters what you start first.** If your own Mercury is not running yet, IonHamChat says so and connects as soon as it is. With VARA HF, XARA HF, Data2G and Aether HF you still press Retry: they may have been started for another program, which IonHamChat would push out.
+- **A radio that was off, unplugged or in use by another program is picked up when it is back**, with built-in radio control and with Hamlib. The built-in Mercury waits for it and then starts. With Hamlib and PTT over a serial line (RTS or DTR) IonHamChat tries twice and then stops, so that it does not key your radio by accident.
+- **A radio that stops answering is shown as not connected**, instead of keeping its last frequency on screen.
+- **Built-in radio control says what is wrong with the port**, such as "COM3: access denied", and no longer only that the connection was refused.
+- **If IonHamChat crashes, rigctld closes with it.** Before, it could stay behind and hold your radio's port.
+- The built-in Mercury is restarted again after a later fault, if it had run well for ten minutes. Before, it got one restart until you chose the station again.
+- If you close another program's rigctld that IonHamChat was using, IonHamChat starts its own.
+- CQ and beacons work when the modem opens its broadcast port late.
+
 ### radio control and the rig test
 
 - **The rig test no longer shows `RPRT -11` beside the mode with built-in radio control.** Built-in control cannot read the radio's mode, which is no fault; the test now shows a dash and says so.

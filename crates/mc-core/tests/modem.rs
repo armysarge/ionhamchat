@@ -205,3 +205,116 @@ async fn sim_peer_echoes() {
     .expect("echo within 15 s");
     assert_eq!(got, "hi 👋");
 }
+
+/// Two free ports, control and control + 1, with nothing on them.
+fn closed_ports() -> u16 {
+    loop {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        if port < 65000 && std::net::TcpListener::bind(("127.0.0.1", port + 1)).is_ok() {
+            return port;
+        }
+    }
+}
+
+/// IonHamChat started before Mercury: it says so once, holds nothing while it
+/// waits, and connects by itself once Mercury runs.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_external_mercury_started_later_is_attached_to() {
+    let dir = tempfile::tempdir().unwrap();
+    let h = spawn_app(Store::open_in_memory().unwrap(), opts(dir.path()));
+    let port = closed_ports();
+    let id = save(&h, existing("ZS6AAA", port, port + 1)).await;
+    let mut rx = h.subscribe();
+    h.call(AppCommand::SelectProfile { id: Some(id) }).await.unwrap();
+    let said = loop {
+        match next_state(&mut rx, Duration::from_secs(10)).await {
+            Some((ModemState::Faulted, d)) => break d.unwrap(),
+            Some(_) => continue,
+            None => panic!("no fault"),
+        }
+    };
+    assert!(said.contains("Is Mercury running?"), "{said}");
+    assert_eq!(next_state(&mut rx, Duration::from_secs(4)).await, None, "said once");
+    assert!(lock_endpoint(&dir.path().join("locks"), "127.0.0.1", port).is_ok(), "nothing is held while waiting");
+    let _net = FakeNet::start_at(port, closed_ports()).await.unwrap();
+    loop {
+        match next_state(&mut rx, Duration::from_secs(15)).await {
+            Some((ModemState::Listening, _)) => break,
+            Some((ModemState::Faulted, d)) => panic!("{d:?}"),
+            Some(_) => continue,
+            None => panic!("not attached to"),
+        }
+    }
+}
+
+/// Another modem may be started for another program, which a connection of
+/// ours would push out: it is left alone until the operator asks.
+#[tokio::test(flavor = "multi_thread")]
+async fn other_modems_started_later_are_left_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let port = closed_ports();
+    let mut makes = vec![];
+    for modem in [
+        ModemTarget::VaraHf {
+            host: "127.0.0.1".into(),
+            control_port: port,
+            kiss_port: 1,
+            spectrum: Default::default(),
+        },
+        ModemTarget::Xara { host: "127.0.0.1".into(), control_port: port, kiss_port: 1, spectrum: Default::default() },
+        ModemTarget::Data2g {
+            host: "127.0.0.1".into(),
+            control_port: port,
+            kiss_port: 1,
+            spectrum: Default::default(),
+        },
+        ModemTarget::Aether {
+            host: "127.0.0.1".into(),
+            control_port: port,
+            kiss_port: 1,
+            spectrum: Default::default(),
+        },
+    ] {
+        let mut o = opts(&dir.path().join(makes.len().to_string()));
+        o.sim_root = None;
+        let h = spawn_app(Store::open_in_memory().unwrap(), o);
+        let id = save(&h, StationProfile { modem, ..existing("ZS6AAA", port, port + 1) }).await;
+        let mut rx = h.subscribe();
+        h.call(AppCommand::SelectProfile { id: Some(id) }).await.unwrap();
+        loop {
+            match next_state(&mut rx, Duration::from_secs(10)).await {
+                Some((ModemState::Faulted, d)) => {
+                    let d = d.unwrap();
+                    assert!(d.contains("press Retry"), "{d}");
+                    break;
+                }
+                Some(_) => continue,
+                None => panic!("no fault"),
+            }
+        }
+        makes.push(h);
+    }
+    let l = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
+    let came = tokio::time::timeout(Duration::from_secs(7), l.accept()).await;
+    assert!(came.is_err(), "connected to by itself");
+}
+
+/// A modem that opens its broadcast port after we attached: beacons are heard
+/// from then on, and the missing port is said once.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_broadcast_port_that_opens_later_is_used() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let h = spawn_app(Store::open_in_memory().unwrap(), opts(dir.path()));
+    let port = closed_ports();
+    let mut p = existing("ZS6AAA", net.a_base, net.a_base + 1);
+    let ModemTarget::Existing { broadcast_port, .. } = &mut p.modem else { unreachable!() };
+    *broadcast_port = Some(port);
+    let id = save(&h, p).await;
+    let mut rx = h.subscribe();
+    h.call(AppCommand::SelectProfile { id: Some(id) }).await.unwrap();
+    while !matches!(next_state(&mut rx, Duration::from_secs(10)).await, Some((ModemState::Listening, _))) {}
+    let l = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(40), l.accept()).await.expect("opened later").unwrap();
+}

@@ -172,6 +172,10 @@ fn dial_tcp(addr: String) -> impl FnMut() -> Pin<Box<dyn Future<Output = Result<
     }
 }
 
+/// Failed frequency reads in a row after which the radio itself counts as lost
+/// (switched off, or unplugged), though rigctld is there.
+const SILENT_AFTER: u32 = 3;
+
 /// Why the session with rigctld ended.
 enum End {
     /// The app dropped its command sender or its receiver: stop.
@@ -249,6 +253,12 @@ struct Session<'a> {
     /// Replies still owed for requests that timed out. rigctld answers in
     /// order, so the next this-many blocks are theirs: stale, and dropped.
     late: usize,
+    /// Frequency reads in a row that rigctld passed on but the radio did not
+    /// answer; from [`SILENT_AFTER`] on the radio is said to be lost.
+    silent: u32,
+    said_silent: bool,
+    /// Nothing is going on that could keep a radio from answering.
+    idle: bool,
 }
 
 /// Queue a poll, unless the same one still waits: a radio slower than the polls
@@ -289,6 +299,9 @@ impl<'a> Session<'a> {
             keyed: false,
             timeouts: 0,
             late: 0,
+            silent: 0,
+            said_silent: false,
+            idle: true,
         }
     }
 
@@ -354,6 +367,7 @@ impl<'a> Session<'a> {
                     Err(mpsc::error::TryRecvError::Disconnected) => return End::Stop,
                 }
             }
+            self.idle = *rate == PollRate::Idle;
             let now = Instant::now();
             if now >= next_ptt {
                 next_ptt = now + rate.ptt_every();
@@ -429,6 +443,14 @@ impl<'a> Session<'a> {
             }
             return self.send(RigMsg::Done { id, result }).await;
         }
+        if self.said_silent && self.silent == 0 {
+            self.said_silent = false;
+            self.send(RigMsg::Link(RigLink::Up)).await?;
+        } else if !self.said_silent && self.silent >= SILENT_AFTER {
+            self.said_silent = true;
+            let reason = "the radio does not answer: is it switched on and connected?".to_string();
+            self.send(RigMsg::Link(RigLink::Lost { reason })).await?;
+        }
         let msg = match (&q.req, result) {
             (RigRequest::GetPtt, Ok(RigReply::Ptt(on))) => {
                 self.keyed = on;
@@ -463,7 +485,9 @@ impl<'a> Session<'a> {
         if self.late > 0 {
             let deadline = Instant::now() + REQUEST_TIMEOUT;
             loop {
-                while self.late > 0 && self.take_block().is_some() {
+                while self.late > 0 {
+                    let Some(block) = self.take_block() else { break };
+                    self.hear(&block);
                     self.late -= 1;
                     self.timeouts = 0; // it is answering, only slowly
                 }
@@ -485,6 +509,7 @@ impl<'a> Session<'a> {
             // A complete block in the buffer? Replies to requests that timed
             // out earlier arrive late: drop them, and anything not ours.
             while let Some(block) = self.take_block() {
+                self.hear(&block);
                 if self.late > 0 {
                     self.late -= 1;
                     continue;
@@ -525,6 +550,22 @@ impl<'a> Session<'a> {
                 Ok(true)
             }
             Ok(Err(e)) => Err(End::Lost(format!("read from rigctld failed: {e}"))),
+        }
+    }
+
+    /// Whether the radio itself is there: a frequency read, also one that came
+    /// too late to be used, says so. Many radios answer nothing while they
+    /// transmit, and not all say that they do.
+    fn hear(&mut self, block: &str) {
+        if !block.starts_with(header(&RigRequest::GetFreq)) {
+            return;
+        }
+        // Hamlib's timeout and I/O error.
+        let nothing = block.lines().any(|l| matches!(l.trim(), "RPRT -5" | "RPRT -6"));
+        if !nothing {
+            self.silent = 0;
+        } else if self.idle && !self.keyed {
+            self.silent += 1;
         }
     }
 
