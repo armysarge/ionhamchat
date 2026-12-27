@@ -1023,7 +1023,7 @@ fn shut_down(app: &tauri::AppHandle) {
 }
 
 /// How long exit waits for the core to stop what it started.
-const SHUTDOWN_WITHIN: Duration = Duration::from_secs(3);
+const SHUTDOWN_WITHIN: Duration = Duration::from_secs(8);
 
 #[cfg(test)]
 mod bundle_tests {

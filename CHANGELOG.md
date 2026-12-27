@@ -36,6 +36,13 @@
 - **You can see on every page when your radio transmits.** Waves run from the logo along the top bar for as long as the PTT is on, with Mercury, VARA HF, XARA HF and Data2G, and while tuning. If your computer is set to show less motion, the bar lights up instead.
 - If the modem is lost while it transmits, the On air list no longer goes on counting "Transmitting".
 
+### starting and stopping Mercury
+
+- **Changing from External Mercury to the built-in one works while IonHamChat controls the radio.** Its own radio control held port 4532, so the app said the port was in use, stayed on External Mercury and went on reporting that it could not attach.
+- **If the built-in Mercury stops just after it starts, it is started once more**, and if it stops again you see Mercury's own reason. Before, the app only said that the connection was refused.
+- **Closing IonHamChat now stops the Mercury it started before the app ends.** A Mercury you started yourself keeps running.
+- **User manual:** what "could not attach" means.
+
 ### radio control and the rig test
 
 - **The rig test no longer shows `RPRT -11` beside the mode with built-in radio control.** Built-in control cannot read the radio's mode, which is no fault; the test now shows a dash and says so.

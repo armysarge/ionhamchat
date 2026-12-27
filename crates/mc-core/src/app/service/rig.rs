@@ -116,6 +116,9 @@ pub fn to_dial(shown: u64, offset_hz: i32) -> Result<u64, AppError> {
     Ok(dial as u64)
 }
 
+/// How long quitting waits for the modem IonHamChat started to go.
+const MODEM_STOP_WAIT: Duration = Duration::from_secs(6);
+
 /// The built-in CAT engine's task. Stopping it is graceful and awaited by
 /// whoever needs the radio's port next: the receiver of [`CatEngine::stop`]
 /// answers once the radio is unkeyed and its port is closed. Dropping it stops
@@ -273,6 +276,11 @@ impl RigSide {
     /// Where IonHamChat's own rigctld listens for the active profile.
     pub(super) fn listen(&self) -> SocketAddr {
         self.builtin.as_ref().map_or(self.managed_listen, |b| b.listen)
+    }
+
+    /// The port IonHamChat's own rigctld or built-in radio control holds now.
+    pub(super) fn own_port(&self) -> Option<u16> {
+        (self.daemon.is_some() || self.cat_engine.is_some()).then(|| self.listen().port())
     }
 
     pub(super) fn with_options(
@@ -659,8 +667,8 @@ impl App {
         }
     }
 
-    /// The app is exiting: stop IonHamChat's own rigctld and answer once it
-    /// has gone (a dropped handle would only be killed if the runtime lived on).
+    /// The app is exiting: stop the modem IonHamChat started and its own
+    /// rigctld, and answer once they have gone (a dropped handle would only be killed if the runtime lived on).
     /// Stopping it unkeys the radio first, so a radio Mercury was keying
     /// through it is not left transmitting (audit 2 H2: a rigctld "left
     /// running" was killed with the app anyway on Windows).
@@ -670,14 +678,25 @@ impl App {
         self.rig.daemon_bridge = None;
         let cat = self.rig.cat_engine.take().map(CatEngine::stop);
         let daemon = self.rig.daemon.take();
+        // The modem task holds its slot until the Mercury it started has gone.
+        self.task = None;
+        let slot = self.modem_opts.slot.clone();
         tokio::spawn(async move {
-            if let Some(d) = daemon {
-                d.shutdown().await;
-            }
-            // The radio is unkeyed and its port closed before the app says it is done.
-            if let Some(c) = cat {
-                let _ = tokio::time::timeout(Duration::from_secs(3), c).await;
-            }
+            let modem = async {
+                if tokio::time::timeout(MODEM_STOP_WAIT, slot.lock_owned()).await.is_err() {
+                    tracing::warn!("the modem had not stopped {} s after quitting began", MODEM_STOP_WAIT.as_secs());
+                }
+            };
+            let radio = async {
+                if let Some(d) = daemon {
+                    d.shutdown().await;
+                }
+                // The radio is unkeyed and its port closed before the app says it is done.
+                if let Some(c) = cat {
+                    let _ = tokio::time::timeout(Duration::from_secs(3), c).await;
+                }
+            };
+            tokio::join!(radio, modem);
             let _ = reply.send(Ok(CommandOk::Done));
         });
     }
