@@ -32,8 +32,18 @@ export async function act(s, steps = []) {
   }
 }
 
+/** Pictures come from a development build, the only kind with Diagnostics on the menu:
+ *  hide it, and put Settings at the foot as users have it (App.vue, .rail). */
+const HIDE_DIAGNOSTICS = `(() => {
+  const e = document.querySelector('.rail [data-rail=diagnostics]');
+  if (!e) return;
+  e.style.display = 'none';
+  if (e.nextElementSibling) e.nextElementSibling.style.marginTop = 'auto';
+})()`;
+
 /** Save the window, or only `clip` (a CSS selector, with a margin), as `<out>/<name>.png`. Returns its size in bytes. */
 export async function capture(s, out, name, { clip, margin = 12, maxBytes } = {}) {
+  await s.eval(HIDE_DIAGNOSTICS);
   let area;
   if (clip) {
     const r = await s.eval(`(() => { const e = ${q(clip)}; e?.scrollIntoView({ block: 'nearest' }); const b = e?.getBoundingClientRect(); return b && { x: b.x, y: b.y, width: b.width, height: b.height }; })()`);
