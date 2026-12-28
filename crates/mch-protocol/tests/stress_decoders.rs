@@ -106,6 +106,17 @@ fn payload_seeds() -> Vec<(FrameType, Vec<u8>)> {
     };
     let status =
         relay::Status { code: relay::StatusCode::Delivered, at: 1_790_000_100, by: "ZS1XYZ".into(), signature: None };
+    let plan = plan::Proposal {
+        start: 1_790_003_600,
+        clock: 1_790_000_000,
+        repeat: plan::Repeat::Weekly,
+        sender_calls: true,
+        freq_hz: 7_105_000,
+        mode: Mode::PktUsb,
+        modem: plan::PlanModem::Mercury,
+        note: "héllo again".into(),
+        replaces: Some(id),
+    };
     let frames = [
         hello.to_frame().unwrap(),
         HelloAck { nonce: ObjectId([3; 16]).to_hex(), major: MAJOR, minor: MINOR, capabilities: vec![CAP_QSY.into()] }
@@ -125,6 +136,8 @@ fn payload_seeds() -> Vec<(FrameType, Vec<u8>)> {
         relay::message_frame(id, 90, &sealed.encode().unwrap()).unwrap(),
         relay::answer_frame(id, relay::Answered::Status, relay::AnswerCode::Full),
         Frame::new(FrameType::RelayStatus, id, status.encode().unwrap()),
+        plan.to_frame(id).unwrap(),
+        plan::Answer { code: plan::AnswerCode::Accepted, clock: 1_790_000_000 }.to_frame(id),
     ];
     frames.into_iter().map(|f| (f.ftype, f.payload)).collect()
 }
@@ -143,6 +156,8 @@ fn parse_everything(f: &Frame) {
     let _ = InfoRequest::from_frame(f);
     let _ = InfoResponse::from_frame(f);
     let _ = link_signature(f);
+    let _ = plan::Proposal::from_frame(f);
+    let _ = plan::Answer::from_frame(f);
     let _ = relay::parse_answer(f);
     let _ = relay::Status::decode(&f.payload);
     if let Ok((_, sealed)) = relay::parse_message(f) {

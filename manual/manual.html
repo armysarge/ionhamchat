@@ -152,6 +152,7 @@
   <tr><th>{{nav.operate}}</th><td>The station's home: call CQ, broadcast, beacons, the spectrum and what is happening on the air.</td></tr>
   <tr><th>{{nav.chats}}</th><td>Your conversations.</td></tr>
   <tr><th>{{nav.files}}</th><td>Files you have received.</td></tr>
+  <tr><th>{{nav.planned}}</th><td>Contacts you <a href="#planned">agreed on</a> with other stations, with a number while a proposal waits for your answer.</td></tr>
   <tr><th>{{nav.relay}}</th><td>Messages you carry for other stations. It is there while your station relays, or still holds one.</td></tr>
   <tr><th>{{nav.broadcasts}}</th><td>Broadcasts you have sent, and messages other stations broadcast.</td></tr>
   <tr><th>{{nav.logbook}}</th><td>A record of every contact.</td></tr>
@@ -448,6 +449,27 @@
 <p>What you hold is on the {{nav.relay}} page, with a number beside it while something needs your decision. Read the message, then press {{relay.page.pass}} or {{relay.page.refuse}}. It is handed over the next time you are linked with the station it is for. You can call that station from the same page; IonHamChat never calls anyone to pass a message on. The text is deleted once the message is handed over, refused or out of time.</p>
 <p>In {{mode.receiveOnly}} your station does not answer calls, so messages come and go only when you call.</p>
 
+<h2 id="planned">Planning a contact</h2>
+<shot name="plan-form" class="half" alt="The form for a planned contact: station, date and time in UTC, frequency, mode, modem, who calls, how often and a note">The time in UTC, with the time on this computer under it.</shot>
+<p>Two stations can agree on when and where to meet next. Press {{plans.form.title}} on the {{nav.planned}} page, or choose it from the menu of a station. Fill in the time in UTC, the frequency and who calls. The modem is filled in with the one you are using; change it only to meet with another. Then choose:</p>
+<ul>
+  <li>{{plans.form.send}} sends it to the other station, now if you are linked and otherwise the next time you are. The other operator can accept, decline or suggest another time. Both stations need a version of IonHamChat with planned contacts; it works with every modem.</li>
+  <li>{{plans.onlyMe}} keeps it on this computer, for a contact you agreed on in the chat or by telephone.</li>
+</ul>
+<shot name="planned" class="wide" alt="The Planned page with an agreed contact: its time, frequency, modem and who calls">The {{nav.planned}} page.</shot>
+<p>A proposal, an answer or a cancellation that did not get through goes again on the next link; the page says so until the other station has it. {{plans.cancel}} ends an agreed contact, all of it if it repeats. A repeating contact keeps its time in UTC, so it moves by an hour on your clock when summer time starts or ends. If the clocks of the two computers differ by more than five minutes, the page warns you.</p>
+<p>A station can send you at most five proposals that you have not answered. There is room for 100 planned contacts.</p>
+
+<h2 id="planned-start">When a planned contact starts</h2>
+<ul>
+  <li><b>A reminder</b> comes ten minutes before, and another notification at the start. Change the time or turn it off under {{nav.settings}} → {{settings.tabs.notifications}}. Both are shown in quiet hours too.</li>
+  <li><b>A line at the top of every page</b> then says who calls. If that is you, press the Call button in it. <b>IonHamChat never calls by itself.</b> If the other station calls, {{mode.receiveOnly}} must be off, or it cannot connect.</li>
+  <li><b>Your radio.</b> With {{plans.moveRadio}} on, the radio goes to the frequency one minute before the start. It is left alone during a call or a transmission, and if the station is still busy ten minutes after the start it is not moved and you are told. The <a href="#frequency-list">frequency schedule</a> waits until half an hour after the start. Without radio control, the line tells you what to tune to.</li>
+  <li><b>The modem.</b> If the contact was planned with another modem than the one in use, the line offers to switch.</li>
+  <li><b>Afterwards</b>, {{plans.now.finish}} removes the line; otherwise it goes away half an hour after the start. If your radio was moved, a second button takes it back to where it was.</li>
+</ul>
+<p>IonHamChat must be running. If it was closed at the time, it tells you when it opens that you missed the contact.</p>
+
 <h2 id="writing">Writing faster</h2>
 <shot name="macros" alt="The macros menu open above the message box">Macros, emoji and files are beside the message box.</shot>
 <ul>
@@ -619,6 +641,7 @@
 <shot name="settings-station" class="wide" alt="The settings window with its pages as tabs along the top and the Station page open">The pages are the tabs along the top.</shot>
 <h2 id="notifications">Notifications and sounds</h2>
 <shot name="settings-notifications" alt="The notification settings with a switch for each kind">Choose what you want to be told about.</shot>
+<p>During quiet hours only a modem fault and the reminder and start of a <a href="#planned-start">planned contact</a> are shown.</p>
 <p>IonHamChat also plays short sounds, for example when a message arrives, when you send one, and when one may not have arrived. Each has its own switch lower on the same page. They are never played on the radio's sound card and never while transmitting. If you hear nothing, pick a speaker by name: until the app knows which sound card is the radio's, it does not use the system default.</p>
 <h2 id="look">How it looks</h2>
 <shot name="settings-appearance" class="half" alt="The theme choices, density and text size">Night Red keeps your eyes used to the dark; the High Contrast themes are the easiest to read.</shot>

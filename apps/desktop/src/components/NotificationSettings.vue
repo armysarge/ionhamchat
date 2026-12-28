@@ -16,7 +16,9 @@ import { setNotifyPrefs, snapshot } from "../store";
 import Switch from "./Switch.vue";
 
 const { t } = useI18n();
-const KINDS = ["message", "incoming", "callFailed", "delivery", "heardFavourite", "heardAny", "fault", "beaconRefused"] as const;
+const KINDS = ["message", "incoming", "callFailed", "delivery", "heardFavourite", "heardAny", "plan", "fault", "beaconRefused"] as const;
+/** Minutes before a planned contact; 0: no reminder. */
+const MINUTES = [0, 5, 10, 15, 30, 60];
 type Kind = (typeof KINDS)[number];
 const prefs = computed<NotifyPrefs>(() => snapshot.value?.notifyPrefs ?? DEFAULT_PREFS);
 const error = ref("");
@@ -64,6 +66,12 @@ const setTime = (k: "quietStart" | "quietEnd", e: Event) => {
         <label v-for="k in KINDS" :key="k" class="switch-row">
           <span>{{ t(`notifySettings.kind.${k}`) }}</span>
           <Switch :input-class="`notify-${k}`" :checked="prefs[k]" :disabled="!prefs.enabled" @change="toggle(k, $event)" />
+        </label>
+        <label class="switch-row plan-minutes">
+          <span>{{ t("notifySettings.planMinutes") }}</span>
+          <select class="notify-plan-minutes" :value="prefs.planMinutes" :disabled="!prefs.enabled || !prefs.plan" @change="save({ planMinutes: Number(($event.target as HTMLSelectElement).value) })">
+            <option v-for="m in MINUTES" :key="m" :value="m">{{ m ? t("notifySettings.planBefore", m) : t("notifySettings.planNever") }}</option>
+          </select>
         </label>
       </div>
     </fieldset>
@@ -113,6 +121,7 @@ legend { padding: 0; margin-bottom: 4px; }
 .grid > .switch-row, .quiet-hours { border-bottom: 1px solid var(--border); }
 .grid .switch-row + .switch-row { border-top: 0; }
 .quiet-hours .switch-row { border: 0; }
+.plan-minutes { display: flex; flex-direction: row; gap: 10px; }
 .times { display: flex; gap: calc(var(--space) * 2); padding: 0 0 8px; }
 .times label { flex-direction: row; align-items: center; gap: var(--space); }
 </style>

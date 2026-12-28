@@ -13,6 +13,7 @@ use crate::files::pace::Pacer;
 use crate::files::{display_name, publish, sanitize_name, unpack_zstd, Prepared, UnpackError};
 use mc_storage::{Direction, OutState, Store, Stored, TransferRow, TransferState};
 use mch_protocol::payload::*;
+use mch_protocol::plan::{self, Answer, Proposal};
 use mch_protocol::signed::link_message;
 use mch_protocol::{encode, Decoder, Frame, FrameType, ObjectId, ProtocolError};
 use serde::Serialize;
@@ -82,6 +83,8 @@ fn operator_content(t: FrameType) -> bool {
             | FrameType::Reaction
             | FrameType::Away
             | FrameType::RelayMessage
+            | FrameType::PlanPropose
+            | FrameType::PlanAnswer
     )
 }
 
@@ -150,6 +153,11 @@ impl std::fmt::Debug for LinkSigning {
     }
 }
 
+/// This computer's clock as the wire has it.
+pub(crate) fn unix_now() -> u32 {
+    chrono::Utc::now().timestamp().clamp(0, u32::MAX.into()) as u32
+}
+
 /// After DISCONNECTED, the data port is read until quiet this long...
 const AFTER_DISCONNECT_QUIET: Duration = Duration::from_millis(200);
 /// ...and for no longer than this.
@@ -160,8 +168,9 @@ pub const LINK_LINE_WAIT: Duration = Duration::from_secs(15);
 
 /// What this version announces in HELLO: chat, files (`file/2`, M4 C1), QSY
 /// and info (M3c B1), the chat extras (minor 3), signed links (minor 4;
-/// every station lists it, because checking is always on) and relay (minor 5;
-/// every station can receive a relayed message, only some pass them on). The old `file`
+/// every station lists it, because checking is always on), relay (minor 5;
+/// every station can receive a relayed message, only some pass them on) and
+/// planned contacts (minor 7). The old `file`
 /// is not announced: no build before M4 could accept a file.
 pub fn default_capabilities() -> Vec<String> {
     [
@@ -172,6 +181,7 @@ pub fn default_capabilities() -> Vec<String> {
         mch_protocol::CAP_EXTRAS,
         mch_protocol::CAP_SIGN,
         mch_protocol::CAP_RELAY,
+        mch_protocol::CAP_PLAN,
     ]
     .iter()
     .map(|c| c.to_string())
@@ -194,6 +204,10 @@ pub enum PeerMsg {
     Reaction(ObjectId, Reaction),
     /// The answering station's away message.
     Away(Away),
+    /// Planned contacts (minor 7, `plan/1`); the id is the plan's.
+    PlanPropose(ObjectId, Proposal),
+    PlanAnswer(ObjectId, Answer),
+    PlanCancel(ObjectId),
 }
 
 impl PeerMsg {
@@ -206,6 +220,9 @@ impl PeerMsg {
             PeerMsg::Typing => FrameType::Typing,
             PeerMsg::Reaction(..) => FrameType::Reaction,
             PeerMsg::Away(..) => FrameType::Away,
+            PeerMsg::PlanPropose(..) => FrameType::PlanPropose,
+            PeerMsg::PlanAnswer(..) => FrameType::PlanAnswer,
+            PeerMsg::PlanCancel(..) => FrameType::PlanCancel,
         }
     }
 
@@ -219,6 +236,9 @@ impl PeerMsg {
             PeerMsg::Typing => "typing notice",
             PeerMsg::Reaction(..) => "reaction",
             PeerMsg::Away(..) => "away message",
+            PeerMsg::PlanPropose(..) => "planned contact",
+            PeerMsg::PlanAnswer(..) => "answer to a planned contact",
+            PeerMsg::PlanCancel(..) => "cancelled contact",
         }
     }
 
@@ -231,6 +251,9 @@ impl PeerMsg {
             PeerMsg::Typing => Ok(typing_frame()),
             PeerMsg::Reaction(id, r) => r.to_frame(*id),
             PeerMsg::Away(a) => a.to_frame(),
+            PeerMsg::PlanPropose(id, p) => p.to_frame(*id),
+            PeerMsg::PlanAnswer(id, a) => Ok(a.to_frame(*id)),
+            PeerMsg::PlanCancel(id) => Ok(Frame::empty(FrameType::PlanCancel, *id)),
         }
     }
 
@@ -244,6 +267,9 @@ impl PeerMsg {
             FrameType::Typing => Ok(PeerMsg::Typing),
             FrameType::Reaction => Reaction::from_frame(f).map(|r| PeerMsg::Reaction(f.id, r)),
             FrameType::Away => Away::from_frame(f).map(PeerMsg::Away),
+            FrameType::PlanPropose => Proposal::from_frame(f).map(|p| PeerMsg::PlanPropose(f.id, p)),
+            FrameType::PlanAnswer => Answer::from_frame(f).map(|a| PeerMsg::PlanAnswer(f.id, a)),
+            FrameType::PlanCancel => Ok(PeerMsg::PlanCancel(f.id)),
             _ => return None,
         })
     }
@@ -991,10 +1017,11 @@ impl<'a> Session<'a> {
 
     /// Write the protocol queue, setting operator content aside on a held link.
     async fn flush_proto<S: AsyncWrite + Unpin>(&mut self, data: &mut S) -> Result<(), SessionEnd> {
-        while let Some(f) = self.q_proto.pop_front() {
+        while let Some(mut f) = self.q_proto.pop_front() {
             if self.link.holds() && operator_content(f.ftype) {
                 self.held.push_back(f);
             } else {
+                plan::stamp(&mut f, unix_now());
                 self.write_frame(data, &f).await?;
             }
         }
@@ -1455,14 +1482,17 @@ impl<'a> Session<'a> {
                 let r = Reason::from_frame(&f).map_err(proto_err)?;
                 self.emit(SessionEvent::PeerError { code: r.code, text: r.text });
             }
-            // A minor-1 or minor-3 type without its negotiated capability ends the session (B1).
+            // A minor-1, minor-3 or minor-7 type without its negotiated capability ends the session (B1).
             FrameType::QsyPropose
             | FrameType::QsyAnswer
             | FrameType::InfoRequest
             | FrameType::InfoResponse
             | FrameType::Typing
             | FrameType::Reaction
-            | FrameType::Away => {
+            | FrameType::Away
+            | FrameType::PlanPropose
+            | FrameType::PlanAnswer
+            | FrameType::PlanCancel => {
                 if !self.negotiated(f.ftype) {
                     return Err(SessionEnd::Protocol(format!("{:?} frame without its negotiated capability", f.ftype)));
                 }

@@ -29,6 +29,7 @@ pub mod map;
 mod modem;
 mod modem_launch;
 mod notify;
+pub mod plans;
 pub mod psk_lookup;
 pub mod psk_reporter;
 pub mod qsy;
@@ -73,6 +74,7 @@ pub use map::MapStation;
 pub use modem::{ModemCmd, ModemOptions, ModemReport, ReportKind, SpectrumFeed};
 pub use modem_launch::ModemLaunch;
 pub use notify::{NotifyPrefs, NOTIFY_SETTING};
+pub use plans::{PlanDraft, PlanView};
 pub use psk_reporter::PskView;
 pub use relay::{RelayItem, RelayMark};
 pub use rig::{
