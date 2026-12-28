@@ -146,6 +146,7 @@ fn utc(t: DateTime<Utc>) -> String {
 
 fn draft(peer: &str, start: DateTime<Utc>) -> PlanDraft {
     PlanDraft {
+        kind: "contact".into(),
         peer: peer.into(),
         start_utc: utc(start),
         freq_hz: HZ,

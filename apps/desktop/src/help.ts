@@ -45,6 +45,8 @@ export const HELP = {
   planned: topic("nav.planned", "planned"),
   "plan-form": topic("plans.form.title", "planned"),
   "plan-now": topic("help.name.plan-now", "planned-start"),
+  net: topic("help.name.net", "nets"),
+  "net-now": topic("help.name.net-now", "nets-taking-part"),
   broadcasts: topic("nav.broadcasts", "broadcast"),
   logbook: topic("nav.logbook", "logbook"),
   games: topic("nav.games", "games"),

@@ -129,6 +129,16 @@ pub enum AppEvent {
         kind: String,
         plan: Box<super::plans::PlanView>,
     },
+    /// The net on the screen or the past ones changed: read them again.
+    NetsChanged,
+    /// Something about a net to tell the operator. `kind`: `open` (heard),
+    /// `turn` (theirs), `next` (theirs is after this one), `closed` or
+    /// `notSent` (a check-in, or the report written for their turn).
+    NetNotice {
+        kind: String,
+        net_call: String,
+        name: String,
+    },
     /// Receive only (D18) as the snapshot shows it changed: the active
     /// profile's choice, and whether it waits for a call or a session to
     /// end before the modem stops answering calls (lab F2).

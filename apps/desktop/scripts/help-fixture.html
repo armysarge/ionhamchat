@@ -54,7 +54,7 @@
     rigSettings: { type: "rigSettings", config: { freqControl: "none", external: point, flrig: point, cat: {}, ptt: { method: "none" }, restoreOnStartup: false, offsetHz: 0, readEveryS: 1, dataMode: "keep", hamlibDir: "" }, region: 1, schedule: { enabled: false, slots: [] } },
   };
   // ?plans: planned contacts of every kind, one of them taking place now and one missed.
-  const plan = (id, peer, state, minutes, more = {}) => ({ id, peer, state, detail: null, startUtc: at(-minutes), repeat: "never", iCall: true, freqHz: 14_105_000, mode: "PKTUSB", modem: "mercury", note: "", untold: false, clockOffS: null, moveRadio: false, active: false, moved: "no", fromHz: null, missedUtc: null, ...more });
+  const plan = (id, peer, state, minutes, more = {}) => ({ id, kind: "contact", peer, state, detail: null, startUtc: at(-minutes), repeat: "never", iCall: true, freqHz: 14_105_000, mode: "PKTUSB", modem: "mercury", note: "", untold: false, clockOffS: null, moveRadio: false, active: false, moved: "no", fromHz: null, missedUtc: null, ...more });
   const plans = !options.has("plans") ? [] : [
     plan("a1", "N1TEST", "agreed", -2, { active: true, moved: "yes", moveRadio: true, fromHz: 7_047_000, freqHz: 14_110_000 }),
     plan("a2", "N2TEST", "agreed", -3, { active: true, iCall: false, modem: "varaHf" }),
@@ -63,13 +63,35 @@
     plan("d1", "N3TAC", "proposed", 4000, { untold: true, repeat: "daily" }),
     plan("d2", "N3TAD", "proposed", 4100, { detail: "unsupported", untold: true }),
     plan("e1", "N3TAE", "declined", 600, { detail: "them" }),
+    plan("n1", "N0CALL", "own", 3000, { kind: "net", note: "Sunday Net", repeat: "weekly" }),
+    plan("n2", "N5NET", "offered", 1600, { kind: "net", note: "Coast Net", iCall: false, mode: "" }),
     plan("e2", "N3TAF", "cancelled", 700, { detail: "me", untold: true }),
   ];
+  // ?net: a net with stations that stand everywhere they can: =mine run here, =heard one of another
+  // station, =in one this station is in (its turn), =over one that has ended. Any of them has a past one.
+  const seat = (no, call, more = {}) => ({ no, call, traffic: "none", byHand: false, confirmed: no !== null, inUtc: at(9), calledUtc: null, spokeUtc: null, leftUtc: null, ...more });
+  const line = (minutes, call, text) => ({ atUtc: at(minutes), call, text });
+  const netKind = options.get("net");
+  const callsign = profile.callsign;
+  const net = (more) => ({
+    id: 7, name: "Sunday Net", netCall: "N5NET", mine: false, modem: "mercury", freqHz: 7_110_000, openedUtc: at(10), lastUtc: at(1), closedUtc: null, ended: null, turn: "N2TEST", then: "N3TAA", me: "no", traffic: "none", report: "", reportOnTurn: false, hidden: false,
+    stations: [seat(1, "N1TEST", { traffic: "traffic", calledUtc: at(4), spokeUtc: at(3) }), seat(2, "N2TEST", { calledUtc: at(2) }), seat(3, "N3TAA"), seat(4, "N3TAB", { byHand: true }), seat(5, "N3TAC", { traffic: "priority", confirmed: false }), seat(6, "N3TAD", { leftUtc: at(2) }), seat(null, "N3TAE")],
+    lines: [line(10, "N5NET", "NET OPEN Sunday Net"), line(9, "N1TEST", "NET IN N5NET TFC"), line(6, "N5NET", "NET OK 1 N1TEST N2TEST N3TAA"), line(4, "N5NET", "NET NEXT 1 N1TEST N2TEST"), line(3, "N1TEST", "Rain 12 mm, one message for N3TAA"), line(2, "N5NET", "NET NEXT 2 N2TEST N3TAA")], ...more,
+  });
+  const nets = {
+    current: netKind === "mine" || netKind === "over" ? net({ mine: true, netCall: callsign, ...(netKind === "over" ? { closedUtc: at(0), ended: "closed", turn: null, then: null } : {}) }) : netKind === "heard" ? net({}) : netKind === "in" ? net({ me: "in", turn: callsign, stations: [...net({}).stations, seat(8, callsign, { calledUtc: at(1) })] }) : null,
+    past: netKind ? [net({ id: 3, openedUtc: at(10_000), closedUtc: at(9_950), lines: [] })] : [],
+  };
   const lists = { heardBroadcasts: "broadcasts", activity: "entries", frequencies: "entries", transfers: "transfers", qsos: "qsos", macros: "macros", relayItems: "items", mapStations: "stations", serialPorts: "ports", catRadios: "radios" };
   const questions = ["relaySettings", "bandLevels", "awaySettings", "builtInInfo", "audioSettings", "beaconContent", "previewBeaconFields", "shareSettings", "fileSettings", "hamlibModels", "catLog", "getModemLaunch", "updateBlocker"];
   function core(cmd) {
     if (answers[cmd.type]) return answers[cmd.type];
     if (cmd.type === "plans") return { type: "plans", plans };
+    if (cmd.type === "nets") return { type: "nets", ...nets };
+    if (cmd.type === "netDo") {
+      window.sent.push(`netDo ${JSON.stringify(cmd.action)}`);
+      return { type: "nets", ...nets };
+    }
     if (lists[cmd.type]) return { type: cmd.type, [lists[cmd.type]]: [] };
     if (!questions.includes(cmd.type)) window.sent.push(cmd.type);
     return { type: "done" };
@@ -87,8 +109,8 @@
   // ?viewer: this window shows another station; =operate or =view is this device's level, =down an unreachable
   // station, =first one that has not answered yet, =known this computer's own with a station it knows.
   const mode = options.get("viewer");
-  const reads = ["snapshot", "conversations", "history", "searchHistory", "heard", "heardBroadcasts", "activity", "macros", "frequencies", "bandLevels", "relayItems", "relaySettings", "plans", "transfers", "qsos", "getWizard", "builtInInfo", "awaySettings", "rigSettings", "fileSettings", "audioSettings", "shareSettings", "beaconContent", "previewBeaconFields", "mapStations", "heardObservations"];
-  const operates = ["call", "sendChat", "expandMacro", "sendCq", "sendBeaconNow", "sendBroadcastMessage", "setBeacon", "setReceiveOnly", "sendFile", "rigSet", "tune", "setFavourite", "saveMacro", "saveFrequency", "setAway", "decideRelay", "proposePlan", "answerPlan", "cancelPlan", "finishPlan", "setPlanRadio", "keepPlan", "dismissPlan", "updateQso"];
+  const reads = ["snapshot", "conversations", "history", "searchHistory", "heard", "heardBroadcasts", "activity", "macros", "frequencies", "bandLevels", "relayItems", "relaySettings", "plans", "nets", "transfers", "qsos", "getWizard", "builtInInfo", "awaySettings", "rigSettings", "fileSettings", "audioSettings", "shareSettings", "beaconContent", "previewBeaconFields", "mapStations", "heardObservations"];
+  const operates = ["call", "sendChat", "expandMacro", "sendCq", "sendBeaconNow", "sendBroadcastMessage", "setBeacon", "setReceiveOnly", "sendFile", "rigSet", "tune", "setFavourite", "saveMacro", "saveFrequency", "setAway", "decideRelay", "proposePlan", "answerPlan", "cancelPlan", "finishPlan", "setPlanRadio", "keepPlan", "dismissPlan", "netDo", "updateQso"];
   const role = mode === "view" ? "view" : "operate";
   const known = { id: "d4", name: options.has("shots") ? "N0CALL" : "ZS6ABC", hosts: ["192.168.1.20", "shack-pc.local"], port: 47810, role };
   const down = { state: "down", why: "unreachable", again: true };

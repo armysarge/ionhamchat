@@ -35,7 +35,7 @@ export const STATION_ONLY: ReadonlySet<string> = new Set([
 ]);
 /** Done by the shell on this computer, or by it in another way, and the command there that decides. */
 const BY_THE_SHELL: Record<string, string | null> = {
-  setUiLanguage: null, setNotifyPrefs: null, exportLogbook: null, exportConversation: null, prepareFile: "sendFile",
+  setUiLanguage: null, setNotifyPrefs: null, exportLogbook: null, exportConversation: null, exportNet: null, prepareFile: "sendFile",
 };
 
 /** Why this device may not do `command` at the station, as an i18n key, or "". `commands`: what the station lets it do. */

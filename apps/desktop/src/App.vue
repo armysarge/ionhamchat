@@ -12,7 +12,7 @@ import { currentLocale, t } from "./i18n";
 import { setSpellLanguage } from "./spellState";
 import {
   activeProfile, app, gameRevision, badges, canAbort, chat, detail, selectProfile, forgetStation, discovery, linkPeer, mirror, modemLabel, modemState, modeWord, offerFile, onAppEvent, openPeer, reloadChat, reloadDiscovery,
-  onAirNow, plans, relay, reloadPlans, reloadRelay, reloadTransfers, session, snapshot, stopTimers, txWait, type ViewName,
+  onAirNow, plans, relay, reloadNets, reloadPlans, reloadRelay, reloadTransfers, session, snapshot, stopTimers, txWait, type ViewName,
 } from "./store";
 import Conversations from "./views/Conversations.vue";
 import MapView from "./views/Map.vue";
@@ -65,6 +65,7 @@ import { away, noteInput, setAway, startExtras, stopExtras } from "./chatExtrasS
 import { isPreRelease, showDiagnostics } from "./buildKind";
 import Planned from "./views/Planned.vue";
 import PlanForm from "./components/PlanForm.vue";
+import NetNow from "./components/NetNow.vue";
 import PlanNow from "./components/PlanNow.vue";
 import { plansToAnswer } from "./plans";
 import Relay from "./views/Relay.vue";
@@ -429,6 +430,7 @@ watch(
       void reloadTransfers();
       void reloadRelay();
       void reloadPlans();
+      void reloadNets();
     }
   },
 );
@@ -621,6 +623,7 @@ onUnmounted(() => {
       <button v-if="b.canDismiss" class="quiet" @click="dismissRigBanner(b.banner)">{{ t("banner.dismiss") }}</button>
     </p>
     <PlanNow v-if="!setup" />
+    <NetNow v-if="!setup" />
     <p data-help="notice" v-if="app.view?.callFailed" class="banner err" role="alert">
       {{ t("banner.callFailed", { reason: app.view.callFailed }) }}
       <button class="quiet" @click="app.view && (app.view.callFailed = null)">{{ t("banner.dismiss") }}</button>

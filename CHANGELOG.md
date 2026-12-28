@@ -25,6 +25,17 @@
 - It has been tested with simulated stations only, not on the air.
 - **User manual:** planning a contact, and what happens when it starts.
 
+### nets
+
+- **Run a net, or take part in one, with stations that all use the same modem.** One operator opens the net on the Planned page. Stations that hear it check in with one click, and everyone sees the numbered list and whose turn it is.
+- **The operator who runs the net decides every step**: confirming stations, giving the turn, closing. IonHamChat writes the messages and never moves on by itself.
+- **Your report can wait for your turn.** Write it beforehand and it goes out when the turn comes, if you switch that on.
+- **Plan a net** with a time, a frequency and a reminder, and announce it on the air: stations that hear it can add it with one click.
+- **The list stays saved** with its times, and can be saved as a CSV file.
+- **Net messages are ordinary broadcasts in plain text**, so stations with an older version or another program can read them and take part by typing them. They go out at most once a minute, as every broadcast message.
+- It works with Mercury, VARA HF, XARA HF, Data2G and Aether HF. It has been tested with five simulated stations on each, not on the air.
+- **User manual:** running a net, and taking part in one.
+
 ### the map
 
 - **The map shows day and night.** The part of the world where it is night now is shaded, darker through each stage of twilight, and moves with the time. A small sun marks where it is overhead. It is worked out from your computer's clock, without internet, and is the same with every modem. "Day and night" above the map switches it off.

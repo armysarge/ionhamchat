@@ -12,6 +12,8 @@ export const PLAN_MAX_DAYS = 366;
 export const PLAN_STATES = [
   "proposed", "offered", "agreed", "own", "declined", "cancelled", "replaced", "expired", "done", "missed",
 ] as const;
+/** What a notice of a planned net says. */
+export const NET_PLAN_NOTICES = ["offered", "soon", "start", "missed", "notMoved"] as const;
 export const PLAN_REPEATS = ["never", "daily", "weekly"] as const;
 /** What a notice says to the operator (notify.ts); "moved" is only a line in the activity log. */
 export const PLAN_NOTICES = [
