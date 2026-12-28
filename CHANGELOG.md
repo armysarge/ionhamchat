@@ -1,6 +1,6 @@
 # Planning changes
 
-## Unreleased
+## 0.5.0-beta.13 — 27 December 2026
 
 ### encryption with every modem
 
