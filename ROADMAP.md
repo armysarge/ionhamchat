@@ -90,6 +90,10 @@ These were planned for after 1.0 and moved before it (owner's decision, 23 Decem
     - **Listen on a second frequency:** the SDR feeds a second, receive-only Mercury, so CQs and beacons on your usual calling frequency still reach the heard list while the radio is somewhere else.
     - **Hardware:** for a separate SDR, RTL-SDR and Airspy HF+ first, on Windows and Linux, through open-source drivers. SDRplay receivers need SDRplay's own driver, installed by the operator.
     - **Safety:** an SDR that shares the transmitting antenna can be destroyed by the radio's own signal. It needs its own antenna or an automatic transmit/receive switch, and the setup guide will warn about this before anything else.
+13. **Planned contacts:** agree with another station on a time, a frequency, a modem and who calls, once or every day or week. IonHamChat reminds both operators and can move the radio; the operator makes the call. Works with every modem. *Built for 0.6.0-beta.1. Tested with simulated stations only, not on the air.*
+14. **Nets:** a page for running a net: the list of stations that checked in, whose turn it is and what is still to be passed on, with the net's times announced in plain text so that stations with other programs can read them.
+15. **Simple layout:** a window with only the parts a new operator needs, with the rest one switch away.
+16. **Emergency layout:** large, plain controls for passing messages quickly, built on relay, planned contacts and nets.
 
 ## More modems
 
@@ -182,11 +186,9 @@ broadcasts on Aether's simulated channel. It has not been tried with a radio.
 
 ## Ideas, not yet scheduled
 
-- **Interface modes:** Simple, Advanced and later EmComm layouts. Held until most features are in.
 Each would need a place in the order above before work starts.
 
 - **Bandwidth choice:** pick a narrow (about 500 Hz) or wide (about 2300 Hz) QSO. This depends on what the Mercury modem supports.
-- **UI modes:** Simple, Advanced and EmComm layouts.
 - **More languages:** at least 10 in total.
 - **VHF and UHF, including FM:** use IonHamChat on the VHF and UHF bands with FM radios, handhelds and repeaters, and not only on HF. Mercury's modes are made for HF single sideband, so this needs a modem that works over an FM channel, plus the frequency lists, band limits, rig control and PTT handling that go with it. Not scheduled until that modem is chosen.
 - **Winlink:** send and receive Winlink email from IonHamChat through the Winlink network. Winlink works through its own gateways and protocols, so this needs a way to talk to them that Mercury does not provide today; how is not decided. Not scheduled.

@@ -82,7 +82,7 @@ const maxBytes = list.maxKB ? list.maxKB * 1024 : MAX_BYTES;
 
 // The rail by its ids, not its labels (Operate is "Chats" there).
 const rail = (id) => `document.querySelector('.rail [data-rail=${id}]')`;
-const VIEW_RAIL = { home: "operate", operate: "chats", logbook: "logbook", settings: "settings", map: "map", games: "games", files: "files", broadcasts: "broadcasts", band: "band", propagation: "propagation" };
+const VIEW_RAIL = { home: "operate", operate: "chats", logbook: "logbook", settings: "settings", map: "map", games: "games", files: "files", broadcasts: "broadcasts", planned: "planned", band: "band", propagation: "propagation" };
 // The sidebar has no tabs (owner, 1 Dec): the rail's Chats shows the chats, any
 // other item the heard stations; Operate is the one that stays on this view.
 const sideTab = (id) =>

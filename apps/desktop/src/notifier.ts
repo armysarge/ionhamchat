@@ -75,6 +75,8 @@ function onFocus() {
     app.sideTab = "heard";
   } else if (p.tag === "page:operate") {
     app.page = "operate";
+  } else if (p.tag === "page:planned") {
+    app.page = "planned";
   } else if (p.tag === "page:games") {
     app.page = "games";
   }

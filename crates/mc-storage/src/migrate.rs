@@ -33,7 +33,42 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration { to: 14, sql: MIGRATION_14 },
     Migration { to: 15, sql: MIGRATION_15 },
     Migration { to: 16, sql: MIGRATION_16 },
+    Migration { to: 17, sql: MIGRATION_17 },
 ];
+
+/// Planned contacts (28 Dec 2026), and later nets (`kind`): what this station
+/// agreed, proposed, was offered or noted for itself (`plans.rs`). `start_utc`
+/// is the next time it takes place.
+const MIGRATION_17: &str = r#"
+CREATE TABLE plans (
+  peer        TEXT NOT NULL,
+  wire_id     BLOB NOT NULL CHECK (length(wire_id) = 16),
+  kind        TEXT NOT NULL DEFAULT 'contact',
+  state       TEXT NOT NULL,
+  detail      TEXT,
+  start_utc   TEXT NOT NULL,
+  repeat      TEXT NOT NULL,
+  i_call      INTEGER NOT NULL,
+  freq_hz     INTEGER NOT NULL CHECK (freq_hz > 0),
+  mode        TEXT NOT NULL,
+  modem       TEXT NOT NULL,
+  note        TEXT NOT NULL DEFAULT '',
+  replaces    BLOB,
+  cancel_due  INTEGER NOT NULL DEFAULT 0,
+  clock_diff_s INTEGER,
+  move_radio  INTEGER NOT NULL DEFAULT 0,
+  reminded    INTEGER NOT NULL DEFAULT 0,
+  started     INTEGER NOT NULL DEFAULT 0,
+  moved       TEXT NOT NULL DEFAULT 'no',
+  from_hz     INTEGER,
+  from_mode   TEXT,
+  missed_utc  TEXT,
+  created_utc TEXT NOT NULL,
+  updated_utc TEXT NOT NULL,
+  PRIMARY KEY (peer, wire_id)
+);
+CREATE INDEX plans_by_state ON plans(state);
+"#;
 
 /// The modem of a QSO, by its name (26 Dec 2026): exports said Mercury for
 /// every contact. None for the records made before it was kept.

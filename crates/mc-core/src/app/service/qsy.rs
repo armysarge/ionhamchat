@@ -410,7 +410,7 @@ impl App {
 
     /// The displayed tuning now: the rig's, else the telemetry frequency;
     /// `None` when neither knows it (M4 B2).
-    fn qsy_original(&self, now: Instant) -> Option<Tuning> {
+    pub(super) fn qsy_original(&self, now: Instant) -> Option<Tuning> {
         let v = self.rig.policy.view(now);
         if let (true, Some(f)) = (self.rig.policy.link_up(), v.frequency.as_ref()) {
             return Some(Tuning { freq_hz: f.value, mode: v.mode.unwrap_or_default(), passband_hz: v.passband_hz });

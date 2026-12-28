@@ -27,6 +27,15 @@ heardAny: boolean,
  */
 fault: boolean, beaconRefused: boolean, 
 /**
+ * Planned contacts: proposals and answers, the reminder and the start.
+ * The last two are shown in quiet hours too.
+ */
+plan: boolean, 
+/**
+ * How many minutes before a planned contact the reminder comes: 5 to 60, or 0 for none.
+ */
+planMinutes: number, 
+/**
  * The operating system's default notification sound (never the radio's audio devices).
  */
 sound: boolean, 

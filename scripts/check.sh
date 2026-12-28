@@ -77,6 +77,8 @@ node --test apps/desktop/scripts/onAirLog.test.mjs
 node --test apps/desktop/scripts/txWave.test.mjs
 # Relay: the carried messages' order and the words under a relayed message (relay.ts).
 node --test apps/desktop/scripts/relay.test.mjs
+# Planned contacts: the lists, the times in UTC and here, and what the form takes (plans.ts).
+node --test apps/desktop/scripts/plans.test.mjs
 # Remote access: the port, the QR code's shape and who is connected (remote.ts).
 node --test apps/desktop/scripts/remote.test.mjs
 # Another station on this screen: what this device may do there (viewer.ts).

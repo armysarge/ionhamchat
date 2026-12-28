@@ -54,7 +54,7 @@ commands! {
     VIEW => [
         Snapshot, Conversations, History, SearchHistory, Heard, HeardBroadcasts, HeardObservations,
         MapStations, Activity, BeaconContent, PreviewBeaconFields, Qsos, Macros, Frequencies, BandLevels,
-        RelayItems, RelaySettings, AwaySettings, ShareSettings, Transfers, FileSettings, RigSettings,
+        RelayItems, RelaySettings, Plans, AwaySettings, ShareSettings, Transfers, FileSettings, RigSettings,
         AudioSettings, BuiltInInfo, GetWizard,
     ]
     // Uses the station: calls, chat, broadcasts, the radio.
@@ -70,6 +70,7 @@ commands! {
         SaveFrequency, DeleteFrequency, RestoreSuggested,
         SetAway, SetAwaySettings, RequestInfo, SendEmail,
         ProposeQsy, AnswerQsy, QsyTuned, SuggestQsy, TuneSuggested,
+        ProposePlan, AnswerPlan, CancelPlan, FinishPlan, SetPlanRadio, KeepPlan, DismissPlan,
         DiscardPrepared, SendFile, AcceptFile, DeclineFile, ExtendFile, CancelFile,
     ]
     // Changes how the station is set up.
@@ -154,6 +155,8 @@ pub fn stops(cmd: &AppCommand) -> bool {
             | AppCommand::DeclineFile { .. }
             | AppCommand::CancelRelay { .. }
             | AppCommand::DecideRelay { pass: false, .. }
+            | AppCommand::CancelPlan { .. }
+            | AppCommand::AnswerPlan { accept: false, .. }
             | AppCommand::SetBeacon { on: false }
             | AppCommand::SetAutoConnect { on: false, .. }
             | AppCommand::SetIgnoreBusy { on: false }
