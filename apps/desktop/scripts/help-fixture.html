@@ -5,7 +5,8 @@
   // The whole window with the shell and the core replaced: a station with a link, a chat and heard
   // stations. Every command that is not a question goes to window.sent, so a test can see that
   // nothing was pressed. ?new shows the setup guide, ?lang=fr another language, ?full the fullest
-  // header there is (as lab/windows/header-check.mjs), ?rx Receive only.
+  // header there is (as lab/windows/header-check.mjs), ?rx Receive only, ?band a
+  // radio that sends its spectrum (window.bandPicture).
   const options = new URLSearchParams(location.search);
   localStorage.clear();
   // ?shots: for the manual's pictures, without the offer of a tour over the page.
@@ -41,6 +42,8 @@
     tune: { supported: true, active: false, endsUtc: null, levelDbfs: -10 }, scheduleNext: null, qsy: null, away: { on: full, auto: full }, autoConnect: [],
     modemCapabilities: { existing: can }, stationModems: [modem],
   };
+  // ?band: built-in control of a radio that can be tuned.
+  if (options.has("band")) Object.assign(snapshot.rig, { bandScope: true, frequency: read(14_105_000), caps: { canSetFreq: true, canSetMode: true, canSetVfo: false, canSplit: false, canSetPower: false, modes: ["USB", "PKTUSB"] } });
   // The core's questions and its answers; any other command is something being done.
   const point = { host: "127.0.0.1", port: 4532 };
   const answers = {
@@ -101,6 +104,16 @@
   // An event of the core's, in its turn: window.coreSays({ type: "activity", entry: {...} }).
   let seq = snapshot.seq;
   window.coreSays = (event) => window.shell("mc://event", { seq: ++seq, generation: snapshot.generation, event });
+  /** The radio's spectrum around `dial` in USB: noise, and a few signals at their own frequencies. */
+  window.bandPicture = (dial, span = 25_000) => {
+    const signals = [[14_093_200, 110, 300], [14_098_600, 85, 1100], [14_106_400, 62, 1100], [14_119_000, 120, 1300], [14_124_800, 95, 250]];
+    const points = Array.from({ length: 475 }, (_, i) => {
+      const hz = dial - span + (i / 474) * 2 * span;
+      const on = signals.reduce((sum, [at, high, half]) => sum + high * Math.exp(-(((hz - at) / half) ** 4)), 0);
+      return Math.round(Math.min(160, 26 + Math.random() * 14 + on * (0.8 + Math.random() * 0.2)));
+    });
+    return { state: "on", lowHz: dial - span, highHz: dial + span, centred: true, points: points.map((v) => v.toString(16).padStart(2, "0").toUpperCase()).join("") };
+  };
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
   window.__TAURI_INTERNALS__ = {
     metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } },
@@ -109,6 +122,7 @@
       if (name === "plugin:event|listen") return (heardBy[args.event] ??= []).push(args.handler);
       if (name === "app_call") return structuredClone(core(args.cmd));
       if (name === "app_info") return { app_version: "0.5.0", build: "test", startup_error: null, simulator: options.has("remote") };
+      if (name === "set_band_visible") return window.sent.push(`band ${args.visible}`);
       if (name === "viewer_status") return viewer;
       if (name.startsWith("viewer_")) window.sent.push(`${name} ${JSON.stringify(args)}`);
       if (name === "viewer_pair") return new Promise((done, fail) => (window.answerPairing = (reason) => (reason ? fail({ code: "refused", key: "errors.refused", reason, message: "" }) : done("d4"))));

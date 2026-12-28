@@ -169,6 +169,7 @@ struct State {
     /// Keeps the connection.
     task: Option<JoinHandle<()>>,
     spectrum: bool,
+    band: bool,
     /// Nobody is at this device: see [`Viewer::watch`].
     watching: bool,
     serial: u64,
@@ -311,6 +312,9 @@ impl Inner {
         self.up(turn, id, client.clone(), callsign);
         if self.lock().spectrum {
             let _ = client.spectrum(true, SPECTRUM_EVERY).await;
+        }
+        if self.lock().band {
+            let _ = client.band(true, SPECTRUM_EVERY).await;
         }
         loop {
             match events.recv().await {
@@ -540,10 +544,15 @@ impl Viewer {
                     self.go(&mut s, id);
                 }
             }
-            !on && told && s.spectrum
+            (!on && told && s.spectrum, !on && told && s.band)
         };
-        if let (true, Some(c)) = (again, client) {
-            let _ = c.spectrum(true, SPECTRUM_EVERY).await;
+        if let Some(c) = client {
+            if again.0 {
+                let _ = c.spectrum(true, SPECTRUM_EVERY).await;
+            }
+            if again.1 {
+                let _ = c.band(true, SPECTRUM_EVERY).await;
+            }
         }
         on && told
     }
@@ -566,6 +575,20 @@ impl Viewer {
         };
         if let Some(c) = client {
             let _ = c.spectrum(on, SPECTRUM_EVERY).await;
+        }
+    }
+
+    /// The screen shows the Band page, or not; kept over a new connection.
+    /// False: the station's version does not have it.
+    pub async fn band(&self, on: bool) -> bool {
+        let client = {
+            let mut s = self.0.lock();
+            s.band = on;
+            s.client.clone()
+        };
+        match client {
+            Some(c) => c.band(on, SPECTRUM_EVERY).await.unwrap_or(true),
+            None => true,
         }
     }
 }

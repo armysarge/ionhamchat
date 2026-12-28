@@ -93,6 +93,13 @@ pub enum Up {
         on: bool,
         every_ms: u32,
     },
+    /// Send the radio's own spectrum while the Band page is on the screen, at
+    /// most one picture each `every_ms`. Only for a station whose welcome has
+    /// `band`.
+    Band {
+        on: bool,
+        every_ms: u32,
+    },
     /// Start sending a file; answered with a handle.
     Upload {
         id: u64,
@@ -173,6 +180,9 @@ pub enum Down {
         /// Missing: this station does not know watching.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         watch_ms: Option<u32>,
+        /// This station knows [`Up::Band`].
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        band: bool,
     },
     /// The operator allowed the new device; it connects again to begin.
     Paired {
@@ -198,6 +208,10 @@ pub enum Down {
     /// One of the app's events, in its envelope.
     Event {
         envelope: Value,
+    },
+    /// The radio's own spectrum, or why there is none: an app `BandPicture`.
+    Band {
+        picture: Value,
     },
     /// Events were dropped for this device: ask with `since`.
     Missed,

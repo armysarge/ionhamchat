@@ -102,6 +102,7 @@ node --test apps/desktop/scripts/desktop.test.mjs
 node --test apps/desktop/scripts/chimes.test.mjs
 node --test apps/desktop/scripts/waterfallLook.test.mjs
 node --test apps/desktop/scripts/spectrumView.test.mjs
+node --test apps/desktop/scripts/bandView.test.mjs
 # The counters beside Heard, Broadcasts and Chats (badges.ts).
 node --test apps/desktop/scripts/badges.test.mjs
 # Diagnostics on the rail only for development builds and pre-releases.

@@ -26,4 +26,8 @@ banners: Array<RigBanner>, meters: RigMeters, caps: RigCapsView | null, ownerChe
  * IonHamChat's own rigctld: `starting`, `running`, `reused`,
  * `restarting`, `failed: <reason>` or `notFound`; `None` without one.
  */
-daemon: string | null, modemKeyed: boolean, };
+daemon: string | null, modemKeyed: boolean, 
+/**
+ * The Band page can show this radio's spectrum, perhaps after a setting is changed.
+ */
+bandScope: boolean, };

@@ -16,6 +16,7 @@ import {
 } from "./store";
 import Conversations from "./views/Conversations.vue";
 import MapView from "./views/Map.vue";
+import Band from "./views/Band.vue";
 import Propagation from "./views/Propagation.vue";
 import Diagnostics from "./views/Diagnostics.vue";
 import Files from "./views/Files.vue";
@@ -91,6 +92,7 @@ const Games = defineAsyncComponent(() => import("./games/Games.vue"));
 type RailItem = { id: string; label: string; icon: string; page: ViewName; side?: "chats" };
 const RAIL: RailItem[] = [
   { id: "operate", page: "operate", label: "nav.operate", icon: "M4 17a8 8 0 1 1 16 0M12 17l4-5M3 20h18" },
+  { id: "band", page: "band", label: "nav.band", icon: "M3 19h18M3 15h3l2-6 2 6h2l2-11 2 11h5" },
   { id: "chats", page: "operate", side: "chats", label: "nav.chats", icon: "M7 4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9l-5 3v-4a4 4 0 0 1-1-3V8a4 4 0 0 1 4-4Zm0 6h10M7 13h6" },
   { id: "files", page: "files", label: "nav.files", icon: "M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5" },
   { id: "planned", page: "planned", label: "nav.planned", icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 13v3l2 1" },
@@ -130,8 +132,12 @@ watch(() => chat.open, (now, before) => { if (before && !now) viaOperate.value =
 watch(modemState, (s) => { if (callAsk.open && linkStarted(s)) answerCall(false); });
 /** Relay is on the rail while this station relays, or still holds a message. */
 const showRelay = computed(() => !!relay.settings?.on || relay.items.some(isHeld) || app.page === "relay");
+/** Only for a radio whose spectrum can be shown (owner, 28 Dec). */
+const showBand = computed(() => !!snapshot.value?.rig.bandScope);
+// Another radio was chosen while the page was open: there is nothing left on it.
+watch(showBand, (there) => { if (!there && snapshot.value && app.page === "band") app.page = "operate"; });
 /** The rail as shown: Diagnostics only in development builds (owner, 26 Dec). */
-const railItems = computed(() => RAIL.filter((r) => (r.id !== "diagnostics" || showDiagnostics(info.value)) && (r.id !== "relay" || showRelay.value)));
+const railItems = computed(() => RAIL.filter((r) => (r.id !== "diagnostics" || showDiagnostics(info.value)) && (r.id !== "relay" || showRelay.value) && (r.id !== "band" || showBand.value)));
 /** The rail item for where the operator is. */
 function railOn(r: RailItem): boolean {
   if (r.id === "operate") return atHome.value;
@@ -667,6 +673,7 @@ onUnmounted(() => {
         <Relay v-else-if="app.page === 'relay'" />
         <Logbook v-else-if="app.page === 'logbook'" />
         <MapView v-else-if="app.page === 'map'" />
+        <Band v-else-if="app.page === 'band'" />
         <Propagation v-else-if="app.page === 'propagation'" />
         <Broadcasts v-else-if="app.page === 'broadcasts'" />
         <Settings v-else-if="app.page === 'settings'" />
