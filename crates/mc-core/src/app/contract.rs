@@ -628,6 +628,18 @@ pub enum AppCommand {
         peer: String,
         id: String,
     },
+    /// The net this station runs, takes part in or hears, and the past ones.
+    Nets,
+    /// A step of the operator in a net.
+    NetDo {
+        action: super::nets::NetAction,
+    },
+    /// Write a net's list of stations to `path` as CSV.
+    ExportNet {
+        #[ts(type = "number")]
+        id: i64,
+        path: String,
+    },
     /// The active profile's relay settings.
     RelaySettings,
     SetRelaySettings {
@@ -757,6 +769,11 @@ pub enum CommandOk {
     },
     Plans {
         plans: Vec<super::plans::PlanView>,
+    },
+    Nets {
+        current: Option<Box<super::nets::NetView>>,
+        /// The latest first, without what was said in them.
+        past: Vec<super::nets::NetView>,
     },
     RelaySettings {
         settings: crate::session::relay::RelayPolicy,

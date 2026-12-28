@@ -12,6 +12,7 @@ import {
   PLAN_MODEMS, PLAN_MODES, PLAN_NOTE_MAX, PLAN_REPEATS, firstGuess, noteBytes, planLocal, planModem, planModemNames, timeProblem, utcFields, utcOf,
 } from "../plans";
 import { loadFrequencies, rigFreq, rigUi, rigUp, shownMode } from "../rig";
+import { NET_NAME_MAX } from "../nets";
 import { activeProfile, chat, discovery, planDo } from "../store";
 import { formatDigits, parseFreqInput } from "./freqStep";
 import Modal from "./Modal.vue";
@@ -80,7 +81,8 @@ const start = computed(() => utcOf(date.value, time.value));
 const problem = computed(() => timeProblem(start.value, opened.value));
 const hz = computed(() => rigUi.entries.find((e) => e.id === entry.value)?.freqHz ?? parseFreqInput(typed.value));
 const bytes = computed(() => noteBytes(note.value));
-const ready = computed(() => isCallsign(call.value) && !self.value && !problem.value && !!hz.value && bytes.value <= PLAN_NOTE_MAX);
+const max = computed(() => (planForm.net ? NET_NAME_MAX : PLAN_NOTE_MAX));
+const ready = computed(() => (planForm.net ? bytes.value > 0 : isCallsign(call.value) && !self.value) && !problem.value && !!hz.value && bytes.value <= max.value);
 
 const submit = (share: boolean) =>
   run(async () => {
@@ -88,7 +90,7 @@ const submit = (share: boolean) =>
     error.value = await planDo({
       type: "proposePlan",
       plan: {
-        peer: call.value, startUtc: start.value!, freqHz: hz.value!, mode: mode.value, modem: modem.value, iCall: iCall.value,
+        kind: planForm.net ? "net" : "contact", peer: planForm.net ? "" : call.value, startUtc: start.value!, freqHz: hz.value!, mode: mode.value, modem: modem.value, iCall: iCall.value,
         repeat: repeat.value, note: note.value.trim(), moveRadio: moveRadio.value, share, replaces: planForm.replaces?.id ?? null,
       },
     });
@@ -97,14 +99,18 @@ const submit = (share: boolean) =>
 </script>
 
 <template>
-  <Modal help="plan-form" :open="planForm.open" :title="t(planForm.replaces ? 'plans.form.another' : 'plans.form.title')" @close="closePlanForm">
-    <form class="plan-form" @submit.prevent="submit(true)">
-      <label class="wide">
+  <Modal help="plan-form" :open="planForm.open" :title="t(planForm.net ? 'nets.plan' : planForm.replaces ? 'plans.form.another' : 'plans.form.title')" @close="closePlanForm">
+    <form class="plan-form" @submit.prevent="submit(!planForm.net)">
+      <label v-if="planForm.net" class="wide">
+        <span>{{ t("nets.name") }}</span>
+        <input v-model="note" class="net-name" maxlength="24" autocomplete="off" />
+      </label>
+      <label v-else class="wide">
         <span>{{ t("plans.form.peer") }}</span>
         <input v-model="peer" class="plan-peer mono" list="plan-stations" maxlength="15" autocomplete="off" spellcheck="false" :disabled="!!planForm.replaces" />
         <datalist id="plan-stations"><option v-for="c in names" :key="c" :value="c" /></datalist>
       </label>
-      <p v-if="self" class="field-error wide">{{ t("plans.form.self") }}</p>
+      <p v-if="self && !planForm.net" class="field-error wide">{{ t("plans.form.self") }}</p>
       <label><span>{{ t("plans.form.date") }}</span><input v-model="date" class="plan-date" type="date" /></label>
       <label><span>{{ t("plans.form.time") }}</span><input v-model="time" class="plan-time" type="time" step="60" /></label>
       <p v-if="problem" class="field-error wide">{{ t(`plans.time.${problem}`) }}</p>
@@ -133,7 +139,7 @@ const submit = (share: boolean) =>
           <option v-for="m in PLAN_MODEMS" :key="m" :value="m">{{ planModemNames[m] }}</option>
         </select>
       </label>
-      <label>
+      <label v-if="!planForm.net">
         <span>{{ t("plans.form.who") }}</span>
         <select v-model="iCall" class="plan-who">
           <option :value="true">{{ t("plans.form.iCall") }}</option>
@@ -146,21 +152,21 @@ const submit = (share: boolean) =>
           <option v-for="r in PLAN_REPEATS" :key="r" :value="r">{{ t(`plans.repeat.${r}`) }}</option>
         </select>
       </label>
-      <label class="wide">
+      <label v-if="!planForm.net" class="wide">
         <span>{{ t("plans.form.note") }}</span>
         <input v-model="note" class="plan-note" maxlength="64" autocomplete="off" />
       </label>
-      <p v-if="bytes > PLAN_NOTE_MAX" class="field-error wide">{{ t("plans.form.bytes", { used: bytes, max: PLAN_NOTE_MAX }) }}</p>
+      <p v-if="bytes > max" class="field-error wide">{{ t(planForm.net ? "nets.nameBytes" : "plans.form.bytes", { used: bytes, max }) }}</p>
       <label class="wide">
         <Switch input-class="plan-move" :checked="moveRadio" @change="moveRadio = ($event.target as HTMLInputElement).checked" />
         <span>{{ t("plans.moveRadio") }}</span>
       </label>
       <p class="muted small wide">{{ t("plans.form.moveHint") }}</p>
-      <p class="muted small wide">{{ t("plans.form.sharing") }}</p>
+      <p class="muted small wide">{{ t(planForm.net ? "nets.planHint" : "plans.form.sharing") }}</p>
       <p v-if="error" class="err small wide" role="alert">{{ error }}</p>
       <div class="actions wide">
-        <button type="submit" v-needs="'proposePlan'" class="primary plan-send" :disabled="!ready || busy">{{ t("plans.form.send") }}</button>
-        <button type="button" v-needs="'proposePlan'" class="plan-mine" :disabled="!ready || busy" @click="submit(false)">{{ t("plans.onlyMe") }}</button>
+        <button type="submit" v-needs="'proposePlan'" class="primary plan-send" :disabled="!ready || busy">{{ t(planForm.net ? "nets.planSave" : "plans.form.send") }}</button>
+        <button v-if="!planForm.net" type="button" v-needs="'proposePlan'" class="plan-mine" :disabled="!ready || busy" @click="submit(false)">{{ t("plans.onlyMe") }}</button>
         <button type="button" class="quiet" @click="closePlanForm">{{ t("settings.cancel") }}</button>
       </div>
     </form>

@@ -21,7 +21,7 @@ test("a command the station does not let this device do is refused with the reas
 test("what stays at the station is what the station says", () => {
   const list = read("../../../crates/mc-remote/src/policy.rs").match(/Need::Station => \[([\s\S]*?)\n    \]/)[1].replace(/\/\/.*/g, "");
   const theirs = [...list.matchAll(/\w+/g)].map((m) => camel(m[0]));
-  const byTheShell = ["prepareFile", "exportLogbook", "exportConversation", "setUiLanguage", "setNotifyPrefs"];
+  const byTheShell = ["prepareFile", "exportLogbook", "exportConversation", "exportNet", "setUiLanguage", "setNotifyPrefs"];
   assert.deepEqual([...STATION_ONLY].sort(), theirs.filter((c) => !byTheShell.includes(c)).sort());
 });
 

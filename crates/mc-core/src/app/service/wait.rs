@@ -341,6 +341,12 @@ impl App {
     fn forget_message(&mut self, kind: BroadcastKind) {
         if kind == BroadcastKind::Message {
             self.pending_message = None;
+            self.net_unsent();
         }
+    }
+
+    /// A broadcast message waiting for the channel is not wanted any more.
+    pub(super) fn cancel_waiting_message(&mut self) {
+        self.cancel_waiting(WaitKind::Message);
     }
 }

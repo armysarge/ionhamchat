@@ -464,3 +464,23 @@ fn migration_17_adds_plans() {
     assert_eq!(s.message("ZS6ABC", &ID).unwrap().unwrap().body, "hello");
     assert!(s.plans_open().unwrap().is_empty() && s.plans_closed().unwrap().is_empty());
 }
+
+/// Nets (28 Dec 2026): the plans stay.
+#[test]
+fn migration_18_adds_nets() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("station.db");
+    let at17 = MIGRATIONS.iter().position(|m| m.to == 17).unwrap() + 1;
+    drop(Store::open_with_migrations(&path, &MIGRATIONS[..at17]).unwrap());
+    let conn = Connection::open(&path).unwrap();
+    conn.execute(
+        "INSERT INTO plans (peer, wire_id, state, start_utc, repeat, i_call, freq_hz, mode, modem, created_utc, updated_utc)
+         VALUES ('ZS6ABC', ?1, 'own', '2027-01-03T06:30:00.000Z', 'never', 1, 7105000, 'USB', '', '', '')",
+        [&ID[..]],
+    )
+    .unwrap();
+    let s = Store::open(&path).unwrap();
+    assert_eq!(s.schema_version().unwrap(), MIGRATIONS.last().unwrap().to);
+    assert_eq!(s.plans_open().unwrap()[0].kind, "contact");
+    assert!(s.nets().unwrap().is_empty());
+}

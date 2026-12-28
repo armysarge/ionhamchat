@@ -27,6 +27,8 @@ import type { MacroDef } from "./bindings/MacroDef";
 import type { NotifyPrefs } from "./bindings/NotifyPrefs";
 import type { Qso } from "./bindings/Qso";
 import type { QsoEdit } from "./bindings/QsoEdit";
+import type { NetAction } from "./bindings/NetAction";
+import type { NetView } from "./bindings/NetView";
 import type { PlanView } from "./bindings/PlanView";
 import type { RelayItem } from "./bindings/RelayItem";
 import type { RelayPolicy } from "./bindings/RelayPolicy";
@@ -226,6 +228,7 @@ export const mirror = new Mirror((v) => (app.view = v), {
   },
   relayChanged: () => void reloadRelay(),
   plansChanged: () => void reloadPlans(),
+  netsChanged: () => void reloadNets(),
   event: (e) => eventListeners.forEach((fn) => fn(e)),
   resynced: () => {
     gameRevision.value++;
@@ -239,6 +242,7 @@ export const mirror = new Mirror((v) => (app.view = v), {
     void reloadTransfers();
     void reloadRelay();
     void reloadPlans();
+    void reloadNets();
   },
 });
 
@@ -345,6 +349,47 @@ export async function planDo(command: PlanCommand): Promise<string> {
     void reloadPlans();
     const why = describeError(e);
     if (activeProfile.value?.id === station) plans.error = why;
+    return why;
+  }
+}
+
+// ---- nets
+
+export const nets = reactive({
+  /** The one that runs, or has just ended. */
+  current: null as NetView | null,
+  past: [] as NetView[],
+  error: "",
+});
+let netsAsked = 0;
+
+export async function reloadNets() {
+  const asked = ++netsAsked;
+  if (!activeProfile.value) {
+    Object.assign(nets, { current: null, past: [], error: "" });
+    return;
+  }
+  try {
+    const r = await call({ type: "nets" });
+    if (asked === netsAsked && r.type === "nets") Object.assign(nets, { current: r.current, past: r.past });
+  } catch {
+    // As reloadPlans.
+  }
+}
+
+/** A step in a net; "" or why not, in words. */
+export async function netDo(action: NetAction): Promise<string> {
+  nets.error = "";
+  const station = activeProfile.value?.id;
+  const asked = ++netsAsked;
+  try {
+    const r = await call({ type: "netDo", action });
+    if (asked === netsAsked && r.type === "nets") Object.assign(nets, { current: r.current, past: r.past });
+    return "";
+  } catch (e) {
+    void reloadNets();
+    const why = describeError(e);
+    if (activeProfile.value?.id === station) nets.error = why;
     return why;
   }
 }
@@ -741,6 +786,8 @@ export function forgetStation() {
   Object.assign(relay, { settings: null, items: [], error: "" });
   plansAsked++;
   Object.assign(plans, { items: [], error: "" });
+  netsAsked++;
+  Object.assign(nets, { current: null, past: [], error: "" });
   files.sending = null;
   chat.open = "";
   chat.messages = [];

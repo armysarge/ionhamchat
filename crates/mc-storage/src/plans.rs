@@ -90,8 +90,11 @@ impl PlanMoved {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlanRow {
+    /// The other station; for a net, the one that runs it.
     pub peer: String,
     pub wire_id: [u8; 16],
+    /// `contact` or `net`. A net's name is its `note`.
+    pub kind: String,
     pub state: PlanState,
     /// Why it ended: `me` or `them`, or `full`.
     pub detail: Option<String>,
@@ -126,7 +129,7 @@ pub struct PlanRow {
 
 const COLUMNS: &str = "peer, wire_id, state, detail, start_utc, repeat, i_call, freq_hz, mode, modem, note, replaces, \
                        cancel_due, clock_diff_s, move_radio, reminded, started, moved, from_hz, from_mode, \
-                       missed_utc, created_utc, updated_utc";
+                       missed_utc, created_utc, updated_utc, kind";
 const OPEN: &str = "state IN ('proposed', 'offered', 'agreed', 'own')";
 
 fn row(r: &Row<'_>) -> rusqlite::Result<PlanRow> {
@@ -154,6 +157,7 @@ fn row(r: &Row<'_>) -> rusqlite::Result<PlanRow> {
         missed_utc: r.get(20)?,
         created_utc: r.get(21)?,
         updated_utc: r.get(22)?,
+        kind: r.get(23)?,
     })
 }
 
@@ -163,7 +167,7 @@ impl Store {
         self.conn.execute(
             &format!(
                 "INSERT INTO plans ({COLUMNS})
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23)
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24)
                  ON CONFLICT (peer, wire_id) DO UPDATE SET
                    state = excluded.state, detail = excluded.detail, start_utc = excluded.start_utc,
                    repeat = excluded.repeat, i_call = excluded.i_call, freq_hz = excluded.freq_hz,
@@ -197,18 +201,19 @@ impl Store {
                 p.missed_utc,
                 p.created_utc,
                 now_utc(),
+                p.kind,
             ],
         )?;
         Ok(())
     }
 
     pub fn plan(&self, peer: &str, id: &[u8; 16]) -> Result<Option<PlanRow>> {
-        let q = format!("SELECT {COLUMNS} FROM plans WHERE peer = ?1 AND wire_id = ?2 AND kind = 'contact'");
+        let q = format!("SELECT {COLUMNS} FROM plans WHERE peer = ?1 AND wire_id = ?2");
         Ok(self.conn.query_row(&q, params![peer, &id[..]], row).optional()?)
     }
 
     fn plan_rows(&self, filter: &str, p: impl rusqlite::Params) -> Result<Vec<PlanRow>> {
-        let mut st = self.conn.prepare(&format!("SELECT {COLUMNS} FROM plans WHERE kind = 'contact' AND {filter}"))?;
+        let mut st = self.conn.prepare(&format!("SELECT {COLUMNS} FROM plans WHERE {filter}"))?;
         let rows = st.query_map(p, row)?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
@@ -239,8 +244,8 @@ impl Store {
         self.conn.execute("UPDATE plans SET cancel_due = 0 WHERE cancel_due AND updated_utc < ?1", [before])?;
         self.conn.execute(
             &format!(
-                "DELETE FROM plans WHERE kind = 'contact' AND NOT cancel_due AND NOT {OPEN} AND rowid NOT IN
-                 (SELECT rowid FROM plans WHERE kind = 'contact' AND NOT {OPEN}
+                "DELETE FROM plans WHERE NOT cancel_due AND NOT {OPEN} AND rowid NOT IN
+                 (SELECT rowid FROM plans WHERE NOT {OPEN}
                   ORDER BY updated_utc DESC, rowid DESC LIMIT ?1)"
             ),
             [KEEP_CLOSED],
