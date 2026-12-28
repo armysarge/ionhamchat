@@ -5,6 +5,7 @@
 
 use super::wait::Waiting;
 use super::{conflict, storage, App};
+use crate::app::bandscope::{BandScope, Setup};
 use crate::app::broadcast::BroadcastKind;
 use crate::app::contract::{AppError, CommandOk};
 use crate::app::discovery::Reading;
@@ -151,6 +152,7 @@ async fn start_engine(
     listen: std::net::SocketAddr,
     stop_owed: bool,
     limit_out: mpsc::Sender<RigMsg>,
+    scope: Option<mercury_adapter::cat::scope::ScopeLink>,
 ) -> Result<mercury_adapter::cat::server::CatServer, String> {
     use mercury_adapter::cat::{serial::SerialRadio, server};
     let path = port.to_string();
@@ -161,6 +163,9 @@ async fn start_engine(
     tokio::spawn(forward_tx_limit(engine.limit_events(), limit_out));
     if stop_owed {
         engine.owe_stop();
+    }
+    if let Some(link) = scope {
+        engine = tokio::task::spawn_blocking(move || engine.with_scope(link)).await.map_err(|e| e.to_string())?;
     }
     server::CatServer::start(listen, engine).await.map_err(|e| e.to_string())
 }
@@ -272,6 +277,8 @@ pub(super) struct RigSide {
     daemon_bridge: Option<AbortOnDrop>,
     /// IonHamChat's own CAT engine, while a profile uses one (it owns the radio's port).
     cat_engine: Option<CatEngine>,
+    /// The radio's own spectrum, through that engine.
+    pub(super) band_scope: BandScope,
     /// The rigctld program (tests); `None`: look for it.
     rigctld_program: Option<Option<PathBuf>>,
     managed_listen: SocketAddr,
@@ -375,6 +382,7 @@ impl Default for RigSide {
             daemon: None,
             daemon_bridge: None,
             cat_engine: None,
+            band_scope: BandScope::default(),
             rigctld_program: None,
             managed_listen: MANAGED_LISTEN.parse().unwrap(),
             builtin: None,
@@ -537,6 +545,7 @@ impl App {
         let check = owner_check(&cfg, r.radio_list.as_ref(), r.listen());
         let refused = matches!(check, OwnerCheck::Refused { .. });
         r.policy.set_owner_check(check);
+        r.band_scope.set_up(Setup::of(&cfg, None));
         r.cfg = cfg.clone();
         r.restore_pending = configured && cfg.restore_on_startup;
         r.inbox_new = true;
@@ -574,6 +583,9 @@ impl App {
                             None
                         }
                         Some(radio) => {
+                            let setup = Setup::of(&cfg, Some(&radio));
+                            r.band_scope.set_up(setup);
+                            let scope = setup.no.is_none().then(|| r.band_scope.link.clone());
                             let (port, baud) = (cfg.cat.serial_port.trim().to_string(), cfg.cat.baud);
                             let failed = out_tx.clone();
                             let limit_out = out_tx.clone();
@@ -599,8 +611,16 @@ impl App {
                                 let mut said = None;
                                 let server = loop {
                                     let limit_out = limit_out.clone();
-                                    let started =
-                                        start_engine(radio.clone(), &port, baud, listen, stop_owed, limit_out).await;
+                                    let started = start_engine(
+                                        radio.clone(),
+                                        &port,
+                                        baud,
+                                        listen,
+                                        stop_owed,
+                                        limit_out,
+                                        scope.clone(),
+                                    )
+                                    .await;
                                     let reason = match started {
                                         Ok(server) => break server,
                                         Err(reason) => reason,
@@ -918,6 +938,18 @@ impl App {
 
     pub(super) fn rig_set(&mut self, change: RigChange) -> Result<CommandOk, AppError> {
         self.rig_set_all(std::slice::from_ref(&change))
+    }
+
+    /// The radio's own spectrum, wider or narrower. It changes what the radio
+    /// shows and nothing that it sends or hears.
+    pub(super) fn set_band_span(&mut self, hz: u32) -> Result<CommandOk, AppError> {
+        if !self.rig.band_scope.on() {
+            return Err(conflict("the radio is not sending its spectrum".into()));
+        }
+        if !self.rig.band_scope.link.set_span(hz) {
+            return Err(invalid("hz", "not a width the radio has"));
+        }
+        Ok(CommandOk::Done)
     }
 
     /// Several changes as one: every one is checked before any is sent, so

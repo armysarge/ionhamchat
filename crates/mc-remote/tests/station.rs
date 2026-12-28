@@ -1133,6 +1133,59 @@ async fn operates_data2g() {
     over(ModemDriver::Data2g).await;
 }
 
+// ---- The radio's own spectrum ----
+
+/// The radio sends it only while a screen shows it, and a connection that ends
+/// counts as no longer showing it.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn the_radios_own_spectrum_goes_to_a_device_that_shows_it() {
+    use mc_core::app::{BandPicture, BandState, FreqControl};
+    use mercury_adapter::cat::fake_icom::{power_on, Icom};
+    let (port, radio, _power) = power_on(Icom::default()).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let mut opts = options(dir.path());
+    opts.managed_listen = Some(mercury_adapter::fake_rig::listen_addr());
+    let app = spawn_app(Store::open_in_memory().unwrap(), opts);
+    let mut profile = StationProfile::new_existing(US);
+    profile.modem = modems::target(ModemDriver::Mercury, net.a_base);
+    let CommandOk::Profile(p) = app.call(AppCommand::SaveProfile { profile }).await.unwrap() else { panic!() };
+    app.call(AppCommand::SelectProfile { id: Some(p.id) }).await.unwrap();
+    let mut config = RigConfig { freq_control: FreqControl::CatFile, ..RigConfig::default() };
+    config.cat.radio = "Icom IC-7300".into();
+    config.cat.serial_port = port;
+    config.cat.baud = 115_200;
+    app.call(AppCommand::SetRigConfig { config }).await.unwrap();
+
+    let station = serve(&app, dir.path()).await;
+    let looks = paired(&station, "Phone", Role::View).await;
+    let (c, mut rx) = looks.connect().await;
+    assert!(!radio.lock().unwrap().sending, "nobody asked");
+    assert!(c.band(true, Duration::ZERO).await.unwrap());
+    let picture = async {
+        loop {
+            if let ClientEvent::Band(v) = rx.recv().await.expect("connected") {
+                let p: BandPicture = serde_json::from_value(v).unwrap();
+                if p.state == BandState::On && !p.points.is_empty() {
+                    return p;
+                }
+            }
+        }
+    };
+    let p = tokio::time::timeout(common::secs(10), picture).await.expect("a picture");
+    assert_eq!((p.low_hz, p.high_hz, p.points.len()), (14_006_500, 14_206_500, 950));
+    // A device that only looks changes nothing on the radio.
+    assert!(c.call(&AppCommand::SetBandSpan { hz: 25_000 }).await.is_err());
+    assert_eq!(radio.lock().unwrap().span_hz, 100_000);
+    drop((c, rx));
+    let end = Instant::now() + common::secs(10);
+    while radio.lock().unwrap().sending {
+        assert!(Instant::now() < end, "still sent to nobody");
+        sleep(Duration::from_millis(50)).await;
+    }
+}
+
 // ---- The spectrum ----
 
 #[tokio::test(flavor = "multi_thread")]

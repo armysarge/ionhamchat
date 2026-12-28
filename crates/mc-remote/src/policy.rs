@@ -66,7 +66,7 @@ commands! {
         SetFavourite, UpdateQso, FinaliseQso, SaveMacro, DeleteMacro, ExpandMacro,
         // Asks PSK Reporter over the internet, in the station's name.
         PskSpots,
-        RigSet, DismissRigBanner, Tune, SetTuneLevel, TuneToEntry,
+        RigSet, SetBandSpan, DismissRigBanner, Tune, SetTuneLevel, TuneToEntry,
         SaveFrequency, DeleteFrequency, RestoreSuggested,
         SetAway, SetAwaySettings, RequestInfo, SendEmail,
         ProposeQsy, AnswerQsy, QsyTuned, SuggestQsy, TuneSuggested,
@@ -181,6 +181,7 @@ pub fn logged(cmd: &AppCommand) -> bool {
             AppCommand::Typing { .. }
                 | AppCommand::SaveDraft { .. }
                 | AppCommand::SetTuneLevel { .. }
+                | AppCommand::SetBandSpan { .. }
                 | AppCommand::ExpandMacro { .. }
                 | AppCommand::ValidateProfile { .. }
                 | AppCommand::DismissRigBanner { .. }

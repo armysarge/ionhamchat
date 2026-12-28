@@ -83,6 +83,8 @@ pub enum ClientEvent {
     /// Events were dropped: ask with [`Client::since`].
     Missed,
     Spectrum(SmallSpectrum),
+    /// The radio's own spectrum, or why there is none.
+    Band(Value),
     /// The connection is over; `None`: it was lost.
     Ended(Option<Goodbye>),
 }
@@ -107,6 +109,8 @@ pub struct Welcome {
     pub started_utc: String,
     /// It knows devices that only watch ([`Client::watch`]).
     pub can_watch: bool,
+    /// It can send the radio's own spectrum ([`Client::band`]).
+    pub band: bool,
 }
 
 /// How long an address has before the next one is tried beside it.
@@ -231,9 +235,11 @@ impl Client {
             .map_err(|_| ConnectError::Unreachable)?
             .map_err(first_error)?;
         let (welcome, beat, beat_ms, watch_ms) = match first {
-            Frame::Message(Down::Welcome { app, role, commands, started_utc, beat, beat_ms, watch_ms, .. }) => {
+            Frame::Message(Down::Welcome {
+                app, role, commands, started_utc, beat, beat_ms, watch_ms, band, ..
+            }) => {
                 let can_watch = watch_ms.is_some();
-                (Welcome { app, role, commands, started_utc, can_watch }, beat, beat_ms, watch_ms)
+                (Welcome { app, role, commands, started_utc, can_watch, band }, beat, beat_ms, watch_ms)
             }
             Frame::Message(Down::Goodbye { reason }) => return Err(ConnectError::Goodbye(reason)),
             _ => return Err(ConnectError::Wire(WireError::Malformed)),
@@ -325,6 +331,17 @@ impl Client {
     pub async fn spectrum(&self, on: bool, every: Duration) -> Result<(), CallError> {
         let every_ms = every.as_millis().min(u32::MAX.into()) as u32;
         self.out.send(wire::message(&Up::Spectrum { on, every_ms })).await.map_err(|_| CallError::NotConnected)
+    }
+
+    /// Ask for the radio's own spectrum while it is on the screen, or stop it.
+    /// False: this station's version does not have it.
+    pub async fn band(&self, on: bool, every: Duration) -> Result<bool, CallError> {
+        if !self.welcome.band {
+            return Ok(false);
+        }
+        let every_ms = every.as_millis().min(u32::MAX.into()) as u32;
+        let sent = self.out.send(wire::message(&Up::Band { on, every_ms })).await;
+        sent.map(|()| true).map_err(|_| CallError::NotConnected)
     }
 
     pub async fn devices(&self) -> Result<Value, CallError> {
@@ -477,6 +494,7 @@ async fn receive(
             }
             Some(Ok(Frame::Spectrum(s))) => ClientEvent::Spectrum(s),
             Some(Ok(Frame::Message(m))) => match m {
+                Down::Band { picture } => ClientEvent::Band(picture),
                 Down::Beat { n } => {
                     beat.store(n, Ordering::Relaxed);
                     // A phone that sleeps wakes for what arrives, while its
