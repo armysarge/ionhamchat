@@ -69,7 +69,7 @@ impl App {
         (self.plans.clock)()
     }
 
-    fn plan_row(&mut self, peer: &str, id: &str) -> Result<PlanRow, AppError> {
+    pub(super) fn plan_row(&mut self, peer: &str, id: &str) -> Result<PlanRow, AppError> {
         let oid = ObjectId::from_hex(id).ok_or_else(|| invalid("id", "not a plan's id"))?;
         self.chat_store()?.plan(peer, &oid.0).map_err(storage)?.ok_or_else(|| AppError::NotFound { id: id.into() })
     }
@@ -88,7 +88,13 @@ impl App {
     fn plan_notice(&mut self, kind: &str, r: &PlanRow) {
         let (peer, at) = (&r.peer, r.start_utc.get(..16).unwrap_or_default().replace('T', " "));
         let where_ = super::qsy::describe(&tuning(r));
+        let net = r.kind == "net";
+        let what = if net { format!("Net {} of {peer}", r.note) } else { format!("Planned contact with {peer}") };
         let text = match kind {
+            "offered" if net => format!("{peer} announces the net {} at {at} UTC on {where_}", r.note),
+            "missed" if net => format!("{what} at {at} UTC passed while the app was closed"),
+            "moved" if net => format!("Radio moved to {where_}: {what}"),
+            "notMoved" if net => format!("The radio was not moved, the station was busy: {what}"),
             "offered" => format!("{peer} proposes a contact at {at} UTC on {where_}"),
             "accepted" => format!("{peer} agreed to the contact at {at} UTC on {where_}"),
             "declined" => format!("{peer} declined the contact at {at} UTC"),
@@ -96,8 +102,8 @@ impl App {
             "cancelled" => format!("{peer} called off the contact at {at} UTC"),
             "unsupported" => format!("{peer} uses a version without planned contacts"),
             "expired" => format!("The proposed contact with {peer} at {at} UTC was not answered in time"),
-            "soon" => format!("Planned contact with {peer} at {at} UTC on {where_}"),
-            "start" => format!("Time for the planned contact with {peer} on {where_}"),
+            "soon" => format!("{what} at {at} UTC on {where_}"),
+            "start" => format!("It is time: {what} on {where_}"),
             "missed" => format!("The planned contact with {peer} at {at} UTC passed while the app was closed"),
             "moved" => format!("Radio moved to {where_} for the planned contact with {peer}"),
             _ => format!("The radio was not moved for the planned contact with {peer}: the station was busy"),
@@ -140,10 +146,16 @@ impl App {
         Ok(CommandOk::Plans { plans: rows.iter().map(PlanView::of).collect() })
     }
 
-    pub(super) fn propose_plan(&mut self, d: PlanDraft) -> Result<CommandOk, AppError> {
-        let peer = parse_peer(&d.peer)?;
+    pub(super) fn propose_plan(&mut self, mut d: PlanDraft) -> Result<CommandOk, AppError> {
         let local = self.active_profile().ok_or_else(|| conflict("no station is selected".into()))?.callsign;
-        if peer.eq_ignore_ascii_case(&local) {
+        let net = d.kind == "net";
+        let peer = if net && d.peer.trim().is_empty() { local.clone() } else { parse_peer(&d.peer)? };
+        let me = peer.eq_ignore_ascii_case(&local);
+        if net {
+            // Told to everyone, when the operator announces it; never proposed.
+            (d.i_call, d.share, d.replaces) = (me, false, None);
+            d.note = super::super::nets::name_ok(&d.note).map_err(|why| invalid("note", why))?;
+        } else if me {
             return Err(invalid("peer", "that is this station"));
         }
         let now = self.plans_now();
@@ -157,6 +169,7 @@ impl App {
         let mut row = PlanRow {
             peer: peer.clone(),
             wire_id: ObjectId::random().0,
+            kind: if net { "net" } else { "contact" }.into(),
             state: if d.share { PlanState::Proposed } else { PlanState::Own },
             detail: None,
             start_utc: plans::text(start),
@@ -235,6 +248,7 @@ impl App {
     /// `accept`: whether the radio is to be moved; `None` declines.
     pub(super) fn answer_plan(&mut self, peer: &str, id: &str, accept: Option<bool>) -> Result<CommandOk, AppError> {
         let mut r = self.plan_row(&parse_peer(peer)?, id)?;
+        let net = r.kind == "net";
         let passed = plans::time(&r.start_utc).is_none_or(|t| t <= self.plans_now());
         if r.state != PlanState::Offered || passed {
             return Err(gone());
@@ -250,7 +264,10 @@ impl App {
                 AnswerCode::Declined
             }
         };
-        let told = self.send_answer(&r.peer, ObjectId(r.wire_id), code);
+        if net && accept.is_some() {
+            r.state = PlanState::Own; // it takes place whoever comes
+        }
+        let told = net || self.send_answer(&r.peer, ObjectId(r.wire_id), code);
         r.detail = match (told, accept) {
             (false, _) => Some(UNTOLD.into()),
             (true, Some(_)) => None,
@@ -258,6 +275,13 @@ impl App {
         };
         self.save_plan(&r)?;
         self.plans()
+    }
+
+    /// A net another station announced.
+    pub(super) fn plan_offered(&mut self, r: PlanRow) {
+        if self.keep(&r) {
+            self.plan_notice("offered", &r);
+        }
     }
 
     /// The other station hears of it now, or on the next link.
@@ -380,7 +404,7 @@ impl App {
         if !r.state.stands() {
             if now >= start {
                 r.state = PlanState::Expired;
-                if self.keep(&r) {
+                if self.keep(&r) && r.kind != "net" {
                     self.plan_notice("expired", &r);
                 }
             }
@@ -515,7 +539,8 @@ impl App {
             }
         }
         let Some(Ok(open)) = self.chat.as_ref().map(|c| c.plans_open()) else { return };
-        let from_them = open.iter().filter(|o| o.state == PlanState::Offered && o.peer == peer).count();
+        let from_them =
+            open.iter().filter(|o| o.kind != "net" && o.state == PlanState::Offered && o.peer == peer).count();
         if open.len() >= MAX_OPEN_PLANS as usize || from_them >= MAX_OFFERS {
             self.send_answer(peer, id, AnswerCode::Full);
             return;

@@ -130,12 +130,17 @@ impl SendGaps {
         }
     }
 
+    /// When a `kind` may go again, if one was sent.
+    pub fn ends(&self, kind: BroadcastKind, beacon_every: Duration) -> Option<Instant> {
+        let (at, _) = self.last[slot(kind)?]?;
+        Some(at + self.gap(kind, beacon_every))
+    }
+
     /// Why a `kind` may not go at `now`, while its gap runs. `beacon_every`
     /// is the beacon interval.
     pub fn refusal(&self, kind: BroadcastKind, now: Instant, beacon_every: Duration) -> Option<String> {
-        let (at, _) = self.last[slot(kind)?]?;
         let gap = self.gap(kind, beacon_every);
-        let left = (at + gap).checked_duration_since(now).filter(|d| !d.is_zero())?;
+        let left = self.ends(kind, beacon_every)?.checked_duration_since(now).filter(|d| !d.is_zero())?;
         Some(format!("not sent: one {} {}; the next can go in {}", noun(kind), every(gap), clock(left)))
     }
 

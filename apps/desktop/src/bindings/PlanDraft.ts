@@ -3,7 +3,15 @@
 /**
  * What the operator fills in to plan a contact.
  */
-export type PlanDraft = { peer: string, 
+export type PlanDraft = { 
+/**
+ * `contact` or `net`. A net's name goes in `note`; it is never proposed.
+ */
+kind: string, 
+/**
+ * The other station; for a net, the one that runs it ("" for this one).
+ */
+peer: string, 
 /**
  * ISO 8601, UTC.
  */

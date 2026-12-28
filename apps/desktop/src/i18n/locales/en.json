@@ -111,7 +111,7 @@
     "relayDecide": "{n} message waits for your decision | {n} messages wait for your decision",
     "manual": "Manual",
     "planned": "Planned",
-    "plannedAnswer": "{n} proposed contact waits for your answer | {n} proposed contacts wait for your answer"
+    "plannedAnswer": "{n} proposal waits for your answer | {n} proposals wait for your answer"
   },
   "modemLaunch": {
     "title": "Modem startup",
@@ -1119,18 +1119,18 @@
       "heardAny": "Any station newly heard (CQ or beacon)",
       "fault": "Modem faults and recovery (shown in quiet hours too)",
       "beaconRefused": "A beacon that was not sent",
-      "plan": "Planned contacts (the reminder and the start are shown in quiet hours too)"
+      "plan": "Planned contacts and nets (the reminder, the start and your turn are shown in quiet hours too)"
     },
     "howLegend": "How",
     "sound": "Play the system's notification sound",
     "hideText": "Hide message text in notifications",
-    "quiet": "Quiet hours (faults and planned contacts still show)",
+    "quiet": "Quiet hours (faults, planned contacts and nets still show)",
     "quietFrom": "From",
     "quietTo": "To",
     "lab": "Also for Virtual Audio Lab stations",
     "note": "Your operating system asks once, when you turn a notification on. Sounds never go to the radio's audio devices.",
     "denied": "The operating system does not allow notifications from IonHamChat; allow them in its settings.",
-    "planMinutes": "Remind me of a planned contact",
+    "planMinutes": "Remind me of a planned contact or net",
     "planBefore": "{n} minute before | {n} minutes before",
     "planNever": "Only at the start"
   },
@@ -1188,7 +1188,21 @@
       "missed": "You missed the planned contact with {callsign}",
       "notMoved": "The radio was not moved for {callsign}: the station was busy",
       "when": "{time} UTC, {freq} kHz",
-      "more": "{n} more planned contact changed | {n} more planned contacts changed"
+      "more": "{n} more change to planned contacts or nets | {n} more changes to planned contacts or nets"
+    },
+    "netPlan": {
+      "offered": "A net is announced: {name}",
+      "soon": "Net soon: {name}",
+      "start": "Time for the net: {name}",
+      "missed": "You missed the net: {name}",
+      "notMoved": "The radio was not moved for the net {name}: the station was busy"
+    },
+    "net": {
+      "open": "A net is open: {name}",
+      "turn": "Your turn in the net: {name}",
+      "next": "You are next in the net: {name}",
+      "closed": "The net is closed: {name}",
+      "notSent": "Your message to the net {name} did not go out"
     }
   },
   "rig": {
@@ -2516,7 +2530,7 @@
   },
   "plans": {
     "menu": "Plan a contact with {callsign}…",
-    "intro": "Agree with another station on a time, a frequency and who calls. IonHamChat reminds you and can move your radio. It never calls by itself: you do.",
+    "intro": "Agree with another station on a time, a frequency and who calls, or run a net with several stations. IonHamChat reminds you and can move your radio. It never calls a station or opens a net by itself: you do.",
     "empty": "Nothing planned yet.",
     "group": {
       "offers": "Waiting for your answer",
@@ -2611,6 +2625,124 @@
       "finish": "Finish",
       "missed": "The planned contact with {peer} on {time} UTC passed while the app was closed.",
       "moving": "Your radio goes to {freq} as soon as the station is idle."
+    }
+  },
+  "nets": {
+    "unnamed": "Net of {call}",
+    "byYou": "Run by you ({call})",
+    "by": "Run by {call}",
+    "since": "open since {time} UTC",
+    "ended": {
+      "closed": "closed at {time} UTC",
+      "silent": "not heard any more ({time} UTC)",
+      "ended": "ended here at {time} UTC"
+    },
+    "state": {
+      "own": "Planned",
+      "offered": "Announced"
+    },
+    "openNow": "Open a net now…",
+    "open": "Open the net",
+    "openHint": "Broadcasts that the net is open, on the frequency your radio is on. Everyone in the net uses the same modem.",
+    "openAgain": "Say again that it is open",
+    "name": "Name of the net",
+    "nameBytes": "The name is too long: {used} of {max} bytes.",
+    "plan": "Plan a net",
+    "planSave": "Save",
+    "planHint": "This stays on your computer until you announce the net from the Planned page.",
+    "announce": "Announce",
+    "announceHint": "Broadcast the next date and frequency. Stations that hear it can add the net with one click.",
+    "announced": "Handed to the modem",
+    "addPlan": "Add it",
+    "notInterested": "Not interested",
+    "close": "Close the net",
+    "closeTell": "Close it and tell everyone",
+    "closeSilent": "End it here without sending",
+    "goOn": "Go on",
+    "putAside": "Done",
+    "leave": "Leave the net",
+    "takeBack": "Do not check in",
+    "youLeft": "You left this net. You can check in again.",
+    "invite": "{call} opened a net and stations can check in.",
+    "checkIn": "Check in",
+    "checkInAgain": "Check in again",
+    "checkInHint": "Sent after a random wait of up to 90 seconds, so that stations do not all send at once.",
+    "traffic": {
+      "label": "Messages to pass on",
+      "none": "None",
+      "traffic": "Has traffic",
+      "priority": "Priority"
+    },
+    "me": {
+      "waiting": "Your check-in goes out in a moment.",
+      "sent": "You checked in. {call} has not confirmed it yet.",
+      "in": "You are number {n}.",
+      "next": "You are number {n}, and next.",
+      "turn": "It is your turn."
+    },
+    "stations": "Stations · {n}",
+    "nobody": "No station on the list has been heard yet.",
+    "nobodyMine": "No station has checked in yet.",
+    "byHand": "added by hand",
+    "stand": {
+      "new": "New, not confirmed yet",
+      "again": "Checked in again, confirm again",
+      "left": "Left",
+      "now": "Its turn now",
+      "done": "✓ Done",
+      "next": "Next",
+      "silent": "Not heard in its turn",
+      "waiting": "Waiting"
+    },
+    "next": "Next: {call}",
+    "nextNone": "Nobody is waiting for a turn",
+    "confirm": "Nothing to confirm | Confirm {n} | Confirm {n}",
+    "add": "Add a station…",
+    "addYes": "Add",
+    "give": "Give it the turn",
+    "remove": "Remove",
+    "removeCall": "Remove {call} from the net",
+    "pace": "One message a minute. Up to four stations are confirmed at a time.",
+    "say": "Your report",
+    "sayMine": "Say something to the net",
+    "onTurn": "Send this when it is my turn",
+    "sendNow": "Send now",
+    "heard": "Heard in this net",
+    "nothing": "Nothing yet.",
+    "says": {
+      "open": "The net is open",
+      "in": "Checks in",
+      "traffic": "Checks in with traffic",
+      "priority": "Checks in with priority traffic",
+      "ok": "On the list: {list}",
+      "next": "Your turn: {call}",
+      "nextThen": "Your turn: {call}, then {then}",
+      "out": "Leaves the net",
+      "close": "The net is closed"
+    },
+    "csv": "Save the list…",
+    "saved": "The list is saved.",
+    "past": "Past nets",
+    "count": "no stations | {n} station | {n} stations",
+    "now": {
+      "title": "Net: {name}",
+      "youOpen": "You open it.",
+      "theyOpen": "{call} opens it. Stay on the frequency and wait.",
+      "missed": "The net {name} on {time} UTC passed while the app was closed.",
+      "checkIn": "{call} opened a net.",
+      "turn": "It is your turn.",
+      "next": "You are next.",
+      "confirm": "Your net is open. | Your net is open. {n} station waits to be confirmed. | Your net is open. {n} stations wait to be confirmed.",
+      "running": "Your net is open.",
+      "look": "Have a look",
+      "show": "Go to the net"
+    },
+    "refused": {
+      "gone": "That has changed meanwhile.",
+      "tooLong": "Not sent: it does not fit in one broadcast of this modem.",
+      "inAnother": "You are in another net. Leave it first.",
+      "full": "A net can have at most 200 stations.",
+      "tooFar": "A net can be announced at most 28 days ahead."
     }
   },
   "remote": {
@@ -2766,7 +2898,9 @@
       "audio": "Sound card",
       "station-key": "Your key",
       "language": "Language",
-      "plan-now": "A planned contact now"
+      "plan-now": "A planned contact now",
+      "net": "The net",
+      "net-now": "A net now"
     },
     "text": {
       "nothing": "Click a button, a box or a setting, or look it up in the manual.",
@@ -2876,9 +3010,11 @@
       "licences": "The free software IonHamChat is built on, with the licence of each part.",
       "diagnostics-file": "A file to send along when you report a problem. You see what is in it before you save it. It never holds your messages, your files or your email address.",
       "connect-station": "Shows a station that is somewhere else in this window, over an encrypted connection. Pair once with the code from the station's Settings → Remote access.",
-      "planned": "Contacts you agreed on with other stations, and proposals that wait for an answer. All times are in UTC, with this computer's time beside them.",
-      "plan-form": "When, where and who calls. The other station gets the proposal on this link or the next one and can accept, decline or suggest another time.",
-      "plan-now": "The time of a planned contact has come. One of you calls; nothing is sent until then. Finish ends it here, and Go back returns the radio to where it was."
+      "planned": "Contacts you agreed on with other stations, nets, and proposals that wait for an answer. All times are in UTC, with this computer's time beside them.",
+      "plan-form": "When and where. For a contact, also who calls: the other station gets the proposal on this link or the next one and can accept, decline or suggest another time.",
+      "plan-now": "The time of a planned contact or net has come. Nothing is sent until an operator calls or opens the net. Finish ends it here, and Go back returns the radio to where it was.",
+      "net": "The stations in the net, by number, and whose turn it is. One operator runs the net and decides every step. Net messages are plain-text broadcasts that anyone can read, at most one a minute.",
+      "net-now": "A net that was heard on this frequency, or the one you are in. Go to it to check in, follow the list or send your report."
     }
   }
 }

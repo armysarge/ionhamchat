@@ -83,6 +83,8 @@ node --test apps/desktop/scripts/txWave.test.mjs
 node --test apps/desktop/scripts/relay.test.mjs
 # Planned contacts: the lists, the times in UTC and here, and what the form takes (plans.ts).
 node --test apps/desktop/scripts/plans.test.mjs
+# Nets: how their texts read, where each station stands and who is next (nets.ts).
+node --test apps/desktop/scripts/nets.test.mjs
 # Remote access: the port, the QR code's shape and who is connected (remote.ts).
 node --test apps/desktop/scripts/remote.test.mjs
 # Another station on this screen: what this device may do there (viewer.ts).

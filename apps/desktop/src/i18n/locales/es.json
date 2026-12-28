@@ -112,7 +112,7 @@
     "relayDecide": "{n} mensaje espera su decisión | {n} mensajes esperan su decisión",
     "manual": "Manual",
     "planned": "Planificados",
-    "plannedAnswer": "{n} contacto propuesto espera tu respuesta | {n} contactos propuestos esperan tu respuesta"
+    "plannedAnswer": "{n} propuesta espera tu respuesta | {n} propuestas esperan tu respuesta"
   },
   "modemLaunch": {
     "title": "Inicio del módem",
@@ -1120,18 +1120,18 @@
       "heardAny": "Cualquier estación oída por primera vez (CQ o baliza)",
       "fault": "Fallos y recuperación del módem (también en horas de silencio)",
       "beaconRefused": "Una baliza que no se envió",
-      "plan": "Contactos planificados (el aviso y el comienzo también en horas de silencio)"
+      "plan": "Contactos planificados y redes (el aviso, el comienzo y tu turno también en horas de silencio)"
     },
     "howLegend": "Cómo",
     "sound": "Reproducir el sonido de notificación del sistema",
     "hideText": "Ocultar el texto de los mensajes en las notificaciones",
-    "quiet": "Horas de silencio (los fallos y los contactos planificados se muestran igual)",
+    "quiet": "Horas de silencio (los fallos, los contactos planificados y las redes se muestran igual)",
     "quietFrom": "Desde",
     "quietTo": "Hasta",
     "lab": "También para estaciones del Laboratorio de audio virtual",
     "note": "Su sistema operativo pregunta una vez, cuando activa una notificación. Los sonidos nunca van a los dispositivos de audio de la radio.",
     "denied": "El sistema operativo no permite notificaciones de IonHamChat; permítalas en su configuración.",
-    "planMinutes": "Avisarme de un contacto planificado",
+    "planMinutes": "Avisarme de un contacto o una red",
     "planBefore": "{n} minuto antes | {n} minutos antes",
     "planNever": "Solo al comenzar"
   },
@@ -1189,7 +1189,21 @@
       "missed": "Te perdiste el contacto planificado con {callsign}",
       "notMoved": "No se movió la radio para {callsign}: la estación estaba ocupada",
       "when": "{time} UTC, {freq} kHz",
-      "more": "{n} contacto planificado más ha cambiado | {n} contactos planificados más han cambiado"
+      "more": "{n} cambio más en contactos planificados o redes | {n} cambios más en contactos planificados o redes"
+    },
+    "netPlan": {
+      "offered": "Se anuncia una red: {name}",
+      "soon": "Red pronto: {name}",
+      "start": "Es la hora de la red: {name}",
+      "missed": "Te perdiste la red: {name}",
+      "notMoved": "No se movió la radio para la red {name}: la estación estaba ocupada"
+    },
+    "net": {
+      "open": "Una red está abierta: {name}",
+      "turn": "Tu turno en la red: {name}",
+      "next": "Eres el siguiente en la red: {name}",
+      "closed": "La red está cerrada: {name}",
+      "notSent": "Tu mensaje a la red {name} no salió"
     }
   },
   "rig": {
@@ -2517,7 +2531,7 @@
   },
   "plans": {
     "menu": "Planificar un contacto con {callsign}…",
-    "intro": "Acuerda con otra estación una hora, una frecuencia y quién llama. IonHamChat te avisa y puede mover tu radio. Nunca llama por sí solo: llamas tú.",
+    "intro": "Acuerda con otra estación una hora, una frecuencia y quién llama, o dirige una red con varias estaciones. IonHamChat te avisa y puede mover tu radio. Nunca llama ni abre una red por sí solo: lo haces tú.",
     "empty": "Todavía no hay nada planificado.",
     "group": {
       "offers": "Esperan tu respuesta",
@@ -2612,6 +2626,124 @@
       "finish": "Terminar",
       "missed": "El contacto planificado con {peer} del {time} UTC pasó con la aplicación cerrada.",
       "moving": "Tu radio irá a {freq} en cuanto la estación esté libre."
+    }
+  },
+  "nets": {
+    "unnamed": "Red de {call}",
+    "byYou": "La diriges tú ({call})",
+    "by": "La dirige {call}",
+    "since": "abierta desde las {time} UTC",
+    "ended": {
+      "closed": "cerrada a las {time} UTC",
+      "silent": "ya no se oye ({time} UTC)",
+      "ended": "terminada aquí a las {time} UTC"
+    },
+    "state": {
+      "own": "Planificada",
+      "offered": "Anunciada"
+    },
+    "openNow": "Abrir una red ahora…",
+    "open": "Abrir la red",
+    "openHint": "Transmite a todos que la red está abierta, en la frecuencia de tu radio. Todos en la red usan el mismo módem.",
+    "openAgain": "Repetir que está abierta",
+    "name": "Nombre de la red",
+    "nameBytes": "El nombre es demasiado largo: {used} de {max} bytes.",
+    "plan": "Planificar una red",
+    "planSave": "Guardar",
+    "planHint": "Se queda en tu ordenador hasta que anuncies la red desde la página Planificados.",
+    "announce": "Anunciar",
+    "announceHint": "Transmite a todos la próxima fecha y la frecuencia. Quien lo oiga puede añadir la red con un clic.",
+    "announced": "Entregado al módem",
+    "addPlan": "Añadirla",
+    "notInterested": "No me interesa",
+    "close": "Cerrar la red",
+    "closeTell": "Cerrarla y avisar a todos",
+    "closeSilent": "Terminarla aquí sin transmitir",
+    "goOn": "Continuar",
+    "putAside": "Listo",
+    "leave": "Salir de la red",
+    "takeBack": "No unirme",
+    "youLeft": "Has salido de esta red. Puedes volver a unirte.",
+    "invite": "{call} abrió una red y las estaciones pueden unirse.",
+    "checkIn": "Unirme",
+    "checkInAgain": "Unirme de nuevo",
+    "checkInHint": "Se envía tras una espera al azar de hasta 90 segundos, para que las estaciones no transmitan todas a la vez.",
+    "traffic": {
+      "label": "Mensajes que transmitir",
+      "none": "Ninguno",
+      "traffic": "Tiene tráfico",
+      "priority": "Prioridad"
+    },
+    "me": {
+      "waiting": "Tu aviso de entrada sale en un momento.",
+      "sent": "Has avisado. {call} aún no lo ha confirmado.",
+      "in": "Eres el número {n}.",
+      "next": "Eres el número {n} y el siguiente.",
+      "turn": "Es tu turno."
+    },
+    "stations": "Estaciones · {n}",
+    "nobody": "Todavía no se ha oído ninguna estación de la lista.",
+    "nobodyMine": "Todavía no se ha unido ninguna estación.",
+    "byHand": "añadida a mano",
+    "stand": {
+      "new": "Nueva, sin confirmar",
+      "again": "Se unió de nuevo, confirma otra vez",
+      "left": "Salió",
+      "now": "Es su turno",
+      "done": "✓ Hecho",
+      "next": "Siguiente",
+      "silent": "No se oyó en su turno",
+      "waiting": "Espera"
+    },
+    "next": "Siguiente: {call}",
+    "nextNone": "Nadie espera su turno",
+    "confirm": "Nada que confirmar | Confirmar {n} | Confirmar {n}",
+    "add": "Añadir una estación…",
+    "addYes": "Añadir",
+    "give": "Darle el turno",
+    "remove": "Quitar",
+    "removeCall": "Quitar {call} de la red",
+    "pace": "Un mensaje por minuto. Se confirman hasta cuatro estaciones a la vez.",
+    "say": "Tu informe",
+    "sayMine": "Decir algo a la red",
+    "onTurn": "Enviarlo cuando sea mi turno",
+    "sendNow": "Enviar ahora",
+    "heard": "Oído en esta red",
+    "nothing": "Nada todavía.",
+    "says": {
+      "open": "La red está abierta",
+      "in": "Se une",
+      "traffic": "Se une con tráfico",
+      "priority": "Se une con tráfico prioritario",
+      "ok": "En la lista: {list}",
+      "next": "Tu turno: {call}",
+      "nextThen": "Tu turno: {call}, después {then}",
+      "out": "Sale de la red",
+      "close": "La red está cerrada"
+    },
+    "csv": "Guardar la lista…",
+    "saved": "La lista está guardada.",
+    "past": "Redes pasadas",
+    "count": "sin estaciones | {n} estación | {n} estaciones",
+    "now": {
+      "title": "Red: {name}",
+      "youOpen": "La abres tú.",
+      "theyOpen": "La abre {call}. Quédate en la frecuencia y espera.",
+      "missed": "La red {name} del {time} UTC pasó con la aplicación cerrada.",
+      "checkIn": "{call} abrió una red.",
+      "turn": "Es tu turno.",
+      "next": "Eres el siguiente.",
+      "confirm": "Tu red está abierta. | Tu red está abierta. {n} estación espera confirmación. | Tu red está abierta. {n} estaciones esperan confirmación.",
+      "running": "Tu red está abierta.",
+      "look": "Ver la red",
+      "show": "Ir a la red"
+    },
+    "refused": {
+      "gone": "Eso ha cambiado entretanto.",
+      "tooLong": "No enviado: no cabe en una transmisión a todos de este módem.",
+      "inAnother": "Estás en otra red. Sal de ella primero.",
+      "full": "Una red puede tener 200 estaciones como máximo.",
+      "tooFar": "Una red se puede anunciar con 28 días de antelación como máximo."
     }
   },
   "remote": {
@@ -2767,7 +2899,9 @@
       "audio": "Tarjeta de sonido",
       "station-key": "Tu clave",
       "language": "Idioma",
-      "plan-now": "Un contacto planificado ahora"
+      "plan-now": "Un contacto planificado ahora",
+      "net": "La red",
+      "net-now": "Una red ahora"
     },
     "text": {
       "nothing": "Haz clic en un botón, una casilla o un ajuste, o búscalo en el manual.",
@@ -2877,9 +3011,11 @@
       "licences": "El software libre sobre el que está hecho IonHamChat, con la licencia de cada parte.",
       "diagnostics-file": "Un archivo para adjuntar cuando informas de un problema. Ves lo que contiene antes de guardarlo. Nunca incluye tus mensajes, tus archivos ni tu correo electrónico.",
       "connect-station": "Muestra en esta ventana una estación que está en otro lugar, por una conexión cifrada. Se empareja una sola vez, con el código que da la estación en Ajustes → Acceso remoto.",
-      "planned": "Los contactos que acordaste con otras estaciones y las propuestas que esperan respuesta. Todas las horas son UTC, con la hora de este ordenador al lado.",
-      "plan-form": "Cuándo, dónde y quién llama. La otra estación recibe la propuesta en este enlace o en el próximo y puede aceptar, rechazar o proponer otra hora.",
-      "plan-now": "Ha llegado la hora de un contacto planificado. Uno de los dos llama; hasta entonces no se transmite nada. Terminar lo cierra aquí y Volver devuelve la radio a donde estaba."
+      "planned": "Los contactos que acordaste con otras estaciones, las redes y las propuestas que esperan respuesta. Todas las horas son UTC, con la hora de este ordenador al lado.",
+      "plan-form": "Cuándo y dónde. Para un contacto, también quién llama: la otra estación recibe la propuesta en este enlace o en el próximo y puede aceptar, rechazar o proponer otra hora.",
+      "plan-now": "Ha llegado la hora de un contacto o de una red. No se transmite nada hasta que un operador llame o abra la red. Terminar lo cierra aquí y Volver devuelve la radio a donde estaba.",
+      "net": "Las estaciones de la red, por número, y de quién es el turno. Un operador dirige la red y decide cada paso. Los mensajes de la red son transmisiones a todos en texto claro que cualquiera puede leer, una por minuto como máximo.",
+      "net-now": "Una red que se oyó en esta frecuencia, o en la que estás. Ve a ella para unirte, seguir la lista o enviar tu informe."
     }
   }
 }

@@ -35,9 +35,20 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration { to: 16, sql: MIGRATION_16 },
     Migration { to: 17, sql: MIGRATION_17 },
     Migration { to: 18, sql: MIGRATION_18 },
+    Migration { to: 19, sql: MIGRATION_19 },
 ];
 
-/// Planned contacts (28 Dec 2026), and later nets (`kind`): what this station
+/// Nets (28 Dec 2026): their lists of stations, running and past (`nets.rs`).
+const MIGRATION_18: &str = r#"
+CREATE TABLE nets (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  opened_utc  TEXT NOT NULL,
+  closed_utc  TEXT,
+  data        TEXT NOT NULL
+);
+"#;
+
+/// Planned contacts (28 Dec 2026), and nets (`kind`): what this station
 /// agreed, proposed, was offered or noted for itself (`plans.rs`). `start_utc`
 /// is the next time it takes place.
 const MIGRATION_17: &str = r#"
@@ -73,7 +84,7 @@ CREATE INDEX plans_by_state ON plans(state);
 
 /// Whose QSO it was and from where, and what was sent to logging programs
 /// (28 Dec 2026): `log_sent` is a JSON list with one entry per place.
-const MIGRATION_18: &str = r#"
+const MIGRATION_19: &str = r#"
 ALTER TABLE qso_records ADD COLUMN my_call TEXT;
 ALTER TABLE qso_records ADD COLUMN my_grid TEXT;
 ALTER TABLE qso_records ADD COLUMN log_sent TEXT;

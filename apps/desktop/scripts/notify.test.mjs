@@ -166,6 +166,20 @@ test("game_notices_coalesce_apart_from_messages", () => {
   assert.equal(summary.tag, "page:games");
 });
 
+test("a net asks for the operator, at once and in quiet hours when it is their turn", () => {
+  const net = (kind, name = "Sunday Net") => ({ type: "netNotice", kind, netCall: "ZS6NET", name });
+  const quiet = { ...DEFAULT_PREFS, quietStart: "00:00", quietEnd: "23:59" };
+  const turn = shouldNotify(net("turn"), ctx({ prefs: quiet }));
+  assert.deepEqual([turn.title, turn.tag, turn.urgent], [{ key: "notify.net.turn", params: { name: "Sunday Net" } }, "page:planned", true]);
+  assert.equal(shouldNotify(net("open"), ctx({ prefs: quiet })), null, "a net heard can wait");
+  assert.equal(shouldNotify(net("open", ""), ctx()).title.params.name, "ZS6NET");
+  assert.equal(shouldNotify(net("turn"), ctx({ focused: true, page: "planned" })), null, "it is on the screen");
+  assert.equal(shouldNotify(net("other"), ctx()), null);
+  const plan = (kind) => ({ type: "planNotice", kind, plan: { kind: "net", note: "Sunday Net", peer: "ZS6NET", startUtc: "2026-12-29T19:00:00.000Z", freqHz: 7_110_000 } });
+  assert.deepEqual(shouldNotify(plan("start"), ctx()).title, { key: "notify.netPlan.start", params: { name: "Sunday Net" } });
+  assert.equal(shouldNotify(plan("accepted"), ctx()), null);
+});
+
 test("a planned contact's reminder and start are shown at once, in quiet hours too", () => {
   const plan = (kind) => ({ type: "planNotice", kind, plan: { peer: "ZS1ABC", startUtc: "2026-12-29T19:00:00.000Z", freqHz: 14_105_500 } });
   const quiet = { ...DEFAULT_PREFS, quietStart: "11:00", quietEnd: "13:00" };

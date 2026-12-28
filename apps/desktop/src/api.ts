@@ -63,8 +63,8 @@ export function describeError(e: unknown): string {
   if (e && typeof e === "object" && "code" in e) {
     const err = e as AppError;
     if (err.code === "validation" && err.errors.length) return err.errors.map((f) => `${f.field}: ${f.message}`).join("; ");
-    // Encryption, chat-extras, planned-contact, relay, update and remote refusals have words of their own; the others show the core's.
-    if (err.code === "refused" && /^(encryption|extras|updates|plans|psk|logging|relay|remote|viewer)\./.test(err.reason) && te(err.reason)) return t(err.reason);
+    // Encryption, chat-extras, planned-contact, net, relay, update and remote refusals have words of their own; the others show the core's.
+    if (err.code === "refused" && /^(encryption|extras|updates|plans|nets|psk|logging|relay|remote|viewer)\./.test(err.reason) && te(err.reason)) return t(err.reason);
     if (te(err.key)) {
       return err.code === "notFound" ? t(err.key, { id: err.id }) : t(err.key, { message: "message" in err ? err.message : "" });
     }
@@ -108,6 +108,8 @@ export interface MirrorHooks {
   relayChanged?: () => void;
   /** A planned contact changed: read them again. */
   plansChanged?: () => void;
+  /** The net on the screen or the past ones changed: read them again. */
+  netsChanged?: () => void;
   /** Every event, after it is applied (desktop notifications). */
   event?: (event: AppEvent) => void;
   /** The local copy was rebuilt from a snapshot: message events may be missing. */
@@ -303,6 +305,9 @@ export class Mirror {
         break;
       case "plansChanged":
         this.safely(() => this.hooks.plansChanged?.());
+        break;
+      case "netsChanged":
+        this.safely(() => this.hooks.netsChanged?.());
         break;
       case "relayChanged":
         this.safely(() => this.hooks.relayChanged?.());

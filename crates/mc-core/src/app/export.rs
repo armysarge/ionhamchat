@@ -241,6 +241,13 @@ fn cell(v: &str) -> String {
     }
 }
 
+/// One CSV row.
+pub(super) fn csv_line(values: &[&str]) -> String {
+    let mut out = values.iter().map(|v| cell(v)).collect::<Vec<_>>().join(",");
+    out.push_str("\r\n");
+    out
+}
+
 /// CSV of the same fields as ADIF, UTF-8 with a BOM and a header row.
 pub fn csv(qsos: &[Qso]) -> String {
     const HEADER: &str = "call,qso_date,time_on,qso_date_off,time_off,freq_mhz,band,mode,rst_sent,rst_rcvd,name,qth,gridsquare,tx_power,comment,state,station_callsign,my_gridsquare";
@@ -271,8 +278,7 @@ pub fn csv(qsos: &[Qso]) -> String {
             o(&q.my_call),
             o(&q.my_grid),
         ];
-        out.push_str(&row.iter().map(|v| cell(v)).collect::<Vec<_>>().join(","));
-        out.push_str("\r\n");
+        out.push_str(&csv_line(&row.each_ref().map(String::as_str)));
     }
     out
 }

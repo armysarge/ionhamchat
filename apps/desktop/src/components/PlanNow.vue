@@ -9,7 +9,7 @@ import type { PlanView } from "../bindings/PlanView";
 import { describeTuning } from "../extras";
 import { planModem, planModemNames, planStrip, planUtc } from "../plans";
 import { rigFreq, rigUp } from "../rig";
-import { activeProfile, callStation, canCall, linkPeer, planDo, plans, session, snapshot, stationSwitchBlocked, switchModem } from "../store";
+import { app, activeProfile, callStation, canCall, linkPeer, netDo, nets, planDo, plans, session, snapshot, stationSwitchBlocked, switchModem } from "../store";
 import { describeError } from "../api";
 import { openChat } from "../stationMenu";
 
@@ -48,6 +48,13 @@ async function callNow(p: PlanView) {
   await openChat(p.peer);
   await callStation(p.peer);
 }
+/** A net of ours that has not been opened yet. */
+const toOpen = (p: PlanView) => p.kind === "net" && p.iCall && !(nets.current?.mine && !nets.current.closedUtc);
+const openNet = (p: PlanView) =>
+  run(async () => {
+    app.page = "planned";
+    await netDo({ do: "open", name: p.note });
+  });
 const finish = (p: PlanView, goBack: boolean) => run(() => planDo({ type: "finishPlan", peer: p.peer, id: p.id, goBack }));
 const dismiss = (p: PlanView) => run(() => planDo({ type: "dismissPlan", peer: p.peer, id: p.id }));
 </script>
@@ -56,23 +63,26 @@ const dismiss = (p: PlanView) => run(() => planDo({ type: "dismissPlan", peer: p
   <template v-for="p in shown" :key="p.peer + p.id">
     <div v-if="p.active" data-help="plan-now" class="banner info plan-now" role="status" :data-plan="p.id">
       <span class="what">
-        <i18n-t keypath="plans.now.title" tag="b" scope="global"><template #peer><span class="mono">{{ p.peer }}</span></template></i18n-t>
+        <b v-if="p.kind === 'net'">{{ t("nets.now.title", { name: p.note || p.peer }) }}</b>
+        <i18n-t v-else keypath="plans.now.title" tag="b" scope="global"><template #peer><span class="mono">{{ p.peer }}</span></template></i18n-t>
         <span class="mono">{{ planUtc(p.startUtc, locale).time }} UTC · {{ describeTuning(p) }}</span>
       </span>
-      <span v-if="!linked(p)">{{ t(p.iCall ? "plans.now.youCall" : "plans.now.theyCall", { peer: p.peer }) }}</span>
+      <span v-if="p.kind === 'net'">{{ t(p.iCall ? "nets.now.youOpen" : "nets.now.theyOpen", { call: p.peer }) }}</span>
+      <span v-else-if="!linked(p)">{{ t(p.iCall ? "plans.now.youCall" : "plans.now.theyCall", { peer: p.peer }) }}</span>
       <span v-if="tuneTo(p)" class="warn plan-tune">{{ t(moving(p) ? "plans.now.moving" : "plans.now.tune", { freq: describeTuning(p) }) }}</span>
-      <span v-if="!p.iCall && receiveOnly && !linked(p)" class="warn plan-deaf">{{ t("plans.now.receiveOnly", { peer: p.peer }) }}</span>
+      <span v-if="p.kind !== 'net' && !p.iCall && receiveOnly && !linked(p)" class="warn plan-deaf">{{ t("plans.now.receiveOnly", { peer: p.peer }) }}</span>
       <template v-if="otherModem(p)">
         <span class="warn">{{ t(target(p) ? "plans.now.modem" : "plans.now.noModem", { modem: planModemNames[p.modem] ?? p.modem }) }}</span>
         <button v-if="target(p)" v-needs="'switchModem'" class="plan-modem-switch" :disabled="busy || stationSwitchBlocked" @click="change(p)">{{ t("plans.now.switch", { modem: planModemNames[p.modem] ?? p.modem }) }}</button>
       </template>
-      <button v-if="p.iCall && !linked(p)" v-needs="'call'" class="primary plan-call" :disabled="!canCall" @click="callNow(p)">{{ t("stationMenu.call", { callsign: p.peer }) }}</button>
+      <button v-if="p.kind !== 'net' && p.iCall && !linked(p)" v-needs="'call'" class="primary plan-call" :disabled="!canCall" @click="callNow(p)">{{ t("stationMenu.call", { callsign: p.peer }) }}</button>
+      <button v-if="toOpen(p)" v-needs="'netDo'" class="primary plan-open-net" :disabled="busy" @click="openNet(p)">{{ t("nets.open") }}</button>
       <button v-if="p.moved === 'yes' && p.fromHz" v-needs="'finishPlan'" class="plan-back" :disabled="busy" @click="finish(p, true)">{{ t("plans.now.back", { freq: describeTuning({ freqHz: p.fromHz, mode: "" }) }) }}</button>
       <button v-needs="'finishPlan'" class="quiet plan-finish" :disabled="busy" @click="finish(p, false)">{{ t("plans.now.finish") }}</button>
       <span v-if="plans.error" class="err small" role="alert">{{ plans.error }}</span>
     </div>
     <p v-else data-help="plan-now" class="banner warn plan-missed" role="status" :data-plan="p.id">
-      {{ t("plans.now.missed", { peer: p.peer, time: when(p.missedUtc!) }) }}
+      {{ p.kind === "net" ? t("nets.now.missed", { name: p.note || p.peer, time: when(p.missedUtc!) }) : t("plans.now.missed", { peer: p.peer, time: when(p.missedUtc!) }) }}
       <button v-needs="'dismissPlan'" class="quiet" :disabled="busy" @click="dismiss(p)">{{ t("banner.dismiss") }}</button>
     </p>
   </template>

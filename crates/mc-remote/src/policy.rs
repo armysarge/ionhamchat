@@ -54,7 +54,7 @@ commands! {
     VIEW => [
         Snapshot, Conversations, History, SearchHistory, Heard, HeardBroadcasts, HeardObservations,
         MapStations, Activity, BeaconContent, PreviewBeaconFields, Qsos, Macros, Frequencies, BandLevels,
-        RelayItems, RelaySettings, Plans, AwaySettings, ShareSettings, Transfers, FileSettings, RigSettings,
+        RelayItems, RelaySettings, Plans, Nets, AwaySettings, ShareSettings, Transfers, FileSettings, RigSettings,
         AudioSettings, BuiltInInfo, GetWizard,
     ]
     // Uses the station: calls, chat, broadcasts, the radio.
@@ -70,7 +70,7 @@ commands! {
         SaveFrequency, DeleteFrequency, RestoreSuggested,
         SetAway, SetAwaySettings, RequestInfo, SendEmail,
         ProposeQsy, AnswerQsy, QsyTuned, SuggestQsy, TuneSuggested,
-        ProposePlan, AnswerPlan, CancelPlan, FinishPlan, SetPlanRadio, KeepPlan, DismissPlan,
+        ProposePlan, AnswerPlan, CancelPlan, FinishPlan, SetPlanRadio, KeepPlan, DismissPlan, NetDo,
         DiscardPrepared, SendFile, AcceptFile, DeclineFile, ExtendFile, CancelFile,
     ]
     // Changes how the station is set up.
@@ -87,7 +87,7 @@ commands! {
         GetModemLaunch, SetModemLaunch,
         // Names a file on the station. A device sends or fetches the contents
         // instead (wire::Up::Upload and Open).
-        PrepareFile, ExportLogbook, SaveLogFile, ExportConversation, ExportPublicKey, ReadPublicKey,
+        PrepareFile, ExportLogbook, SaveLogFile, ExportConversation, ExportNet, ExportPublicKey, ReadPublicKey,
         AddTrustedStation, SaveDiagnostics,
         // The station's private key and whom it trusts. Deleting a station
         // deletes its key.
@@ -201,6 +201,7 @@ pub fn may_wait_as(cmd: &AppCommand) -> Option<WaitKind> {
         AppCommand::SendCq => WaitKind::Cq,
         AppCommand::SendBeaconNow => WaitKind::Beacon,
         AppCommand::SendBroadcastMessage { .. } => WaitKind::Message,
+        AppCommand::NetDo { action } if action.sends() => WaitKind::Message,
         AppCommand::SuggestQsy { .. } => WaitKind::Qsy,
         cmd if starts_tune(cmd) => WaitKind::Tune,
         _ => return None,
