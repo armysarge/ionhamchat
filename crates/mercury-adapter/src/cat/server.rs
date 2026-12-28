@@ -8,6 +8,7 @@
 //! anything the file cannot do answers with an error code.
 
 use super::file::Radio;
+use super::scope::{frame, span_body, ScopeLink, ScopeState, Sweeps};
 use std::io;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
@@ -59,6 +60,23 @@ pub enum Reply {
 pub trait Port: Send {
     /// Discard anything received and not yet read, send `cmd`, read `reply`.
     fn transact(&mut self, cmd: &[u8], reply: Reply) -> io::Result<Vec<u8>>;
+
+    /// The radio is about to send scope data without being asked (true), or
+    /// has stopped: how answers are told from it changes.
+    fn stream(&mut self, _on: bool) {}
+
+    /// The scope data that has arrived, without waiting for more.
+    fn pump(&mut self) -> io::Result<Pumped> {
+        Err(io::Error::other("this port has no scope data"))
+    }
+}
+
+/// What came in while the radio streams its scope data.
+#[derive(Debug, Default)]
+pub struct Pumped {
+    pub frames: Vec<Vec<u8>>,
+    /// Commands in a row that got no answer.
+    pub unanswered: u8,
 }
 
 /// The engine's lock, even after a panic inside it: a poisoned lock must never
@@ -109,6 +127,48 @@ pub struct Engine {
     /// each [`TX_STOP_RETRY`] until it does (audit 2 M2).
     unkey_owed: bool,
     limit_tx: Option<UnboundedSender<TxLimitEvent>>,
+    scope: Option<Scope>,
+}
+
+/// How often the scope data is read.
+const SCOPE_TICK: Duration = Duration::from_millis(25);
+/// How long to wait before asking a silent radio for its scope again.
+const SCOPE_RETRY: Duration = Duration::from_secs(2);
+/// A radio that agreed to send scope data and has sent none for this long.
+const SCOPE_SILENCE: Duration = Duration::from_secs(4);
+/// This many commands in a row without an answer: the scope data is in the way.
+const SCOPE_UNANSWERED: u8 = 2;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ScopePhase {
+    Off,
+    /// Asked for again at this time.
+    Retry(Instant),
+    On,
+    /// Not tried again until someone new looks ([`super::scope::Want::attempt`]).
+    GaveUp(u64),
+}
+
+/// The radio's scope, as the engine runs it.
+struct Scope {
+    link: ScopeLink,
+    addr: u8,
+    phase: ScopePhase,
+    sweeps: Sweeps,
+    /// The last sweep, or when one could first be expected.
+    heard: Instant,
+    /// The width last sent, of those asked for.
+    span_seq: u64,
+    /// Commands that put the radio back as it was found, sent in this order.
+    put_back: Vec<Vec<u8>>,
+    span_changed: bool,
+}
+
+/// A CI-V radio's answer.
+enum Said {
+    /// Yes, or the value asked for (its whole frame).
+    Yes(Vec<u8>),
+    No,
 }
 
 /// rigctld's error numbers.
@@ -142,6 +202,7 @@ impl Engine {
             recovered: false,
             unkey_owed: false,
             limit_tx: None,
+            scope: None,
         };
         let start = e.radio.start.clone();
         let off = e.radio.ptt_off.clone();
@@ -163,6 +224,173 @@ impl Engine {
         // Already reported, and the program that keyed has gone.
         self.stop_failed = true;
         self.keyer_left = true;
+    }
+
+    /// Whether this radio's own spectrum can be shown: an IC-7300 (the only
+    /// one tried), at the address its commands name.
+    fn scope_address(radio: &Radio) -> Option<u8> {
+        let known = !radio.text && radio.name.contains("IC-7300") && !radio.name.contains("MK2");
+        match radio.read_freq[..] {
+            [0xFE, 0xFE, addr, _, 0x03, 0xFD] if known => Some(addr),
+            _ => None,
+        }
+    }
+
+    pub fn has_scope(radio: &Radio) -> bool {
+        Self::scope_address(radio).is_some()
+    }
+
+    /// Show this radio's scope through `link`, if it has one. The scope data is
+    /// switched off first: a crash may have left it on.
+    pub fn with_scope(mut self, link: ScopeLink) -> Engine {
+        link.set_state(ScopeState::Off);
+        if let Some(addr) = Self::scope_address(&self.radio) {
+            let _ = self.port.transact(&frame(addr, &[0x27, 0x11, 0x00]), Reply::None);
+            let span_seq = link.want().span_seq;
+            self.scope = Some(Scope {
+                link,
+                addr,
+                phase: ScopePhase::Off,
+                sweeps: Sweeps::default(),
+                heard: Instant::now(),
+                span_seq,
+                put_back: vec![],
+                span_changed: false,
+            });
+        }
+        self
+    }
+
+    fn ask(&mut self, addr: u8, body: &[u8]) -> io::Result<Said> {
+        let f = self.port.transact(&frame(addr, body), Reply::Bytes(6))?;
+        Ok(if f.get(4) == Some(&0xFA) { Said::No } else { Said::Yes(f) })
+    }
+
+    /// One turn of the scope: read what came, and start, stop or change it as
+    /// the app asks. Never sends anything while the radio transmits, except to
+    /// stop data that is in the way of its commands.
+    pub fn tick_scope(&mut self, now: Instant) {
+        let Some(mut s) = self.scope.take() else { return };
+        let want = s.link.want();
+        let quiet = !self.ptt && !self.unkey_owed;
+        match s.phase {
+            ScopePhase::Off if want.viewers > 0 && quiet => self.start_scope(&mut s, now),
+            ScopePhase::Off => {}
+            ScopePhase::Retry(_) | ScopePhase::GaveUp(_) if want.viewers == 0 => {
+                if quiet {
+                    self.put_scope_back(&mut s);
+                    s.phase = ScopePhase::Off;
+                    s.link.set_state(ScopeState::Off);
+                }
+            }
+            ScopePhase::Retry(at) if now >= at && quiet => self.start_scope(&mut s, now),
+            ScopePhase::GaveUp(attempt) if want.attempt != attempt && quiet => self.start_scope(&mut s, now),
+            ScopePhase::Retry(_) | ScopePhase::GaveUp(_) => {}
+            ScopePhase::On => self.run_scope(&mut s, now, quiet),
+        }
+        self.scope = Some(s);
+    }
+
+    fn run_scope(&mut self, s: &mut Scope, now: Instant, quiet: bool) {
+        let want = s.link.want();
+        let got = match self.port.pump() {
+            Ok(got) => got,
+            // The cable or the radio has gone.
+            Err(_) => return self.retry_scope(s, now),
+        };
+        for f in &got.frames {
+            if let Some(sweep) = s.sweeps.take(f) {
+                s.heard = now;
+                s.link.publish(sweep);
+            }
+        }
+        if got.unanswered >= SCOPE_UNANSWERED {
+            self.scope_data_off(s.addr);
+            s.phase = ScopePhase::GaveUp(want.attempt);
+            s.link.set_state(ScopeState::Stopped);
+        } else if !quiet {
+            // The radio may send nothing while it transmits.
+            s.heard = now;
+        } else if want.viewers == 0 {
+            self.scope_data_off(s.addr);
+            self.put_scope_back(s);
+            s.phase = ScopePhase::Off;
+            s.link.set_state(ScopeState::Off);
+        } else if now >= s.heard + SCOPE_SILENCE {
+            self.scope_data_off(s.addr);
+            s.phase = ScopePhase::GaveUp(want.attempt);
+            s.link.set_state(ScopeState::NoData);
+        } else if want.span_seq != s.span_seq {
+            s.span_seq = want.span_seq;
+            s.span_changed = true;
+            // A width is shown in Center mode only.
+            for body in [vec![0x27, 0x14, 0x00, 0x00], span_body(want.span_hz)] {
+                let _ = self.port.transact(&frame(s.addr, &body), Reply::None);
+            }
+        }
+    }
+
+    fn scope_data_off(&mut self, addr: u8) {
+        let _ = self.port.transact(&frame(addr, &[0x27, 0x11, 0x00]), Reply::None);
+        self.port.stream(false);
+    }
+
+    fn retry_scope(&mut self, s: &mut Scope, now: Instant) {
+        self.port.stream(false);
+        s.phase = ScopePhase::Retry(now + SCOPE_RETRY);
+        s.link.set_state(ScopeState::Starting);
+    }
+
+    fn start_scope(&mut self, s: &mut Scope, now: Instant) {
+        s.link.set_state(ScopeState::Starting);
+        self.port.stream(true);
+        let attempt = s.link.want().attempt;
+        match self.ask_for_scope(s) {
+            Ok(true) => {
+                s.phase = ScopePhase::On;
+                s.heard = now;
+                s.sweeps = Sweeps::default();
+                s.link.set_state(ScopeState::On);
+            }
+            Ok(false) => {
+                self.port.stream(false);
+                s.phase = ScopePhase::GaveUp(attempt);
+                s.link.set_state(ScopeState::Refused);
+            }
+            // No answer: switched off, or not at this speed.
+            Err(_) => self.retry_scope(s, now),
+        }
+    }
+
+    /// Note how the radio's scope is set, switch it on and have its data sent.
+    /// False: the radio refuses to send it.
+    fn ask_for_scope(&mut self, s: &mut Scope) -> io::Result<bool> {
+        // Kept from an earlier try that was cut short: that was the radio as found.
+        if s.put_back.is_empty() {
+            let mut found = vec![];
+            // The width, then the mode: the radio takes a width in Center mode only.
+            for body in [&[0x27, 0x15, 0x00][..], &[0x27, 0x14, 0x00], &[0x27, 0x10]] {
+                if let Said::Yes(f) = self.ask(s.addr, body)? {
+                    if f.len() > 5 + body.len() {
+                        found.push(frame(s.addr, &f[4..f.len() - 1]));
+                    }
+                }
+            }
+            s.put_back = found;
+        }
+        self.ask(s.addr, &[0x27, 0x10, 0x01])?;
+        Ok(matches!(self.ask(s.addr, &[0x27, 0x11, 0x01])?, Said::Yes(_)))
+    }
+
+    /// The radio's scope as it was found. Its width and mode are left alone
+    /// unless the app changed them: the operator may have, by hand.
+    fn put_scope_back(&mut self, s: &mut Scope) {
+        let changed = std::mem::take(&mut s.span_changed);
+        for c in std::mem::take(&mut s.put_back) {
+            if changed || c.get(5) == Some(&0x10) {
+                let _ = self.port.transact(&c, Reply::None);
+            }
+        }
     }
 
     pub fn set_limit(&mut self, limit: Duration) {
@@ -345,6 +573,13 @@ impl Engine {
         if !exit.is_empty() {
             let _ = self.send_all(&off);
         }
+        if let Some(mut s) = self.scope.take() {
+            if s.phase != ScopePhase::Off {
+                self.scope_data_off(s.addr);
+                self.put_scope_back(&mut s);
+                s.link.set_state(ScopeState::Off);
+            }
+        }
         self.port = Box::new(Closed);
         self.limit_tx = None;
     }
@@ -517,6 +752,21 @@ impl CatServer {
             }
         });
         tasks.lock().unwrap().extend([accept, watchdog]);
+        let link = lock(&engine).scope.as_ref().map(|s| s.link.clone());
+        if let Some(link) = link {
+            let e = engine.clone();
+            let scope = tokio::spawn(async move {
+                loop {
+                    tokio::time::sleep(SCOPE_TICK).await;
+                    if link.idle() {
+                        continue;
+                    }
+                    let e = e.clone();
+                    let _ = tokio::task::spawn_blocking(move || lock(&e).tick_scope(Instant::now())).await;
+                }
+            });
+            tasks.lock().unwrap().push(scope);
+        }
         Ok(CatServer { addr, engine, tasks })
     }
 

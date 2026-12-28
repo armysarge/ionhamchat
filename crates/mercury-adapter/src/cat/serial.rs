@@ -1,6 +1,6 @@
 //! The radio's serial line (M5 Task 11e) as a [`Port`].
 
-use super::server::{Port, Reply};
+use super::server::{Port, Pumped, Reply};
 use serialport::{ClearBuffer, SerialPort};
 use std::io::{self, Read, Write};
 use std::time::{Duration, Instant};
@@ -27,13 +27,74 @@ pub struct SerialRadio {
     on_reopen: Vec<Vec<u8>>,
     /// Why the port is closed, and when it was last tried.
     lost: Option<(String, Instant)>,
+    /// While the radio streams its scope data: what has been read of it.
+    stream: Option<Stream>,
+}
+
+/// The line while an Icom radio streams scope data on it. It is never quiet
+/// then, so nothing is cleared or waited out: every frame is read, and goes
+/// to where it belongs.
+#[derive(Default)]
+struct Stream {
+    /// Read, and not yet a whole frame.
+    rx: Vec<u8>,
+    /// Scope frames not yet asked for.
+    scope: Vec<Vec<u8>>,
+    /// Commands in a row that got no answer.
+    unanswered: u8,
+}
+
+/// The longest frame that is believed; anything longer is noise.
+const MAX_FRAME: usize = 512;
+/// The most scope frames kept for the next [`Port::pump`].
+const MAX_KEPT: usize = 64;
+
+impl Stream {
+    /// Take what was read. The frames that answer a command of ours come
+    /// back; scope data is kept, and echoes and news for others are dropped.
+    fn sort(&mut self, bytes: &[u8]) -> Vec<Vec<u8>> {
+        let mut answers = vec![];
+        for b in bytes {
+            self.rx.push(*b);
+            // The start of a frame, wherever it comes: the end of the last one was lost.
+            if self.rx.len() > 2 && self.rx.ends_with(&[0xFE, 0xFE]) {
+                self.rx = vec![0xFE, 0xFE];
+            }
+            if *b != 0xFD {
+                if self.rx.len() > MAX_FRAME {
+                    self.rx.clear();
+                }
+                continue;
+            }
+            let f = std::mem::take(&mut self.rx);
+            if !f.starts_with(&[0xFE, 0xFE, super::scope::CONTROLLER]) || f.len() < 6 {
+                continue;
+            }
+            if f[4..].starts_with(&[0x27, 0x00]) {
+                if self.scope.len() < MAX_KEPT {
+                    self.scope.push(f);
+                }
+            } else {
+                answers.push(f);
+            }
+        }
+        answers
+    }
+}
+
+/// Whether `f` answers `cmd`: a plain yes or no, or the value it asked for.
+fn answers(f: &[u8], cmd: &[u8]) -> bool {
+    let plain = matches!(f[4..], [0xFB | 0xFA, 0xFD]);
+    // `27 14` and `27 15` differ only in their second byte.
+    let known = if cmd.get(4) == Some(&0x27) { 2 } else { 1 };
+    f.get(3) == cmd.get(2) && (plain || f.get(4..4 + known) == cmd.get(4..4 + known))
 }
 
 impl SerialRadio {
     /// Open `path` (`COM3`, `/dev/ttyUSB0`) at `baud`, 8N1 with no flow control.
     pub fn open(path: &str, baud: u32) -> io::Result<SerialRadio> {
         let port = Some(open(path, baud)?);
-        Ok(SerialRadio { path: path.into(), baud, port, on_reopen: vec![], lost: None })
+        Ok(SerialRadio { path: path.into(), baud, port, on_reopen: vec![], lost: None, stream: None })
     }
 
     /// What a radio whose port was lost gets first when it is back: its start
@@ -57,7 +118,7 @@ impl SerialRadio {
             }
         }
         for c in self.on_reopen.clone() {
-            if let Err(e) = self.exchange(&c, Reply::None) {
+            if let Err(e) = self.converse(&c, Reply::None) {
                 self.port = None;
                 self.lost = Some((format!("{}: {e}", self.path), Instant::now()));
                 return Err(e);
@@ -106,21 +167,101 @@ fn civ_answered(got: &[u8], cmd: &[u8]) -> bool {
 impl Port for SerialRadio {
     fn transact(&mut self, cmd: &[u8], reply: Reply) -> io::Result<Vec<u8>> {
         let done = match self.port {
-            Some(_) => self.exchange(cmd, reply),
-            None => self.reopen().and_then(|()| self.exchange(cmd, reply)),
+            Some(_) => self.converse(cmd, reply),
+            None => self.reopen().and_then(|()| self.converse(cmd, reply)),
         };
         if let Err(e) = &done {
-            // A radio that says nothing is still connected. After any other
-            // error the port is dead for good, even once it is plugged in again.
-            if e.kind() != io::ErrorKind::TimedOut && self.port.take().is_some() {
-                self.lost = Some((format!("{}: {e}", self.path), Instant::now()));
-            }
+            self.failed(e);
         }
         done
     }
+
+    fn stream(&mut self, on: bool) {
+        self.stream = on.then(Stream::default);
+    }
+
+    fn pump(&mut self) -> io::Result<Pumped> {
+        let (Some(port), Some(stream)) = (self.port.as_mut(), self.stream.as_mut()) else {
+            return Err(io::Error::other("the radio's port is closed"));
+        };
+        if let Err(e) = read_waiting(port.as_mut(), stream) {
+            self.failed(&e);
+            return Err(e);
+        }
+        Ok(Pumped { frames: std::mem::take(&mut stream.scope), unanswered: stream.unanswered })
+    }
+}
+
+/// Sort what has already arrived, without waiting for more.
+fn read_waiting(port: &mut dyn SerialPort, stream: &mut Stream) -> io::Result<()> {
+    let mut buf = [0u8; 1024];
+    for _ in 0..DRAIN_READS {
+        if port.bytes_to_read().map_err(io::Error::other)? == 0 {
+            break;
+        }
+        match port.read(&mut buf) {
+            // An answer nobody waits for any more is dropped here.
+            Ok(n) => drop(stream.sort(&buf[..n])),
+            Err(e) if e.kind() == io::ErrorKind::TimedOut => break,
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
 }
 
 impl SerialRadio {
+    /// A radio that says nothing is still connected. After any other error the
+    /// port is dead for good, even once it is plugged in again.
+    fn failed(&mut self, e: &io::Error) {
+        if e.kind() != io::ErrorKind::TimedOut && self.port.take().is_some() {
+            self.lost = Some((format!("{}: {e}", self.path), Instant::now()));
+        }
+    }
+
+    fn converse(&mut self, cmd: &[u8], reply: Reply) -> io::Result<Vec<u8>> {
+        match (self.port.as_mut(), self.stream.as_mut()) {
+            (Some(port), Some(stream)) if is_civ(cmd) => Self::exchange_in_stream(port.as_mut(), stream, cmd, reply),
+            _ => self.exchange(cmd, reply),
+        }
+    }
+
+    /// Send `cmd` and wait for its own answer, while scope data keeps coming.
+    fn exchange_in_stream(
+        port: &mut dyn SerialPort,
+        stream: &mut Stream,
+        cmd: &[u8],
+        reply: Reply,
+    ) -> io::Result<Vec<u8>> {
+        read_waiting(port, stream)?;
+        let wait = if reply == Reply::None { ACK_WAIT } else { REPLY_WAIT };
+        // A command that sets something is sent once more if nothing answers
+        // it: a stop command must not be lost among the data.
+        let tries = if reply == Reply::None { 2 } else { 1 };
+        let mut buf = [0u8; 256];
+        for _ in 0..tries {
+            port.write_all(cmd)?;
+            port.flush()?;
+            let start = Instant::now();
+            while start.elapsed() < wait {
+                let n = match port.read(&mut buf) {
+                    Ok(n) => n,
+                    Err(e) if e.kind() == io::ErrorKind::TimedOut => 0,
+                    Err(e) => return Err(e),
+                };
+                if let Some(f) = stream.sort(&buf[..n]).into_iter().find(|f| answers(f, cmd)) {
+                    stream.unanswered = 0;
+                    return Ok(if reply == Reply::None { vec![] } else { f });
+                }
+            }
+        }
+        stream.unanswered = stream.unanswered.saturating_add(1);
+        match reply {
+            // As without the stream: the command went out, whatever became of its answer.
+            Reply::None => Ok(vec![]),
+            Reply::Bytes(_) => Err(io::Error::new(io::ErrorKind::TimedOut, "the radio did not answer")),
+        }
+    }
+
     fn exchange(&mut self, cmd: &[u8], reply: Reply) -> io::Result<Vec<u8>> {
         let port = self.port.as_mut().ok_or_else(|| io::Error::other("the radio's port is closed"))?;
         port.clear(ClearBuffer::Input).map_err(io::Error::other)?;
@@ -211,7 +352,14 @@ mod tests {
 
     #[cfg(unix)]
     fn over(port: serialport::TTYPort) -> SerialRadio {
-        SerialRadio { path: "test".into(), baud: 19200, port: Some(Box::new(port)), on_reopen: vec![], lost: None }
+        SerialRadio {
+            path: "test".into(),
+            baud: 19200,
+            port: Some(Box::new(port)),
+            on_reopen: vec![],
+            lost: None,
+            stream: None,
+        }
     }
 
     /// The cable pulled out and put back: the same port works again without
