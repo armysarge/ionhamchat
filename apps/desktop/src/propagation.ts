@@ -50,6 +50,13 @@ export function sunElevation(lat: number, lon: number, date: Date): number {
   return 90 - Math.acos(Math.min(1, Math.max(-1, cosZenith))) / RAD;
 }
 
+/** The place where the sun is straight overhead. */
+export function sunOverhead(date: Date): LatLon {
+  const utcMinutes = (((date.getTime() % DAY_MS) + DAY_MS) % DAY_MS) / 60_000;
+  const lon = (720 - utcMinutes - equationOfTime(date)) / 4;
+  return { lat: sunDeclination(date), lon: ((((lon + 180) % 360) + 360) % 360) - 180 };
+}
+
 export interface SunTimes {
   sunriseUtc: Date | null;
   sunsetUtc: Date | null;

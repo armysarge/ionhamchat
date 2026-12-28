@@ -25,6 +25,12 @@
 - It works with Mercury, VARA HF, XARA HF, Data2G and Aether HF. It has been tested with five simulated stations on each, not on the air.
 - **User manual:** running a net, and taking part in one.
 
+### the map
+
+- **The map shows day and night.** The part of the world where it is night now is shaded, darker through each stage of twilight, and moves with the time. A small sun marks where it is overhead. It is worked out from your computer's clock, without internet, and is the same with every modem. "Day and night" above the map switches it off.
+- **The outlines of the continents are easier to see**, in every theme.
+- **User manual:** day and night on the map.
+
 ## 0.5.0-beta.13 — 27 December 2026
 
 ### encryption with every modem
