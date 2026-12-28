@@ -46,6 +46,8 @@ export const HELP = {
   logbook: topic("nav.logbook", "logbook"),
   games: topic("nav.games", "games"),
   map: topic("nav.map", "map"),
+  band: topic("nav.band", "band"),
+  "band-width": topic("band.width", "band"),
   propagation: topic("nav.propagation", "propagation"),
   diagnostics: topic("nav.diagnostics", "asking"),
   settings: toured("settings", "settings"),

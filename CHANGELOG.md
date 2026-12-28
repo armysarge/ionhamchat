@@ -1,5 +1,17 @@
 # Planning changes
 
+## Unreleased
+
+### the band, from your radio
+
+- **A new page, Band, shows the spectrum the radio itself sees**, up to 500 kHz on each side of your frequency, with a waterfall. For now it needs an Icom IC-7300 with Built-in radio control. It works with every modem, because the picture comes from the radio over its USB cable.
+- **Click a signal to tune to it.** It lands in the middle of the modem's sound, and the part of the band your modem uses is shaded. During a call and while you transmit, a click changes nothing.
+- **Two settings on the radio are needed:** CI-V USB Port on "Unlink from [REMOTE]" and CI-V USB Baud Rate on 115200. The page tells you when one is missing.
+- **Tuning and PTT come first.** The radio sends its spectrum only while the page is open. If it stops answering commands meanwhile, the spectrum is switched off. The radio's own screen goes back to how it was when you leave the page.
+- A device that uses your station from another computer sees the page too, if both run this version.
+- It has been tested with a simulated IC-7300 only, not yet with a real one.
+- **User manual:** the new page and the settings on the radio.
+
 ## 0.5.0-beta.13 — 27 December 2026
 
 ### encryption with every modem

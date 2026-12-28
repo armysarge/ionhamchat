@@ -107,6 +107,7 @@
     "chats": "Discussions",
     "broadcasts": "Diffusions",
     "map": "Carte",
+    "band": "Bande",
     "propagation": "Propagation",
     "relay": "Relais",
     "relayDecide": "{n} message attend votre décision | {n} messages attendent votre décision",
@@ -2288,6 +2289,38 @@
     "installFailed": "Impossible d'installer la mise à jour : {reason}",
     "coreStopped": "Le programme d'installation n'a pas démarré, et le contrôle de la radio était déjà arrêté pour lui. Redémarrez IonHamChat pour le retrouver. ({reason})"
   },
+  "band": {
+    "title": "Bande",
+    "from": "Ce que votre poste entend lui-même",
+    "dial": "MHz au cadran",
+    "width": "Largeur",
+    "span": "±{khz} kHz",
+    "hint": "Cliquez sur un signal pour vous y accorder. La partie ombrée est ce que votre modem utilise, {hz} Hz.",
+    "tuneTo": "Cliquez pour passer sur {freq} MHz.",
+    "onAir": "Vous émettez : l'image est figée.",
+    "scale": "Force : l'échelle propre au poste",
+    "spectrumAria": "Spectre : force du signal selon la fréquence dans la bande",
+    "waterfallAria": "Cascade : la bande dans le temps, le plus récent en haut",
+    "openRig": "Ouvrir les réglages du poste",
+    "again": "Réessayer",
+    "why": {
+      "starting": "En attente du spectre du poste…",
+      "linkDown": "Le poste ne répond pas. Le spectre apparaîtra dès qu'il répondra.",
+      "tooOld": "La station affichée utilise une version d'IonHamChat sans cette page. Mettez IonHamChat à jour là-bas.",
+      "noRadio": "Cette page montre le spectre d'un Icom IC-7300, envoyé par son câble USB. Aucun contrôle radio n'est encore réglé : choisissez Contrôle radio intégré et l'IC-7300.",
+      "notBuiltIn": "Hamlib ou FLRig utilise le port USB du poste et ne transmet pas son spectre. Pour le voir ici, choisissez Contrôle radio intégré et l'Icom IC-7300.",
+      "otherRadio": "Pour l'instant, cette page ne fonctionne qu'avec l'Icom IC-7300. IonHamChat ne peut pas montrer le spectre du poste que vous avez choisi.",
+      "tooSlow": "L'IC-7300 n'envoie son spectre qu'à 115200 bauds, et votre poste est réglé sur une vitesse plus basse. Changez-la des deux côtés :",
+      "refused": "Le poste a répondu qu'il n'enverra pas son spectre. Vérifiez ces réglages :",
+      "noData": "Le poste a accepté d'envoyer son spectre, mais rien n'est arrivé. Vérifiez ces réglages :",
+      "stopped": "Le spectre a été coupé, car le poste ne répondait plus aux commandes pendant l'envoi. L'accord et le PTT passent d'abord."
+    },
+    "step": {
+      "link": "Sur le poste, ouvrez MENU, SET, Connectors, CI-V, et réglez CI-V USB Port sur « Unlink from [REMOTE] ».",
+      "baud": "Au même endroit, réglez CI-V USB Baud Rate sur 115200.",
+      "app": "Dans IonHamChat, choisissez 115200 dans Réglages → Poste."
+    }
+  },
   "propagation": {
     "title": "Propagation",
     "estimateNote": "Une estimation d'après l'heure, la saison et un cycle solaire moyen. Ce n'est pas une prévision, et les conditions réelles varient.",
@@ -2618,6 +2651,8 @@
       "logbook": "Une fiche pour chaque contact. Cliquez sur l'une d'elles pour la voir ou la compléter. Une fiche close ne peut plus être modifiée.",
       "games": "Des jeux au tour par tour avec une autre station. Les coups voyagent comme des lignes de discussion et attendent une liaison : une partie peut durer des jours.",
       "map": "Les stations entendues ou contactées, placées selon le carré locator qu'elles ont donné. Molette pour zoomer, glisser pour déplacer, clic sur un repère pour voir la station.",
+      "band": "La partie de la bande autour de votre fréquence, telle que le poste l'entend lui-même, avec la dernière demi-minute dans la cascade. Cliquez sur un signal pour vous y accorder. Cela fonctionne avec l'Icom IC-7300 et le contrôle radio intégré, avec tous les modems.",
+      "band-width": "La part de bande visible de chaque côté de votre fréquence. L'écran du poste change aussi, et redevient comme avant quand vous quittez cette page.",
       "propagation": "Une estimation des bandes sans doute ouvertes, heure par heure en UTC. Elle vient de l'heure, de la saison et d'un cycle solaire type, pas de données en direct. Elle a besoin de votre locator.",
       "diagnostics": "Des détails techniques pour trouver les pannes. Vous n'avez pas besoin de cette page pour opérer.",
       "manual": "Le manuel complet, dans l'application. Vous pouvez y chercher et le garder ouvert à côté de ce que vous faites.",

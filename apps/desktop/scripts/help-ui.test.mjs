@@ -28,7 +28,7 @@ const middle = (p, selector) => p.locator(selector).first().evaluate((e) => {
 
 const scenarios = {
   async "asking about everything on each page changes nothing"(p) {
-    for (const rail of ["operate", "chats", "files", "broadcasts", "logbook", "games", "map", "propagation", "settings"]) {
+    for (const rail of ["operate", "chats", "files", "broadcasts", "logbook", "games", "map", "band", "propagation", "settings"]) {
       await p.click(`.rail [data-rail=${rail}]`);
       await p.waitForTimeout(250);
       const before = await state(p);
@@ -321,6 +321,59 @@ const scenarios = {
     assert.equal(await p.evaluate(() => window.store.onAirLog.pttSince), null);
   },
 
+  async "the band page: a click tunes, the picture stands still on the air, and a gap in it is explained"(p) {
+    const sent = () => p.evaluate(() => window.sent.join());
+    const show = (picture) => p.evaluate((q) => window.shell("mc://band", q ?? window.bandPicture(14_105_000)), picture);
+    await p.click(".rail [data-rail=band]");
+    await p.locator(".band-page .none").waitFor();
+    assert.equal(await sent(), "band true");
+    for (const [state, button] of [["noRadio", ".open-rig"], ["tooSlow", ".open-rig"], ["refused", ".again"], ["stopped", ".again"]]) {
+      await show({ state, lowHz: 0, highHz: 0, centred: false, points: "" });
+      await p.locator(`.none[data-why=${state}] ${button}`).waitFor();
+    }
+    await p.click(".again");
+    await p.waitForFunction(() => window.sent.length === 3);
+    assert.equal(await sent(), "band true,band false,band true");
+    await show();
+    const fall = p.locator(".fall canvas");
+    await fall.waitFor();
+    await p.waitForTimeout(100);
+    const picture = () => p.locator(".spectrum canvas").evaluate((c) => c.toDataURL());
+    assert.ok(await fall.evaluate((c) => c.width > 600 && c.getContext("2d").getImageData(5, 1, 1, 1).data[3] > 0), "the first picture is drawn");
+    assert.equal(await p.locator(".width[aria-pressed=true]").innerText(), "±25 kHz");
+    const box = await p.locator(".picture").boundingBox();
+    const at = (hz) => box.x + ((hz - 14_080_000) / 50_000) * box.width;
+    await p.evaluate(() => { window.asked = []; const f = window.__TAURI_INTERNALS__.invoke; window.__TAURI_INTERNALS__.invoke = (n, a) => (n === "app_call" && window.asked.push(a.cmd), f(n, a)); });
+    await p.mouse.click(at(14_119_000), box.y + 60);
+    const asked = (type) => p.evaluate((q) => window.asked.filter((c) => c.type === q), type);
+    const [tuned] = await asked("rigSet");
+    assert.equal(tuned.change.type, "frequency");
+    assert.ok(Math.abs(tuned.change.hz - 14_117_500) <= 100, String(tuned.change.hz));
+    await p.locator(".width").nth(4).click();
+    assert.deepEqual(await asked("setBandSpan"), [{ type: "setBandSpan", hz: 50_000 }]);
+    // On the air: nothing new is drawn, and a click tunes nothing.
+    await p.evaluate(() => window.coreSays({ type: "rig", rig: { ...window.store.snapshot.value.rig, modemKeyed: true } }));
+    const before = await picture();
+    await show();
+    await p.waitForTimeout(100);
+    assert.ok((await picture()) === before, "it moved while transmitting");
+    await p.mouse.click(at(14_093_200), box.y + 60);
+    assert.equal((await asked("rigSet")).length, 1);
+    await p.locator(".band-page .err").waitFor();
+    assert.match(await p.locator(".hint").innerText(), /transmitting/);
+    await p.evaluate(() => window.coreSays({ type: "rig", rig: { ...window.store.snapshot.value.rig, modemKeyed: false } }));
+    await show();
+    await p.waitForTimeout(100);
+    assert.ok((await picture()) !== before, "it goes on afterwards");
+    await p.click(".rail [data-rail=map]");
+    await p.waitForFunction(() => window.sent.at(-1) === "band false");
+  },
+
+  async "the band page of an older station says so"(p) {
+    await p.click(".rail [data-rail=band]");
+    await p.locator(".none[data-why=tooOld]").waitFor();
+  },
+
   async "with reduced motion the header lights up and stands still"(p) {
     const picture = () => p.locator("header .tx-wave").evaluate((c) => c.toDataURL());
     await p.emulateMedia({ reducedMotion: "reduce" });
@@ -351,7 +404,8 @@ const scenarios = {
     assert.deepEqual(await p.evaluate(() => window.sent), ['remote_answer {"id":"c3","role":null}', 'remote_answer {"id":"c3","role":"view"}']);
   },
 };
-const OPTIONS = { "during a link the chat's own buttons stay in reach": "?linked", "during the setup guide": "?new",
+const OPTIONS = { "the band page: a click tunes, the picture stands still on the air, and a gap in it is explained": "?band", "the band page of an older station says so": "?band=old",
+   "during a link the chat's own buttons stay in reach": "?linked", "during the setup guide": "?new",
   "remote access shows its devices, and removing one is asked first": "?remote=code", "a device that asks to connect is let in only by Allow": "?remote=ask",
   "another station is on the screen, and what this device may not do is off": "?viewer=view", "a lost station says so, and the way back is one press": "?viewer=operate",
   "a station that has not answered yet holds the page, not the window": "?viewer=first", "a station is paired with by its code": "?viewer=known",

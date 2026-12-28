@@ -293,6 +293,8 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     // The waterfall's look (owner, 30 Nov).
     "waterfall.speedOpt.": () => constOf("waterfallLook.ts", "SPEEDS"),
     "waterfall.palette.": () => constOf("waterfallLook.ts", "PALETTES"),
+    // Why the Band page has no picture.
+    "band.why.": () => constOf("views/Band.vue", "WHY"),
     "rig.refused.": () => constOf("rig.ts", "REFUSALS"),
     "settings.tabs.": () => constOf("views/Settings.vue", "TABS"),
     // Updates (U1): the shell's states and the core's install refusals (updates.ts).
