@@ -152,6 +152,12 @@ impl Files {
                 let done = inner.app.call(AppCommand::ExportConversation { peer, path: path.clone() }).await?;
                 (Some(folder), path.into(), "conversation".into(), exported(&done))
             }
+            Fetch::Net { id } => {
+                let folder = Folder::new(&inner.dir).map_err(io)?;
+                let path = export(&folder, "net");
+                let done = inner.app.call(AppCommand::ExportNet { id, path: path.clone() }).await?;
+                (Some(folder), path.into(), "net".into(), exported(&done))
+            }
         };
         let file = File::open(&path).await.map_err(io)?;
         let size = file.metadata().await.map_err(io)?.len();

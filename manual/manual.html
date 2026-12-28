@@ -152,7 +152,7 @@
   <tr><th>{{nav.operate}}</th><td>The station's home: call CQ, broadcast, beacons, the spectrum and what is happening on the air.</td></tr>
   <tr><th>{{nav.chats}}</th><td>Your conversations.</td></tr>
   <tr><th>{{nav.files}}</th><td>Files you have received.</td></tr>
-  <tr><th>{{nav.planned}}</th><td>Contacts you <a href="#planned">agreed on</a> with other stations, with a number while a proposal waits for your answer.</td></tr>
+  <tr><th>{{nav.planned}}</th><td>Contacts you <a href="#planned">agreed on</a> with other stations and <a href="#nets">nets</a>, with a number while a proposal waits for your answer.</td></tr>
   <tr><th>{{nav.relay}}</th><td>Messages you carry for other stations. It is there while your station relays, or still holds one.</td></tr>
   <tr><th>{{nav.broadcasts}}</th><td>Broadcasts you have sent, and messages other stations broadcast.</td></tr>
   <tr><th>{{nav.logbook}}</th><td>A record of every contact.</td></tr>
@@ -450,6 +450,41 @@
 </ul>
 <p>IonHamChat must be running. If it was closed at the time, it tells you when it opens that you missed the contact.</p>
 
+<h2 id="nets">Running a net</h2>
+<p>In a net, one operator runs a meeting of several stations on one frequency. The others check in, and each gets a turn. IonHamChat keeps the list and writes the short messages; the operator who runs the net decides every step.</p>
+<shot name="net" class="wide" alt="A running net: the numbered list of stations with whose turn it is, the buttons Next, Confirm and Add a station, and what was heard">A net seen by the station that runs it.</shot>
+<ol>
+  <li>On the {{nav.planned}} page press {{nets.openNow}}, give the net a name of up to 24 bytes and press {{nets.open}}. This tells everyone on the frequency. {{nets.openAgain}} repeats it for stations that come later.</li>
+  <li>Stations that check in appear on the list. Press the Confirm button to give them their numbers, up to four in one message. If a station did not hear that, it checks in again and you confirm it again. {{nets.add}} puts a station on the list that checked in by voice or with another program.</li>
+  <li>Press the Next button to give the turn to the station named on it. It also tells the station after that to get ready. Stations with priority traffic come first; {{nets.give}} lets you choose another one. A station that was not heard in its turn is marked, and you can give it the turn again.</li>
+  <li>{{nets.close}} tells everyone that the net is over. If you cannot send, {{nets.closeSilent}} ends it on your computer only.</li>
+</ol>
+<p>Everyone sends at most one message a minute, so a turn takes at least a minute. {{nets.csv}} keeps the list with its times as a CSV file for a spreadsheet. The last 100 nets you took part in stay on the page.</p>
+<p><b>All stations in a net must use the same modem.</b> Nets work with every modem that IonHamChat supports. Net messages are ordinary <a href="#broadcast">broadcasts</a> in plain text, never encrypted, so stations with an older version or another program can read them and take part by typing them:</p>
+<table>
+  <tr><th>NET OPEN Sunday Net</th><td>The net is open.</td></tr>
+  <tr><th>NET IN ZS6NET</th><td>A station checks in to the net of ZS6NET. With <code>TFC</code> at the end it has traffic, with <code>PRI</code> priority traffic.</td></tr>
+  <tr><th>NET OK 1 ZS1ABC ZS2DEF</th><td>Stations 1 and 2 are on the list.</td></tr>
+  <tr><th>NET NEXT 2 ZS2DEF ZS5GHI</th><td>It is the turn of number 2, ZS2DEF. ZS5GHI is next.</td></tr>
+  <tr><th>NET OUT ZS6NET</th><td>A station leaves the net of ZS6NET.</td></tr>
+  <tr><th>NET CLOSE</th><td>The net is over.</td></tr>
+  <tr><th>NET AT 100630Z 7110.0 Sunday Net</th><td>The next net: on the 10th at 06:30 UTC on 7110.0 kHz.</td></tr>
+</table>
+
+<h3>Planning a net</h3>
+<p>{{nets.plan}} on the {{nav.planned}} page saves a net with its time, frequency and how often it takes place. You get the same reminder as for a <a href="#planned-start">planned contact</a>, your radio can go to the frequency, and at the start a line at the top offers {{nets.open}}. IonHamChat never opens a net by itself.</p>
+<p>{{nets.announce}} broadcasts the net's next date and frequency, at most 28 days ahead. Stations that hear it find the net on their own {{nav.planned}} page and can add it with {{nets.addPlan}}. The message does not say that a net repeats, so announce each one.</p>
+
+<h2 id="nets-taking-part">Taking part in a net</h2>
+<p>When your station hears a net open, a line appears at the top of every page. Go to the {{nav.planned}} page, choose whether you have messages to pass on, and press {{nets.checkIn}}. Your check-in goes out after a random wait of up to 90 seconds and once the channel is clear, so that stations do not all send at once. {{nets.takeBack}} stops it before then.</p>
+<ul>
+  <li><b>Your number</b> comes with the confirmation. If it does not come, press {{nets.checkInAgain}}. A number missing from your list is a message you did not hear; later messages fill some of the gaps.</li>
+  <li><b>Your report</b> can be up to 40 bytes. Write it beforehand and switch on {{nets.onTurn}}, or press {{nets.sendNow}} when it is your turn. You are told when you are next and when your turn comes.</li>
+  <li><b>{{nets.leave}}</b> tells the operator that you are going.</li>
+</ul>
+<p>To say more than fits, plan a contact with that station or call it after the net.</p>
+<div class="note"><b>A callsign in a broadcast proves nothing.</b> Somebody could send net messages in another station's name. The worst that can do is show a wrong list or turn, or send the report you wrote for your turn too early. It cannot move your radio or start a call. With <a href="#signing">signed messages</a> on, net messages are signed as well, at the cost of a second transmission each.</div>
+
 <h2 id="writing">Writing faster</h2>
 <shot name="macros" alt="The macros menu open above the message box">Macros, emoji and files are beside the message box.</shot>
 <ul>
@@ -621,7 +656,7 @@
 <shot name="settings-station" class="wide" alt="The settings window with its pages as tabs along the top and the Station page open">The pages are the tabs along the top.</shot>
 <h2 id="notifications">Notifications and sounds</h2>
 <shot name="settings-notifications" alt="The notification settings with a switch for each kind">Choose what you want to be told about.</shot>
-<p>During quiet hours only a modem fault and the reminder and start of a <a href="#planned-start">planned contact</a> are shown.</p>
+<p>During quiet hours only a modem fault the reminder and start of a <a href="#planned-start">planned contact</a> or net, and your turn in a net are shown.</p>
 <p>IonHamChat also plays short sounds, for example when a message arrives, when you send one, and when one may not have arrived. Each has its own switch lower on the same page. They are never played on the radio's sound card and never while transmitting. If you hear nothing, pick a speaker by name: until the app knows which sound card is the radio's, it does not use the system default.</p>
 <h2 id="look">How it looks</h2>
 <shot name="settings-appearance" class="half" alt="The theme choices, density and text size">Night Red keeps your eyes used to the dark; the High Contrast themes are the easiest to read.</shot>

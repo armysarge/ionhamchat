@@ -47,6 +47,10 @@ pub enum Fetch {
     Conversation {
         peer: String,
     },
+    /// A net's list of stations.
+    Net {
+        id: i64,
+    },
 }
 
 /// Device to station.

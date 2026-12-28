@@ -8,8 +8,8 @@ mod modems;
 
 use mc_core::app::files::{TransferState, TransferView};
 use mc_core::app::{
-    spawn_app, AppCommand, AppHandle, AppOptions, AppSnapshot, ChannelState, CommandOk, ModemState, RigConfig,
-    RigLinkView, RigPttView, WaitKind, WaitTiming,
+    spawn_app, AppCommand, AppHandle, AppOptions, AppSnapshot, ChannelState, CommandOk, ModemState, NetAction,
+    NetTraffic, RigConfig, RigLinkView, RigPttView, WaitKind, WaitTiming,
 };
 use mc_core::files::PhotoSize;
 use mc_core::profile::{ModemTarget, StationProfile};
@@ -121,7 +121,11 @@ async fn serve_as(app: &AppHandle, dir: &Path, needs_operator: bool) -> Station 
 async fn bench() -> Bench {
     let dir = tempfile::tempdir().unwrap();
     let net = FakeNet::start().await;
-    let app = app(dir.path(), US, modems::target(ModemDriver::Mercury, net.a_base)).await;
+    let mut modem = modems::target(ModemDriver::Mercury, net.a_base);
+    if let ModemTarget::Existing { broadcast_port, .. } = &mut modem {
+        *broadcast_port = Some(net.a_bcast);
+    }
+    let app = app(dir.path(), US, modem).await;
     let station = serve(&app, dir.path()).await;
     Bench { station, app, net, dir }
 }
@@ -829,6 +833,38 @@ async fn a_waiting_cq_is_dropped_when_its_device_goes_silent() {
     drop(c);
     sleep(timing().gone * 3 / 2).await;
     assert!(snapshot(&b.app).await.tx_wait.is_some());
+}
+
+// ---- Nets ----
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_device_runs_a_net_and_fetches_its_list() {
+    let b = bench().await;
+    let d = paired(&b.station, "Phone", Role::Operate).await;
+    let (c, _rx) = d.connect().await;
+    let act = |action| AppCommand::NetDo { action };
+    c.call(&act(NetAction::Open { name: "Sunday".into() })).await.unwrap();
+    let end = Instant::now() + common::secs(15);
+    let id = loop {
+        let CommandOk::Nets { current, .. } = b.app.call(AppCommand::Nets).await.unwrap() else { panic!() };
+        if let Some(n) = current {
+            break n.id;
+        }
+        assert!(Instant::now() < end, "the net never opened");
+        // It opens once its message was on the air.
+        if !b.net.broadcast_log().is_empty() {
+            b.net.send_control(0, "PTT ON");
+            sleep(Duration::from_millis(100)).await;
+            b.net.send_control(0, "PTT OFF");
+        }
+        sleep(Duration::from_millis(50)).await;
+    };
+    c.call(&act(NetAction::Add { call: PEER.into(), traffic: NetTraffic::None })).await.unwrap();
+    c.call(&act(NetAction::Close { silently: true })).await.unwrap();
+    let mut list = Vec::new();
+    let f = c.fetch(Fetch::Net { id }, &mut list).await.unwrap();
+    assert_eq!((f.count, f.size), (Some(1), list.len() as u64));
+    assert!(String::from_utf8_lossy(&list).contains(PEER));
 }
 
 // ---- A device that only watches ----

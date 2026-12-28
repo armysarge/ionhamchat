@@ -7,7 +7,12 @@ export type PlanView = {
 /**
  * 32 hex digits; unique together with `peer`.
  */
-id: string, peer: string, 
+id: string, 
+/**
+ * `contact` or `net`: then `peer` runs it, `iCall` says that this station
+ * does, and `note` is its name.
+ */
+kind: string, peer: string, 
 /**
  * `proposed` (ours, unanswered), `offered` (theirs, unanswered), `agreed`
  * or `own`; closed: `declined`, `cancelled`, `replaced`, `expired`,

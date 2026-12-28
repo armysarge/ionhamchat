@@ -49,6 +49,7 @@ mod extras;
 mod files;
 mod freq;
 mod info;
+mod nets;
 mod plans;
 mod qsy;
 mod relay;
@@ -117,6 +118,8 @@ pub struct AppOptions {
     /// (tests); `None` is the real clock and 5 s.
     pub plan_clock: Option<fn() -> chrono::DateTime<chrono::Utc>>,
     pub plan_tick: Option<std::time::Duration>,
+    /// The longest a check-in to a net waits (tests); `None` is 90 s.
+    pub net_check_in_wait: Option<std::time::Duration>,
     /// The QSY windows (tests); `None` is B3's 60 s, 120 s and 20 s.
     pub qsy_windows: Option<super::qsy::QsyWindows>,
     /// The ping windows (tests shorten them).
@@ -175,6 +178,7 @@ impl Default for AppOptions {
             schedule_tick: None,
             plan_clock: None,
             plan_tick: None,
+            net_check_in_wait: None,
             qsy_windows: None,
             ping_windows: None,
             auto_connect_timing: None,
@@ -368,6 +372,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         rig: RigSide::with_options(opts.tune_limit, opts.rigctld_program, opts.managed_listen),
         audio: crate::app::audio::AudioSide::default(),
         freq: FreqSide::new(opts.schedule_clock, opts.schedule_tick),
+        nets: nets::NetsSide::new(opts.net_check_in_wait),
         plans: plans::PlansSide::new(opts.plan_clock, opts.plan_tick),
         info: info::InfoSide::default(),
         qsy: qsy::QsySide::new(opts.qsy_windows.unwrap_or_default()),
@@ -416,6 +421,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             let snr_wake = app.discovery.snr_wake();
             let purge_wake = app.purge_next;
             let relay_wake = app.relay_next;
+            let nets_wake = app.nets.wake();
             let plans_wake = app.plans.wake();
             tokio::select! {
                 req = rx.recv() => {
@@ -544,6 +550,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                 }
                 _ = tokio::time::sleep_until(purge_wake) => app.purge_due(),
                 _ = tokio::time::sleep_until(relay_wake) => app.relay_due(),
+                _ = tokio::time::sleep_until(nets_wake) => app.nets_due(),
                 _ = tokio::time::sleep_until(plans_wake) => app.plans_due(),
                 // A QSY window ends or a re-call is due: handled just below.
                 _ = tokio::time::sleep_until(qsy_wake.unwrap_or_else(tokio::time::Instant::now)), if qsy_wake.is_some() => {}
@@ -652,6 +659,7 @@ struct App {
     rig: RigSide,
     audio: crate::app::audio::AudioSide,
     freq: FreqSide,
+    nets: nets::NetsSide,
     plans: plans::PlansSide,
     info: info::InfoSide,
     qsy: qsy::QsySide,
@@ -859,6 +867,9 @@ impl App {
             AppCommand::CancelRelay { peer, id } => self.cancel_relay(&peer, &id),
             AppCommand::RelayItems => self.relay_items(),
             AppCommand::DecideRelay { origin, id, pass } => self.decide_relay(&origin, &id, pass),
+            AppCommand::Nets => self.nets(),
+            AppCommand::NetDo { action } => self.net_do(action),
+            AppCommand::ExportNet { id, path } => self.export_net(id, path),
             AppCommand::Plans => self.plans(),
             AppCommand::ProposePlan { plan } => self.propose_plan(plan),
             AppCommand::AnswerPlan { peer, id, accept, move_radio } => {
@@ -1801,6 +1812,7 @@ impl App {
     fn publish_broadcasts(&mut self, outcomes: Vec<(BroadcastKind, BroadcastOutcome)>) {
         // A message's signature goes once its outcome is published.
         let mut sign_after = None;
+        let mut net_unsent = false;
         for (kind, outcome) in outcomes {
             // Its gap starts once the modem has taken it (send gaps), and is
             // given back if the modem then never keyed it: not on the air.
@@ -1830,6 +1842,7 @@ impl App {
                     // Not confirmed: the message did not (provably) go out, and is not listed as sent.
                     if kind == BroadcastKind::Message && matches!(outcome, BroadcastOutcome::NotConfirmed { .. }) {
                         self.pending_message = None;
+                        net_unsent = true;
                     }
                     self.discovery.note("broadcast", activity_text(kind, &outcome))
                 }
@@ -1844,7 +1857,11 @@ impl App {
                 self.reset_unkeyed_port(kind);
             }
         }
+        if net_unsent {
+            self.net_unsent();
+        }
         if let Some(text) = sign_after {
+            self.net_sent(&text);
             self.send_broadcast_signature(&text);
         }
     }
@@ -2029,6 +2046,7 @@ impl App {
                 self.emit_all(purged);
                 self.chat = Some(s);
                 self.files_reset(&dir);
+                self.nets_opened();
             }
             Err(e) => tracing::warn!("station store unavailable: {e}"),
         }
@@ -2154,6 +2172,7 @@ impl App {
         self.beacon.select(target.as_ref().map(|p| p.id.clone()), &self.store);
         self.set_session(None);
         self.chat = None;
+        self.nets.forget();
         self.qso = None;
         self.discovery.modem_changed();
         // A new active profile (or none): its stored Receive only choice.
@@ -2367,6 +2386,7 @@ impl App {
                 if !leaving {
                     self.auto_heard(&events);
                 }
+                self.nets_heard(&events);
                 self.emit_all(events);
             }
             ReportKind::TelemetryCmds(tx) => self.rig_telemetry(tx),

@@ -6,7 +6,8 @@
 import type { AppEvent } from "./bindings/AppEvent";
 import type { PlanView } from "./bindings/PlanView";
 import type { NotifyPrefs } from "./bindings/NotifyPrefs";
-import { PLAN_NOTICES } from "./plans.ts";
+import { NET_NOTICES } from "./nets.ts";
+import { NET_PLAN_NOTICES, PLAN_NOTICES } from "./plans.ts";
 import { FRAME, isGameMove } from "./games/frame.ts";
 
 export type NoticeKind =
@@ -93,11 +94,18 @@ function gameNotice(peer: string, body: string, ctx: NotifyContext): Notice | nu
 /** A planned contact. Its reminder and its start are also shown in quiet
  *  hours: the operator agreed to be there. */
 function planNotice(kind: string, p: PlanView, ctx: NotifyContext): Notice | null {
-  if (!(PLAN_NOTICES as readonly string[]).includes(kind)) return null;
+  const net = p.kind === "net";
+  if (!((net ? NET_PLAN_NOTICES : PLAN_NOTICES) as readonly string[]).includes(kind)) return null;
   const urgent = kind === "soon" || kind === "start";
   if (!urgent && ctx.focused && ctx.page === "planned") return null;
   const at = { time: p.startUtc.slice(0, 16).replace("T", " "), freq: (p.freqHz / 1000).toFixed(1) };
-  return { kind: "plan", title: text(`notify.plan.${kind}`, { callsign: p.peer }), body: text("notify.plan.when", at), tag: "page:planned", urgent };
+  return { kind: "plan", title: net ? text(`notify.netPlan.${kind}`, { name: p.note || p.peer }) : text(`notify.plan.${kind}`, { callsign: p.peer }), body: text("notify.plan.when", at), tag: "page:planned", urgent };
+}
+
+/** A net. This station's turn is also shown in quiet hours, and at once. */
+function netNotice(kind: string, name: string, ctx: NotifyContext): Notice | null {
+  if (!(NET_NOTICES as readonly string[]).includes(kind) || (ctx.focused && ctx.page === "planned")) return null;
+  return { kind: "plan", title: text(`notify.net.${kind}`, { name }), body: null, tag: "page:planned", urgent: kind === "turn" };
 }
 
 /** What `event` should show, before quiet hours and switches are applied. */
@@ -157,6 +165,8 @@ function candidate(event: AppEvent, ctx: NotifyContext): Notice | null {
       return { kind: "beaconRefused", title: text("notify.beaconRefused.title"), body: text("notify.reason", { reason: event.outcome.reason }), tag: "page:operate", urgent: false };
     case "planNotice":
       return planNotice(event.kind, event.plan, ctx);
+    case "netNotice":
+      return netNotice(event.kind, event.name || event.netCall, ctx);
     default:
       return null;
   }

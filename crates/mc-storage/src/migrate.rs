@@ -34,9 +34,20 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration { to: 15, sql: MIGRATION_15 },
     Migration { to: 16, sql: MIGRATION_16 },
     Migration { to: 17, sql: MIGRATION_17 },
+    Migration { to: 18, sql: MIGRATION_18 },
 ];
 
-/// Planned contacts (28 Dec 2026), and later nets (`kind`): what this station
+/// Nets (28 Dec 2026): their lists of stations, running and past (`nets.rs`).
+const MIGRATION_18: &str = r#"
+CREATE TABLE nets (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  opened_utc  TEXT NOT NULL,
+  closed_utc  TEXT,
+  data        TEXT NOT NULL
+);
+"#;
+
+/// Planned contacts (28 Dec 2026), and nets (`kind`): what this station
 /// agreed, proposed, was offered or noted for itself (`plans.rs`). `start_utc`
 /// is the next time it takes place.
 const MIGRATION_17: &str = r#"

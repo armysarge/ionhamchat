@@ -6,6 +6,7 @@ fn plan(peer: &str, n: u8, state: PlanState, start: &str) -> PlanRow {
     PlanRow {
         peer: peer.into(),
         wire_id: [n; 16],
+        kind: if n.is_multiple_of(2) { "net" } else { "contact" }.into(),
         state,
         detail: None,
         start_utc: start.into(),
