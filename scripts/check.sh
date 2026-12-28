@@ -71,6 +71,8 @@ node --test apps/desktop/scripts/transfers.test.mjs
 node --test apps/desktop/scripts/wizard.test.mjs
 node --test apps/desktop/scripts/third-party.test.mjs
 node --test apps/desktop/scripts/logExport.test.mjs
+# Contacts sent to logging programs: what the Logbook says of each (logSend.ts).
+node --test apps/desktop/scripts/logSend.test.mjs
 # The latest broadcasts: the list, its dates and S/N (broadcastList.ts).
 node --test apps/desktop/scripts/broadcastList.test.mjs
 node --test apps/desktop/scripts/onAir.test.mjs

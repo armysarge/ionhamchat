@@ -51,6 +51,8 @@ watch(() => props.qso.id, () => {
 watch(() => props.qso, (q) => fill(q, false), { immediate: true, deep: true });
 
 const final = () => props.qso.state === "final";
+/** A finished record with neither a frequency nor a band still takes one: loggers refuse it without. */
+const needsFreq = () => final() && !props.qso.freq && !props.qso.band;
 const provenance = (q: Qso) => {
   const f = q.freq;
   if (!f) return t("qso.freqNone");
@@ -125,7 +127,7 @@ async function finalise() {
       <label>{{ t("qso.myPower") }} <input v-model="form.myPower" name="myPower" class="mono" maxlength="16" autocomplete="off" :disabled="final()" /></label>
       <label>
         {{ t("qso.freqMhz") }}
-        <input v-model="form.freqMhz" name="freqMhz" class="mono" inputmode="decimal" maxlength="12" autocomplete="off" :disabled="final()" :title="provenance(qso)" />
+        <input v-model="form.freqMhz" name="freqMhz" class="mono" inputmode="decimal" maxlength="12" autocomplete="off" :disabled="final() && !needsFreq()" :title="provenance(qso)" />
       </label>
     </div>
     <p class="muted small freq-source">{{ provenance(qso) }}</p>
@@ -136,7 +138,10 @@ async function finalise() {
       <button type="button" class="qso-finalise" :disabled="busy" @click="finalise">{{ t("qso.finalise") }}</button>
       <span class="saved small ok" role="status">{{ status }}</span>
     </div>
-    <p v-else class="muted small">{{ t("qso.finalNote") }}</p>
+    <template v-else>
+      <p class="muted small">{{ t(needsFreq() ? "qso.finalNoFreq" : "qso.finalNote") }}</p>
+      <div v-if="needsFreq()"><button type="submit" class="qso-save" :disabled="busy || !form.freqMhz.trim()">{{ t("qso.saveFreq") }}</button></div>
+    </template>
   </form>
 </template>
 

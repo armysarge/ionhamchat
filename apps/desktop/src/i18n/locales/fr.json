@@ -544,6 +544,7 @@
       "beacon": "Balise",
       "chat": "Discussion",
       "files": "Fichiers",
+      "logging": "Journal",
       "modem": "Modem",
       "encryption": "Chiffrement et signature",
       "computer": "Cet ordinateur",
@@ -903,6 +904,8 @@
     "finalise": "Consigner le QSO",
     "saved": "Enregistré",
     "finalNote": "Finalisée : cette fiche ne peut plus être modifiée.",
+    "finalNoFreq": "Finalisée, mais sans fréquence la plupart des logiciels de log la refusent. Vous pouvez encore en ajouter une.",
+    "saveFreq": "Enregistrer la fréquence",
     "freqNone": "Fréquence indisponible",
     "freqInvalid": "Saisissez la fréquence en MHz, par exemple 7.105",
     "freqKept": "La fréquence peut être modifiée, mais pas supprimée.",
@@ -951,6 +954,58 @@
       "modeInvalid": "Utilisez 1 à 20 lettres, chiffres ou -, par ex. DYNAMIC.",
       "missingBand": "{n} QSO n’a ni bande ni fréquence : la plupart des logiciels de log l’ignoreront. Ajoutez d’abord la bande dans sa fiche. | {n} QSO n’ont ni bande ni fréquence : la plupart des logiciels de log les ignoreront. Ajoutez d’abord la bande dans leurs fiches."
     }
+  },
+  "logging": {
+    "title": "Logiciels de log",
+    "what": "Chaque contact part de lui-même vers ces destinations quand sa fiche est finalisée. Les contacts restent sur cet ordinateur ou votre propre réseau. Cela fonctionne avec tous les modems.",
+    "noAnswer": "Les logiciels de log ne répondent pas : IonHamChat peut dire qu'un contact a été envoyé, pas qu'il a été enregistré. Vérifiez dans votre logiciel après le premier.",
+    "none": "Les contacts ne sont encore envoyés nulle part.",
+    "file": "Fichier ADIF",
+    "format": {
+      "adif": "Message ADIF",
+      "wsjtx": "Message WSJT-X"
+    },
+    "formatHint": {
+      "adif": "Pour les logiciels qui reçoivent l'ADIF par UDP, comme Log4OM. Activez-le dans le logiciel et utilisez le port qu'il affiche.",
+      "wsjtx": "Pour les logiciels qui écoutent déjà WSJT-X, comme N3FJP. Utilisez le port que WSJT-X utiliserait. Choisissez un seul des deux pour un logiciel, sinon il peut enregistrer chaque contact deux fois."
+    },
+    "test": "Tester",
+    "testProgram": "Envoyé, et rien n'indique que le port soit fermé. Aucun contact n'a été enregistré.",
+    "testFile": "Le fichier peut être écrit.",
+    "remove": "Retirer",
+    "removeAria": "Retirer {name}",
+    "onAria": "Envoyer les contacts à {name}",
+    "addProgram": "Ajouter un logiciel",
+    "sendAs": "Envoyer comme",
+    "host": "Adresse",
+    "port": "Port",
+    "hostHint": "127.0.0.1 est cet ordinateur. Pour un autre ordinateur de votre réseau, saisissez son adresse en chiffres.",
+    "hostWrong": "Cette adresse ne convient pas ici. Saisissez des chiffres, comme 192.168.1.20, d'un ordinateur de votre propre réseau.",
+    "portRange": "Le port doit être un nombre entier de 1 à 65535.",
+    "add": "Ajouter",
+    "addFile": "Ajouter à un fichier ADIF",
+    "fileHint": "Chaque contact est ajouté à la fin. Un fichier existant est conservé, même si cet ordinateur demande s'il faut le remplacer.",
+    "chooseFile": "Choisir le fichier…",
+    "failure": {
+      "nobodyListening": "Aucun logiciel n'écoute à cette adresse. Démarrez votre logiciel de log et vérifiez le port.",
+      "notSent": "L'envoi a échoué.",
+      "notWritten": "Le fichier n'a pas pu être écrit.",
+      "noBand": "Retenu : le contact n'a ni bande ni fréquence. Ajoutez la fréquence dans sa fiche."
+    },
+    "column": "Log",
+    "state": {
+      "sent": "Envoyé",
+      "failed": "Échec",
+      "noBand": "Sans bande",
+      "notSent": "Non envoyé"
+    },
+    "sentAt": "envoyé {time} UTC",
+    "sendAll": "Envoyer {n} contact en attente | Envoyer {n} contacts en attente",
+    "again": "Renvoyer",
+    "send": "Envoyer",
+    "twice": "Les contacts y vont déjà.",
+    "nowhere": "Activez d'abord un logiciel de log sous Réglages → Journal.",
+    "practice": "Les contacts d'entraînement avec le simulateur ne sont pas envoyés aux logiciels de log."
   },
   "macros": {
     "button": "Macros",
@@ -2879,6 +2934,7 @@
       "diagnostics": "Des détails techniques pour trouver les pannes. Vous n'avez pas besoin de cette page pour opérer.",
       "manual": "Le manuel complet, dans l'application. Vous pouvez y chercher et le garder ouvert à côté de ce que vous faites.",
       "logbook-export": "Enregistre vos contacts en ADIF pour un logiciel de trafic, ou en CSV pour un tableur.",
+      "logging": "Envoie chaque contact terminé à votre logiciel de log, ou l'ajoute à un fichier ADIF. Tout reste sur cet ordinateur ou votre propre réseau. Les logiciels ne répondent pas : « envoyé » veut dire parti, pas enregistré.",
       "heard": "Stations entendues depuis le démarrage de l'application, et comment. Cliquez sur l'une d'elles pour ouvrir sa discussion : cela n'envoie rien. Une station que vous entendez ne vous entend pas forcément.",
       "star": "Marque cette station comme favorite. Vous pouvez être averti quand elle est entendue, et choisir de ne relayer que pour les favorites.",
       "station-menu": "Ce que vous pouvez faire d'autre avec cette station : un ping, suggérer une autre fréquence ou enregistrer la discussion. Un appel, un ping et une suggestion émettent.",

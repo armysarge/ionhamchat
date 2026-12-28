@@ -96,6 +96,7 @@ export const HELP = {
   "station-details": topic("settings.tabs.station", "your-station"),
   share: topic("stationInfo.share.title", "during-link"),
   psk: topic("psk.title", "your-station"),
+  logging: topic("logging.title", "logging"),
   "auto-log": topic("logbook.finaliseOnDisconnect", "qso"),
   profiles: topic("settings.stationProfiles", "profiles"),
   "add-station": topic("settings.addStation", "modems"),
@@ -146,7 +147,7 @@ export type HelpId = keyof typeof HELP;
 
 /** The topic of each settings page: its tab, and what is on the page outside its cards. */
 export const SETTINGS_HELP = {
-  station: "station-details", profiles: "profiles", modem: "modem-menu", rig: "cat", audio: "audio", beacon: "beacon-content", chat: "writing",
+  station: "station-details", logging: "logging", profiles: "profiles", modem: "modem-menu", rig: "cat", audio: "audio", beacon: "beacon-content", chat: "writing",
   files: "file-settings", relay: "relay-settings", remote: "remote", notifications: "notifications", encryption: "encryption", computer: "computer",
   updates: "updates", appearance: "theme", about: "about",
 } as const satisfies Record<string, HelpId>;

@@ -114,6 +114,8 @@ pub struct AppSnapshot {
     pub notify_prefs: NotifyPrefs,
     /// The notice about encryption.
     pub encryption: Box<super::encryption::EncryptionState>,
+    /// Where finished contacts are sent (app-wide; none until one is added).
+    pub log_targets: Box<[super::logsend::LogTarget]>,
     /// Reporting heard stations to PSK Reporter (an app-wide switch, on by default).
     pub psk: Box<super::psk_reporter::PskView>,
     /// The rig as IonHamChat reads it through rigctld (M3b).
@@ -274,7 +276,8 @@ pub enum AppCommand {
     Qsos {
         limit: u32,
     },
-    /// Edit a draft record; a final one is refused.
+    /// Edit a draft record. A final one takes only a frequency, and only if it
+    /// has neither that nor a band.
     UpdateQso {
         id: String,
         edit: Box<QsoEdit>,
@@ -291,6 +294,35 @@ pub enum AppCommand {
     /// digits or '-', stored upper-cased; anything else is refused.
     SetAdifMode {
         mode: String,
+    },
+    /// Send finished contacts to a logging program, at an address on this
+    /// computer or a private network. No `id` adds it.
+    SaveLogProgram {
+        id: Option<String>,
+        format: super::logsend::LogFormat,
+        host: String,
+        port: u16,
+    },
+    /// Add finished contacts at the end of an ADIF file. No `id` adds it.
+    SaveLogFile {
+        id: Option<String>,
+        path: String,
+    },
+    SetLogTarget {
+        id: String,
+        on: bool,
+    },
+    DeleteLogTarget {
+        id: String,
+    },
+    /// Reach a place without logging anything there.
+    TestLogTarget {
+        id: String,
+    },
+    /// Send a finished contact again, or (with no `id`) all that some place
+    /// has not had.
+    SendQsos {
+        id: Option<String>,
     },
     /// The stations heard and contacted from `from_utc` up to `to_utc` (ISO 8601 UTC),
     /// with the locator each gave, for the Map page.
@@ -777,6 +809,14 @@ pub enum CommandOk {
     },
     RelaySettings {
         settings: crate::session::relay::RelayPolicy,
+    },
+    /// `failure` is `null` when nothing went wrong, as far as it can be told.
+    LogTest {
+        failure: Option<super::logsend::LogFailure>,
+        detail: Option<String>,
+    },
+    QsosQueued {
+        count: u32,
     },
     MapStations {
         stations: Vec<super::map::MapStation>,

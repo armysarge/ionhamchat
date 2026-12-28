@@ -64,7 +64,7 @@ export function describeError(e: unknown): string {
     const err = e as AppError;
     if (err.code === "validation" && err.errors.length) return err.errors.map((f) => `${f.field}: ${f.message}`).join("; ");
     // Encryption, chat-extras, planned-contact, net, relay, update and remote refusals have words of their own; the others show the core's.
-    if (err.code === "refused" && /^(encryption|extras|updates|plans|nets|psk|relay|remote|viewer)\./.test(err.reason) && te(err.reason)) return t(err.reason);
+    if (err.code === "refused" && /^(encryption|extras|updates|plans|nets|psk|logging|relay|remote|viewer)\./.test(err.reason) && te(err.reason)) return t(err.reason);
     if (te(err.key)) {
       return err.code === "notFound" ? t(err.key, { id: err.id }) : t(err.key, { message: "message" in err ? err.message : "" });
     }
@@ -72,6 +72,12 @@ export function describeError(e: unknown): string {
   }
   return String(e);
 }
+
+/** The core refused what was typed in this field. */
+export const wrongField = (e: unknown, field: string): boolean => {
+  const err = e as AppError | null;
+  return !!err && typeof err === "object" && err.code === "validation" && err.errors.some((f) => f.field === field);
+};
 
 export interface View {
   snapshot: AppSnapshot;

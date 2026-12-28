@@ -338,6 +338,22 @@ const scenarios = {
     assert.ok(!(await painted()));
   },
 
+  async "finished contacts say what became of them, and only what can go is sent"(p) {
+    await p.click(".rail [data-rail=logbook]");
+    assert.deepEqual(await p.locator("tbody td.sent").allTextContents(), ["Sent", "Failed", "No band", "Not sent"]);
+    await p.click(".send-unsent");
+    await p.locator("tbody tr").nth(2).click();
+    assert.ok(await p.locator(".send-again").isDisabled(), "a contact with no band has nothing to send");
+    assert.ok(await p.locator("input[name=rstSent]").isDisabled(), "a finished record stays as it is");
+    assert.ok(await p.locator(".qso-save").isDisabled());
+    await p.locator(".qso-form input:enabled").fill("14.110");
+    await p.click(".qso-save");
+    await p.click(".rail [data-rail=settings]");
+    await p.click("#tab-logging");
+    await p.locator(".test-place").first().click();
+    assert.deepEqual(await p.evaluate(() => window.sent), ["sendQsos", "updateQso", "testLogTarget"]);
+  },
+
   async "the first page offers a station somewhere else"(p) {
     await p.click(".open-connect");
     assert.equal(await p.locator(".device-name").inputValue(), "Garden laptop");
@@ -355,7 +371,7 @@ const OPTIONS = { "during a link the chat's own buttons stay in reach": "?linked
   "remote access shows its devices, and removing one is asked first": "?remote=code", "a device that asks to connect is let in only by Allow": "?remote=ask",
   "another station is on the screen, and what this device may not do is off": "?viewer=view", "a lost station says so, and the way back is one press": "?viewer=operate",
   "a station that has not answered yet holds the page, not the window": "?viewer=first", "a station is paired with by its code": "?viewer=known",
-  "the first page offers a station somewhere else": "?new" };
+  "the first page offers a station somewhere else": "?new", "finished contacts say what became of them, and only what can go is sent": "?contacts" };
 
 const server = await createServer({ server: { port: 0, strictPort: false, host: "127.0.0.1", hmr: false } });
 await server.listen();

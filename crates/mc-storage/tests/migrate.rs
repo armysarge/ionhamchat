@@ -484,3 +484,26 @@ fn migration_18_adds_nets() {
     assert_eq!(s.plans_open().unwrap()[0].kind, "contact");
     assert!(s.nets().unwrap().is_empty());
 }
+
+/// A contact from before its station was kept stays as it is, and is not sent
+/// anywhere yet.
+#[test]
+fn migration_19_adds_whose_a_qso_was_and_what_was_sent() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("station.db");
+    let at18 = MIGRATIONS.iter().position(|m| m.to == 18).unwrap() + 1;
+    drop(Store::open_with_migrations(&path, &MIGRATIONS[..at18]).unwrap());
+    Connection::open(&path)
+        .unwrap()
+        .execute(
+            "INSERT INTO qso_records (id, peer, start_utc, modem, state)
+             VALUES ('q1', 'ZS6ABC', '2026-12-01T10:00:00.000Z', 'XARA HF', 'final')",
+            [],
+        )
+        .unwrap();
+    let mut s = Store::open(&path).unwrap();
+    assert_eq!(s.schema_version().unwrap(), MIGRATIONS.last().unwrap().to);
+    let q = s.qso_by_id("q1").unwrap();
+    assert_eq!((q.modem.as_deref(), &q.my_call, &q.my_grid, &q.log_sent), (Some("XARA HF"), &None, &None, &None));
+    assert_eq!(s.set_qso_log_sent("q1", "[]").unwrap().log_sent.as_deref(), Some("[]"));
+}

@@ -29,7 +29,7 @@ export const stationOnScreen = (s: ViewerStatus | null): KnownStation | null => 
 
 /** Done only at the station itself, whatever the device's level (policy.rs). */
 export const STATION_ONLY: ReadonlySet<string> = new Set([
-  "getModemLaunch", "setModemLaunch", "exportPublicKey", "readPublicKey", "addTrustedStation", "saveDiagnostics",
+  "getModemLaunch", "setModemLaunch", "saveLogFile", "exportPublicKey", "readPublicKey", "addTrustedStation", "saveDiagnostics",
   "createStationKey", "deleteStationKey", "removeTrustedStation", "deleteProfile",
   "showInFolder", "diagnosticsPreview", "updateBlocker", "holdForUpdate", "shutdown",
 ]);

@@ -543,6 +543,7 @@
       "beacon": "Beacon",
       "chat": "Chat",
       "files": "Files",
+      "logging": "Logging",
       "modem": "Modem",
       "encryption": "Encryption & signing",
       "computer": "This computer",
@@ -902,6 +903,8 @@
     "finalise": "Log QSO",
     "saved": "Saved",
     "finalNote": "Finalised: this record can no longer be changed.",
+    "finalNoFreq": "Finalised, but without a frequency most logging programs refuse it. You can still add one.",
+    "saveFreq": "Save the frequency",
     "freqNone": "Frequency unavailable",
     "freqInvalid": "Enter the frequency in MHz, for example 7.105",
     "freqKept": "A frequency can be changed but not removed.",
@@ -950,6 +953,58 @@
       "modeInvalid": "Use 1 to 20 letters, digits or -, e.g. DYNAMIC.",
       "missingBand": "{n} QSO has no band or frequency: most loggers will skip it. Add the band in its record first. | {n} QSOs have no band or frequency: most loggers will skip them. Add the band in their records first."
     }
+  },
+  "logging": {
+    "title": "Logging programs",
+    "what": "Each contact goes to these places by itself when its record is finalised. Contacts stay on this computer or your own network. This works with every modem.",
+    "noAnswer": "Logging programs do not answer, so IonHamChat can tell that a contact was sent, not that it was saved. Look in your logging program after the first one.",
+    "none": "Contacts are not sent anywhere yet.",
+    "file": "ADIF file",
+    "format": {
+      "adif": "ADIF message",
+      "wsjtx": "WSJT-X message"
+    },
+    "formatHint": {
+      "adif": "For programs that take ADIF over UDP, such as Log4OM. Switch that on in the program and use the port it shows.",
+      "wsjtx": "For programs that already listen to WSJT-X, such as N3FJP. Use the port that WSJT-X would use. Choose only one of the two for a program, or it may log each contact twice."
+    },
+    "test": "Test",
+    "testProgram": "Sent, and nothing said the port is closed. No contact was logged.",
+    "testFile": "The file can be written.",
+    "remove": "Remove",
+    "removeAria": "Remove {name}",
+    "onAria": "Send contacts to {name}",
+    "addProgram": "Add a program",
+    "sendAs": "Send as",
+    "host": "Address",
+    "port": "Port",
+    "hostHint": "127.0.0.1 is this computer. For another computer on your network, type its address in numbers.",
+    "hostWrong": "That address does not work here. Type numbers, such as 192.168.1.20, of a computer on your own network.",
+    "portRange": "The port must be a whole number from 1 to 65535.",
+    "add": "Add",
+    "addFile": "Add to an ADIF file",
+    "fileHint": "Each contact is added at the end. An existing file is kept, even if this computer asks whether to replace it.",
+    "chooseFile": "Choose the file…",
+    "failure": {
+      "nobodyListening": "No program is listening there. Start your logging program and check the port.",
+      "notSent": "It could not be sent.",
+      "notWritten": "The file could not be written.",
+      "noBand": "Held back: the contact has no band or frequency. Add the frequency in its record."
+    },
+    "column": "Log",
+    "state": {
+      "sent": "Sent",
+      "failed": "Failed",
+      "noBand": "No band",
+      "notSent": "Not sent"
+    },
+    "sentAt": "sent {time} UTC",
+    "sendAll": "Send {n} contact not sent yet | Send {n} contacts not sent yet",
+    "again": "Send again",
+    "send": "Send",
+    "twice": "Contacts already go there.",
+    "nowhere": "Switch on a logging program under Settings → Logging first.",
+    "practice": "Practice contacts with the simulator are not sent to logging programs."
   },
   "macros": {
     "button": "Macros",
@@ -2878,6 +2933,7 @@
       "diagnostics": "Technical details for finding faults. You do not need this page to operate.",
       "manual": "The whole user manual, inside the app. You can search it, and keep it open beside what you are doing.",
       "logbook-export": "Saves your contacts as ADIF for a logging program, or as CSV for a spreadsheet.",
+      "logging": "Sends each finished contact to your logging program by itself, or adds it to an ADIF file. It stays on this computer or your own network. The programs do not answer, so \"sent\" means that it left, not that it was saved.",
       "heard": "Stations heard since the app started, and how. Click one to open its chat: that sends nothing. A station you hear may not hear you.",
       "star": "Marks this station as a favourite. You can get a notification when it is heard, and choose to relay messages for favourites only.",
       "station-menu": "What else you can do with this station, such as pinging it, suggesting another frequency or saving the chat. A call, a ping and a suggestion transmit.",

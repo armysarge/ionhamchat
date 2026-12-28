@@ -49,6 +49,7 @@ mod extras;
 mod files;
 mod freq;
 mod info;
+mod logsend;
 mod nets;
 mod plans;
 mod qsy;
@@ -309,6 +310,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
     let (events, _) = broadcast::channel(opts.event_ring.max(1));
     let (reports, mut report_rx) = mpsc::channel(256);
     let stations_root = opts.stations_root.clone().or_else(|| opts.sim_root.as_ref().map(|r| r.join("stations")));
+    let (logging, mut log_done) = logsend::LogSide::new();
     let mut app = App {
         store,
         log: EventLog::new(opts.event_ring),
@@ -380,6 +382,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         auto: super::autoconnect::AutoConnect::new(opts.auto_connect_timing.unwrap_or_default()),
         auto_shown: Vec::new(),
         files: files::FilesSide::default(),
+        logging,
         psk: opts.psk_endpoint.map(super::psk_reporter::spawn),
         psk_lookup: super::psk_lookup::Lookup::new(opts.psk_query_base),
     };
@@ -474,6 +477,10 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                                     app.psk_spots(callsign, reply);
                                     continue;
                                 }
+                                AppCommand::TestLogTarget { id } => {
+                                    app.test_log_target(id, reply);
+                                    continue;
+                                }
                                 AppCommand::HamlibModels { hamlib_dir } => {
                                     app.hamlib_models(hamlib_dir, reply);
                                     continue;
@@ -527,6 +534,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                     let silent = *silence.borrow_and_update();
                     app.channel.on_silence(silent, tokio::time::Instant::now());
                 }
+                Some(done) = log_done.recv() => app.log_result(done),
                 Some(said) = app.busy.next() => app.busy_calibration(said),
                 // A throttled rig event or a held call is due: handled just below.
                 _ = tokio::time::sleep_until(rig_wake.unwrap_or_else(tokio::time::Instant::now)), if rig_wake.is_some() => {}
@@ -664,6 +672,7 @@ struct App {
     info: info::InfoSide,
     qsy: qsy::QsySide,
     files: files::FilesSide,
+    logging: logsend::LogSide,
     extras: extras::ExtrasSide,
     /// The stations to call when next heard, and what was last published of them.
     auto: super::autoconnect::AutoConnect,
@@ -1095,17 +1104,35 @@ impl App {
             }
             AppCommand::UpdateQso { id, edit } => {
                 let edit = edit.validate().map_err(|errors| AppError::Validation { errors })?;
-                let row = self.chat_store()?.update_qso(&id, &edit).map_err(|e| qso_error(e, &id))?;
-                Ok(CommandOk::Qso(self.qso_changed(row)))
+                let store = self.chat_store()?;
+                let row = match (store.update_qso(&id, &edit), edit.freq_hz) {
+                    // A finished contact without a frequency gets one, and nothing else.
+                    (Err(StorageError::QsoFinal(_)), Some(hz)) => {
+                        store.complete_qso(&id, hz, edit.band.as_deref(), logbook::OPERATOR_SOURCE)
+                    }
+                    (r, _) => r,
+                }
+                .map_err(|e| qso_error(e, &id))?;
+                Ok(CommandOk::Qso(self.qso_finished(row)))
             }
             AppCommand::FinaliseQso { id } => {
                 let row = self.chat_store()?.finalise_qso(&id).map_err(|e| qso_error(e, &id))?;
-                Ok(CommandOk::Qso(self.qso_changed(row)))
+                Ok(CommandOk::Qso(self.qso_finished(row)))
             }
             AppCommand::SetFinaliseOnDisconnect { on } => {
                 self.store.set_setting(FINALISE_SETTING, if on { "true" } else { "false" }).map_err(storage)?;
                 Ok(CommandOk::Done)
             }
+            AppCommand::SaveLogProgram { id, format, host, port } => {
+                self.save_log_place(id, super::logsend::LogPlace::Program { format, host, port })
+            }
+            AppCommand::SaveLogFile { id, path } => self.save_log_place(id, super::logsend::LogPlace::File { path }),
+            AppCommand::SetLogTarget { id, on } => self.switch_log_target(id, on),
+            AppCommand::DeleteLogTarget { id } => self.delete_log_target(id),
+            AppCommand::TestLogTarget { .. } => {
+                Err(AppError::Internal { message: "TestLogTarget is answered by the service loop".into() })
+            }
+            AppCommand::SendQsos { id } => self.send_qsos(id),
             AppCommand::MapStations { from_utc, to_utc } => {
                 let store = self.chat_store()?;
                 let heard = store.heard_between(&from_utc, &to_utc).map_err(storage)?;
@@ -2478,7 +2505,8 @@ impl App {
     /// Draft the QSO record of a session that just started.
     /// `qsy_from`: the first session's QSO, when this is a QSY's re-call.
     fn begin_qso(&mut self, s: &SessionInfo, grid: Option<String>, tuning: &Tuning, qsy_from: Option<String>) {
-        let driver = self.active_profile().map_or(ModemDriver::Mercury, |p| p.modem.driver());
+        let Some(me) = self.active_profile() else { return };
+        let driver = me.modem.driver();
         let Some(store) = self.chat.as_mut() else { return };
         let mut row = logbook::draft_row(&Start {
             session_id: &s.session_id,
@@ -2486,6 +2514,8 @@ impl App {
             start_utc: &s.since_utc,
             bandwidth: &s.bandwidth,
             modem: driver.adapter().name(),
+            my_call: &me.callsign,
+            my_grid: me.grid.clone(),
             grid,
             tuning,
         });
@@ -2511,7 +2541,7 @@ impl App {
         });
         match ended {
             Ok(Some(row)) => {
-                self.qso_changed(row);
+                self.qso_finished(row);
             }
             Ok(None) => {}
             Err(e) => tracing::warn!("could not end the QSO record: {e}"),
@@ -2717,6 +2747,7 @@ impl App {
             ui_language: self.ui_language(),
             notify_prefs: self.notify_prefs(),
             encryption: Box::new(self.encryption_state()),
+            log_targets: self.log_targets().into(),
             psk: Box::new(self.psk_view()),
             rig: Box::new(self.rig.policy.view(tokio::time::Instant::now())),
             tune: self.rig.tune.view(),

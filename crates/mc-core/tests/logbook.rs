@@ -184,6 +184,7 @@ async fn session_creates_one_draft_with_bandwidth_and_peer() {
     assert!(q.bandwidth.as_deref().is_some_and(|b| !b.is_empty()), "{q:?}");
     assert_eq!(q.grid.as_deref(), Some("KG33xi"), "the peer's grid comes from the heard list");
     assert!(q.session_id.is_some());
+    assert_eq!((q.my_call.as_deref(), q.my_grid.as_deref()), (Some("ZS6ABC"), None), "whose contact it is");
 
     // Later changes in the same session (an ack, a status) make no second draft.
     h.call(AppCommand::SendChat { peer: PEER.into(), text: "hi".into() }).await.unwrap();

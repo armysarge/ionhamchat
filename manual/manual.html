@@ -536,11 +536,27 @@
 <h2 id="qso">The QSO record</h2>
 <shot name="qso" class="small" alt="The QSO record beside a chat, with reports, name, QTH, frequency and notes">Filled in while you chat.</shot>
 <p>A record starts by itself when a link comes up. The start time, station, band and frequency are filled in for you, as far as the radio reports them. Add the reports, name and notes. {{qso.save}} keeps it open for changes. {{qso.finalise}} closes it, and a closed record can no longer be changed.</p>
-<p>To close every record when its link ends, switch on {{logbook.finaliseOnDisconnect}} under {{nav.settings}} → {{settings.tabs.station}}.</p>
+<p>To close every record when its link ends, switch on {{logbook.finaliseOnDisconnect}} under {{nav.settings}} → {{settings.tabs.logging}}.</p>
 <h2 id="logbook">The logbook and export</h2>
 <shot name="logbook" class="wide" alt="The logbook with one contact and its record open">Click a contact to open its record. Click a column's title to sort.</shot>
 <p>{{logbook.export.button}} saves the logbook as ADIF for your logging program, or as CSV for a spreadsheet. ADIF has no name for Mercury yet, so contacts are exported with the mode DYNAMIC. Some programs, Log4OM among them, need that mode added to their list first, or you can type another in {{logbook.export.mode}}. Each contact also names the modem it was made with: in the ADIF field APP_MERCURYCHAT_MODE, and in the mode column of the CSV. Contacts logged before the version that added this say MERCURY, whatever modem they used.</p>
-<p>Many loggers skip contacts with no band or frequency. The app warns you when there are any: type the frequency in the record before you export.</p>
+<p>Many loggers skip contacts with no band or frequency. The app warns you when there are any: type the frequency in the record before you export. If a closed record has neither, you can still add the frequency, and nothing else.</p>
+<h2 id="logging">Sending contacts to your logging program</h2>
+<p>IonHamChat can pass each contact to your logging program by itself, with every modem. Add the program under {{nav.settings}} → {{settings.tabs.logging}}. Nothing is sent until you do, and contacts only go to this computer or your own network.</p>
+<table>
+  <tr><th>{{logging.sendAs}}</th><th>For</th><th>Usual port</th></tr>
+  <tr><td>{{logging.format.adif}}</td><td>Programs that take ADIF over UDP, such as Log4OM</td><td>2333</td></tr>
+  <tr><td>{{logging.format.wsjtx}}</td><td>Programs that already listen to WSJT-X, such as N3FJP</td><td>2237</td></tr>
+  <tr><td>{{logging.file}}</td><td>Everything else: each contact is added at the end of a file that your program can import</td><td></td></tr>
+</table>
+<ol>
+  <li>In your logging program, switch on receiving contacts over UDP and note the port.</li>
+  <li>In IonHamChat, choose how to send, type the port and press {{logging.add}}. Use only one of the two messages for a program, or it may log each contact twice.</li>
+  <li>Press {{logging.test}}. It logs no contact. If it says that no program is listening, check that your logging program is open and that the port is the same.</li>
+</ol>
+<p>A contact goes out when you press {{qso.finalise}}, or when the link ends if {{logbook.finaliseOnDisconnect}} is on. The logbook then has a column that says {{logging.state.sent}}, {{logging.state.failed}}, {{logging.state.noBand}} or {{logging.state.notSent}}. Open a contact to see why, and to press {{logging.again}}.</p>
+<p><b>{{logging.state.sent}} does not mean saved.</b> Logging programs do not answer, so look in yours after the first contact. A contact without a band or frequency is held back, because most programs refuse it. It goes out once you add the frequency.</p>
+<p>Your own callsign and locator now go with each contact, here and in the export. Contacts made before the version that added this do not have them.</p>
 
 <h1 id="games">Games</h1>
 <shot name="games" class="wide" alt="A chess game against SIM1 on a 3D board">Chess against the practice station.</shot>
@@ -637,7 +653,7 @@
 
 <h1 id="settings">Settings at a glance</h1>
 <table>
-  <tr><th>{{settings.tabs.station}}</th><td>Your name, locator, radio and antenna; what you share; PSK Reporter; closing records automatically; macros.</td></tr>
+  <tr><th>{{settings.tabs.station}}</th><td>Your name, locator, radio and antenna; what you share; PSK Reporter; macros.</td></tr>
   <tr><th>{{settings.tabs.profiles}}</th><td>Your stations, adding one, and running the setup guide again.</td></tr>
   <tr><th>{{settings.tabs.modem}}</th><td>What the modem supports, starting an external one, and for Mercury {{modem.lbt}} and the <a href="#busy-detector">busy detector</a>.</td></tr>
   <tr><th>{{settings.tabs.rig}}</th><td>Radio control, PTT, levels per band, the frequency list and the schedule.</td></tr>
@@ -645,6 +661,7 @@
   <tr><th>{{settings.tabs.beacon}}</th><td>What your beacon carries.</td></tr>
   <tr><th>{{settings.tabs.chat}}</th><td>Spelling, "is typing", asking before a call, and your away message.</td></tr>
   <tr><th>{{settings.tabs.files}}</th><td>The largest file to accept, the receive folder and the photo size.</td></tr>
+  <tr><th>{{settings.tabs.logging}}</th><td>Closing records automatically, and the logging programs and files that contacts go to.</td></tr>
   <tr><th>{{settings.tabs.relay}}</th><td>Whether you <a href="#relay">pass on messages</a> for others, for whom, and how many at once.</td></tr>
   <tr><th>{{settings.tabs.remote}}</th><td>Using this station <a href="#remote-access">from another computer</a>, or another station from this one.</td></tr>
   <tr><th>{{settings.tabs.notifications}}</th><td>Desktop notifications, quiet hours and the app's own sounds.</td></tr>

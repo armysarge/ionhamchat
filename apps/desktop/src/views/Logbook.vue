@@ -12,7 +12,8 @@ import type { Qso } from "../bindings/Qso";
 import { exportLogbook } from "../exports";
 import { adifModeOk, withoutBand } from "../logExport";
 import QsoForm from "../components/QsoForm.vue";
-import { activeProfile, logbook, reloadLogbook, setAdifMode, snapshot } from "../store";
+import { placeName, sendState, unsent } from "../logSend";
+import { activeProfile, logbook, reloadLogbook, sendQsos, setAdifMode, snapshot } from "../store";
 
 const { t } = useI18n();
 onMounted(() => void reloadLogbook());
@@ -74,6 +75,30 @@ function sort(c: Column) {
 const ariaSort = (c: Column) => (sortBy.value !== c ? "none" : ascending.value ? "ascending" : "descending");
 const when = (utc: string) => utc.slice(0, 10) + " " + utc.slice(11, 16);
 const mhz = (q: Qso) => (q.freq ? (q.freq.value / 1e6).toFixed(3) : "");
+
+// ---- logging programs (Settings → Logging)
+const targets = computed(() => (snapshot.value?.logTargets ?? []).filter((x) => x.on));
+const waiting = computed(() => unsent(logbook.qsos, targets.value));
+const sending = ref(false);
+const sendError = ref("");
+async function sendNow(id: string | null) {
+  sending.value = true;
+  sendError.value = "";
+  try {
+    await sendQsos(id);
+  } catch (e) {
+    sendError.value = describeError(e);
+  } finally {
+    sending.value = false;
+  }
+}
+/** What came of a contact at each place, in words. */
+const results = (q: Qso) =>
+  targets.value.map((x) => {
+    const r = q.logSent.find((s) => s.target === x.id);
+    const text = !r ? t("logging.state.notSent") : r.failure ? t(`logging.failure.${r.failure}`) + (r.detail ? ` ${r.detail}` : "") : t("logging.sentAt", { time: when(r.atUtc) });
+    return { id: x.id, name: placeName(x), text, failed: !!r?.failure };
+  });
 
 const FORMATS: ExportFormat[] = ["adif", "csv"];
 const format = ref<ExportFormat>("adif");
@@ -137,6 +162,10 @@ async function exportNow() {
       <span v-if="modeError" class="err small mode-error" role="alert">{{ modeError }}</span>
     </div>
     <p v-if="missingBand" class="warn small export-missing-band" role="status">{{ t("logbook.export.missingBand", { n: missingBand }, missingBand) }}</p>
+    <div v-if="waiting || sendError" data-help="logging" class="export-bar">
+      <button v-if="waiting" v-needs="'sendQsos'" class="send-unsent" :disabled="sending" @click="sendNow(null)">{{ t("logging.sendAll", { n: waiting }, waiting) }}</button>
+      <span v-if="sendError" class="err small" role="alert">{{ sendError }}</span>
+    </div>
     <div v-if="rows.length" class="layout">
       <div class="table-wrap">
         <table class="qsos">
@@ -147,6 +176,7 @@ async function exportNow() {
                   {{ t(`logbook.col.${c}`) }}<span v-if="sortBy === c" aria-hidden="true">{{ ascending ? " ▴" : " ▾" }}</span>
                 </button>
               </th>
+              <th v-if="targets.length" scope="col" class="sent-head">{{ t("logging.column") }}</th>
             </tr>
           </thead>
           <tbody>
@@ -166,6 +196,7 @@ async function exportNow() {
               <td class="mono rst-sent">{{ q.rstSent ?? "" }}</td>
               <td class="mono rst-rcvd">{{ q.rstRcvd ?? "" }}</td>
               <td class="state">{{ t(q.state === "final" ? "qso.state.final" : "qso.state.draft") }}</td>
+              <td v-if="targets.length" :class="['sent', { err: ['failed', 'noBand'].includes(sendState(q, targets)) }]">{{ sendState(q, targets) && t(`logging.state.${sendState(q, targets)}`) }}</td>
             </tr>
           </tbody>
         </table>
@@ -177,6 +208,11 @@ async function exportNow() {
           <button type="button" class="link" @click="discardEdits">{{ t("logbook.discard") }}</button>
         </p>
         <QsoForm ref="form" :qso="chosen" @dirty="(d) => { formDirty = d; if (!d) held = false; }" />
+        <div v-if="chosen.state === 'final' && targets.length" data-help="logging" class="stack sent-to">
+          <span class="label">{{ t("logging.title") }}</span>
+          <p v-for="r in results(chosen)" :key="r.id" :class="['small', { err: r.failed }]"><span class="mono">{{ r.name }}</span>: {{ r.text }}</p>
+          <div><button v-needs="'sendQsos'" class="send-again" :disabled="sending || sendState(chosen, targets) === 'noBand'" @click="sendNow(chosen.id)">{{ t(chosen.logSent.length ? "logging.again" : "logging.send") }}</button></div>
+        </div>
       </section>
     </div>
     <p v-else class="muted">{{ t("logbook.empty") }}</p>
@@ -194,6 +230,7 @@ h1 { font-size: calc(20px * var(--font-scale)); }
 .layout:not(:has(> .editor))::after { content: ""; }
 table { border-collapse: collapse; width: 100%; font-size: calc(13px * var(--font-scale)); }
 th { text-align: left; border-bottom: 1px solid var(--border-strong); }
+.sent-head { padding: 4px 6px; font-weight: 600; white-space: nowrap; }
 th button { min-height: 0; padding: 4px 6px; border-color: transparent; font-weight: 600; white-space: nowrap; }
 td { padding: 5px 6px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 tbody tr { cursor: pointer; }
