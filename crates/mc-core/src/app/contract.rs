@@ -585,6 +585,49 @@ pub enum AppCommand {
         id: String,
         pass: bool,
     },
+    /// The planned contacts: the open ones soonest first, then the closed.
+    Plans,
+    /// Plan a contact: proposed to the other station, or only noted here.
+    ProposePlan {
+        plan: super::plans::PlanDraft,
+    },
+    /// Accept or decline a proposal.
+    AnswerPlan {
+        peer: String,
+        id: String,
+        accept: bool,
+        /// With `accept`: the radio is to be moved there one minute before.
+        move_radio: bool,
+    },
+    /// Call off a plan; the other station is told now, or on the next link.
+    CancelPlan {
+        peer: String,
+        id: String,
+    },
+    /// This time is over, or will not be: a repeating plan goes on to its next.
+    /// `go_back` first returns the radio to where it was before the plan.
+    FinishPlan {
+        peer: String,
+        id: String,
+        go_back: bool,
+    },
+    /// Whether the radio is moved to the plan's frequency one minute before.
+    SetPlanRadio {
+        peer: String,
+        id: String,
+        on: bool,
+    },
+    /// Keep an unanswered proposal of ours as a note for this station only.
+    KeepPlan {
+        peer: String,
+        id: String,
+    },
+    /// The operator has seen that a time was missed; or, for a closed plan,
+    /// take it off the list.
+    DismissPlan {
+        peer: String,
+        id: String,
+    },
     /// The active profile's relay settings.
     RelaySettings,
     SetRelaySettings {
@@ -711,6 +754,9 @@ pub enum CommandOk {
     },
     RelayItems {
         items: Vec<super::relay::RelayItem>,
+    },
+    Plans {
+        plans: Vec<super::plans::PlanView>,
     },
     RelaySettings {
         settings: crate::session::relay::RelayPolicy,

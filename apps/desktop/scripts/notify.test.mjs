@@ -165,3 +165,23 @@ test("game_notices_coalesce_apart_from_messages", () => {
   assert.equal(summary.title.key, "notify.game.more");
   assert.equal(summary.tag, "page:games");
 });
+
+test("a planned contact's reminder and start are shown at once, in quiet hours too", () => {
+  const plan = (kind) => ({ type: "planNotice", kind, plan: { peer: "ZS1ABC", startUtc: "2026-12-29T19:00:00.000Z", freqHz: 14_105_500 } });
+  const quiet = { ...DEFAULT_PREFS, quietStart: "11:00", quietEnd: "13:00" };
+  const soon = shouldNotify(plan("soon"), ctx({ prefs: quiet }));
+  assert.deepEqual(soon.body, { key: "notify.plan.when", params: { time: "2026-12-29 19:00", freq: "14105.5" } });
+  assert.equal(soon.tag, "page:planned");
+  assert.ok(shouldNotify(plan("start"), ctx({ prefs: quiet, focused: true, page: "planned" })), "also with the page in front");
+  assert.equal(shouldNotify(plan("offered"), ctx({ prefs: quiet })), null, "an answer can wait");
+  assert.equal(shouldNotify(plan("offered"), ctx({ focused: true, page: "planned" })), null);
+  assert.equal(shouldNotify(plan("moved"), ctx()), null, "only a line in the activity log");
+  assert.equal(shouldNotify(plan("start"), ctx({ prefs: { ...DEFAULT_PREFS, plan: false } })), null);
+  // Two at the same moment, right after an answer: none of them waits for a summary.
+  const c = new Coalescer();
+  assert.ok(c.push(shouldNotify(plan("accepted"), ctx()), 0));
+  assert.equal(c.push(shouldNotify(plan("declined"), ctx()), 1), null);
+  assert.ok(c.push(shouldNotify(plan("start"), ctx()), 2));
+  assert.ok(c.push(shouldNotify(plan("start"), ctx()), 3));
+  assert.deepEqual(c.flush(COALESCE_MS + 1).map((n) => n.title), [{ key: "notify.plan.more", params: { n: 1 } }]);
+});

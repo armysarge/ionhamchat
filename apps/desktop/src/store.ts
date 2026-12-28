@@ -27,6 +27,7 @@ import type { MacroDef } from "./bindings/MacroDef";
 import type { NotifyPrefs } from "./bindings/NotifyPrefs";
 import type { Qso } from "./bindings/Qso";
 import type { QsoEdit } from "./bindings/QsoEdit";
+import type { PlanView } from "./bindings/PlanView";
 import type { RelayItem } from "./bindings/RelayItem";
 import type { RelayPolicy } from "./bindings/RelayPolicy";
 import type { AppCommand } from "./bindings/AppCommand";
@@ -40,7 +41,7 @@ import { isGameMove } from "./games/frame.ts";
 export const MAX_BYTES = 4096; // CHT-01
 export const PAGE = 50; // messages per history page
 
-export type ViewName = "games" | "operate" | "conversations" | "files" | "logbook" | "map" | "propagation" | "broadcasts" | "relay" | "settings" | "diagnostics";
+export type ViewName = "games" | "operate" | "conversations" | "files" | "logbook" | "map" | "propagation" | "broadcasts" | "relay" | "planned" | "settings" | "diagnostics";
 export type Drawer = "peers" | "session" | null;
 
 export const app = reactive({
@@ -224,6 +225,7 @@ export const mirror = new Mirror((v) => (app.view = v), {
     if (applyTransfer(files.t, v)) transfersSince?.set(v.id, v);
   },
   relayChanged: () => void reloadRelay(),
+  plansChanged: () => void reloadPlans(),
   event: (e) => eventListeners.forEach((fn) => fn(e)),
   resynced: () => {
     gameRevision.value++;
@@ -236,6 +238,7 @@ export const mirror = new Mirror((v) => (app.view = v), {
     void reloadLogbook();
     void reloadTransfers();
     void reloadRelay();
+    void reloadPlans();
   },
 });
 
@@ -302,6 +305,49 @@ export async function sendViaRelay(peer: string, text: string, via: string, hour
 
 /** Take back a message no relay has yet. */
 export const cancelRelay = (m: ChatMessage) => act(() => call({ type: "cancelRelay", peer: m.peer, id: m.id }));
+
+// ---- planned contacts (plan/1)
+
+export const plans = reactive({
+  items: [] as PlanView[],
+  /** What the last press did not do, shown on the page. */
+  error: "",
+});
+/** As relayAsked. */
+let plansAsked = 0;
+
+export async function reloadPlans() {
+  const asked = ++plansAsked;
+  if (!activeProfile.value) {
+    Object.assign(plans, { items: [], error: "" });
+    return;
+  }
+  try {
+    const r = await call({ type: "plans" });
+    if (asked === plansAsked && r.type === "plans") plans.items = r.plans;
+  } catch {
+    // Shown as it was; the next event or resync fills it.
+  }
+}
+
+type PlanCommand = Extract<AppCommand, { type: "proposePlan" | "answerPlan" | "cancelPlan" | "finishPlan" | "setPlanRadio" | "keepPlan" | "dismissPlan" }>;
+
+/** Do something with a planned contact; "" or why not, in words. */
+export async function planDo(command: PlanCommand): Promise<string> {
+  plans.error = "";
+  const station = activeProfile.value?.id;
+  const asked = ++plansAsked;
+  try {
+    const r = await call(command);
+    if (asked === plansAsked && r.type === "plans") plans.items = r.plans;
+    return "";
+  } catch (e) {
+    void reloadPlans();
+    const why = describeError(e);
+    if (activeProfile.value?.id === station) plans.error = why;
+    return why;
+  }
+}
 
 // ---- files (M4): the transfers, the send dialog, the settings
 
@@ -693,6 +739,8 @@ export function forgetStation() {
   chat.conversations = [];
   relayAsked++;
   Object.assign(relay, { settings: null, items: [], error: "" });
+  plansAsked++;
+  Object.assign(plans, { items: [], error: "" });
   files.sending = null;
   chat.open = "";
   chat.messages = [];

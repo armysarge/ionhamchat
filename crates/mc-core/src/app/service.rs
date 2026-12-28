@@ -49,6 +49,7 @@ mod extras;
 mod files;
 mod freq;
 mod info;
+mod plans;
 mod qsy;
 mod relay;
 mod rig;
@@ -112,6 +113,10 @@ pub struct AppOptions {
     /// `None` is the real clock and 15 s.
     pub schedule_clock: Option<fn() -> chrono::NaiveTime>,
     pub schedule_tick: Option<std::time::Duration>,
+    /// The clock planned contacts go by and how often they are looked at
+    /// (tests); `None` is the real clock and 5 s.
+    pub plan_clock: Option<fn() -> chrono::DateTime<chrono::Utc>>,
+    pub plan_tick: Option<std::time::Duration>,
     /// The QSY windows (tests); `None` is B3's 60 s, 120 s and 20 s.
     pub qsy_windows: Option<super::qsy::QsyWindows>,
     /// The ping windows (tests shorten them).
@@ -168,6 +173,8 @@ impl Default for AppOptions {
             managed_listen: None,
             schedule_clock: None,
             schedule_tick: None,
+            plan_clock: None,
+            plan_tick: None,
             qsy_windows: None,
             ping_windows: None,
             auto_connect_timing: None,
@@ -361,6 +368,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         rig: RigSide::with_options(opts.tune_limit, opts.rigctld_program, opts.managed_listen),
         audio: crate::app::audio::AudioSide::default(),
         freq: FreqSide::new(opts.schedule_clock, opts.schedule_tick),
+        plans: plans::PlansSide::new(opts.plan_clock, opts.plan_tick),
         info: info::InfoSide::default(),
         qsy: qsy::QsySide::new(opts.qsy_windows.unwrap_or_default()),
         extras: extras::ExtrasSide::new(opts.ping_windows.unwrap_or_default()),
@@ -408,6 +416,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             let snr_wake = app.discovery.snr_wake();
             let purge_wake = app.purge_next;
             let relay_wake = app.relay_next;
+            let plans_wake = app.plans.wake();
             tokio::select! {
                 req = rx.recv() => {
                     let Some(req) = req else { break };
@@ -535,6 +544,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                 }
                 _ = tokio::time::sleep_until(purge_wake) => app.purge_due(),
                 _ = tokio::time::sleep_until(relay_wake) => app.relay_due(),
+                _ = tokio::time::sleep_until(plans_wake) => app.plans_due(),
                 // A QSY window ends or a re-call is due: handled just below.
                 _ = tokio::time::sleep_until(qsy_wake.unwrap_or_else(tokio::time::Instant::now)), if qsy_wake.is_some() => {}
                 // A ping window ends: handled just below.
@@ -642,6 +652,7 @@ struct App {
     rig: RigSide,
     audio: crate::app::audio::AudioSide,
     freq: FreqSide,
+    plans: plans::PlansSide,
     info: info::InfoSide,
     qsy: qsy::QsySide,
     files: files::FilesSide,
@@ -848,6 +859,16 @@ impl App {
             AppCommand::CancelRelay { peer, id } => self.cancel_relay(&peer, &id),
             AppCommand::RelayItems => self.relay_items(),
             AppCommand::DecideRelay { origin, id, pass } => self.decide_relay(&origin, &id, pass),
+            AppCommand::Plans => self.plans(),
+            AppCommand::ProposePlan { plan } => self.propose_plan(plan),
+            AppCommand::AnswerPlan { peer, id, accept, move_radio } => {
+                self.answer_plan(&peer, &id, accept.then_some(move_radio))
+            }
+            AppCommand::CancelPlan { peer, id } => self.cancel_plan(&peer, &id),
+            AppCommand::FinishPlan { peer, id, go_back } => self.finish_plan(&peer, &id, go_back),
+            AppCommand::SetPlanRadio { peer, id, on } => self.set_plan_radio(&peer, &id, on),
+            AppCommand::KeepPlan { peer, id } => self.keep_plan(&peer, &id),
+            AppCommand::DismissPlan { peer, id } => self.dismiss_plan(&peer, &id),
             AppCommand::RelaySettings => self.relay_settings(),
             AppCommand::SetRelaySettings { settings } => self.set_relay_settings(settings),
             AppCommand::SetAway { on, auto } => self.set_away(on, auto),
@@ -2025,6 +2046,10 @@ impl App {
         }
     }
 
+    fn notify_prefs(&self) -> NotifyPrefs {
+        NotifyPrefs::from_setting(self.store.setting(NOTIFY_SETTING).ok().flatten().as_deref())
+    }
+
     /// The stored active profile, if it still exists and reads cleanly.
     fn active_profile(&self) -> Option<StationProfile> {
         let id = self.store.setting(ACTIVE_PROFILE).ok()??;
@@ -2113,6 +2138,7 @@ impl App {
         self.busy_profile_changed(target.as_ref());
         self.modem_opts.relay = self.relay_source(target.as_ref().map(|p| p.id.as_str()));
         self.relay_next = tokio::time::Instant::now();
+        self.plans.look_now();
         self.modem_opts.signing = target.as_ref().and_then(|p| self.signing_source(p));
         self.channel.restart(self.modem_opts.busy_detect, tokio::time::Instant::now());
         let abandoned = self.broadcasts.abandon();
@@ -2288,6 +2314,7 @@ impl App {
                 if let Some(s) = started {
                     self.extras_session_started(&s);
                     self.auto_session_started(&s);
+                    self.plans_session_started(&s);
                 }
             }
             ReportKind::CallFailed { peer, reason } => {
@@ -2668,7 +2695,7 @@ impl App {
             broadcast_gaps: Box::new(self.gaps.view(self.beacon_every())),
             station_id: self.station_id.view(),
             ui_language: self.ui_language(),
-            notify_prefs: NotifyPrefs::from_setting(self.store.setting(NOTIFY_SETTING).ok().flatten().as_deref()),
+            notify_prefs: self.notify_prefs(),
             encryption: Box::new(self.encryption_state()),
             psk: Box::new(self.psk_view()),
             rig: Box::new(self.rig.policy.view(tokio::time::Instant::now())),

@@ -276,6 +276,11 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     // Relay: the lists in relay.ts and the results of a signature check.
     "relay.state.": () => constOf("relay.ts", "RELAY_STATES"),
     "relay.detail.": () => constOf("relay.ts", "RELAY_DETAILS"),
+    // Planned contacts: the lists in plans.ts.
+    "plans.state.": () => constOf("plans.ts", "PLAN_STATES"),
+    "plans.repeat.": () => constOf("plans.ts", "PLAN_REPEATS"),
+    "plans.time.": () => ["missing", "passed", "tooFar"],
+    "notify.plan.": () => constOf("plans.ts", "PLAN_NOTICES"),
     "remote.level.": () => ["view", "operate", "settings"],
     "viewer.trouble.": () => VIEWER_TROUBLES,
     "remote.levelHint.": () => ["view", "operate", "settings"],

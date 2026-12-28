@@ -33,6 +33,9 @@ const chat = {
     { name: "on-air", view: "home", theme: "daylight", clip: "section.on-air" },
     { name: "chat", view: "operate", theme: "daylight", setup: ["session", "chat", "panel", "qso"], side: "chats" },
     { name: "session", view: "operate", theme: "daylight", side: "chats", do: [openPanel, ["click", "#panel-tab-session"], ["click", ".session-menu .info-snr"], ["wait", "!!document.querySelector('.peer-snr')", "SIM1's signal report"]], clip: "#panel-pane-session section[aria-labelledby=h-session]", after: [["click", "#panel-tab-qso"], ...closePanel] },
+    // Linked with SIM1, which accepts every proposal.
+    { name: "plan-form", view: "operate", theme: "daylight", do: [["click", ".rail [data-rail=planned]"], ["click", ".plan-new"], ["wait", "!!document.querySelector('.modal .plan-peer')"], ["set", ".modal .plan-peer", "SIM1"], ["set", ".modal .plan-freq", "14.105"], ["set", ".modal .plan-note", "Bring the antenna results"], ["wait", "!document.querySelector('.modal .plan-send').disabled"]], clip: ".modal", margin: 0, after: [["click", ".modal .plan-send"], ["wait", "!!document.querySelector('.plan[data-state=agreed]')", "SIM1's answer"]] },
+    { name: "planned", view: "planned", theme: "daylight" },
     { name: "qso", view: "operate", theme: "daylight", do: [openPanel, ["pause", 500]], clip: "section.qso-card", after: closePanel },
     { name: "macros", view: "operate", theme: "daylight", do: [["set", "textarea.composer", "Good evening, the signal is steady here."], ["click", "button.macro-toggle"], ["wait", "!!document.querySelector('.macro-menu button')"]], clip: ".chat-pane", margin: 0, after: [["click", "button.macro-toggle"], ["set", "textarea.composer", ""]] },
     { name: "games", view: "games", theme: "daylight", setup: ["chess"], game: "C", ready: "!!document.querySelector('.games article canvas') && getComputedStyle(document.querySelector('.games article canvas')).display !== 'none'" },
