@@ -2,7 +2,7 @@
 //! groups below, and a new command that is in none does not compile: nothing
 //! becomes remote by accident.
 
-use mc_core::app::{AppCommand, AppSnapshot, RigChange, RigConfig, WaitKind};
+use mc_core::app::{AppCommand, AppSnapshot, LogPlace, RigChange, RigConfig, WaitKind};
 use serde::{Deserialize, Serialize};
 
 /// The level the operator gave a device.
@@ -63,7 +63,7 @@ commands! {
         SendChat, RetryChat, SaveDraft, Typing, React, SendViaRelay, CancelRelay, DecideRelay,
         SendCq, SetBeacon, SetBeaconInterval, SendBeaconNow, SetBeaconContent, SetBeaconFields,
         SendBroadcastMessage, SendNow, CancelWait, SetIgnoreBusy, SendUnencrypted,
-        SetFavourite, UpdateQso, FinaliseQso, SaveMacro, DeleteMacro, ExpandMacro,
+        SetFavourite, UpdateQso, FinaliseQso, SendQsos, SaveMacro, DeleteMacro, ExpandMacro,
         // Asks PSK Reporter over the internet, in the station's name.
         PskSpots,
         RigSet, DismissRigBanner, Tune, SetTuneLevel, TuneToEntry,
@@ -79,7 +79,7 @@ commands! {
         SetRigConfig, TestRig, SerialPorts, HamlibModels, CatRadios, ImportCatFile, CatLog, SetBandLevels,
         SetAudio, SetBusyDetect, SetBusySettings, StartBusyCalibration, ClearBusyCalibration,
         SetRegion, SetSchedule, SetRelaySettings, SetShareSettings, SetFileSettings,
-        SetFinaliseOnDisconnect, SetAdifMode, SetPskReporter, SetPskLookup,
+        SetFinaliseOnDisconnect, SetAdifMode, SaveLogProgram, SetLogTarget, DeleteLogTarget, TestLogTarget, SetPskReporter, SetPskLookup,
         AcknowledgeEncryptionNotice, SetEncryptionOn, SetSigningOn, SetWizard,
     ]
     Need::Station => [
@@ -87,7 +87,7 @@ commands! {
         GetModemLaunch, SetModemLaunch,
         // Names a file on the station. A device sends or fetches the contents
         // instead (wire::Up::Upload and Open).
-        PrepareFile, ExportLogbook, ExportConversation, ExportPublicKey, ReadPublicKey,
+        PrepareFile, ExportLogbook, SaveLogFile, ExportConversation, ExportPublicKey, ReadPublicKey,
         AddTrustedStation, SaveDiagnostics,
         // The station's private key and whom it trusts. Deleting a station
         // deletes its key.
@@ -227,8 +227,18 @@ pub fn rig_config_allowed(new: &RigConfig, now: &RigConfig, listed: &[String]) -
         && port(&new.ptt.ptt_port, &now.ptt.ptt_port)
 }
 
-/// A screen that only looks does not get the operator's email address.
+fn file_name(path: &str) -> String {
+    path.rsplit(['/', '\\']).next().unwrap_or_default().to_string()
+}
+
+/// A screen that only looks does not get the operator's email address, and no
+/// device gets more than the name of a file on the station.
 pub fn redact(role: Role, snapshot: &mut AppSnapshot) {
+    for t in &mut snapshot.log_targets {
+        if let LogPlace::File { path } = &mut t.place {
+            *path = file_name(path);
+        }
+    }
     if role == Role::View {
         snapshot.profiles.iter_mut().for_each(|p| p.email = None);
     }
@@ -309,6 +319,14 @@ mod tests {
         for by_itself in [AppCommand::SetAway { on: true, auto: true }, AppCommand::CatLog, AppCommand::Snapshot] {
             assert!(!takes_over(&by_itself), "{by_itself:?}");
         }
+    }
+
+    #[test]
+    fn a_device_may_send_contacts_but_not_name_a_file() {
+        assert_eq!(need(&AppCommand::SaveLogFile { id: None, path: "/x.adi".into() }), Need::Station);
+        assert_eq!(need(&AppCommand::SendQsos { id: None }), OPERATE);
+        assert_eq!(file_name("/home/pat/logs/my.adi"), "my.adi");
+        assert_eq!(file_name("C:\\Users\\pat\\my.adi"), "my.adi");
     }
 
     #[test]

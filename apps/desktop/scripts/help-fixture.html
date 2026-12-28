@@ -30,7 +30,7 @@
     session: linked ? { peer: "N1TEST", direction: "outgoing", sinceUtc: at(3), peerApp: "IonHamChat", sessionId: "s", bandwidth: "500", caps: [], files: true, peerMaxFile: 1_000_000, security: "plain", ping: true, signature: null, relays: false } : null,
     discovery: { malformed: 0, unsupported: 0 },
     telemetry: { link: { type: "up" }, snrDb: null, txMode: null, rxMode: null, queuedBytes: null, ackedBps: null, audio: null, frequency: read(14_110_000), band: "20m", listenMode: null },
-    currentQso: null, finaliseOnDisconnect: false, adifMode: "DYNAMIC", busyDetect: true,
+    currentQso: null, finaliseOnDisconnect: false, adifMode: "DYNAMIC", busyDetect: true, logTargets: [{ id: "p1", on: true, place: { kind: "program", format: "adif", host: "127.0.0.1", port: 2333 } }, { id: "f1", on: false, place: { kind: "file", path: "/home/pat/ionhamchat-log.adi" } }],
     busyTuning: { settings: { thresholdDb: 6, hysteresisDb: 2, debounceMs: 100, hangMs: 500 }, saved: false, taken: null, calibration: null },
     txWait: null, ignoreBusyUntilUtc: null, broadcastGaps: { cq: null, beacon: null, qsy: null, message: null }, stationId: { linkSinceUtc: null },
     uiLanguage: options.get("lang") ?? "en",
@@ -62,6 +62,9 @@
     plan("e1", "N3TAE", "declined", 600, { detail: "them" }),
     plan("e2", "N3TAF", "cancelled", 700, { detail: "me", untold: true }),
   ];
+  // ?contacts: finished contacts, one of each kind that Settings → Logging makes.
+  const contact = (id, peer, freq, logSent) => ({ id, sessionId: null, peer, startUtc: at(60 * id), endUtc: at(60 * id - 12), grid: "JF96", band: freq && "20m", freq: freq && { ...read(freq), source: "operator" }, bandwidth: "500", txModes: null, rxModes: null, rstSent: "599", rstRcvd: "579", name: "Pat", qth: null, myPower: null, notes: null, state: "final", rstRcvdSource: null, nameSource: null, qthSource: null, modem: "Mercury", myCall: "N0CALL", myGrid: "KG33", logSent: logSent.map((failure) => ({ target: "p1", failure, detail: null, atUtc: at(5) })) });
+  if (options.has("contacts")) answers.qsos = { type: "qsos", qsos: [contact(1, "N1SENT", 14_110_000, [null]), contact(2, "N2FAIL", 14_110_000, ["nobodyListening"]), contact(3, "N3BAND", null, ["noBand"]), contact(4, "N4NEW", 14_110_000, [])] };
   const lists = { heardBroadcasts: "broadcasts", activity: "entries", frequencies: "entries", transfers: "transfers", qsos: "qsos", macros: "macros", relayItems: "items", mapStations: "stations", serialPorts: "ports", catRadios: "radios" };
   const questions = ["relaySettings", "bandLevels", "awaySettings", "builtInInfo", "audioSettings", "beaconContent", "previewBeaconFields", "shareSettings", "fileSettings", "hamlibModels", "catLog", "getModemLaunch", "updateBlocker"];
   function core(cmd) {

@@ -18,6 +18,7 @@ import type { StationProfile } from "../bindings/StationProfile";
 import About from "../components/About.vue";
 import DiagnosticsFile from "../components/DiagnosticsFile.vue";
 import Licences from "../components/Licences.vue";
+import LoggingSettings from "../components/LoggingSettings.vue";
 import MacroEditor from "../components/MacroEditor.vue";
 import EncryptionSettings from "../components/EncryptionSettings.vue";
 import NotificationSettings from "../components/NotificationSettings.vue";
@@ -37,7 +38,7 @@ import RigSettings from "../components/RigSettings.vue";
 import StationInfo from "../components/StationInfo.vue";
 import ThemePicker from "../components/ThemePicker.vue";
 import LanguagePicker from "../components/LanguagePicker.vue";
-import { activeProfile, flushDrafts, stationSwitchBlocked, setBusyDetect, setFinaliseOnDisconnect, snapshot } from "../store";
+import { activeProfile, flushDrafts, stationSwitchBlocked, setBusyDetect, snapshot } from "../store";
 import Switch from "../components/Switch.vue";
 import { builtin, settingsTabRequest } from "../builtin";
 import type { WizardStep } from "../bindings/WizardStep";
@@ -48,7 +49,7 @@ import { can, otherStation } from "../viewerState";
 
 const { t } = useI18n();
 
-const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "chat", "files", "relay", "remote", "notifications", "encryption", "computer", "updates", "appearance", "about"] as const;
+const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "chat", "files", "logging", "relay", "remote", "notifications", "encryption", "computer", "updates", "appearance", "about"] as const;
 type Tab = (typeof TABS)[number];
 /** About this computer, whichever station is on the screen. */
 const OWN_TABS: readonly Tab[] = ["remote", "notifications", "computer", "updates", "appearance", "about"];
@@ -147,16 +148,6 @@ async function runSetup() {
     setupError.value = describeError(e);
   }
 }
-
-const finaliseError = ref("");
-async function chooseFinalise(on: boolean) {
-  finaliseError.value = "";
-  try {
-    await setFinaliseOnDisconnect(on);
-  } catch (e) {
-    finaliseError.value = describeError(e);
-  }
-}
 </script>
 
 <template>
@@ -190,15 +181,6 @@ async function chooseFinalise(on: boolean) {
     <div v-show="tab === 'station'" :data-help="SETTINGS_HELP.station" id="panel-station" class="panel" role="tabpanel" aria-labelledby="tab-station">
     <StationInfo />
     <PskSettings v-needs="'setPskReporter'" />
-    <section data-help="auto-log" v-if="activeProfile" class="card stack" aria-labelledby="h-logbook">
-      <h2 id="h-logbook">{{ t("logbook.title") }}</h2>
-      <label class="switch-row">
-        <span>{{ t("logbook.finaliseOnDisconnect") }}</span>
-        <Switch v-needs="'setFinaliseOnDisconnect'" input-class="finalise-on-disconnect" :checked="snapshot?.finaliseOnDisconnect ?? false" @change="chooseFinalise(($event.target as HTMLInputElement).checked)" />
-      </label>
-      <p class="muted small">{{ t("logbook.finaliseNote") }}</p>
-      <p v-if="finaliseError" class="err" role="alert">{{ finaliseError }}</p>
-    </section>
     <MacroEditor v-needs="'saveMacro'" class="span-all" />
     </div>
     <div v-show="tab === 'profiles'" :data-help="SETTINGS_HELP.profiles" id="panel-profiles" class="panel" role="tabpanel" aria-labelledby="tab-profiles">
@@ -296,6 +278,10 @@ async function chooseFinalise(on: boolean) {
     <div v-show="tab === 'files'" :data-help="SETTINGS_HELP.files" id="panel-files" class="panel" role="tabpanel" aria-labelledby="tab-files">
       <p v-if="modemCapabilities?.files === false" class="muted">{{ t("features.unsupported") }}</p>
       <FileSettings v-needs="'setFileSettings'" v-else />
+    </div>
+    <!-- Every modem: a finished contact is the same whichever made it. -->
+    <div v-show="tab === 'logging'" :data-help="SETTINGS_HELP.logging" id="panel-logging" class="panel" role="tabpanel" aria-labelledby="tab-logging">
+      <LoggingSettings v-if="tab === 'logging'" />
     </div>
     <!-- Every modem: relaying only uses the link. -->
     <div v-show="tab === 'relay'" :data-help="SETTINGS_HELP.relay" id="panel-relay" class="panel" role="tabpanel" aria-labelledby="tab-relay">

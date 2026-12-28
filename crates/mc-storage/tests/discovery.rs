@@ -45,6 +45,9 @@ fn qso(id: &str, session: Option<&str>) -> QsoRow {
         name_source: None,
         qth_source: None,
         modem: None,
+        my_call: None,
+        my_grid: None,
+        log_sent: None,
     }
 }
 

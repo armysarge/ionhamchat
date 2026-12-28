@@ -34,6 +34,7 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration { to: 15, sql: MIGRATION_15 },
     Migration { to: 16, sql: MIGRATION_16 },
     Migration { to: 17, sql: MIGRATION_17 },
+    Migration { to: 18, sql: MIGRATION_18 },
 ];
 
 /// Planned contacts (28 Dec 2026), and later nets (`kind`): what this station
@@ -68,6 +69,14 @@ CREATE TABLE plans (
   PRIMARY KEY (peer, wire_id)
 );
 CREATE INDEX plans_by_state ON plans(state);
+"#;
+
+/// Whose QSO it was and from where, and what was sent to logging programs
+/// (28 Dec 2026): `log_sent` is a JSON list with one entry per place.
+const MIGRATION_18: &str = r#"
+ALTER TABLE qso_records ADD COLUMN my_call TEXT;
+ALTER TABLE qso_records ADD COLUMN my_grid TEXT;
+ALTER TABLE qso_records ADD COLUMN log_sent TEXT;
 "#;
 
 /// The modem of a QSO, by its name (26 Dec 2026): exports said Mercury for

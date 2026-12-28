@@ -55,6 +55,13 @@ pub struct Qso {
     pub qth_source: Option<String>,
     /// The modem's name; none for a record made before it was kept.
     pub modem: Option<String>,
+    /// This station's callsign and locator at the time; none for a record
+    /// made before they were kept.
+    pub my_call: Option<String>,
+    pub my_grid: Option<String>,
+    /// What came of sending it to each place in Settings → Logging, where it
+    /// was tried.
+    pub log_sent: Vec<super::logsend::LogSent>,
 }
 
 impl From<&QsoRow> for Qso {
@@ -91,6 +98,9 @@ impl From<&QsoRow> for Qso {
             name_source: r.name_source.clone(),
             qth_source: r.qth_source.clone(),
             modem: r.modem.clone(),
+            my_call: r.my_call.clone(),
+            my_grid: r.my_grid.clone(),
+            log_sent: super::logsend::sent_from(r.log_sent.as_deref()),
         }
     }
 }
@@ -201,6 +211,9 @@ pub struct Start<'a> {
     pub bandwidth: &'a str,
     /// The modem's name, as its adapter gives it.
     pub modem: &'a str,
+    /// This station's own callsign and locator.
+    pub my_call: &'a str,
+    pub my_grid: Option<String>,
     /// The peer's locator from the heard list, if it has one.
     pub grid: Option<String>,
     /// Mercury's frequency, only if fresh (`Telemetry::tuning`).
@@ -239,6 +252,9 @@ pub fn draft_row(s: &Start<'_>) -> QsoRow {
         name_source: None,
         qth_source: None,
         modem: Some(s.modem.into()),
+        my_call: Some(s.my_call.into()),
+        my_grid: s.my_grid.clone(),
+        log_sent: None,
     }
 }
 

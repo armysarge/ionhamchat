@@ -544,6 +544,7 @@
       "beacon": "Baliza",
       "chat": "Chat",
       "files": "Archivos",
+      "logging": "Registro",
       "modem": "Módem",
       "encryption": "Cifrado y firma",
       "computer": "Este equipo",
@@ -903,6 +904,8 @@
     "finalise": "Registrar QSO",
     "saved": "Guardado",
     "finalNote": "Finalizado: este registro ya no se puede cambiar.",
+    "finalNoFreq": "Finalizado, pero sin frecuencia la mayoría de los programas de log lo rechazan. Todavía puedes añadirla.",
+    "saveFreq": "Guardar la frecuencia",
     "freqNone": "Frecuencia no disponible",
     "freqInvalid": "Escriba la frecuencia en MHz, por ejemplo 7.105",
     "freqKept": "La frecuencia se puede cambiar, pero no quitar.",
@@ -951,6 +954,58 @@
       "modeInvalid": "Usa de 1 a 20 letras, dígitos o -, p. ej. DYNAMIC.",
       "missingBand": "{n} QSO no tiene banda ni frecuencia: la mayoría de los programas de log lo omitirán. Añade la banda en su registro antes. | {n} QSO no tienen banda ni frecuencia: la mayoría de los programas de log los omitirán. Añade la banda en sus registros antes."
     }
+  },
+  "logging": {
+    "title": "Programas de log",
+    "what": "Cada contacto va por sí solo a estos destinos cuando se finaliza su registro. Los contactos quedan en este equipo o en tu propia red. Funciona con todos los módems.",
+    "noAnswer": "Los programas de log no responden: IonHamChat puede decir que un contacto se envió, no que se guardó. Mira en tu programa después del primero.",
+    "none": "Los contactos aún no se envían a ningún sitio.",
+    "file": "Archivo ADIF",
+    "format": {
+      "adif": "Mensaje ADIF",
+      "wsjtx": "Mensaje de WSJT-X"
+    },
+    "formatHint": {
+      "adif": "Para programas que reciben ADIF por UDP, como Log4OM. Actívalo en el programa y usa el puerto que muestre.",
+      "wsjtx": "Para programas que ya escuchan a WSJT-X, como N3FJP. Usa el puerto que usaría WSJT-X. Elige solo uno de los dos para cada programa, o puede registrar cada contacto dos veces."
+    },
+    "test": "Probar",
+    "testProgram": "Enviado, y nada indicó que el puerto esté cerrado. No se registró ningún contacto.",
+    "testFile": "Se puede escribir en el archivo.",
+    "remove": "Quitar",
+    "removeAria": "Quitar {name}",
+    "onAria": "Enviar contactos a {name}",
+    "addProgram": "Añadir un programa",
+    "sendAs": "Enviar como",
+    "host": "Dirección",
+    "port": "Puerto",
+    "hostHint": "127.0.0.1 es este equipo. Para otro equipo de tu red, escribe su dirección en números.",
+    "hostWrong": "Esa dirección no sirve aquí. Escribe números, como 192.168.1.20, de un equipo de tu propia red.",
+    "portRange": "El puerto debe ser un número entero de 1 a 65535.",
+    "add": "Añadir",
+    "addFile": "Añadir a un archivo ADIF",
+    "fileHint": "Cada contacto se añade al final. Un archivo que ya existe se conserva, aunque este equipo pregunte si quieres reemplazarlo.",
+    "chooseFile": "Elegir el archivo…",
+    "failure": {
+      "nobodyListening": "Ningún programa escucha ahí. Abre tu programa de log y comprueba el puerto.",
+      "notSent": "No se pudo enviar.",
+      "notWritten": "No se pudo escribir en el archivo.",
+      "noBand": "Retenido: el contacto no tiene banda ni frecuencia. Añade la frecuencia en su registro."
+    },
+    "column": "Log",
+    "state": {
+      "sent": "Enviado",
+      "failed": "Falló",
+      "noBand": "Sin banda",
+      "notSent": "Sin enviar"
+    },
+    "sentAt": "enviado {time} UTC",
+    "sendAll": "Enviar {n} contacto pendiente | Enviar {n} contactos pendientes",
+    "again": "Enviar de nuevo",
+    "send": "Enviar",
+    "twice": "Los contactos ya van ahí.",
+    "nowhere": "Activa antes un programa de log en Ajustes → Registro.",
+    "practice": "Los contactos de práctica con el simulador no se envían a los programas de log."
   },
   "macros": {
     "button": "Macros",
@@ -2745,6 +2800,7 @@
       "diagnostics": "Detalles técnicos para localizar fallos. No necesitas esta página para operar.",
       "manual": "El manual completo, dentro de la aplicación. Puedes buscar en él y dejarlo abierto junto a lo que estás haciendo.",
       "logbook-export": "Guarda tus contactos como ADIF para un programa de registro, o como CSV para una hoja de cálculo.",
+      "logging": "Envía cada contacto terminado a tu programa de log, o lo añade a un archivo ADIF. Todo queda en este equipo o en tu propia red. Los programas no responden: «enviado» significa que salió, no que se guardó.",
       "heard": "Estaciones oídas desde que se abrió la aplicación, y cómo. Haz clic en una para abrir su chat: eso no envía nada. Una estación que oyes quizá no te oiga a ti.",
       "star": "Marca esta estación como favorita. Puedes recibir un aviso cuando se oiga y elegir retransmitir mensajes solo de favoritas.",
       "station-menu": "Qué más puedes hacer con esta estación, como hacerle ping, sugerir otra frecuencia o guardar el chat. Una llamada, un ping y una sugerencia transmiten.",

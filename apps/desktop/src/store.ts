@@ -2,6 +2,7 @@
 // and the layout. Views read it; every change to the core goes through a
 // typed command (api.ts) and comes back as an event.
 import { computed, reactive, ref, watch } from "vue";
+import { newerRecord } from "./logSend";
 import { call, describeError, Mirror, type View } from "./api";
 import { can, why } from "./viewerState";
 import { askToCall } from "./callConfirmState";
@@ -25,6 +26,7 @@ import type { Conversation } from "./bindings/Conversation";
 import type { HeardStation } from "./bindings/HeardStation";
 import type { MacroDef } from "./bindings/MacroDef";
 import type { NotifyPrefs } from "./bindings/NotifyPrefs";
+import type { LogFormat } from "./bindings/LogFormat";
 import type { Qso } from "./bindings/Qso";
 import type { QsoEdit } from "./bindings/QsoEdit";
 import type { PlanView } from "./bindings/PlanView";
@@ -905,7 +907,7 @@ export const logbook = reactive({ qsos: [] as Qso[], error: "" });
 function upsertQso(q: Qso) {
   qsosSince?.set(q.id, q);
   const i = logbook.qsos.findIndex((x) => x.id === q.id);
-  if (i >= 0) logbook.qsos.splice(i, 1, q);
+  if (i >= 0) logbook.qsos.splice(i, 1, newerRecord(logbook.qsos[i], q));
   else logbook.qsos.unshift(q);
 }
 
@@ -954,6 +956,29 @@ export async function setFinaliseOnDisconnect(on: boolean) {
   await call({ type: "setFinaliseOnDisconnect", on });
   // No event carries this setting: keep the local copy in step with the core.
   mirror.patch({ finaliseOnDisconnect: on });
+}
+
+/** Settings → Logging: no event carries the places, so they are read again after a change. */
+async function changeLogTargets(cmd: AppCommand) {
+  await call(cmd);
+  const r = await call({ type: "snapshot" });
+  if (r.type === "snapshot") mirror.patch({ logTargets: r.logTargets });
+}
+export const saveLogProgram = (format: LogFormat, host: string, port: number) => changeLogTargets({ type: "saveLogProgram", id: null, format, host, port });
+export const saveLogFile = (path: string) => changeLogTargets({ type: "saveLogFile", id: null, path });
+export const setLogTarget = (id: string, on: boolean) => changeLogTargets({ type: "setLogTarget", id, on });
+export const deleteLogTarget = (id: string) => changeLogTargets({ type: "deleteLogTarget", id });
+
+export async function testLogTarget(id: string) {
+  const r = await call({ type: "testLogTarget", id });
+  if (r.type !== "logTest") throw new Error(r.type);
+  return r;
+}
+
+/** Send one finished contact again, or (with none) all not sent yet; how many times one goes out. */
+export async function sendQsos(id: string | null): Promise<number> {
+  const r = await call({ type: "sendQsos", id });
+  return r.type === "qsosQueued" ? r.count : 0;
 }
 
 /** The MODE an ADIF export writes (owner, 24 Nov: Log4OM does not know DYNAMIC). */

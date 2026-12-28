@@ -173,35 +173,56 @@ pub fn without_band(qsos: &[Qso]) -> usize {
     qsos.iter().filter(|q| q.band.is_none() && q.freq.is_none()).count()
 }
 
-/// ADIF 3.1.4: a header, then one record per QSO, with `mode` as MODE.
-pub fn adif(qsos: &[Qso], program_version: &str, mode: &str) -> String {
+/// ADIF's submode of DYNAMIC for the QSO's modem. ADIF names VARA HF and none
+/// of the others; a mode the operator chose has none that we know of.
+fn submode(q: &Qso, mode: &str) -> Option<&'static str> {
+    (mode == DEFAULT_ADIF_MODE && q.modem.as_deref() == Some("VARA HF")).then_some("VARA HF")
+}
+
+/// The header of an ADIF file.
+pub fn adif_header(program_version: &str) -> String {
     let mut out = String::from("IonHamChat logbook export\n");
     field(&mut out, "ADIF_VER", Some("3.1.4"));
     field(&mut out, "PROGRAMID", Some("IonHamChat"));
     field(&mut out, "PROGRAMVERSION", Some(program_version));
     out.push_str("<EOH>\n");
+    out
+}
+
+/// One QSO as an ADIF record, up to and with its `<EOR>`, with `mode` as MODE.
+pub fn adif_record(q: &Qso, mode: &str) -> String {
+    let mut r = String::new();
+    let on = utc(&q.start_utc);
+    let off = q.end_utc.as_deref().and_then(utc);
+    field(&mut r, "CALL", Some(&q.peer));
+    field(&mut r, "QSO_DATE", on.as_ref().map(|u| u.date.as_str()));
+    field(&mut r, "TIME_ON", on.as_ref().map(|u| u.time.as_str()));
+    field(&mut r, "QSO_DATE_OFF", off.as_ref().map(|u| u.date.as_str()));
+    field(&mut r, "TIME_OFF", off.as_ref().map(|u| u.time.as_str()));
+    field(&mut r, "FREQ", freq_mhz(q).as_deref());
+    field(&mut r, "BAND", q.band.as_deref());
+    field(&mut r, "MODE", Some(mode));
+    field(&mut r, "SUBMODE", submode(q, mode));
+    field(&mut r, "APP_MERCURYCHAT_MODE", Some(&modem(q)));
+    field(&mut r, "RST_SENT", q.rst_sent.as_deref());
+    field(&mut r, "RST_RCVD", q.rst_rcvd.as_deref());
+    field(&mut r, "NAME", q.name.as_deref());
+    field(&mut r, "QTH", q.qth.as_deref());
+    field(&mut r, "GRIDSQUARE", q.grid.as_deref());
+    field(&mut r, "TX_PWR", q.my_power.as_deref().and_then(watts).as_deref());
+    field(&mut r, "STATION_CALLSIGN", q.my_call.as_deref());
+    field(&mut r, "MY_GRIDSQUARE", q.my_grid.as_deref());
+    field(&mut r, "COMMENT", q.notes.as_deref());
+    r.push_str("<EOR>");
+    r
+}
+
+/// ADIF 3.1.4: a header, then one record per QSO.
+pub fn adif(qsos: &[Qso], program_version: &str, mode: &str) -> String {
+    let mut out = adif_header(program_version);
     for q in qsos {
-        let mut r = String::new();
-        let on = utc(&q.start_utc);
-        let off = q.end_utc.as_deref().and_then(utc);
-        field(&mut r, "CALL", Some(&q.peer));
-        field(&mut r, "QSO_DATE", on.as_ref().map(|u| u.date.as_str()));
-        field(&mut r, "TIME_ON", on.as_ref().map(|u| u.time.as_str()));
-        field(&mut r, "QSO_DATE_OFF", off.as_ref().map(|u| u.date.as_str()));
-        field(&mut r, "TIME_OFF", off.as_ref().map(|u| u.time.as_str()));
-        field(&mut r, "FREQ", freq_mhz(q).as_deref());
-        field(&mut r, "BAND", q.band.as_deref());
-        field(&mut r, "MODE", Some(mode));
-        field(&mut r, "APP_MERCURYCHAT_MODE", Some(&modem(q)));
-        field(&mut r, "RST_SENT", q.rst_sent.as_deref());
-        field(&mut r, "RST_RCVD", q.rst_rcvd.as_deref());
-        field(&mut r, "NAME", q.name.as_deref());
-        field(&mut r, "QTH", q.qth.as_deref());
-        field(&mut r, "GRIDSQUARE", q.grid.as_deref());
-        field(&mut r, "TX_PWR", q.my_power.as_deref().and_then(watts).as_deref());
-        field(&mut r, "COMMENT", q.notes.as_deref());
-        out.push_str(r.trim_end());
-        out.push_str(" <EOR>\n");
+        out.push_str(&adif_record(q, mode));
+        out.push('\n');
     }
     out
 }
@@ -222,7 +243,7 @@ fn cell(v: &str) -> String {
 
 /// CSV of the same fields as ADIF, UTF-8 with a BOM and a header row.
 pub fn csv(qsos: &[Qso]) -> String {
-    const HEADER: &str = "call,qso_date,time_on,qso_date_off,time_off,freq_mhz,band,mode,rst_sent,rst_rcvd,name,qth,gridsquare,tx_power,comment,state";
+    const HEADER: &str = "call,qso_date,time_on,qso_date_off,time_off,freq_mhz,band,mode,rst_sent,rst_rcvd,name,qth,gridsquare,tx_power,comment,state,station_callsign,my_gridsquare";
     let mut out = format!("\u{feff}{HEADER}\r\n");
     for q in qsos {
         let on = utc(&q.start_utc);
@@ -247,6 +268,8 @@ pub fn csv(qsos: &[Qso]) -> String {
             o(&q.my_power),
             o(&q.notes),
             q.state.clone(),
+            o(&q.my_call),
+            o(&q.my_grid),
         ];
         out.push_str(&row.iter().map(|v| cell(v)).collect::<Vec<_>>().join(","));
         out.push_str("\r\n");
@@ -349,6 +372,9 @@ mod tests {
             name_source: None,
             qth_source: None,
             modem: Some("Mercury".into()),
+            my_call: Some("ZS6XYZ".into()),
+            my_grid: Some("KG44bb".into()),
+            log_sent: vec![],
         }
     }
 
@@ -409,8 +435,25 @@ mod tests {
         assert_eq!(get(&f, "QTH"), Some("Pretoria"));
         assert_eq!(get(&f, "GRIDSQUARE"), Some("KG33xi"));
         assert_eq!(get(&f, "TX_PWR"), Some("50"));
+        assert_eq!(get(&f, "STATION_CALLSIGN"), Some("ZS6XYZ"));
+        assert_eq!(get(&f, "MY_GRIDSQUARE"), Some("KG44bb"));
+        assert_eq!(get(&f, "SUBMODE"), None, "ADIF has no name for Mercury");
         assert_eq!(get(&f, "COMMENT"), Some("First IonHamChat QSO on 20m"), "one line");
         assert_eq!(f.last().map(|(n, _)| n.as_str()), Some("EOR"));
+    }
+
+    /// Only VARA HF has a submode, and only under the mode it belongs to.
+    #[test]
+    fn adif_names_vara_hf_under_dynamic() {
+        let with = |modem: &str, mode: &str| {
+            let q = Qso { modem: Some(modem.into()), ..qso() };
+            get(&fields(&adif_record(&q, mode)), "SUBMODE").map(str::to_string)
+        };
+        assert_eq!(with("VARA HF", DEFAULT_ADIF_MODE).as_deref(), Some("VARA HF"));
+        assert_eq!(with("VARA HF", "DATA"), None);
+        for other in ["Mercury", "XARA HF", "Data2G", "Aether HF"] {
+            assert_eq!(with(other, DEFAULT_ADIF_MODE), None, "{other}");
+        }
     }
 
     #[test]

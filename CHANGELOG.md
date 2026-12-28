@@ -20,6 +20,17 @@
 - **The outlines of the continents are easier to see**, in every theme.
 - **User manual:** day and night on the map.
 
+### logging programs
+
+- **Each finished contact can go to your logging program by itself.** Add the program under Settings → Logging: as an ADIF message (Log4OM and others), as WSJT-X's message (N3FJP and others), or at the end of an ADIF file. It works with every modem, and nothing is sent until you add a place.
+- **Contacts stay on this computer or your own network**, never the internet.
+- **The logbook shows what became of each contact**, and can send it again or send all that were not sent. These programs do not answer, so "sent" means that it left, not that it was saved.
+- **Your callsign and your locator are kept with each contact** and are in the ADIF and CSV exports. With the mode DYNAMIC, VARA HF contacts also get ADIF's submode VARA HF.
+- **A closed record without a band or frequency can still get its frequency.** Logging programs refuse it without one.
+- "Finalise a session's record when it ends" moved from Settings → Station to Settings → Logging.
+- It has been tested with pretend logging programs, not yet with a real one.
+- **User manual:** sending contacts to your logging program.
+
 ## 0.5.0-beta.13 — 27 December 2026
 
 ### encryption with every modem
