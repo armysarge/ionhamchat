@@ -15,7 +15,7 @@ import { gridLabels, gridLines, locatorToLatLon } from "../map/maidenhead";
 import { NIGHT_STEPS, nightPath } from "../map/night";
 import { WORLD_HEIGHT, WORLD_PATH, WORLD_WIDTH } from "../map/world";
 import { sunOverhead } from "../propagation";
-import { activeProfile, app, openPeer } from "../store";
+import { activeProfile, app, openPeer, stationGrid } from "../store";
 import { activeTheme } from "../themes/state";
 
 const { t } = useI18n();
@@ -104,8 +104,9 @@ const placed = computed<Pin[]>(() =>
 const unplaced = computed(() => stations.value.filter((s) => !s.grid || !locatorToLatLon(s.grid)));
 const me = computed(() => {
   const p = activeProfile.value;
-  const g = p?.grid ? locatorToLatLon(p.grid) : null;
-  return p && g ? { callsign: p.callsign, x: px(g.lon), y: py(g.lat), grid: p.grid ?? "" } : null;
+  const grid = stationGrid.value;
+  const g = grid ? locatorToLatLon(grid) : null;
+  return p && g ? { callsign: p.callsign, x: px(g.lon), y: py(g.lat), grid: grid ?? "" } : null;
 });
 
 // ---- the view: centre and zoom, in the outline's units

@@ -48,6 +48,7 @@ mod encryption;
 mod extras;
 mod files;
 mod freq;
+mod gps;
 mod info;
 mod logsend;
 mod nets;
@@ -158,6 +159,9 @@ pub struct AppOptions {
     /// the station that ended it, 10 s later for the other, and given up
     /// after 2 minutes (station-id design, 8 Dec 2026).
     pub id_timing: Option<IdTiming>,
+    /// How long the station is outside its GPS square before the locator
+    /// follows; tests shorten it.
+    pub gps_settle: Option<std::time::Duration>,
 }
 
 impl Default for AppOptions {
@@ -193,6 +197,7 @@ impl Default for AppOptions {
             unattended: false,
             busy_cal_timing: None,
             id_timing: None,
+            gps_settle: None,
         }
     }
 }
@@ -311,6 +316,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
     let (reports, mut report_rx) = mpsc::channel(256);
     let stations_root = opts.stations_root.clone().or_else(|| opts.sim_root.as_ref().map(|r| r.join("stations")));
     let (logging, mut log_done) = logsend::LogSide::new();
+    let gps = gps::GpsSide::new(store.setting(super::gps::SETTING).ok().flatten().as_deref(), opts.gps_settle);
     let mut app = App {
         store,
         log: EventLog::new(opts.event_ring),
@@ -383,6 +389,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         auto_shown: Vec::new(),
         files: files::FilesSide::default(),
         logging,
+        gps,
         psk: opts.psk_endpoint.map(super::psk_reporter::spawn),
         psk_lookup: super::psk_lookup::Lookup::new(opts.psk_query_base),
     };
@@ -404,6 +411,9 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         // only: a stored listen preference never arms transmission, RF-02).
         if let Some(p) = app.active_profile() {
             app.switch_modem(Some(p));
+        }
+        if app.gps.on() {
+            app.start_gps();
         }
         // The current rigctld client's messages (none without one).
         let mut rig_rx: Option<mpsc::Receiver<mercury_adapter::rigctl::RigMsg>> = None;
@@ -535,6 +545,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                     app.channel.on_silence(silent, tokio::time::Instant::now());
                 }
                 Some(done) = log_done.recv() => app.log_result(done),
+                news = app.gps.next() => app.on_gps(news),
                 Some(said) = app.busy.next() => app.busy_calibration(said),
                 // A throttled rig event or a held call is due: handled just below.
                 _ = tokio::time::sleep_until(rig_wake.unwrap_or_else(tokio::time::Instant::now)), if rig_wake.is_some() => {}
@@ -673,6 +684,7 @@ struct App {
     qsy: qsy::QsySide,
     files: files::FilesSide,
     logging: logsend::LogSide,
+    gps: gps::GpsSide,
     extras: extras::ExtrasSide,
     /// The stations to call when next heard, and what was last published of them.
     auto: super::autoconnect::AutoConnect,
@@ -1081,7 +1093,7 @@ impl App {
             }
             AppCommand::BeaconContent => self.beacon_content(),
             AppCommand::PreviewBeaconFields { name, qth, status } => {
-                let Some(p) = self.active_profile() else { return Err(conflict("no station is selected".into())) };
+                let Some(p) = self.station_now() else { return Err(conflict("no station is selected".into())) };
                 let status = status.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
                 let prefs = BeaconPrefs { name, qth, status, ..self.beacon.prefs.clone() };
                 let left = bytes_left(&prefs, &p, self.broadcast_capacity());
@@ -1144,6 +1156,8 @@ impl App {
                 let heard = store.heard_between(&from_utc, &to_utc).map_err(storage)?;
                 Ok(CommandOk::HeardObservations { observations: super::map::observations(&heard) })
             }
+            AppCommand::SetGps { source, chars } => self.set_gps(source, chars),
+            AppCommand::SetGpsOn { on } => self.switch_gps(on),
             AppCommand::SetPskReporter { on } => {
                 self.store.set_setting(super::psk_reporter::SETTING, if on { "1" } else { "0" }).map_err(storage)?;
                 self.sync_psk();
@@ -1246,7 +1260,7 @@ impl App {
                 Ok(CommandOk::Done)
             }
             AppCommand::ExpandMacro { id, peer, allow_email } => {
-                let p = self.active_profile().ok_or_else(|| conflict("no station is selected".into()))?;
+                let p = self.station_now().ok_or_else(|| conflict("no station is selected".into()))?;
                 let call = peer.as_deref().map(parse_peer).transpose()?;
                 let rows = self.store.macros(&p.id).map_err(storage)?;
                 let Some(row) = rows.into_iter().find(|m| m.id == id) else { return Err(AppError::NotFound { id }) };
@@ -1701,7 +1715,7 @@ impl App {
 
     /// The beacon these settings make, checked against what the modem carries (B7).
     fn beacon_fits(&self, prefs: &BeaconPrefs) -> Result<(), AppError> {
-        let Some(p) = self.active_profile() else { return Err(conflict("no station is selected".into())) };
+        let Some(p) = self.station_now() else { return Err(conflict("no station is selected".into())) };
         let left = bytes_left(prefs, &p, self.broadcast_capacity());
         if left < 0 {
             let why = format!("That beacon is too long: {} bytes over", -left);
@@ -1711,7 +1725,7 @@ impl App {
     }
 
     fn beacon_content(&self) -> Result<CommandOk, AppError> {
-        let Some(p) = self.active_profile() else { return Err(conflict("no station is selected".into())) };
+        let Some(p) = self.station_now() else { return Err(conflict("no station is selected".into())) };
         let prefs = &self.beacon.prefs;
         Ok(CommandOk::BeaconContent(BeaconContentView {
             include_grid: prefs.include_grid,
@@ -1767,7 +1781,7 @@ impl App {
     fn send_beacon(&mut self) -> Result<(), AppError> {
         // Keying now would hold the QSY's retune back (M4 B7).
         self.qsy_owns_rig()?;
-        let Some(p) = self.active_profile() else { return Err(conflict("no station is selected".into())) };
+        let Some(p) = self.station_now() else { return Err(conflict("no station is selected".into())) };
         let payload = match self.beacon.payload(&p, self.broadcast_capacity()) {
             Ok(payload) => payload,
             Err(why) => return Err(self.refuse_broadcast(BroadcastKind::Beacon, why)),
@@ -2505,7 +2519,7 @@ impl App {
     /// Draft the QSO record of a session that just started.
     /// `qsy_from`: the first session's QSO, when this is a QSY's re-call.
     fn begin_qso(&mut self, s: &SessionInfo, grid: Option<String>, tuning: &Tuning, qsy_from: Option<String>) {
-        let Some(me) = self.active_profile() else { return };
+        let Some(me) = self.station_now() else { return };
         let driver = me.modem.driver();
         let Some(store) = self.chat.as_mut() else { return };
         let mut row = logbook::draft_row(&Start {
@@ -2589,7 +2603,7 @@ impl App {
 
     /// Why reports cannot go for the station in use, if they cannot.
     fn psk_receiver(&self) -> Result<crate::psk::Receiver, &'static str> {
-        let p = self.active_profile().ok_or("noStation")?;
+        let p = self.station_now().ok_or("noStation")?;
         if matches!(p.modem, ModemTarget::Simulator) {
             return Err("simulator");
         }
@@ -2748,6 +2762,7 @@ impl App {
             notify_prefs: self.notify_prefs(),
             encryption: Box::new(self.encryption_state()),
             log_targets: self.log_targets().into(),
+            gps: Box::new(self.gps.view()),
             psk: Box::new(self.psk_view()),
             rig: Box::new(self.rig.policy.view(tokio::time::Instant::now())),
             tune: self.rig.tune.view(),

@@ -18,6 +18,7 @@ import type { StationProfile } from "../bindings/StationProfile";
 import About from "../components/About.vue";
 import DiagnosticsFile from "../components/DiagnosticsFile.vue";
 import Licences from "../components/Licences.vue";
+import GpsSettings from "../components/GpsSettings.vue";
 import LoggingSettings from "../components/LoggingSettings.vue";
 import MacroEditor from "../components/MacroEditor.vue";
 import EncryptionSettings from "../components/EncryptionSettings.vue";
@@ -49,7 +50,7 @@ import { can, otherStation } from "../viewerState";
 
 const { t } = useI18n();
 
-const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "chat", "files", "logging", "relay", "remote", "notifications", "encryption", "computer", "updates", "appearance", "about"] as const;
+const TABS = ["station", "profiles", "modem", "rig", "audio", "beacon", "chat", "files", "logging", "gps", "relay", "remote", "notifications", "encryption", "computer", "updates", "appearance", "about"] as const;
 type Tab = (typeof TABS)[number];
 /** About this computer, whichever station is on the screen. */
 const OWN_TABS: readonly Tab[] = ["remote", "notifications", "computer", "updates", "appearance", "about"];
@@ -282,6 +283,10 @@ async function runSetup() {
     <!-- Every modem: a finished contact is the same whichever made it. -->
     <div v-show="tab === 'logging'" :data-help="SETTINGS_HELP.logging" id="panel-logging" class="panel" role="tabpanel" aria-labelledby="tab-logging">
       <LoggingSettings v-if="tab === 'logging'" />
+    </div>
+    <!-- Every modem: the locator is the station's. -->
+    <div v-show="tab === 'gps'" :data-help="SETTINGS_HELP.gps" id="panel-gps" class="panel" role="tabpanel" aria-labelledby="tab-gps">
+      <GpsSettings v-if="tab === 'gps'" />
     </div>
     <!-- Every modem: relaying only uses the link. -->
     <div v-show="tab === 'relay'" :data-help="SETTINGS_HELP.relay" id="panel-relay" class="panel" role="tabpanel" aria-labelledby="tab-relay">

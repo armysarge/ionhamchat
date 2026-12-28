@@ -6,7 +6,7 @@
 // operator turns beacons on again. The channel is always shown, in words.
 import { computed, useId } from "vue";
 import { useI18n } from "vue-i18n";
-import { activeProfile, discoveryError, modemState, setBeacon, setBeaconContent, setBeaconInterval, snapshot } from "../store";
+import { activeProfile, discoveryError, modemState, setBeacon, setBeaconContent, setBeaconInterval, snapshot, stationGrid } from "../store";
 import { countdown } from "./countdown";
 import IgnoreBusy from "./IgnoreBusy.vue";
 import InClear from "./InClear.vue";
@@ -23,7 +23,7 @@ const idle = computed(() => modemState.value === "ready" || modemState.value ===
 const INTERVALS = [15, 20, 30, 45, 60];
 const next = computed(() => (beacon.value?.active && beacon.value.nextDueUtc ? countdown(beacon.value.nextDueUtc, props.now) : null));
 const channelKey = computed(() => `beacon.channel.${beacon.value?.channel.type ?? "unknown"}`);
-const hasGrid = computed(() => !!activeProfile.value?.grid);
+const hasGrid = computed(() => !!stationGrid.value);
 
 function onToggle(e: Event) {
   const box = e.target as HTMLInputElement;

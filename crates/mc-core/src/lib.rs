@@ -7,6 +7,7 @@ pub mod band;
 pub mod bundle;
 pub mod crypto;
 pub mod files;
+pub mod gps;
 pub mod lock;
 pub mod logs;
 pub mod macros;

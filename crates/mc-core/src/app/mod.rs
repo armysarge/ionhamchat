@@ -22,6 +22,7 @@ pub mod extras;
 pub mod files;
 mod frequencies;
 mod gaps;
+pub mod gps;
 pub mod info;
 mod logbook;
 pub mod logsend;
@@ -69,6 +70,7 @@ pub use events::{
 pub use extras::{AwayView, Decibels, PingWindows, Reactions};
 pub use frequencies::{FrequencyEntry, DEFAULT_MODES, MAX_ENTRY_HZ, PURPOSES, SEEDED_SETTING};
 pub use gaps::{BroadcastGaps, GapTiming, SendGaps};
+pub use gps::{GpsProblem, GpsSource, GpsState, GpsView};
 pub use logbook::{Qso, QsoEdit, FINALISE_SETTING, OPERATOR_SOURCE};
 pub use logsend::{LogFailure, LogFormat, LogPlace, LogSent, LogTarget};
 pub use map::MapStation;

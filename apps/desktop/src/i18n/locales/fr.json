@@ -545,6 +545,7 @@
       "chat": "Discussion",
       "files": "Fichiers",
       "logging": "Journal",
+      "gps": "GPS",
       "modem": "Modem",
       "encryption": "Chiffrement et signature",
       "computer": "Cet ordinateur",
@@ -1006,6 +1007,58 @@
     "twice": "Les contacts y vont déjà.",
     "nowhere": "Activez d'abord un logiciel de log sous Réglages → Journal.",
     "practice": "Les contacts d'entraînement avec le simulateur ne sont pas envoyés aux logiciels de log."
+  },
+  "gps": {
+    "title": "GPS",
+    "what": "Un récepteur GPS garde votre locator juste quand vous vous déplacez. Il remplace celui que vous avez saisi : dans les balises, les informations de la station, le carnet de trafic, PSK Reporter et sur la carte. Cela fonctionne avec tous les modems.",
+    "switch": "Utiliser un récepteur GPS",
+    "position": "Position",
+    "locator": "Locator utilisé",
+    "typed": "(saisi, jusqu'à ce que le GPS ait une position)",
+    "none": "Aucun jusqu'à ce que le GPS ait une position.",
+    "private": "Seuls vos propres écrans montrent la position exacte. Elle n'est ni envoyée, ni signalée, ni enregistrée. Vos réglages de balise et de partage décident toujours qui reçoit le locator.",
+    "inUse": "Le GPS est activé : {locator} est utilisé à la place du locator saisi ici.",
+    "receiver": "Récepteur",
+    "source": "Type de récepteur",
+    "kind": {
+      "serial": "Récepteur USB ou série",
+      "gpsd": "gpsd",
+      "network": "Adresse réseau"
+    },
+    "kindHint": {
+      "serial": "Pour les récepteurs qui envoient du texte NMEA standard. Ne choisissez jamais le port de votre poste : l'ouvrir peut lancer une émission. IonHamChat refuse les ports de vos réglages du poste et n'ouvre aucun port que vous n'avez pas choisi.",
+      "gpsd": "Le service GPS habituel sous Linux et sur Raspberry Pi. Il tourne sur cet ordinateur, sauf si vous l'avez installé ailleurs.",
+      "network": "Pour une application de téléphone qui fournit sa position en NMEA sur TCP, sur le même Wi-Fi. L'application affiche l'adresse et le port."
+    },
+    "serialPort": "Port série",
+    "speed": "Vitesse",
+    "exact": "Précision du locator",
+    "chars": {
+      "4": "4 caractères (environ 100 sur 200 km)",
+      "6": "6 caractères (environ 5 sur 9 km)",
+      "8": "8 caractères (environ 500 sur 900 m)"
+    },
+    "exactHint": "Tous ceux qui entendent votre balise peuvent voir le locator. Il change après 30 secondes passées hors de l'ancien carré.",
+    "save": "Utiliser ce récepteur",
+    "saved": "Enregistré.",
+    "noPort": "Choisissez d'abord le port du récepteur.",
+    "radioPort": "Ce port est dans vos réglages du poste. L'ouvrir pourrait lancer une émission : choisissez-en un autre.",
+    "state": {
+      "opening": "Ouverture du récepteur…",
+      "searching": "Le récepteur fonctionne et cherche des satellites. Il lui faut une vue du ciel.",
+      "lost": "Pas de signal. La dernière position reste utilisée.",
+      "fix": "Le récepteur sait où il est."
+    },
+    "problem": {
+      "portFailed": "Le port n'a pas pu être ouvert. Un autre logiciel l'utilise peut-être.",
+      "radioPort": "C'est maintenant le port de votre poste : il n'est pas ouvert. Choisissez un autre port.",
+      "otherDevice": "Un autre appareil est maintenant sur ce port. Choisissez de nouveau le port du récepteur.",
+      "notReached": "Rien ne répond à cette adresse. Un nouvel essai se fait tout seul.",
+      "lost": "Le récepteur n'est plus là. Un nouvel essai se fait tout seul.",
+      "silent": "Rien ne vient du récepteur.",
+      "notGps": "Ce qui arrive ne vient pas d'un GPS. Vérifiez le port et la vitesse.",
+      "noReceiver": "gpsd fonctionne, mais il n'a pas de récepteur."
+    }
   },
   "macros": {
     "button": "Macros",
@@ -2935,6 +2988,7 @@
       "manual": "Le manuel complet, dans l'application. Vous pouvez y chercher et le garder ouvert à côté de ce que vous faites.",
       "logbook-export": "Enregistre vos contacts en ADIF pour un logiciel de trafic, ou en CSV pour un tableur.",
       "logging": "Envoie chaque contact terminé à votre logiciel de log, ou l'ajoute à un fichier ADIF. Tout reste sur cet ordinateur ou votre propre réseau. Les logiciels ne répondent pas : « envoyé » veut dire parti, pas enregistré.",
+      "gps": "Un récepteur GPS garde votre locator juste quand vous vous déplacez. Il remplace celui que vous avez saisi. Votre position exacte n'est affichée qu'ici.",
       "heard": "Stations entendues depuis le démarrage de l'application, et comment. Cliquez sur l'une d'elles pour ouvrir sa discussion : cela n'envoie rien. Une station que vous entendez ne vous entend pas forcément.",
       "star": "Marque cette station comme favorite. Vous pouvez être averti quand elle est entendue, et choisir de ne relayer que pour les favorites.",
       "station-menu": "Ce que vous pouvez faire d'autre avec cette station : un ping, suggérer une autre fréquence ou enregistrer la discussion. Un appel, un ping et une suggestion émettent.",
