@@ -246,6 +246,10 @@ impl App {
             return;
         }
         self.freq.next_tick = Some(now + self.freq.tick);
+        // A planned contact has the radio: the slot in force after it is applied then.
+        if self.plan_holds_radio() {
+            return;
+        }
         let time = (self.freq.clock)();
         let slot = schedule::current(&self.freq.schedule, time).cloned();
         let start = slot.as_ref().map(|s| s.start_utc.clone());

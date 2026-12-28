@@ -110,7 +110,9 @@
     "propagation": "Propagação",
     "relay": "Retransmissão",
     "relayDecide": "{n} mensagem espera sua decisão | {n} mensagens esperam sua decisão",
-    "manual": "Manual"
+    "manual": "Manual",
+    "planned": "Planejados",
+    "plannedAnswer": "{n} contato proposto espera sua resposta | {n} contatos propostos esperam sua resposta"
   },
   "modemLaunch": {
     "title": "Inicialização do modem",
@@ -1062,17 +1064,21 @@
       "heardFavourite": "Uma estação favorita ouvida",
       "heardAny": "Qualquer estação ouvida pela primeira vez (CQ ou beacon)",
       "fault": "Falhas e recuperação do modem (também no horário de silêncio)",
-      "beaconRefused": "Um beacon que não foi enviado"
+      "beaconRefused": "Um beacon que não foi enviado",
+      "plan": "Contatos planejados (o lembrete e o início também no horário de silêncio)"
     },
     "howLegend": "Como",
     "sound": "Tocar o som de notificação do sistema",
     "hideText": "Ocultar o texto das mensagens nas notificações",
-    "quiet": "Horário de silêncio (falhas ainda aparecem)",
+    "quiet": "Horário de silêncio (falhas e contatos planejados ainda aparecem)",
     "quietFrom": "Das",
     "quietTo": "Às",
     "lab": "Também para estações do Laboratório de áudio virtual",
     "note": "O sistema operacional pergunta uma vez, quando você liga uma notificação. Os sons nunca vão para os dispositivos de áudio do rádio.",
-    "denied": "O sistema operacional não permite notificações do IonHamChat; permita-as nas configurações dele."
+    "denied": "O sistema operacional não permite notificações do IonHamChat; permita-as nas configurações dele.",
+    "planMinutes": "Lembrar-me de um contato planejado",
+    "planBefore": "{n} minuto antes | {n} minutos antes",
+    "planNever": "Só no início"
   },
   "notify": {
     "game": {
@@ -1114,7 +1120,22 @@
       "title": "Um beacon não foi enviado",
       "more": "Mais {n} beacon não enviado | Mais {n} beacons não enviados"
     },
-    "reason": "{reason}"
+    "reason": "{reason}",
+    "plan": {
+      "offered": "{callsign} propõe um contato",
+      "accepted": "{callsign} aceitou seu contato planejado",
+      "declined": "{callsign} recusou seu contato planejado",
+      "full": "{callsign} não tem espaço para mais contatos planejados",
+      "cancelled": "{callsign} cancelou o contato planejado",
+      "unsupported": "{callsign} tem uma versão sem contatos planejados",
+      "expired": "O contato planejado com {callsign} ficou sem resposta a tempo",
+      "soon": "Em breve: contato planejado com {callsign}",
+      "start": "Hora do seu contato com {callsign}",
+      "missed": "Você perdeu o contato planejado com {callsign}",
+      "notMoved": "O rádio não foi mudado para {callsign}: a estação estava ocupada",
+      "when": "{time} UTC, {freq} kHz",
+      "more": "mais {n} contato planejado mudou | mais {n} contatos planejados mudaram"
+    }
   },
   "rig": {
     "refused": {
@@ -2437,6 +2458,105 @@
       "rules": "Verifique o que sua licença diz sobre repassar mensagens de outras estações antes de ligar."
     }
   },
+  "plans": {
+    "menu": "Planejar um contato com {callsign}…",
+    "intro": "Combine com outra estação um horário, uma frequência e quem chama. O IonHamChat avisa você e pode mudar a frequência do rádio. Ele nunca chama sozinho: quem chama é você.",
+    "empty": "Nada planejado ainda.",
+    "group": {
+      "offers": "Esperando sua resposta",
+      "coming": "Próximos",
+      "waiting": "Esperando a resposta da outra estação",
+      "past": "Passados"
+    },
+    "state": {
+      "proposed": "Proposto",
+      "offered": "Precisa da sua resposta",
+      "agreed": "Combinado",
+      "own": "Só para mim",
+      "declined": "Recusado",
+      "cancelled": "Cancelado",
+      "replaced": "Outro horário proposto",
+      "expired": "Sem resposta a tempo",
+      "done": "Passado",
+      "missed": "Perdido"
+    },
+    "detail": {
+      "unsupported": "{peer} usa uma versão do IonHamChat sem contatos planejados. Combine pela conversa e clique em Só para mim para manter o lembrete.",
+      "full": "{peer} não tem espaço para mais contatos planejados.",
+      "notSent": "Será enviado no próximo link com {peer}.",
+      "untold": "{peer} ficará sabendo no próximo link.",
+      "them": "Por {peer}",
+      "me": "Por você"
+    },
+    "repeat": {
+      "never": "Uma vez",
+      "daily": "Todos os dias",
+      "weekly": "Toda semana"
+    },
+    "time": {
+      "missing": "Informe uma data e um horário.",
+      "passed": "Esse horário já passou.",
+      "tooFar": "No máximo um ano à frente."
+    },
+    "local": "{time} neste computador",
+    "clock": "Os relógios de {peer} e deste computador diferem em {n} minuto. Confira o seu. | Os relógios de {peer} e deste computador diferem em {n} minutos. Confira o seu.",
+    "youCall": "Você chama",
+    "theyCall": "{peer} chama",
+    "moveRadio": "Mudar meu rádio na hora marcada",
+    "onlyMe": "Só para mim",
+    "accept": "Aceitar",
+    "another": "Propor outro horário",
+    "decline": "Recusar",
+    "cancel": "Cancelar contato",
+    "sure": "Cancelar?",
+    "sureThem": "Cancelar? {peer} será avisado.",
+    "keep": "Manter",
+    "remove": "Tirar da lista",
+    "refused": {
+      "gone": "Isso mudou nesse meio-tempo.",
+      "unsupported": "A versão do IonHamChat daquela estação não tem contatos planejados. Combine pela conversa e use Só para mim.",
+      "full": "É possível planejar no máximo 100 contatos.",
+      "untold": "A outra estação ainda precisa ser avisada."
+    },
+    "form": {
+      "title": "Planejar um contato",
+      "another": "Propor outro horário",
+      "peer": "Estação",
+      "self": "Essa é esta estação.",
+      "date": "Data (UTC)",
+      "time": "Horário (UTC)",
+      "freq": "Frequência",
+      "otherFreq": "Outra frequência…",
+      "typedFreq": "Em MHz",
+      "mode": "Modo do rádio",
+      "modeAny": "Deixar como está",
+      "who": "Quem chama",
+      "iCall": "Eu chamo",
+      "theyCall": "A outra estação chama",
+      "repeat": "Com que frequência",
+      "note": "Nota (opcional)",
+      "bytes": "A nota é longa demais: {used} de {max} bytes.",
+      "moveHint": "Um minuto antes do início, e só com a estação parada.",
+      "sharing": "Propor envia isto à outra estação agora, se houver um link, ou então no próximo. Só para mim guarda neste computador.",
+      "send": "Propor",
+      "modem": "Modem",
+      "modemAny": "Não informado"
+    },
+    "now": {
+      "title": "Contato planejado com {peer}",
+      "youCall": "Você chama {peer}.",
+      "theyCall": "{peer} chama você. Fique na frequência e espere.",
+      "tune": "Sintonize seu rádio em {freq}.",
+      "receiveOnly": "Somente recepção está ligado, então {peer} não consegue conectar.",
+      "modem": "Vocês combinaram usar {modem}.",
+      "noModem": "Vocês combinaram usar {modem}, que não está configurado aqui.",
+      "switch": "Mudar para {modem}",
+      "back": "Voltar para {freq}",
+      "finish": "Encerrar",
+      "missed": "O contato planejado com {peer} em {time} UTC passou com o aplicativo fechado.",
+      "moving": "Seu rádio irá para {freq} assim que a estação estiver parada."
+    }
+  },
   "remote": {
     "title": "Acesso remoto",
     "body": "Use esta estação de outro computador. O rádio, o modem e o som ficam aqui; o outro dispositivo é só uma tela. A conexão é criptografada, e só os dispositivos que você permitir podem se conectar.",
@@ -2589,7 +2709,8 @@
       "rig-address": "Host e porta",
       "audio": "Placa de som",
       "station-key": "Sua chave",
-      "language": "Idioma"
+      "language": "Idioma",
+      "plan-now": "Um contato planejado agora"
     },
     "text": {
       "nothing": "Clique em um botão, um campo ou um ajuste, ou procure no manual.",
@@ -2697,7 +2818,10 @@
       "about": "A versão que você usa, links para o projeto, o tour e o manual.",
       "licences": "O software livre em que o IonHamChat se baseia, com a licença de cada parte.",
       "diagnostics-file": "Um arquivo para enviar junto quando você relata um problema. Você vê o que há nele antes de salvar. Ele nunca contém suas mensagens, seus arquivos nem seu e-mail.",
-      "connect-station": "Mostra nesta janela uma estação que está em outro lugar, por uma conexão criptografada. O pareamento é feito uma vez, com o código da estação em Configurações → Acesso remoto."
+      "connect-station": "Mostra nesta janela uma estação que está em outro lugar, por uma conexão criptografada. O pareamento é feito uma vez, com o código da estação em Configurações → Acesso remoto.",
+      "planned": "Os contatos combinados com outras estações e as propostas que esperam resposta. Todos os horários são em UTC, com o deste computador ao lado.",
+      "plan-form": "Quando, onde e quem chama. A outra estação recebe a proposta neste link ou no próximo e pode aceitar, recusar ou propor outro horário.",
+      "plan-now": "Chegou a hora de um contato planejado. Um de vocês chama; nada é transmitido até lá. Encerrar termina aqui, e Voltar leva o rádio para onde estava."
     }
   }
 }

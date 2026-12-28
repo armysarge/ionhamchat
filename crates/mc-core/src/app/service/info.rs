@@ -92,6 +92,7 @@ impl App {
             PeerMsg::InfoResponse(id, r) => self.on_info_response(id, *r),
             m @ (PeerMsg::QsyPropose(..) | PeerMsg::QsyAnswer(..)) => self.on_peer_qsy(m),
             m @ (PeerMsg::Typing | PeerMsg::Reaction(..) | PeerMsg::Away(..)) => self.on_peer_extras(m),
+            m @ (PeerMsg::PlanPropose(..) | PeerMsg::PlanAnswer(..) | PeerMsg::PlanCancel(..)) => self.on_peer_plan(m),
         }
     }
 

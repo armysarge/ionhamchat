@@ -18,6 +18,7 @@
 
 pub mod beacon;
 pub mod payload;
+pub mod plan;
 pub mod relay;
 pub mod signed;
 
@@ -27,8 +28,8 @@ pub const MAGIC: [u8; 4] = *b"MCH1";
 pub const MAJOR: u8 = 1;
 /// Highest minor version this implementation speaks (1: QSY and info, M3c B1-B2;
 /// 2: files; 3: the chat extras; 4: signed links; 5: relay;
-/// 6: link encryption by the app).
-pub const MINOR: u8 = 6;
+/// 6: link encryption by the app; 7: planned contacts).
+pub const MINOR: u8 = 7;
 /// HELLO capability for QSY_PROPOSE / QSY_ANSWER.
 pub const CAP_QSY: &str = "qsy/1";
 /// HELLO capability for INFO_REQUEST / INFO_RESPONSE.
@@ -48,6 +49,8 @@ pub const CAP_SIGN: &str = "sign/1";
 /// Messages through another station (minor 5): 0x50..=0x52. Every station
 /// lists it, because any station can be the one a relayed message is for.
 pub const CAP_RELAY: &str = "relay/1";
+/// Planned contacts (minor 7): 0x60..=0x62. Every station lists it.
+pub const CAP_PLAN: &str = "plan/1";
 /// Link encryption by the app (minor 6), for modems with none of their own:
 /// LINK_KEY (0x16), then everything in encrypted records. Listed only by a
 /// station that has encryption on and holds the other station's key.
@@ -96,6 +99,9 @@ pub enum FrameType {
     RelayMessage = 0x50,
     RelayAnswer = 0x51,
     RelayStatus = 0x52,
+    PlanPropose = 0x60,
+    PlanAnswer = 0x61,
+    PlanCancel = 0x62,
     Error = 0x7F,
 }
 
@@ -127,6 +133,9 @@ impl FrameType {
             0x50 => RelayMessage,
             0x51 => RelayAnswer,
             0x52 => RelayStatus,
+            0x60 => PlanPropose,
+            0x61 => PlanAnswer,
+            0x62 => PlanCancel,
             0x7F => Error,
             _ => return None,
         })
@@ -139,7 +148,7 @@ impl FrameType {
             Hello => 2048,
             HelloAck => 1024,
             Chat => MAX_CHAT_BYTES,
-            ChatReceipt | FileEnd | FileReceipt | Typing => 0,
+            ChatReceipt | FileEnd | FileReceipt | Typing | PlanCancel => 0,
             Reaction | LinkSignature => 64,
             LinkKey => LINK_KEY_LEN,
             Away => 512,
@@ -153,6 +162,8 @@ impl FrameType {
             RelayMessage => relay::MAX_MESSAGE_FRAME,
             RelayAnswer => relay::ANSWER_LEN,
             RelayStatus => relay::MAX_STATUS,
+            PlanPropose => plan::MAX_PROPOSAL,
+            PlanAnswer => plan::ANSWER_LEN,
         }
     }
 
@@ -169,6 +180,7 @@ impl FrameType {
             LinkSignature => Some(CAP_SIGN),
             LinkKey => Some(CAP_SEAL),
             RelayMessage | RelayAnswer | RelayStatus => Some(CAP_RELAY),
+            PlanPropose | PlanAnswer | PlanCancel => Some(CAP_PLAN),
             _ => None,
         }
     }
@@ -368,8 +380,8 @@ mod tests {
     }
 
     #[test]
-    fn minor_is_6() {
-        assert_eq!(MINOR, 6);
+    fn minor_is_7() {
+        assert_eq!(MINOR, 7);
     }
 
     #[test]
@@ -397,6 +409,16 @@ mod tests {
         for (t, code, max) in [(RelayMessage, 0x50, 1158), (RelayAnswer, 0x51, 2), (RelayStatus, 0x52, 86)] {
             assert_eq!((t as u8, FrameType::from_u8(code), t.max_payload()), (code, Some(t), max));
             assert_eq!(t.capability(), Some(CAP_RELAY));
+        }
+    }
+
+    #[test]
+    fn plan_frames_need_plan_capability() {
+        use FrameType::*;
+        assert_eq!(CAP_PLAN, "plan/1");
+        for (t, code, max) in [(PlanPropose, 0x60, 98), (PlanAnswer, 0x61, 5), (PlanCancel, 0x62, 0)] {
+            assert_eq!((t as u8, FrameType::from_u8(code), t.max_payload()), (code, Some(t), max));
+            assert_eq!(t.capability(), Some(CAP_PLAN));
         }
     }
 
