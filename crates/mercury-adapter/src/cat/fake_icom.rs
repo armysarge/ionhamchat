@@ -3,7 +3,7 @@
 //! command between two pieces, as the radio does.
 
 use super::codec::{decode_freq, encode_freq, FreqCoding};
-use super::scope::fake::sweep;
+use super::scope::fake::pieces as sweep;
 use serialport::{SerialPort, TTYPort};
 use std::io::{self, Read, Write};
 use std::os::fd::AsRawFd;
@@ -13,6 +13,10 @@ use std::time::{Duration, Instant};
 /// The radio's settings and what was done to it.
 #[derive(Debug, Clone)]
 pub struct Icom {
+    /// Its CI-V address, and the pieces and points of a picture.
+    pub addr: u8,
+    pub pieces: u8,
+    pub points: usize,
     pub freq: u64,
     pub keyed: bool,
     /// Its scope screen, whether it sends the data, its mode (0: Center) and width.
@@ -36,6 +40,9 @@ pub struct Icom {
 impl Default for Icom {
     fn default() -> Icom {
         Icom {
+            addr: 0x94,
+            pieces: 11,
+            points: 475,
             freq: 14_105_000,
             keyed: false,
             scope_on: false,
@@ -88,8 +95,9 @@ pub fn power_on(radio: Icom) -> io::Result<(String, Arc<Mutex<Icom>>, Power)> {
                 continue;
             }
             if pieces.is_empty() {
-                let points: Vec<u8> = (0..475).map(|i| if (230..245).contains(&i) { 120 } else { 20 }).collect();
-                pieces = sweep(r.freq + 1500, r.span_hz, &points);
+                let points: Vec<u8> =
+                    (0..r.points).map(|i| if i.abs_diff(r.points / 2) < 8 { 120 } else { 20 }).collect();
+                pieces = sweep(r.addr, r.pieces, r.freq + 1500, r.span_hz, &points);
                 pieces.reverse();
             }
             if let Some(p) = pieces.pop() {
@@ -122,7 +130,7 @@ impl Icom {
             return vec![];
         }
         self.heard.push(cmd.to_vec());
-        let Some(body) = cmd.strip_prefix(&[0xFE, 0xFE, 0x94, 0xE0]).and_then(|c| c.strip_suffix(&[0xFD])) else {
+        let Some(body) = cmd.strip_prefix(&[0xFE, 0xFE, self.addr, 0xE0]).and_then(|c| c.strip_suffix(&[0xFD])) else {
             return vec![];
         };
         let deaf = self.deaf_while_sending && self.sending;
@@ -168,6 +176,6 @@ impl Icom {
             return vec![];
         }
         // The echo, as on a radio with USB Echo Back on, then the answer.
-        [cmd, &[0xFE, 0xFE, 0xE0, 0x94], &said, &[0xFD]].concat()
+        [cmd, &[0xFE, 0xFE, 0xE0, self.addr], &said, &[0xFD]].concat()
     }
 }

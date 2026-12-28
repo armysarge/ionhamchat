@@ -2333,14 +2333,14 @@
     "why": {
       "starting": "En attente du spectre du poste…",
       "linkDown": "Le poste ne répond pas. Le spectre apparaîtra dès qu'il répondra.",
-      "tooSlow": "L'IC-7300 n'envoie son spectre qu'à 115200 bauds, et votre poste est réglé sur une vitesse plus basse. Changez-la des deux côtés :",
+      "tooSlow": "Ce poste n'envoie son spectre qu'à 115200 bauds, et votre poste est réglé sur une vitesse plus basse. Changez-la des deux côtés :",
       "refused": "Le poste a répondu qu'il n'enverra pas son spectre. Vérifiez ces réglages :",
       "noData": "Le poste a accepté d'envoyer son spectre, mais rien n'est arrivé. Vérifiez ces réglages :",
       "stopped": "Le spectre a été coupé, car le poste ne répondait plus aux commandes pendant l'envoi. L'accord et le PTT passent d'abord."
     },
     "step": {
-      "link": "Sur le poste, ouvrez MENU, SET, Connectors, CI-V, et réglez CI-V USB Port sur « Unlink from [REMOTE] ».",
-      "baud": "Au même endroit, réglez CI-V USB Baud Rate sur 115200.",
+      "link": "Sur le poste, ouvrez MENU, SET, Connectors, CI-V, et réglez CI-V USB Port sur « Unlink from [REMOTE] », s'il y figure.",
+      "baud": "Au même endroit, réglez CI-V USB Baud Rate sur 115200, s'il y figure.",
       "app": "Dans IonHamChat, choisissez 115200 dans Réglages → Poste."
     }
   },
@@ -2774,7 +2774,7 @@
       "logbook": "Une fiche pour chaque contact. Cliquez sur l'une d'elles pour la voir ou la compléter. Une fiche close ne peut plus être modifiée.",
       "games": "Des jeux au tour par tour avec une autre station. Les coups voyagent comme des lignes de discussion et attendent une liaison : une partie peut durer des jours.",
       "map": "Les stations entendues ou contactées, placées selon le carré locator qu'elles ont donné. Molette pour zoomer, glisser pour déplacer, clic sur un repère pour voir la station. La partie ombrée est celle où il fait nuit en ce moment, plus sombre à mesure que le soleil est plus bas.",
-      "band": "La partie de la bande autour de votre fréquence, telle que le poste l'entend lui-même, avec la dernière demi-minute dans la cascade. Cliquez sur un signal pour vous y accorder. Cela fonctionne avec l'Icom IC-7300 et le contrôle radio intégré, avec tous les modems.",
+      "band": "La partie de la bande autour de votre fréquence, telle que le poste l'entend lui-même, avec la dernière demi-minute dans la cascade. Cliquez sur un signal pour vous y accorder. Cela fonctionne avec l'Icom IC-7300, quelques autres postes Icom et le contrôle radio intégré, avec tous les modems.",
       "band-width": "La part de bande visible de chaque côté de votre fréquence. L'écran du poste change aussi, et redevient comme avant quand vous quittez cette page.",
       "clear-spots": "Les marques vertes sous le spectre montrent où votre modem tient et où rien n'a été entendu ces 10 dernières secondes. Un clic à cet endroit accorde le poste pour que tout votre signal y tienne. Ce n'est qu'un indice : une station faible ou silencieuse peut échapper.",
       "propagation": "Une estimation des bandes sans doute ouvertes, heure par heure en UTC. Elle vient de l'heure, de la saison et d'un cycle solaire type, pas de données en direct. Elle a besoin de votre locator.",

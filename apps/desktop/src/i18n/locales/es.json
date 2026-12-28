@@ -2333,14 +2333,14 @@
     "why": {
       "starting": "Esperando el espectro de la radio…",
       "linkDown": "La radio no responde. El espectro aparecerá cuando lo haga.",
-      "tooSlow": "La IC-7300 envía su espectro solo a 115200 baudios, y tu radio está configurada con una velocidad menor. Cámbiala en ambos lados:",
+      "tooSlow": "Esta radio envía su espectro solo a 115200 baudios, y tu radio está configurada con una velocidad menor. Cámbiala en ambos lados:",
       "refused": "La radio respondió que no enviará su espectro. Comprueba estos ajustes:",
       "noData": "La radio aceptó enviar su espectro, pero no llegó nada. Comprueba estos ajustes:",
       "stopped": "El espectro se apagó porque la radio dejó de responder a las órdenes mientras lo enviaba. La sintonía y el PTT van primero."
     },
     "step": {
-      "link": "En la radio, abre MENU, SET, Connectors, CI-V y pon CI-V USB Port en «Unlink from [REMOTE]».",
-      "baud": "En el mismo lugar, pon CI-V USB Baud Rate en 115200.",
+      "link": "En la radio, abre MENU, SET, Connectors, CI-V y pon CI-V USB Port en «Unlink from [REMOTE]», si aparece.",
+      "baud": "En el mismo lugar, pon CI-V USB Baud Rate en 115200, si aparece.",
       "app": "En IonHamChat, elige 115200 en Ajustes → Equipo."
     }
   },
@@ -2774,7 +2774,7 @@
       "logbook": "Un registro de cada contacto. Haz clic en uno para verlo o completarlo. Un registro cerrado ya no se puede cambiar.",
       "games": "Juegos por turnos con otra estación. Las jugadas viajan como líneas de chat normales y esperan hasta que haya enlace, así que una partida puede durar días.",
       "map": "Las estaciones que has oído o contactado, situadas por la cuadrícula que dieron. Gira la rueda del ratón para ampliar, arrastra para mover y haz clic en un punto para ver esa estación. La parte sombreada es donde ahora es de noche, más oscura cuanto más bajo está el sol.",
-      "band": "La parte de la banda alrededor de tu frecuencia, tal como la oye la propia radio, con el último medio minuto en la cascada. Haz clic en una señal para sintonizarla. Funciona con la Icom IC-7300 y el control de radio integrado, con todos los módems.",
+      "band": "La parte de la banda alrededor de tu frecuencia, tal como la oye la propia radio, con el último medio minuto en la cascada. Haz clic en una señal para sintonizarla. Funciona con la Icom IC-7300, algunas otras radios Icom y el control de radio integrado, con todos los módems.",
       "band-width": "Cuánta banda ves a cada lado de tu frecuencia. La pantalla de la radio también cambia, y vuelve a como estaba cuando sales de esta página.",
       "clear-spots": "Las marcas verdes bajo el espectro muestran dónde cabe tu módem y no se oyó nada en los últimos 10 segundos. Un clic ahí sintoniza de modo que toda tu señal quede dentro. Es solo una pista: una estación débil o en silencio puede pasar inadvertida.",
       "propagation": "Una estimación de qué bandas pueden estar abiertas, hora a hora en UTC. Se basa en la hora, la estación del año y un ciclo solar típico, no en datos en directo. Necesita tu localizador.",

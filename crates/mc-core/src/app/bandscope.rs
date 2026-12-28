@@ -11,9 +11,6 @@ use std::sync::Arc;
 use tokio::sync::watch;
 use ts_rs::TS;
 
-/// The radio sends its scope data at this speed only.
-pub const SCOPE_BAUD: u32 = 115_200;
-
 /// How the radio's spectrum is doing, or why there is none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -73,7 +70,9 @@ impl Setup {
                 Some(BandState::NotBuiltIn)
             }
             FreqControl::CatFile if !radio.is_some_and(Engine::has_scope) => Some(BandState::OtherRadio),
-            FreqControl::CatFile if cfg.cat.baud != SCOPE_BAUD => Some(BandState::TooSlow),
+            FreqControl::CatFile if !radio.is_some_and(|r| Engine::scope_speed_ok(r, cfg.cat.baud)) => {
+                Some(BandState::TooSlow)
+            }
             FreqControl::CatFile => None,
         };
         Setup { no, offset_hz: cfg.offset_hz }
@@ -175,6 +174,7 @@ impl BandFeed {
 mod tests {
     use super::*;
     use mercury_adapter::cat::file::builtin;
+    use mercury_adapter::cat::scope::SCOPE_BAUD;
 
     #[test]
     fn why_there_is_no_picture() {
@@ -186,8 +186,9 @@ mod tests {
         assert_eq!(Setup::of(&cfg, None).no, Some(BandState::NotBuiltIn));
         cfg.freq_control = FreqControl::CatFile;
         assert_eq!(Setup::of(&cfg, g90.as_ref()).no, Some(BandState::OtherRadio));
-        assert_eq!(Setup::of(&cfg, radio("Icom IC-7300MK2").as_ref()).no, Some(BandState::OtherRadio));
         cfg.cat.baud = 19_200;
+        assert_eq!(Setup::of(&cfg, radio("Icom IC-705").as_ref()).no, None, "its USB port has no speed");
+        assert_eq!(Setup::of(&cfg, radio("Icom IC-7610").as_ref()).no, Some(BandState::TooSlow));
         assert_eq!(Setup::of(&cfg, icom.as_ref()).no, Some(BandState::TooSlow));
         assert!(Setup::of(&cfg, icom.as_ref()).supported() && !Setup::of(&cfg, g90.as_ref()).supported());
         cfg.cat.baud = SCOPE_BAUD;

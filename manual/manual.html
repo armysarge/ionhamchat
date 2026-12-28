@@ -150,7 +150,7 @@
 <h2 id="left-side">The left side</h2>
 <table>
   <tr><th>{{nav.operate}}</th><td>The station's home: call CQ, broadcast, beacons, the spectrum and what is happening on the air.</td></tr>
-  <tr><th>{{nav.band}}</th><td>The band around your frequency, as an Icom IC-7300 sees it. Click a signal to tune to it. It is there only for <a href="#band-setup">a radio that supports it</a>.</td></tr>
+  <tr><th>{{nav.band}}</th><td>The band around your frequency, as your Icom radio sees it. Click a signal to tune to it. It is there only for <a href="#band-setup">a radio that supports it</a>.</td></tr>
   <tr><th>{{nav.chats}}</th><td>Your conversations.</td></tr>
   <tr><th>{{nav.files}}</th><td>Files you have received.</td></tr>
   <tr><th>{{nav.planned}}</th><td>Contacts you <a href="#planned">agreed on</a> with other stations, with a number while a proposal waits for your answer.</td></tr>
@@ -305,7 +305,7 @@
   <tr><th>{{onAir.channel.unknown}}</th><td>No modem is connected.</td></tr>
 </table>
 
-<h2 id="band">The band around you, from an Icom IC-7300</h2>
+<h2 id="band">The band around you, from an Icom radio</h2>
 <p>{{nav.band}} shows the spectrum the radio itself sees, up to 500 kHz on each side of your frequency, with the last half minute in the waterfall. It works with every modem, because the picture comes from the radio over its USB cable. The spectrum on the {{nav.operate}} page stays what it was: the 3 kHz of sound that the modem hears.</p>
 <shot name="band" class="wide" alt="The Band page: the spectrum above, the waterfall below, the part the modem uses shaded, clear spots marked green, and buttons for the width">The {{nav.band}} page, with made-up signals.</shot>
 <ul>
@@ -317,12 +317,13 @@
 </ul>
 <p>The radio sends its spectrum only while the page is open. Tuning and PTT come first: if the radio stops answering commands, IonHamChat switches the spectrum off and says so.</p>
 <h3 id="band-setup">What it needs</h3>
+<p>One of these radios: Icom IC-7300, IC-7300MK2, IC-705, IC-7610, IC-7760 or IC-7850/7851. On a radio with two receivers you see the main one.</p>
 <ol>
-  <li>On the radio, open MENU, SET, Connectors, CI-V. Set <b>CI-V USB Port</b> to <b>Unlink from [REMOTE]</b>, and <b>CI-V USB Baud Rate</b> to <b>115200</b>.</li>
-  <li>Under {{nav.settings}} → {{settings.tabs.rig}}, choose {{rigSettings.freqControlOpt.catFile}}, the Icom IC-7300 and 115200.</li>
+  <li>On the radio, open MENU, SET, Connectors, CI-V. Set <b>CI-V USB Port</b> to <b>Unlink from [REMOTE]</b>, and <b>CI-V USB Baud Rate</b> to <b>115200</b>. The names may differ a little on radios other than the IC-7300. The IC-705 needs no speed.</li>
+  <li>Under {{nav.settings}} → {{settings.tabs.rig}}, choose {{rigSettings.freqControlOpt.catFile}}, your radio and 115200.</li>
 </ol>
-<p>{{nav.band}} is on the left only when this radio is chosen. With Hamlib or FLRig it is not there, because they hold the radio's USB port. Other radios are not supported yet. From <a href="#remote-access">another computer</a> you see the page too, but only a device that may operate the station can tune or change the width.</p>
-<div class="note">This page has been tested with a simulated IC-7300 only. Try it with a dummy load first.</div>
+<p>{{nav.band}} is on the left only when one of these radios is chosen. With Hamlib or FLRig it is not there, because they hold the radio's USB port. Other radios are not supported yet. From <a href="#remote-access">another computer</a> you see the page too, but only a device that may operate the station can tune or change the width.</p>
+<div class="note">This page has been tested with simulated radios only. What the radios other than the IC-7300 send is taken from Icom's manuals and other programs. Try it with a dummy load first.</div>
 
 <h2 id="map">The map</h2>
 <shot name="map" class="wide" alt="A world map with the stations heard as pins, joined to your station by lines">Dashed lines join stations you heard, solid lines stations you worked.</shot>
@@ -653,7 +654,7 @@
 <table>
   <tr><th>The spectrum is flat and dark, or the channel says {{onAir.channel.noAudio}}</th><td>No sound is reaching the modem. Check the {{audioSettings.input}} under {{settings.tabs.audio}}, the cable, and the radio's data or USB output level. On Windows, check that apps may use the microphone.</td></tr>
   <tr><th>There is no spectrum with Data2G, VARA HF, XARA HF or Aether HF</th><td>Start the modem first. Then look under {{nav.settings}} → {{settings.tabs.audio}}, <a href="#spectrum-source">where it comes from</a>. The card there says what is wrong: XARA's web page does not answer, the modem's sound input is not known, or the input is missing or used by a program that does not share it. If the modem runs on another computer, its sound cannot be heard here: only XARA HF's web page works then.</td></tr>
-  <tr><th>There is no {{nav.band}} on the left</th><td>It is there only for an Icom IC-7300 with {{rigSettings.freqControlOpt.catFile}}. See <a href="#band-setup">what it needs</a>.</td></tr>
+  <tr><th>There is no {{nav.band}} on the left</th><td>It is there only for some Icom radios with {{rigSettings.freqControlOpt.catFile}}. See <a href="#band-setup">what it needs</a>.</td></tr>
   <tr><th>The {{nav.band}} page shows no picture</th><td>It says why. It needs <a href="#band-setup">two settings on the radio</a>. After you change them, press {{band.again}}.</td></tr>
   <tr><th>{{strip.chooseSoundCard}}</th><td>The modem has no sound card yet. Click the message, choose one and press {{audioSettings.apply}}.</td></tr>
   <tr><th>Noise, but no stations</th><td>Check that the frequency and the sideband (upper) are the same as the other station's. A signal you see but cannot decode may be another mode.</td></tr>
