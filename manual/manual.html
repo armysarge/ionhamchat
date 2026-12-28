@@ -306,10 +306,11 @@
 
 <h2 id="band">The band around you, from an Icom IC-7300</h2>
 <p>{{nav.band}} shows the spectrum the radio itself sees, up to 500 kHz on each side of your frequency, with the last half minute in the waterfall. It works with every modem, because the picture comes from the radio over its USB cable. The spectrum on the {{nav.operate}} page stays what it was: the 3 kHz of sound that the modem hears.</p>
-<shot name="band" class="wide" alt="The Band page: the spectrum above, the waterfall below, the part the modem uses shaded, and buttons for the width">The {{nav.band}} page, with made-up signals.</shot>
+<shot name="band" class="wide" alt="The Band page: the spectrum above, the waterfall below, the part the modem uses shaded, clear spots marked green, and buttons for the width">The {{nav.band}} page, with made-up signals.</shot>
 <ul>
   <li><b>Click a signal to tune to it.</b> It then lies in the middle of the modem's sound, at 1500 Hz, to the nearest 100 Hz. The shaded part is what your modem uses. The radio must be in upper sideband. During a call, and while you transmit, a click does nothing and the page says why.</li>
   <li><b>{{band.width}}</b> changes how much you see. The radio has only one spectrum, so its own screen changes too. When you leave the page, the radio's screen goes back to how it was.</li>
+  <li><b>{{band.mark}}</b> puts green marks where your modem fits and nothing was heard in the last 10 seconds, at widths up to ±50 kHz. A click in one tunes so that all of your signal lies inside it. It is a hint only: a weak station, or one that is listening, can be missed. Listen before you send.</li>
   <li><b>While you transmit the picture stands still</b>, because the radio cannot hear others then.</li>
   <li><b>Strength is on the radio's own scale.</b> Icom does not say how many dB a step is, so the page shows no numbers.</li>
 </ul>

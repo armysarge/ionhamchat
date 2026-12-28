@@ -48,6 +48,7 @@ export const HELP = {
   map: topic("nav.map", "map"),
   band: topic("nav.band", "band"),
   "band-width": topic("band.width", "band"),
+  "clear-spots": topic("band.mark", "band"),
   propagation: topic("nav.propagation", "propagation"),
   diagnostics: topic("nav.diagnostics", "asking"),
   settings: toured("settings", "settings"),

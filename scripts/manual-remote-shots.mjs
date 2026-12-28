@@ -33,7 +33,7 @@ try {
       // Half a minute of the radio's spectrum.
       await p.click(".rail [data-rail=band]");
       await p.locator(".band-page .none").waitFor();
-      await p.evaluate((dial) => { for (let i = 0; i < 150; i++) window.shell("mc://band", window.bandPicture(dial)); }, s.band);
+      await p.evaluate((dial) => window.bandFor(dial), s.band);
     }
     await p.waitForTimeout(500);
     await (s.clip ? p.locator(s.clip).first() : p).screenshot({ path: resolve(out, `${s.name}.png`) });
