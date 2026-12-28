@@ -327,7 +327,7 @@ const scenarios = {
     await p.click(".rail [data-rail=band]");
     await p.locator(".band-page .none").waitFor();
     assert.equal(await sent(), "band true");
-    for (const [state, button] of [["noRadio", ".open-rig"], ["tooSlow", ".open-rig"], ["refused", ".again"], ["stopped", ".again"]]) {
+    for (const [state, button] of [["tooSlow", ".open-rig"], ["refused", ".again"], ["noData", ".again"], ["stopped", ".again"]]) {
       await show({ state, lowHz: 0, highHz: 0, centred: false, points: "" });
       await p.locator(`.none[data-why=${state}] ${button}`).waitFor();
     }
@@ -369,9 +369,16 @@ const scenarios = {
     await p.waitForFunction(() => window.sent.at(-1) === "band false");
   },
 
-  async "the band page of an older station says so"(p) {
-    await p.click(".rail [data-rail=band]");
-    await p.locator(".none[data-why=tooOld]").waitFor();
+  async "the band page is offered only for a radio that supports it"(p) {
+    const rig = (more) => p.evaluate((m) => window.coreSays({ type: "rig", rig: { ...window.store.snapshot.value.rig, ...m } }), more);
+    const band = p.locator(".rail [data-rail=band]");
+    assert.deepEqual((await p.locator(".rail [data-rail]").evaluateAll((all) => all.map((e) => e.dataset.rail))).slice(0, 3), ["operate", "band", "chats"]);
+    await band.click();
+    await rig({ bandScope: false });
+    await p.locator(".station-home").waitFor();
+    assert.equal(await band.count(), 0);
+    await rig({ bandScope: true });
+    await band.waitFor();
   },
 
   async "with reduced motion the header lights up and stands still"(p) {
@@ -404,7 +411,8 @@ const scenarios = {
     assert.deepEqual(await p.evaluate(() => window.sent), ['remote_answer {"id":"c3","role":null}', 'remote_answer {"id":"c3","role":"view"}']);
   },
 };
-const OPTIONS = { "the band page: a click tunes, the picture stands still on the air, and a gap in it is explained": "?band", "the band page of an older station says so": "?band=old",
+const OPTIONS = { "the band page: a click tunes, the picture stands still on the air, and a gap in it is explained": "?band", "the band page is offered only for a radio that supports it": "?band",
+  "asking about everything on each page changes nothing": "?band",
    "during a link the chat's own buttons stay in reach": "?linked", "during the setup guide": "?new",
   "remote access shows its devices, and removing one is asked first": "?remote=code", "a device that asks to connect is let in only by Allow": "?remote=ask",
   "another station is on the screen, and what this device may not do is off": "?viewer=view", "a lost station says so, and the way back is one press": "?viewer=operate",

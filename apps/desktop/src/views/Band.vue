@@ -33,8 +33,6 @@ const { t } = useI18n();
 const ROWS = 150;
 const state = ref<BandState | null>(null);
 const sweep = ref<Sweep | null>(null);
-/** The station on the screen runs a version without this page. */
-const tooOld = ref(false);
 let rows: Sweep[] = [];
 let frames = 0;
 let lastDraw = 0;
@@ -68,7 +66,7 @@ const error = ref("");
 const asking = ref(false);
 async function show(on: boolean) {
   try {
-    tooOld.value = !(await invoke<boolean>("set_band_visible", { visible: on }));
+    await invoke("set_band_visible", { visible: on });
     error.value = "";
   } catch (e) {
     error.value = describeError(e);
@@ -88,14 +86,12 @@ async function again() {
 watch(linkUp, (up) => { if (up && otherStation.value) void show(seen()); });
 
 // ---- why there is none
-const WITH_SETTINGS: readonly BandState[] = ["noRadio", "notBuiltIn", "otherRadio", "tooSlow"];
 const WITH_RETRY: readonly BandState[] = ["refused", "noData", "stopped"];
-const WHY = ["starting", "linkDown", "tooOld", "noRadio", "notBuiltIn", "otherRadio", "tooSlow", "refused", "noData", "stopped"] as const;
+const WHY = ["starting", "linkDown", "tooSlow", "refused", "noData", "stopped"] as const;
 const why = computed((): (typeof WHY)[number] | "" => {
-  if (tooOld.value) return "tooOld";
   const s = state.value;
   if (sweep.value) return "";
-  if (s && s !== "off" && s !== "starting" && s !== "on") return s;
+  if (s === "tooSlow" || s === "refused" || s === "noData" || s === "stopped") return s;
   return s && !rigUp.value ? "linkDown" : "starting";
 });
 /** The two settings on the radio itself. */
@@ -251,7 +247,6 @@ onUnmounted(() => {
     <header class="bar">
       <h1>{{ t("band.title") }}</h1>
       <span class="muted">{{ t("band.from") }}</span>
-      <span v-if="rigFreq !== null" class="dial"><span class="mono">{{ formatDigits(rigFreq) }}</span> <span class="muted small">{{ t("band.dial") }}</span></span>
     </header>
     <div class="body">
       <template v-if="!why">
@@ -284,7 +279,7 @@ onUnmounted(() => {
           <li>{{ t("band.step.app") }}</li>
         </ol>
         <p class="buttons">
-          <button v-if="WITH_SETTINGS.includes(why as BandState)" type="button" class="open-rig" @click="openRig">{{ t("band.openRig") }}</button>
+          <button v-if="why === 'tooSlow'" type="button" class="open-rig" @click="openRig">{{ t("band.openRig") }}</button>
           <button v-if="WITH_RETRY.includes(why as BandState)" type="button" class="again" :disabled="asking" @click="again">{{ t("band.again") }}</button>
         </p>
       </div>
@@ -297,8 +292,6 @@ onUnmounted(() => {
 .band-page { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space); padding: calc(var(--space) * 1.5) calc(var(--space) * 2); border-bottom: 1px solid var(--border); background: var(--surface); }
 .bar h1 { font-size: calc(18px * var(--font-scale)); margin: 0; }
-.dial { margin-left: auto; }
-.dial .mono { font-size: calc(20px * var(--font-scale)); color: var(--freq-display); }
 .body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; padding: calc(var(--space) * 2); }
 .tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space); margin-bottom: var(--space); }
 .widths { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }

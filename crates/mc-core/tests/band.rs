@@ -8,7 +8,7 @@ mod modems;
 
 use mc_core::app::{
     spawn_app, AppCommand, AppHandle, AppOptions, BandFeed, BandPicture, BandState, CommandOk, FreqControl, RigChange,
-    RigConfig, RigLinkView,
+    RigConfig, RigLinkView, RigView,
 };
 use mc_core::profile::StationProfile;
 use mc_storage::Store;
@@ -38,6 +38,27 @@ async fn set(h: &AppHandle, baud: u32, port: &str, offset_hz: i32) {
     h.call(AppCommand::SetRigConfig { config }).await.unwrap();
 }
 
+async fn rig(h: &AppHandle) -> RigView {
+    let CommandOk::Snapshot(s) = h.call(AppCommand::Snapshot).await.unwrap() else { panic!() };
+    *s.rig
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_page_is_offered_only_for_a_radio_that_has_a_spectrum() {
+    let h = station(ModemDriver::Mercury, "/dev/none").await;
+    assert!(rig(&h).await.band_scope);
+    set(&h, 19_200, "/dev/none", 0).await;
+    assert!(rig(&h).await.band_scope, "the page says how to change the speed");
+    let mut config = RigConfig { freq_control: FreqControl::CatFile, ..RigConfig::default() };
+    config.cat.radio = "Xiegu G90".into();
+    config.cat.serial_port = "/dev/none".into();
+    h.call(AppCommand::SetRigConfig { config: config.clone() }).await.unwrap();
+    assert!(!rig(&h).await.band_scope);
+    config.freq_control = FreqControl::Flrig;
+    h.call(AppCommand::SetRigConfig { config }).await.unwrap();
+    assert!(!rig(&h).await.band_scope);
+}
+
 async fn until(feed: &mut BandFeed, what: &str, pred: impl Fn(&BandPicture) -> bool) -> BandPicture {
     let wait = async {
         loop {
@@ -60,6 +81,7 @@ async fn the_radios_own_spectrum_is_there_with_every_modem() {
         let h = station(driver, &port).await;
         let mut feed = h.band();
         assert_eq!(feed.picture().state, BandState::Off, "{driver:?}");
+        assert!(rig(&h).await.band_scope, "{driver:?}: the page is offered");
         let looking = feed.view();
         let p = until(&mut feed, "a picture", |p| !p.points.is_empty()).await;
         assert_eq!((p.low_hz, p.high_hz, p.points.len()), (14_006_500, 14_206_500, 950), "{driver:?}");

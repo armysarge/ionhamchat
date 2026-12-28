@@ -92,6 +92,7 @@ const Games = defineAsyncComponent(() => import("./games/Games.vue"));
 type RailItem = { id: string; label: string; icon: string; page: ViewName; side?: "chats" };
 const RAIL: RailItem[] = [
   { id: "operate", page: "operate", label: "nav.operate", icon: "M4 17a8 8 0 1 1 16 0M12 17l4-5M3 20h18" },
+  { id: "band", page: "band", label: "nav.band", icon: "M3 19h18M3 15h3l2-6 2 6h2l2-11 2 11h5" },
   { id: "chats", page: "operate", side: "chats", label: "nav.chats", icon: "M7 4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9l-5 3v-4a4 4 0 0 1-1-3V8a4 4 0 0 1 4-4Zm0 6h10M7 13h6" },
   { id: "files", page: "files", label: "nav.files", icon: "M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5" },
   { id: "planned", page: "planned", label: "nav.planned", icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 13v3l2 1" },
@@ -100,7 +101,6 @@ const RAIL: RailItem[] = [
   { id: "logbook", page: "logbook", label: "nav.logbook", icon: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Zm0 13a3 3 0 0 1 3-3h11M9 8h6" },
   { id: "games", page: "games", label: "nav.games", icon: "M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18M5 5l2 2m0-2L5 7" },
   { id: "map", page: "map", label: "nav.map", icon: "M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10Zm0-8a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" },
-  { id: "band", page: "band", label: "nav.band", icon: "M3 19h18M3 15h3l2-6 2 6h2l2-11 2 11h5" },
   { id: "propagation", page: "propagation", label: "nav.propagation", icon: "M12 4v2M5.6 7.6 7 9M18.4 7.6 17 9M3 16h2M19 16h2M7 16a5 5 0 0 1 10 0M3 20h18" },
   { id: "diagnostics", page: "diagnostics", label: "nav.diagnostics", icon: "M3 13h4l3-7 4 12 3-5h4" },
   { id: "settings", page: "settings", label: "nav.settings", icon: "M4 6h5m4 0h7M4 12h9m4 0h3M4 18h3m4 0h9M9 4h4v4H9zM13 10h4v4h-4zM7 16h4v4H7z" },
@@ -132,8 +132,12 @@ watch(() => chat.open, (now, before) => { if (before && !now) viaOperate.value =
 watch(modemState, (s) => { if (callAsk.open && linkStarted(s)) answerCall(false); });
 /** Relay is on the rail while this station relays, or still holds a message. */
 const showRelay = computed(() => !!relay.settings?.on || relay.items.some(isHeld) || app.page === "relay");
+/** Only for a radio whose spectrum can be shown (owner, 28 Dec). */
+const showBand = computed(() => !!snapshot.value?.rig.bandScope);
+// Another radio was chosen while the page was open: there is nothing left on it.
+watch(showBand, (there) => { if (!there && snapshot.value && app.page === "band") app.page = "operate"; });
 /** The rail as shown: Diagnostics only in development builds (owner, 26 Dec). */
-const railItems = computed(() => RAIL.filter((r) => (r.id !== "diagnostics" || showDiagnostics(info.value)) && (r.id !== "relay" || showRelay.value)));
+const railItems = computed(() => RAIL.filter((r) => (r.id !== "diagnostics" || showDiagnostics(info.value)) && (r.id !== "relay" || showRelay.value) && (r.id !== "band" || showBand.value)));
 /** The rail item for where the operator is. */
 function railOn(r: RailItem): boolean {
   if (r.id === "operate") return atHome.value;

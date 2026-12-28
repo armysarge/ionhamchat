@@ -150,6 +150,7 @@
 <h2 id="left-side">The left side</h2>
 <table>
   <tr><th>{{nav.operate}}</th><td>The station's home: call CQ, broadcast, beacons, the spectrum and what is happening on the air.</td></tr>
+  <tr><th>{{nav.band}}</th><td>The band around your frequency, as an Icom IC-7300 sees it. Click a signal to tune to it. It is there only for <a href="#band-setup">a radio that supports it</a>.</td></tr>
   <tr><th>{{nav.chats}}</th><td>Your conversations.</td></tr>
   <tr><th>{{nav.files}}</th><td>Files you have received.</td></tr>
   <tr><th>{{nav.planned}}</th><td>Contacts you <a href="#planned">agreed on</a> with other stations, with a number while a proposal waits for your answer.</td></tr>
@@ -158,7 +159,6 @@
   <tr><th>{{nav.logbook}}</th><td>A record of every contact.</td></tr>
   <tr><th>{{nav.games}}</th><td>Turn-based games with another station.</td></tr>
   <tr><th>{{nav.map}}</th><td>The stations you have heard or worked, on a world map.</td></tr>
-  <tr><th>{{nav.band}}</th><td>The band around your frequency, as an Icom IC-7300 sees it. Click a signal to tune to it.</td></tr>
   <tr><th>{{nav.propagation}}</th><td>An estimate of which bands are open.</td></tr>
   <tr><th>{{nav.settings}}</th><td>Everything you can set.</td></tr>
   <tr><th>{{nav.manual}}</th><td>This manual, beside what you are doing. See <a href="#help">Help inside the app</a>.</td></tr>
@@ -320,7 +320,7 @@
   <li>On the radio, open MENU, SET, Connectors, CI-V. Set <b>CI-V USB Port</b> to <b>Unlink from [REMOTE]</b>, and <b>CI-V USB Baud Rate</b> to <b>115200</b>.</li>
   <li>Under {{nav.settings}} → {{settings.tabs.rig}}, choose {{rigSettings.freqControlOpt.catFile}}, the Icom IC-7300 and 115200.</li>
 </ol>
-<p>With Hamlib or FLRig there is no picture, because they hold the radio's USB port. Other radios are not supported yet. From <a href="#remote-access">another computer</a> you see the page too, but only a device that may operate the station can tune or change the width.</p>
+<p>{{nav.band}} is on the left only when this radio is chosen. With Hamlib or FLRig it is not there, because they hold the radio's USB port. Other radios are not supported yet. From <a href="#remote-access">another computer</a> you see the page too, but only a device that may operate the station can tune or change the width.</p>
 <div class="note">This page has been tested with a simulated IC-7300 only. Try it with a dummy load first.</div>
 
 <h2 id="map">The map</h2>
@@ -652,7 +652,8 @@
 <table>
   <tr><th>The spectrum is flat and dark, or the channel says {{onAir.channel.noAudio}}</th><td>No sound is reaching the modem. Check the {{audioSettings.input}} under {{settings.tabs.audio}}, the cable, and the radio's data or USB output level. On Windows, check that apps may use the microphone.</td></tr>
   <tr><th>There is no spectrum with Data2G, VARA HF, XARA HF or Aether HF</th><td>Start the modem first. Then look under {{nav.settings}} → {{settings.tabs.audio}}, <a href="#spectrum-source">where it comes from</a>. The card there says what is wrong: XARA's web page does not answer, the modem's sound input is not known, or the input is missing or used by a program that does not share it. If the modem runs on another computer, its sound cannot be heard here: only XARA HF's web page works then.</td></tr>
-  <tr><th>The {{nav.band}} page shows no picture</th><td>It says why. It needs an Icom IC-7300 with <a href="#band-setup">two settings on the radio</a>. After you change them, press {{band.again}}.</td></tr>
+  <tr><th>There is no {{nav.band}} on the left</th><td>It is there only for an Icom IC-7300 with {{rigSettings.freqControlOpt.catFile}}. See <a href="#band-setup">what it needs</a>.</td></tr>
+  <tr><th>The {{nav.band}} page shows no picture</th><td>It says why. It needs <a href="#band-setup">two settings on the radio</a>. After you change them, press {{band.again}}.</td></tr>
   <tr><th>{{strip.chooseSoundCard}}</th><td>The modem has no sound card yet. Click the message, choose one and press {{audioSettings.apply}}.</td></tr>
   <tr><th>Noise, but no stations</th><td>Check that the frequency and the sideband (upper) are the same as the other station's. A signal you see but cannot decode may be another mode.</td></tr>
 </table>
