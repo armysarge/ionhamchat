@@ -63,3 +63,66 @@ export function mhzTicks(r: Range): string[] {
 
 /** "2.5" from 2500. */
 export const khz = (hz: number) => String(hz / 1000);
+
+// ---- clear spots: gaps wide enough for the modem where nothing was heard lately
+
+/** Beyond this width one point covers more than 400 Hz, too coarse to call a gap clear. */
+export const CLEAR_MAX_SPAN_HZ = 50_000;
+/** How long a gap must have been quiet, and how much must have been heard before any is marked. */
+export const CLEAR_MS = 10_000;
+export const CLEAR_MIN_MS = 5_000;
+/** Kept free on each side of a signal. */
+const GUARD_HZ = 200;
+/** This far above the quietest part counts as a signal, on the radio's scale. Chosen on made-up noise. */
+const ABOVE_NOISE = 16;
+/** A quietest part louder than this is not noise: the whole picture is in use. */
+const NOISE_MAX = 90;
+
+/** The strongest level at each point over the last CLEAR_MS, for one picture that did not move. */
+export class Heard {
+  private kept: { s: Sweep; at: number }[] = [];
+  add(s: Sweep, at: number) {
+    const before = this.kept[this.kept.length - 1]?.s;
+    if (before && (before.lowHz !== s.lowHz || before.highHz !== s.highHz || before.points.length !== s.points.length)) this.kept = [];
+    this.kept.push({ s, at });
+    this.kept = this.kept.filter((k) => at - k.at <= CLEAR_MS);
+  }
+  clear() {
+    this.kept = [];
+  }
+  /** Null until enough was heard. */
+  peak(): Sweep | null {
+    const last = this.kept[this.kept.length - 1];
+    if (!last || last.at - this.kept[0].at < CLEAR_MIN_MS) return null;
+    const points = Uint8Array.from(last.s.points);
+    for (const { s } of this.kept) s.points.forEach((v, i) => (points[i] = Math.max(points[i], v)));
+    return { ...last.s, points };
+  }
+}
+
+/** The gaps in `peak` where a signal `bandwidth` wide fits. A hint: weak signals can be missed. */
+export function clearSpots(peak: Sweep | null, bandwidth: number): Range[] {
+  if (!peak || (peak.highHz - peak.lowHz) / 2 > CLEAR_MAX_SPAN_HZ * 1.02) return [];
+  const { points, lowHz, highHz } = peak;
+  const noise = [...points].sort((a, b) => a - b)[Math.floor(points.length / 10)];
+  if (noise > NOISE_MAX) return [];
+  const step = (highHz - lowHz) / (points.length - 1);
+  const out: Range[] = [];
+  let from = 0;
+  for (let i = 0; i <= points.length; i++) {
+    if (i < points.length && points[i] <= noise + ABOVE_NOISE) continue;
+    // What lies beyond the picture's edge is not known, so the edge is treated as a signal.
+    const gap = { lowHz: lowHz + (from - 1) * step + GUARD_HZ, highHz: lowHz + i * step - GUARD_HZ };
+    if (from === 0) gap.lowHz = lowHz + GUARD_HZ;
+    if (i === points.length) gap.highHz = highHz - GUARD_HZ;
+    if (i > from && gap.highHz - gap.lowHz >= bandwidth) out.push(gap);
+    from = i + 1;
+  }
+  return out;
+}
+
+/** Where a click at `hz` puts the modem's middle: inside a clear spot, so that all of it fits. */
+export function placeIn(hz: number, spots: Range[], bandwidth: number): number {
+  const spot = spots.find((r) => hz >= r.lowHz && hz <= r.highHz);
+  return spot ? Math.min(spot.highHz - bandwidth / 2, Math.max(spot.lowHz + bandwidth / 2, hz)) : hz;
+}

@@ -340,7 +340,7 @@ const scenarios = {
     await p.waitForTimeout(100);
     const picture = () => p.locator(".spectrum canvas").evaluate((c) => c.toDataURL());
     assert.ok(await fall.evaluate((c) => c.width > 600 && c.getContext("2d").getImageData(5, 1, 1, 1).data[3] > 0), "the first picture is drawn");
-    assert.equal(await p.locator(".width[aria-pressed=true]").innerText(), "±25 kHz");
+    assert.equal(await p.locator(".width[aria-pressed=true]").innerText(), "±25");
     const box = await p.locator(".picture").boundingBox();
     const at = (hz) => box.x + ((hz - 14_080_000) / 50_000) * box.width;
     await p.evaluate(() => { window.asked = []; const f = window.__TAURI_INTERNALS__.invoke; window.__TAURI_INTERNALS__.invoke = (n, a) => (n === "app_call" && window.asked.push(a.cmd), f(n, a)); });
@@ -367,6 +367,26 @@ const scenarios = {
     assert.ok((await picture()) !== before, "it goes on afterwards");
     await p.click(".rail [data-rail=map]");
     await p.waitForFunction(() => window.sent.at(-1) === "band false");
+  },
+
+  async "the band page marks clear spots, and a click in one keeps the signal inside"(p) {
+    await p.click(".rail [data-rail=band]");
+    await p.evaluate(() => window.shell("mc://band", window.bandPicture(14_105_000)));
+    assert.equal(await p.locator(".spot").count(), 0, "marked before anything was heard");
+    await p.evaluate(() => window.bandFor(14_105_000));
+    await p.locator(".spot").first().waitFor();
+    assert.ok((await p.locator(".spot").count()) >= 3);
+    // Nothing lies under a signal, the strongest one here.
+    const box = await p.locator(".picture").boundingBox();
+    const hzOf = (x) => 14_080_000 + ((x - box.x) / box.width) * 50_000;
+    const spots = (await p.locator(".spot").evaluateAll((all) => all.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }))).map((r) => r.map(hzOf));
+    assert.ok(spots.every(([low, high]) => high < 14_118_000 || low > 14_120_000), JSON.stringify(spots));
+    await p.evaluate(() => { window.asked = []; const f = window.__TAURI_INTERNALS__.invoke; window.__TAURI_INTERNALS__.invoke = (n, a) => (n === "app_call" && window.asked.push(a.cmd), f(n, a)); });
+    await p.mouse.click(box.x + ((spots[0][0] + 100 - 14_080_000) / 50_000) * box.width, box.y + 60);
+    const dial = await p.evaluate(() => window.asked.find((c) => c.type === "rigSet").change.hz);
+    assert.ok(Math.abs(dial + 1500 - 1150 - spots[0][0]) <= 200, `${dial} for ${spots[0]}`);
+    await p.locator(".mark-clear").uncheck();
+    assert.equal(await p.locator(".spot").count(), 0);
   },
 
   async "the band page is offered only for a radio that supports it"(p) {
@@ -411,7 +431,7 @@ const scenarios = {
     assert.deepEqual(await p.evaluate(() => window.sent), ['remote_answer {"id":"c3","role":null}', 'remote_answer {"id":"c3","role":"view"}']);
   },
 };
-const OPTIONS = { "the band page: a click tunes, the picture stands still on the air, and a gap in it is explained": "?band", "the band page is offered only for a radio that supports it": "?band",
+const OPTIONS = { "the band page marks clear spots, and a click in one keeps the signal inside": "?band", "the band page: a click tunes, the picture stands still on the air, and a gap in it is explained": "?band", "the band page is offered only for a radio that supports it": "?band",
   "asking about everything on each page changes nothing": "?band",
    "during a link the chat's own buttons stay in reach": "?linked", "during the setup guide": "?new",
   "remote access shows its devices, and removing one is asked first": "?remote=code", "a device that asks to connect is let in only by Allow": "?remote=ask",

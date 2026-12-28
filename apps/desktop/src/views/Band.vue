@@ -12,7 +12,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { computed, onMounted, onUnmounted, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { call, describeError } from "../api";
-import { dialFor, hzOfX, khz, levels, mhzTicks, modemBand, type Range, SPANS_HZ, spanOf, type Sweep, sweepOf, xOfHz } from "../bandView";
+import { CLEAR_MAX_SPAN_HZ, clearSpots, dialFor, Heard, hzOfX, khz, levels, mhzTicks, modemBand, placeIn, type Range, SPANS_HZ, spanOf, type Sweep, sweepOf, xOfHz } from "../bandView";
 import type { BandPicture } from "../bindings/BandPicture";
 import type { BandState } from "../bindings/BandState";
 import { settingsTabRequest } from "../builtin";
@@ -50,16 +50,56 @@ function onPicture(p: BandPicture | null) {
     if (p?.state !== "on") {
       sweep.value = null;
       rows = [];
+      heard.clear();
+      spots.value = [];
     }
     return;
   }
   sweep.value = s;
+  findSpots(s);
   if (frames++ % rowEvery(look.value.speed) === 0) rows = [s, ...rows.slice(0, ROWS - 1)];
   const now = performance.now();
   if (reduced.matches && now - lastDraw < 1000) return;
   lastDraw = now;
   draw();
 }
+
+// ---- clear spots
+const MARK_KEY = "mc.bandClearSpots";
+const marking = ref((() => {
+  try {
+    return localStorage.getItem(MARK_KEY) !== "0";
+  } catch {
+    return true;
+  }
+})());
+watch(marking, (v) => {
+  try {
+    localStorage.setItem(MARK_KEY, v ? "1" : "0");
+  } catch {
+    // Storage may be unavailable: the choice then lasts for this run only.
+  }
+});
+const heard = new Heard();
+/** Null: not enough was heard yet. */
+const spots = ref<Range[] | null>([]);
+function findSpots(s: Sweep) {
+  heard.add(s, performance.now());
+  if (!marking.value || tooWide.value) {
+    spots.value = [];
+    return;
+  }
+  const peak = heard.peak();
+  spots.value = peak && clearSpots(peak, bandwidth.value);
+}
+const tooWide = computed(() => (span.value ?? 0) > CLEAR_MAX_SPAN_HZ);
+const spotsAt = computed(() => (marking.value ? spots.value ?? [] : []).map(over));
+const spotsNote = computed(() => {
+  if (!marking.value) return "";
+  if (tooWide.value) return t("band.clearTooWide");
+  if (!spots.value) return t("band.clearWait");
+  return t(spots.value.length ? "band.clearNote" : "band.clearNone");
+});
 
 // ---- asking the radio for it, only while the page can be seen
 const error = ref("");
@@ -105,11 +145,11 @@ function openRig() {
 const bandwidth = computed(() => bandwidthHz(session.value?.bandwidth));
 const inUse = computed(() => (rigFreq.value === null ? null : modemBand(rigFreq.value, bandwidth.value)));
 const noTune = computed(() => rigWhy("frequency") || (onAirNow.value ? refusalText("pttOn") : ""));
-/** Where the pointer is, in Hz. */
+/** Where the pointer is, in Hz; in a clear spot, where the modem fits. */
 const pointed = ref<number | null>(null);
 const hzAt = (e: MouseEvent) => {
   const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-  return sweep.value && r.width ? hzOfX(e.clientX - r.left, sweep.value, r.width) : null;
+  return sweep.value && r.width ? placeIn(hzOfX(e.clientX - r.left, sweep.value, r.width), marking.value ? spots.value ?? [] : [], bandwidth.value) : null;
 };
 async function tuneTo(e: MouseEvent) {
   const hz = hzAt(e);
@@ -255,17 +295,21 @@ onUnmounted(() => {
             <span class="muted small" aria-hidden="true">{{ t("band.width") }}</span>
             <button v-for="s in SPANS_HZ" :key="s" type="button" class="small width" :aria-pressed="span === s" :disabled="noSpan" @click="setSpan(s)">{{ t("band.span", { khz: khz(s) }) }}</button>
           </div>
-          <button type="button" class="quiet small wf-settings" :aria-expanded="lookOpen" :aria-controls="lookId" @click="lookOpen = !lookOpen">{{ t("waterfall.settings") }}</button>
+          <span class="right">
+            <label class="mark small" data-help="clear-spots"><input v-model="marking" type="checkbox" class="mark-clear" /> {{ t("band.mark") }}</label>
+            <button type="button" class="quiet small wf-settings" :aria-expanded="lookOpen" :aria-controls="lookId" @click="lookOpen = !lookOpen">{{ t("waterfall.settings") }}</button>
+          </span>
         </div>
         <WaterfallLook :id="lookId" v-model="look" :open="lookOpen" />
         <!-- Tuning with the keyboard is done in the station panel; here it takes a pointer. -->
         <div :class="['picture', { off: !!noTune, still: onAirNow }]" :title="noTune || undefined" @click="tuneTo" @pointermove="pointed = hzAt($event)" @pointerleave="pointed = null">
-          <figure class="spectrum"><canvas ref="spectrumCanvas" role="img" :aria-label="t('band.spectrumAria')"></canvas></figure>
+          <figure class="spectrum"><canvas ref="spectrumCanvas" role="img" :aria-label="t('band.spectrumAria')"></canvas><template v-for="(at, i) in spotsAt" :key="i"><span v-if="at" class="spot" :style="at"></span></template></figure>
           <div class="axis mono" aria-hidden="true"><span v-for="l in labels" :key="l">{{ l }}</span></div>
           <figure class="fall"><canvas ref="waterfallCanvas" role="img" :aria-label="t('band.waterfallAria')"></canvas></figure>
           <span v-if="inUseAt" class="in-use" :style="inUseAt"></span>
           <span v-if="wouldUseAt" class="would-use" :style="wouldUseAt"></span>
         </div>
+        <p v-if="spotsNote" class="note small muted"><span v-if="spots?.length && !tooWide" class="swatch" aria-hidden="true"></span>{{ spotsNote }}</p>
         <div class="foot small muted">
           <span class="hint" :role="onAirNow ? 'status' : undefined">{{ hint }}</span>
           <span>{{ t("band.scale") }}</span>
@@ -295,18 +339,24 @@ onUnmounted(() => {
 .body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; padding: calc(var(--space) * 2); }
 .tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space); margin-bottom: var(--space); }
 .widths { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.right { display: flex; align-items: center; gap: calc(var(--space) * 1.5); }
+.mark { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; white-space: nowrap; }
+.mark input { width: auto; margin: 0; }
 .width[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .picture { position: relative; flex: 1; min-height: 300px; display: flex; flex-direction: column; cursor: crosshair; }
 .picture.off { cursor: not-allowed; }
 .picture.still canvas { opacity: 0.6; }
 figure { margin: 0; min-height: 0; border: solid var(--border); border-width: 1px 0; background: var(--canvas); overflow: hidden; }
-.spectrum { flex: 2 1 0; }
+.spectrum { position: relative; flex: 2 1 0; }
 .fall { flex: 3 1 0; }
 canvas { width: 100%; height: 100%; display: block; }
 .axis { display: flex; justify-content: space-between; padding: 3px 0; font-size: calc(11px * var(--font-scale)); color: var(--text-2); }
 .in-use, .would-use { position: absolute; top: 0; bottom: 0; pointer-events: none; border: dashed var(--accent); border-width: 0 1px; }
 .in-use { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .would-use { border-style: solid; border-color: var(--text-2); }
+.spot { position: absolute; bottom: 0; height: 6px; background: var(--success); pointer-events: none; }
+.note { margin: var(--space) 0 0; }
+.swatch { display: inline-block; width: 18px; height: 6px; margin-right: 6px; vertical-align: middle; background: var(--success); }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px calc(var(--space) * 2); margin-top: var(--space); }
 .none { max-width: 640px; padding: calc(var(--space) * 1.5) calc(var(--space) * 2); border: 1px solid var(--border); background: var(--raised); border-radius: var(--radius); }
 .none p:first-child { margin-top: 0; }

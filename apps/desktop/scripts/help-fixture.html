@@ -114,6 +114,16 @@
     });
     return { state: "on", lowHz: dial - span, highHz: dial + span, centred: true, points: points.map((v) => v.toString(16).padStart(2, "0").toUpperCase()).join("") };
   };
+  /** Half a minute of it, at once. */
+  window.bandFor = (dial) => {
+    const now = performance.now;
+    const start = performance.now();
+    for (let i = 0; i <= 150; i++) {
+      performance.now = () => start + i * 200;
+      window.shell("mc://band", window.bandPicture(dial));
+    }
+    performance.now = now;
+  };
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
   window.__TAURI_INTERNALS__ = {
     metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } },
