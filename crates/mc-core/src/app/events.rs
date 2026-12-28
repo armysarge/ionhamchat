@@ -120,6 +120,15 @@ pub enum AppEvent {
     ProfilesChanged,
     /// The messages carried for others changed (relay/1): read them again.
     RelayChanged,
+    /// The planned contacts changed (plan/1): read them again.
+    PlansChanged,
+    /// Something about a planned contact to tell the operator. `kind`:
+    /// `offered`, `accepted`, `declined`, `full`, `cancelled`, `unsupported`,
+    /// `expired`, `soon`, `start`, `missed`, `moved` or `notMoved`.
+    PlanNotice {
+        kind: String,
+        plan: Box<super::plans::PlanView>,
+    },
     /// Receive only (D18) as the snapshot shows it changed: the active
     /// profile's choice, and whether it waits for a call or a session to
     /// end before the modem stops answering calls (lab F2).

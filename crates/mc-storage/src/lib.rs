@@ -38,8 +38,10 @@ mod logbook;
 mod macros;
 mod migrate;
 pub use migrate::{Migration, MIGRATIONS};
+mod plans;
 mod relay;
 mod transfers;
+pub use plans::{PlanMoved, PlanRow, PlanState, MAX_OPEN_PLANS};
 pub use relay::{RelayRole, RelayRow, RelayState};
 pub use transfers::{Direction, TransferRow, TransferState};
 

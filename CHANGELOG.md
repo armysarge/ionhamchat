@@ -1,5 +1,19 @@
 # Planning changes
 
+## Unreleased
+
+### planned contacts
+
+- **Agree with another station on when and where to meet next.** The new Planned page and the menu of each station have "Plan a contact": the time in UTC, the frequency, who calls, and whether it repeats every day or week. The other operator accepts, declines or suggests another time.
+- **The modem is filled in** with the one your station is connected to. You can choose another.
+- **It gets through in the end.** What did not arrive goes again on the next link, and the page says so until then.
+- **You are reminded** ten minutes before and at the start, in quiet hours too. The time is under Settings → Notifications.
+- **Your radio can go to the frequency** a minute before the start, if the station is idle, and back again afterwards. The frequency schedule waits meanwhile.
+- **IonHamChat never calls by itself**: at the start a line on every page says who calls, with a Call button if that is you.
+- It works with Mercury, VARA HF, XARA HF, Data2G and Aether HF. Both stations need this version; for a contact with anyone else, "Only for me" keeps the reminder.
+- It has been tested with simulated stations only, not on the air.
+- **User manual:** planning a contact, and what happens when it starts.
+
 ## 0.5.0-beta.13 — 27 December 2026
 
 ### encryption with every modem

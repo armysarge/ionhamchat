@@ -10,6 +10,7 @@ use crate::session::{PeerMsg, SessionCommand, SessionEvent};
 use crate::station::{Station, StationConfig, StationError};
 use mch_protocol::beacon::{Beacon, CAP_CHAT};
 use mch_protocol::payload::{Away, InfoResponse, InfoWhat, QsyAnswer, Reaction, SnrReport, StationShare};
+use mch_protocol::plan::{Answer, AnswerCode};
 use mch_protocol::ObjectId;
 use mercury_adapter::fake::FakeNet;
 use mercury_adapter::{Callsign, Endpoint};
@@ -212,6 +213,9 @@ impl SimModem {
 fn peer_reply(m: &PeerMsg) -> Option<PeerMsg> {
     match m {
         PeerMsg::QsyPropose(id, _) => Some(PeerMsg::QsyAnswer(*id, QsyAnswer::Accept { index: 0 })),
+        // SIM1 agrees to every planned contact, and to every change of mind.
+        PeerMsg::PlanPropose(id, _) => Some(PeerMsg::PlanAnswer(*id, Answer { code: AnswerCode::Accepted, clock: 0 })),
+        PeerMsg::PlanCancel(id) => Some(PeerMsg::PlanAnswer(*id, Answer { code: AnswerCode::Cancelled, clock: 0 })),
         PeerMsg::InfoRequest(id, req) => {
             let answer = match req.what {
                 InfoWhat::Snr => InfoResponse {
