@@ -2064,6 +2064,8 @@
     "zoomOut": "Zoom arrière",
     "fit": "Cadrer les stations",
     "world": "Monde entier",
+    "night": "Jour et nuit",
+    "nightAt": "Nuit à {time} UTC",
     "aria": "Carte du monde avec {n} stations",
     "source": {
       "heard": "entendue",
@@ -2771,7 +2773,7 @@
       "broadcasts": "Ce que vous avez envoyé à tous, et les messages diffusés par d'autres stations. Aucune station ne confirme une diffusion : on ne sait donc pas qui l'a reçue.",
       "logbook": "Une fiche pour chaque contact. Cliquez sur l'une d'elles pour la voir ou la compléter. Une fiche close ne peut plus être modifiée.",
       "games": "Des jeux au tour par tour avec une autre station. Les coups voyagent comme des lignes de discussion et attendent une liaison : une partie peut durer des jours.",
-      "map": "Les stations entendues ou contactées, placées selon le carré locator qu'elles ont donné. Molette pour zoomer, glisser pour déplacer, clic sur un repère pour voir la station.",
+      "map": "Les stations entendues ou contactées, placées selon le carré locator qu'elles ont donné. Molette pour zoomer, glisser pour déplacer, clic sur un repère pour voir la station. La partie ombrée est celle où il fait nuit en ce moment, plus sombre à mesure que le soleil est plus bas.",
       "band": "La partie de la bande autour de votre fréquence, telle que le poste l'entend lui-même, avec la dernière demi-minute dans la cascade. Cliquez sur un signal pour vous y accorder. Cela fonctionne avec l'Icom IC-7300 et le contrôle radio intégré, avec tous les modems.",
       "band-width": "La part de bande visible de chaque côté de votre fréquence. L'écran du poste change aussi, et redevient comme avant quand vous quittez cette page.",
       "propagation": "Une estimation des bandes sans doute ouvertes, heure par heure en UTC. Elle vient de l'heure, de la saison et d'un cycle solaire type, pas de données en direct. Elle a besoin de votre locator.",

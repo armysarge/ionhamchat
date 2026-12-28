@@ -2064,6 +2064,8 @@
     "zoomOut": "Afastar",
     "fit": "Enquadrar estações",
     "world": "Mundo todo",
+    "night": "Dia e noite",
+    "nightAt": "Noite às {time} UTC",
     "aria": "Mapa-múndi com {n} estações",
     "source": {
       "heard": "ouvida",
@@ -2771,7 +2773,7 @@
       "broadcasts": "O que você enviou a todos e as mensagens que outras estações transmitiram. Nenhuma estação confirma, então não dá para saber quem recebeu.",
       "logbook": "Um registro de cada contato. Clique em um para ver ou completar. Um registro fechado não pode mais ser alterado.",
       "games": "Jogos por turnos com outra estação. As jogadas viajam como linhas comuns de conversa e esperam até haver link, então um jogo pode durar dias.",
-      "map": "As estações que você ouviu ou contatou, posicionadas pela quadrícula que informaram. Gire a roda do mouse para ampliar, arraste para mover e clique em um ponto para ver a estação.",
+      "map": "As estações que você ouviu ou contatou, posicionadas pela quadrícula que informaram. Gire a roda do mouse para ampliar, arraste para mover e clique em um ponto para ver a estação. A parte sombreada é onde é noite agora, mais escura quanto mais baixo está o sol.",
       "band": "A parte da banda em volta da sua frequência, como o próprio rádio a ouve, com o último meio minuto na cascata. Clique em um sinal para sintonizá-lo. Funciona com o Icom IC-7300 e o controle de rádio integrado, com todos os modems.",
       "band-width": "Quanto da banda você vê de cada lado da sua frequência. A tela do rádio também muda, e volta a ser como era quando você sai desta página.",
       "propagation": "Uma estimativa de quais bandas devem estar abertas, hora a hora em UTC. Vem da hora, da estação do ano e de um ciclo solar típico, não de dados ao vivo. Precisa do seu localizador.",

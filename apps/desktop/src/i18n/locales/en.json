@@ -2063,6 +2063,8 @@
     "zoomOut": "Zoom out",
     "fit": "Fit stations",
     "world": "Whole world",
+    "night": "Day and night",
+    "nightAt": "Night shown for {time} UTC",
     "aria": "World map with {n} stations",
     "source": {
       "heard": "heard",
@@ -2770,7 +2772,7 @@
       "broadcasts": "What you sent to everyone, and the messages other stations broadcast. No station confirms a broadcast, so nobody can tell who received it.",
       "logbook": "A record of every contact. Click one to see it or add to it. A closed record can no longer be changed.",
       "games": "Turn-based games with another station. Moves travel as ordinary chat lines and wait until you are linked, so a game can last for days.",
-      "map": "The stations you have heard or worked, placed by the grid square they gave. Turn the mouse wheel to zoom, drag to move, and click a pin for that station.",
+      "map": "The stations you have heard or worked, placed by the grid square they gave. Turn the mouse wheel to zoom, drag to move, and click a pin for that station. The shaded part is where it is night now, darker as the sun gets lower.",
       "band": "The part of the band around your frequency, as the radio itself hears it, with the last half minute in the waterfall. Click a signal to tune to it. It works with the Icom IC-7300 and Built-in radio control, with every modem.",
       "band-width": "How much of the band you see on each side of your frequency. The radio's own screen changes too, and goes back to what it was when you leave this page.",
       "propagation": "An estimate of which bands are likely open, hour by hour in UTC. It comes from the time, the season and a typical solar cycle, not from live data. It needs your locator.",
