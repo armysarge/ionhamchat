@@ -585,6 +585,7 @@ impl App {
                         Some(radio) => {
                             let setup = Setup::of(&cfg, Some(&radio));
                             r.band_scope.set_up(setup);
+                            r.policy.set_band_scope(setup.supported());
                             let scope = setup.no.is_none().then(|| r.band_scope.link.clone());
                             let (port, baud) = (cfg.cat.serial_port.trim().to_string(), cfg.cat.baud);
                             let failed = out_tx.clone();

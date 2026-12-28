@@ -4,7 +4,7 @@
 
 ### the band, from your radio
 
-- **A new page, Band, shows the spectrum the radio itself sees**, up to 500 kHz on each side of your frequency, with a waterfall. For now it needs an Icom IC-7300 with Built-in radio control. It works with every modem, because the picture comes from the radio over its USB cable.
+- **A new page, Band, shows the spectrum the radio itself sees**, up to 500 kHz on each side of your frequency, with a waterfall. It is in the menu below Operate, only for a radio that supports it: for now an Icom IC-7300 with Built-in radio control. It works with every modem, because the picture comes from the radio over its USB cable.
 - **Click a signal to tune to it.** It lands in the middle of the modem's sound, and the part of the band your modem uses is shaded. During a call and while you transmit, a click changes nothing.
 - **Clear spots are marked green**, at widths up to ±50 kHz: gaps where your modem fits and nothing was heard in the last 10 seconds. They are a hint only, so listen before you send.
 - **Two settings on the radio are needed:** CI-V USB Port on "Unlink from [REMOTE]" and CI-V USB Baud Rate on 115200. The page tells you when one is missing.

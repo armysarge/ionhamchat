@@ -78,6 +78,11 @@ impl Setup {
         };
         Setup { no, offset_hz: cfg.offset_hz }
     }
+
+    /// The radio has a spectrum to show, once its port is fast enough.
+    pub fn supported(&self) -> bool {
+        matches!(self.no, None | Some(BandState::TooSlow))
+    }
 }
 
 /// The core's end: set by the rig, read by whoever shows the picture.
@@ -184,6 +189,7 @@ mod tests {
         assert_eq!(Setup::of(&cfg, radio("Icom IC-7300MK2").as_ref()).no, Some(BandState::OtherRadio));
         cfg.cat.baud = 19_200;
         assert_eq!(Setup::of(&cfg, icom.as_ref()).no, Some(BandState::TooSlow));
+        assert!(Setup::of(&cfg, icom.as_ref()).supported() && !Setup::of(&cfg, g90.as_ref()).supported());
         cfg.cat.baud = SCOPE_BAUD;
         assert_eq!(Setup::of(&cfg, icom.as_ref()), Setup { no: None, offset_hz: 5 });
     }
