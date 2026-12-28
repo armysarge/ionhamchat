@@ -68,20 +68,23 @@ async fn modem(driver: ModemDriver, air: &Air) -> ModemTarget {
     let port = control.local_addr().unwrap().port();
     let kiss = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let kiss_at = kiss.local_addr().unwrap().port();
-    let (keyed, mut keyed_rx) = mpsc::unbounded_channel::<()>();
+    let (keyed, mut keyed_rx) = mpsc::unbounded_channel::<Vec<u8>>();
     let (hears, mut hears_rx) = mpsc::unbounded_channel::<Vec<u8>>();
     let me = {
         let mut all = air.hears.lock().unwrap();
         all.push(hears);
         all.len() - 1
     };
+    let on_air = air.clone();
     tokio::spawn(async move {
         let (read, mut write) = control.accept().await.unwrap().0.into_split();
         let mut lines = BufReader::new(read).split(b'\r');
         loop {
             let line = tokio::select! {
-                Some(()) = keyed_rx.recv() => {
+                Some(payload) = keyed_rx.recv() => {
+                    // Nobody can answer before the sender has let go of the key.
                     write.write_all(b"PTT ON\rPTT OFF\r").await.unwrap();
+                    on_air.carry(me, &payload);
                     continue;
                 }
                 line = lines.next_segment() => line,
@@ -105,7 +108,6 @@ async fn modem(driver: ModemDriver, air: &Air) -> ModemTarget {
         let _data = data.accept().await.unwrap();
         std::future::pending::<()>().await
     });
-    let air = air.clone();
     tokio::spawn(async move {
         let cmd = match driver {
             ModemDriver::Mercury => 0,
@@ -124,8 +126,7 @@ async fn modem(driver: ModemDriver, air: &Air) -> ModemTarget {
                 n = read.read(&mut buf) => {
                     let Ok(n @ 1..) = n else { return };
                     for f in decoder.push(&buf[..n]) {
-                        air.carry(me, &f.payload);
-                        let _ = keyed.send(());
+                        let _ = keyed.send(f.payload);
                     }
                 }
             }
@@ -293,16 +294,20 @@ async fn a_whole_net(driver: ModemDriver) {
         s[i].net(&what("our check-in"), |n| n.me == NetMe::Sent).await;
     }
     air.say(&format!("{}: NET IN {NET}", CALLS[2])); // the same one heard twice
-                                                     // Another station's idea of who runs this net.
+
+    // Another station's idea of who runs this net.
     air.say("ZS9BAD: NET OK 1 ZS9BAD");
     air.say("ZS9BAD: NET CLOSE");
     air.say("ZS9BAD: NET OPEN Other Net");
     air.say(&format!("{NET}: NET CLOSE x"));
+    // Heard after the confirmation it would mean that this was missed.
+    s[0].net(&what("it twice"), |n| n.lines.iter().filter(|l| l.call == CALLS[2]).count() == 2).await;
 
     // The third misses the confirmation, and checks in again.
     air.deaf(Some(3));
     s[0].step(NetAction::Confirm).await;
     s[2].net(&what("the confirmation"), |n| n.me == NetMe::In).await;
+    s[0].net(&what("the list as sent"), |n| n.stations.iter().all(|s| s.confirmed)).await;
     air.deaf(None);
     assert_eq!(s[3].net("", |_| true).await.me, NetMe::Sent);
     s[3].act(check_in(NetTraffic::Priority)).await.unwrap();
