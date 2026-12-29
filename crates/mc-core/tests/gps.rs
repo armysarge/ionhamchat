@@ -7,7 +7,7 @@ mod common;
 
 use mc_core::app::{
     spawn_app, AppCommand, AppError, AppEvent, AppHandle, AppOptions, AppSnapshot, CommandOk, EventEnvelope,
-    GpsProblem, GpsSource, GpsState, GpsView, ModemState, RigConfig,
+    GpsProblem, GpsSource, GpsState, GpsView, ModemState,
 };
 use mc_core::profile::StationProfile;
 use mc_storage::Store;
@@ -266,7 +266,7 @@ async fn the_radios_port_is_never_opened() {
     };
     refused(on().await, "gps.noPort");
 
-    let mut rig = RigConfig::default();
+    let mut rig = mc_core::app::RigConfig::default();
     rig.cat.serial_port = port(&radio);
     s.h.call(AppCommand::SetRigConfig { config: rig.clone() }).await.unwrap();
     for name in [&radio, &link] {
