@@ -4,13 +4,13 @@
 
 ### the band, from your radio
 
-- **A new page, Band, shows the spectrum the radio itself sees**, up to 500 kHz on each side of your frequency, with a waterfall. It is in the menu below Operate, only for a radio that supports it: for now an Icom IC-7300 with Built-in radio control. It works with every modem, because the picture comes from the radio over its USB cable.
+- **A new page, Band, shows the spectrum the radio itself sees**, up to 500 kHz on each side of your frequency, with a waterfall. It is in the menu below Operate, only for a radio that supports it: for now an Icom IC-7300, IC-7300MK2, IC-705, IC-7610, IC-7760 or IC-7850/7851 with Built-in radio control. It works with every modem, because the picture comes from the radio over its USB cable.
 - **Click a signal to tune to it.** It lands in the middle of the modem's sound, and the part of the band your modem uses is shaded. During a call and while you transmit, a click changes nothing.
 - **Clear spots are marked green**, at widths up to ±50 kHz: gaps where your modem fits and nothing was heard in the last 10 seconds. They are a hint only, so listen before you send.
 - **Two settings on the radio are needed:** CI-V USB Port on "Unlink from [REMOTE]" and CI-V USB Baud Rate on 115200. The page tells you when one is missing.
 - **Tuning and PTT come first.** The radio sends its spectrum only while the page is open. If it stops answering commands meanwhile, the spectrum is switched off. The radio's own screen goes back to how it was when you leave the page.
 - A device that uses your station from another computer sees the page too, if both run this version.
-- It has been tested with a simulated IC-7300 only, not yet with a real one.
+- It has been tested with simulated radios only, not yet with a real one.
 - **User manual:** the new page and the settings on the radio.
 
 ### planned contacts
@@ -24,6 +24,17 @@
 - It works with Mercury, VARA HF, XARA HF, Data2G and Aether HF. Both stations need this version; for a contact with anyone else, "Only for me" keeps the reminder.
 - It has been tested with simulated stations only, not on the air.
 - **User manual:** planning a contact, and what happens when it starts.
+
+### nets
+
+- **Run a net, or take part in one, with stations that all use the same modem.** One operator opens the net on the Planned page. Stations that hear it check in with one click, and everyone sees the numbered list and whose turn it is.
+- **The operator who runs the net decides every step**: confirming stations, giving the turn, closing. IonHamChat writes the messages and never moves on by itself.
+- **Your report can wait for your turn.** Write it beforehand and it goes out when the turn comes, if you switch that on.
+- **Plan a net** with a time, a frequency and a reminder, and announce it on the air: stations that hear it can add it with one click.
+- **The list stays saved** with its times, and can be saved as a CSV file.
+- **Net messages are ordinary broadcasts in plain text**, so stations with an older version or another program can read them and take part by typing them. They go out at most once a minute, as every broadcast message.
+- It works with Mercury, VARA HF, XARA HF, Data2G and Aether HF. It has been tested with five simulated stations on each, not on the air.
+- **User manual:** running a net, and taking part in one.
 
 ### the map
 

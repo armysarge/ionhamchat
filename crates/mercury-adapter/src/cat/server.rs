@@ -8,7 +8,7 @@
 //! anything the file cannot do answers with an error code.
 
 use super::file::Radio;
-use super::scope::{frame, span_body, ScopeLink, ScopeState, Sweeps};
+use super::scope::{frame, span_body, Model, ScopeLink, ScopeState, Sweeps, SCOPE_BAUD};
 use std::io;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
@@ -154,6 +154,7 @@ struct Scope {
     link: ScopeLink,
     addr: u8,
     phase: ScopePhase,
+    model: Model,
     sweeps: Sweeps,
     /// The last sweep, or when one could first be expected.
     heard: Instant,
@@ -226,32 +227,36 @@ impl Engine {
         self.keyer_left = true;
     }
 
-    /// Whether this radio's own spectrum can be shown: an IC-7300 (the only
-    /// one tried), at the address its commands name.
-    fn scope_address(radio: &Radio) -> Option<u8> {
-        let known = !radio.text && radio.name.contains("IC-7300") && !radio.name.contains("MK2");
+    /// This radio's own spectrum, if it can be shown, and the address its commands name.
+    fn scope_of(radio: &Radio) -> Option<(Model, u8)> {
         match radio.read_freq[..] {
-            [0xFE, 0xFE, addr, _, 0x03, 0xFD] if known => Some(addr),
+            [0xFE, 0xFE, addr, _, 0x03, 0xFD] if !radio.text => Some((Model::of(&radio.name)?, addr)),
             _ => None,
         }
     }
 
     pub fn has_scope(radio: &Radio) -> bool {
-        Self::scope_address(radio).is_some()
+        Self::scope_of(radio).is_some()
+    }
+
+    /// Whether `radio` sends its spectrum at `baud`.
+    pub fn scope_speed_ok(radio: &Radio, baud: u32) -> bool {
+        Self::scope_of(radio).is_some_and(|(m, _)| m.any_speed || baud == SCOPE_BAUD)
     }
 
     /// Show this radio's scope through `link`, if it has one. The scope data is
     /// switched off first: a crash may have left it on.
     pub fn with_scope(mut self, link: ScopeLink) -> Engine {
         link.set_state(ScopeState::Off);
-        if let Some(addr) = Self::scope_address(&self.radio) {
+        if let Some((model, addr)) = Self::scope_of(&self.radio) {
             let _ = self.port.transact(&frame(addr, &[0x27, 0x11, 0x00]), Reply::None);
             let span_seq = link.want().span_seq;
             self.scope = Some(Scope {
                 link,
                 addr,
                 phase: ScopePhase::Off,
-                sweeps: Sweeps::default(),
+                sweeps: Sweeps::of(model),
+                model,
                 heard: Instant::now(),
                 span_seq,
                 put_back: vec![],
@@ -349,7 +354,7 @@ impl Engine {
             Ok(true) => {
                 s.phase = ScopePhase::On;
                 s.heard = now;
-                s.sweeps = Sweeps::default();
+                s.sweeps = Sweeps::of(s.model);
                 s.link.set_state(ScopeState::On);
             }
             Ok(false) => {

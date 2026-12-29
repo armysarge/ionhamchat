@@ -107,6 +107,9 @@ pub async fn call(viewer: &Viewer, own: &Core, cmd: AppCommand) -> Result<Reply<
         AppCommand::ExportConversation { peer, path } => {
             return save(viewer, Fetch::Conversation { peer }, path).await.map(Reply::Own);
         }
+        AppCommand::ExportNet { id, path } => {
+            return save(viewer, Fetch::Net { id }, path).await.map(Reply::Own);
+        }
         cmd => {
             let snapshot = matches!(cmd, AppCommand::Snapshot);
             let mut answer = client.call(&cmd).await;

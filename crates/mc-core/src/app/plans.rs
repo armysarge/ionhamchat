@@ -49,6 +49,9 @@ pub fn modem_name(d: ModemDriver) -> &'static str {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct PlanDraft {
+    /// `contact` or `net`. A net's name goes in `note`; it is never proposed.
+    pub kind: String,
+    /// The other station; for a net, the one that runs it ("" for this one).
     pub peer: String,
     /// ISO 8601, UTC.
     pub start_utc: String,
@@ -77,6 +80,9 @@ pub struct PlanDraft {
 pub struct PlanView {
     /// 32 hex digits; unique together with `peer`.
     pub id: String,
+    /// `contact` or `net`: then `peer` runs it, `iCall` says that this station
+    /// does, and `note` is its name.
+    pub kind: String,
     pub peer: String,
     /// `proposed` (ours, unanswered), `offered` (theirs, unanswered), `agreed`
     /// or `own`; closed: `declined`, `cancelled`, `replaced`, `expired`,
@@ -120,6 +126,7 @@ impl PlanView {
         let detail = r.detail.as_deref();
         PlanView {
             id: hex::encode(r.wire_id),
+            kind: r.kind.clone(),
             peer: r.peer.clone(),
             state: r.state.as_str().into(),
             untold: r.cancel_due || detail == Some(UNTOLD) || (r.state == PlanState::Proposed && detail.is_none()),
@@ -181,6 +188,7 @@ pub(super) fn offered(peer: &str, id: ObjectId, p: &Proposal, now: DateTime<Utc>
     PlanRow {
         peer: peer.into(),
         wire_id: id.0,
+        kind: "contact".into(),
         state: PlanState::Offered,
         detail: None,
         start_utc: text(DateTime::from_timestamp(p.start.into(), 0).unwrap_or_default()),
@@ -193,6 +201,36 @@ pub(super) fn offered(peer: &str, id: ObjectId, p: &Proposal, now: DateTime<Utc>
         replaces: p.replaces.map(|r| r.0),
         cancel_due: false,
         clock_diff_s: Some(i64::from(p.clock) - now.timestamp()),
+        move_radio: false,
+        reminded: false,
+        started: false,
+        moved: PlanMoved::No,
+        from_hz: None,
+        from_mode: None,
+        missed_utc: None,
+        created_utc: mc_storage::now_utc(),
+        updated_utc: String::new(),
+    }
+}
+
+/// A net that another station announced, as it is offered to the operator.
+pub(super) fn announced(peer: &str, start: DateTime<Utc>, freq_hz: u64, modem: &str, name: &str) -> PlanRow {
+    PlanRow {
+        peer: peer.into(),
+        wire_id: ObjectId::random().0,
+        kind: "net".into(),
+        state: PlanState::Offered,
+        detail: None,
+        start_utc: text(start),
+        repeat: "never".into(),
+        i_call: false,
+        freq_hz,
+        mode: String::new(),
+        modem: modem.into(),
+        note: name.into(),
+        replaces: None,
+        cancel_due: false,
+        clock_diff_s: None,
         move_radio: false,
         reminded: false,
         started: false,

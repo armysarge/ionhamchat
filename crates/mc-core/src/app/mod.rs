@@ -28,6 +28,7 @@ mod logbook;
 pub mod map;
 mod modem;
 mod modem_launch;
+pub mod nets;
 mod notify;
 pub mod plans;
 pub mod psk_lookup;
@@ -47,7 +48,7 @@ mod wizard;
 pub use crate::macros::{expand, Expanded, MacroContext, MacroDef};
 pub use audio::{AudioDeviceView, AudioSettingsView, PREFERRED_SYSTEM};
 pub use autoconnect::{AutoConnectStation, AutoConnectTiming};
-pub use bandscope::{BandFeed, BandPicture, BandState, SCOPE_BAUD};
+pub use bandscope::{BandFeed, BandPicture, BandState};
 pub use beacon::{
     beacon_payload, bytes_left, BeaconContentView, BeaconPrefs, BeaconScheduler, BeaconState, BeaconStatus, Tick,
     DEFAULT_INTERVAL_MIN, MAX_INTERVAL_MIN, MIN_INTERVAL_MIN, SILENT_HOLD,
@@ -73,6 +74,7 @@ pub use logbook::{Qso, QsoEdit, FINALISE_SETTING, OPERATOR_SOURCE};
 pub use map::MapStation;
 pub use modem::{ModemCmd, ModemOptions, ModemReport, ReportKind, SpectrumFeed};
 pub use modem_launch::ModemLaunch;
+pub use nets::{NetAction, NetLine, NetMe, NetStation, NetTraffic, NetView};
 pub use notify::{NotifyPrefs, NOTIFY_SETTING};
 pub use plans::{PlanDraft, PlanView};
 pub use psk_reporter::PskView;
