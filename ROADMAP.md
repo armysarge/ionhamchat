@@ -15,6 +15,7 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 | Beta 11 | [Released 23 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.11) |
 | Beta 12 | [Released 26 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.12) |
 | Beta 13 | [Released 27 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.13) |
+| 0.6.0-beta.1 | [Released 29 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.6.0-beta.1) |
 | 0.6.0 | The first release out of beta, with the features listed under "Before 1.0" |
 | 1.0 | February 2027 |
 
@@ -72,11 +73,11 @@ These were planned for after 1.0 and moved before it (owner's decision, 23 Decem
     - **On the air:** a relaying station follows the same rules as any other. It waits for a clear channel and identifies itself. Passing on messages for others is restricted in some countries, so the Relay settings and the manual tell operators to check their licence first.
     - MercuryMail holds mail until it is collected; relay passes a chat message on while the stations are on the air.
 6. **GPS, world map and spotting:**
-   - **GPS device:** connect a GPS receiver for your own station's position. *Built for the next version.*
+   - **GPS device:** connect a GPS receiver for your own station's position. *In 0.6.0-beta.1. Not tried yet with a real receiver.*
    - **World map:** the stations you have contacted and heard, with a date picker that starts on today. *In the beta: pins from grid locators, with the Maidenhead grid, and day and night; GPS positions and gateway pins come later.*
    - **Positions:** each callsign is placed from a GPS position when one is known, otherwise from its grid locator. Email and AI gateway stations appear as pins on the map.
    - **PSK Reporter:** report the stations you hear to PSK Reporter. This sends data over the internet, so the setup guide explains what is sent and has a switch to turn it off, which is also in Settings. *In the beta: on by default (owner's decision, 2 Dec 2026).*
-7. **Other integrations:** logging programs, forms and an email gateway, each as a separate option with its own internet permission. A station that runs a gateway (email, AI) can advertise it in its beacon with a short abbreviation, with a switch per gateway, and only once that gateway is set up and working. *In the next version: finished contacts go to logging programs on your own network.*
+7. **Other integrations:** logging programs, forms and an email gateway, each as a separate option with its own internet permission. A station that runs a gateway (email, AI) can advertise it in its beacon with a short abbreviation, with a switch per gateway, and only once that gateway is set up and working. *In 0.6.0-beta.1: finished contacts go to logging programs on your own network. Not tried yet with a real one.*
 8. **Frequency slots:** first dial-offset slots set through rig control, later audio slots inside the passband, which need a change to Mercury.
 9. **User manual:** a PDF with screenshots generated from the app. *Done early: [IonHamChat-manual.pdf](manual/IonHamChat-manual.pdf), in English.*
 10. **Help inside the app:** *Done early: in 0.5.0-beta.12.*
@@ -84,14 +85,14 @@ These were planned for after 1.0 and moved before it (owner's decision, 23 Decem
     - **A question mark button:** click it, then click anything on the screen you need help with, and the app explains it. That click only shows the help; it does not press the button or change the setting.
 11. **Raspberry Pi (ARM64)** testing and packages.
 12. **SDR tuner page:** a live spectrum and waterfall of a whole stretch of band from a receive-only SDR (software-defined radio), next to the radio you already use. Today's spectrum shows only the 3 kHz of audio the modem hears.
-    - **First step, the radio's own spectrum:** starting with the Icom IC-7300, draw the scope data the radio sends over its USB cable, with no SDR needed. It covers only the band around the radio's own frequency and cannot hear other stations while transmitting, so it serves click to tune and finding a clear spot, not a second frequency. The steady data must be tested alongside tuning and PTT.
+    - **First step, the radio's own spectrum:** starting with the Icom IC-7300, draw the scope data the radio sends over its USB cable, with no SDR needed. It covers only the band around the radio's own frequency and cannot hear other stations while transmitting, so it serves click to tune and finding a clear spot, not a second frequency. The steady data must be tested alongside tuning and PTT. *In 0.6.0-beta.1, also for other Icom radios, with click to tune and clear spots. Tested with simulated radios only.*
     - **Click to tune:** click a signal and your radio goes to that frequency, set so the signal lands in the middle of the modem's passband. The page can also follow the radio's dial. As now, the radio is not retuned during a call.
     - **Find a clear spot:** the page marks quiet gaps wide enough for the modem, to use before calling CQ or as a QSY proposal.
     - **Listen on a second frequency:** the SDR feeds a second, receive-only Mercury, so CQs and beacons on your usual calling frequency still reach the heard list while the radio is somewhere else.
     - **Hardware:** for a separate SDR, RTL-SDR and Airspy HF+ first, on Windows and Linux, through open-source drivers. SDRplay receivers need SDRplay's own driver, installed by the operator.
     - **Safety:** an SDR that shares the transmitting antenna can be destroyed by the radio's own signal. It needs its own antenna or an automatic transmit/receive switch, and the setup guide will warn about this before anything else.
-13. **Planned contacts:** agree with another station on a time, a frequency, a modem and who calls, once or every day or week. IonHamChat reminds both operators and can move the radio; the operator makes the call. Works with every modem. *Built for 0.6.0-beta.1. Tested with simulated stations only, not on the air.*
-14. **Nets:** a page for running a net: the list of stations that checked in, whose turn it is and what is still to be passed on, with the net's times announced in plain text so that stations with other programs can read them. Works with every modem. *Built for 0.6.0-beta.1. Tested with simulated stations only, not on the air.*
+13. **Planned contacts:** agree with another station on a time, a frequency, a modem and who calls, once or every day or week. IonHamChat reminds both operators and can move the radio; the operator makes the call. Works with every modem. *In 0.6.0-beta.1. Tested with simulated stations only, not on the air.*
+14. **Nets:** a page for running a net: the list of stations that checked in, whose turn it is and what is still to be passed on, with the net's times announced in plain text so that stations with other programs can read them. Works with every modem. *In 0.6.0-beta.1. Tested with simulated stations only, not on the air.*
 15. **Simple layout:** a window with only the parts a new operator needs, with the rest one switch away.
 16. **Emergency layout:** large, plain controls for passing messages quickly, built on relay, planned contacts and nets.
 

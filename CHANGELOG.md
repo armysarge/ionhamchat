@@ -1,6 +1,6 @@
 # Planning changes
 
-## Unreleased
+## 0.6.0-beta.1 — 29 December 2026
 
 ### the band, from your radio
 
