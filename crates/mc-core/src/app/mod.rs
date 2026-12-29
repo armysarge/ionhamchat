@@ -3,6 +3,7 @@
 
 mod audio;
 mod autoconnect;
+mod bandscope;
 mod beacon;
 mod broadcast;
 mod broadcast_text;
@@ -49,6 +50,7 @@ mod wizard;
 pub use crate::macros::{expand, Expanded, MacroContext, MacroDef};
 pub use audio::{AudioDeviceView, AudioSettingsView, PREFERRED_SYSTEM};
 pub use autoconnect::{AutoConnectStation, AutoConnectTiming};
+pub use bandscope::{BandFeed, BandPicture, BandState};
 pub use beacon::{
     beacon_payload, bytes_left, BeaconContentView, BeaconPrefs, BeaconScheduler, BeaconState, BeaconStatus, Tick,
     DEFAULT_INTERVAL_MIN, MAX_INTERVAL_MIN, MIN_INTERVAL_MIN, SILENT_HOLD,
@@ -109,6 +111,7 @@ pub fn export_bindings() -> Result<(), ts_rs::ExportError> {
     CommandOk::export_all(&cfg)?;
     contract::AppErrorWire::export_all(&cfg)?;
     EventEnvelope::export_all(&cfg)?;
+    BandPicture::export_all(&cfg)?;
     HeardStation::export_all(&cfg)?;
     HeardBroadcast::export_all(&cfg)?;
     ActivityEntry::export_all(&cfg)?;

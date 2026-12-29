@@ -1,5 +1,5 @@
-// The manual's pictures of remote access, from the window with its core replaced
-// (apps/desktop/scripts/help-fixture.html): no station, second computer or network is involved.
+// The manual's pictures of remote access and the Band page, from the window with its core replaced
+// (apps/desktop/scripts/help-fixture.html): no station, radio, second computer or network is involved.
 // Run by scripts/manual.mjs, or by itself after `npm --prefix apps/desktop ci`:
 //   node scripts/manual-remote-shots.mjs - <folder for the pictures> <list.json>
 // BROWSER_PATH names another browser than Microsoft Edge.
@@ -28,6 +28,12 @@ try {
     if (s.tab) {
       await p.click(".rail [data-rail=settings]");
       await p.click(`#tab-${s.tab}`);
+    }
+    if (s.band) {
+      // Half a minute of the radio's spectrum.
+      await p.click(".rail [data-rail=band]");
+      await p.locator(".band-page .none").waitFor();
+      await p.evaluate((dial) => window.bandFor(dial), s.band);
     }
     await p.waitForTimeout(500);
     await (s.clip ? p.locator(s.clip).first() : p).screenshot({ path: resolve(out, `${s.name}.png`) });

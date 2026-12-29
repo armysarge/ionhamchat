@@ -465,6 +465,11 @@ pub enum AppCommand {
     RigSet {
         change: RigChange,
     },
+    /// Show the band `hz` each side of the radio's frequency on the Band page,
+    /// and on the radio's own screen.
+    SetBandSpan {
+        hz: u32,
+    },
     /// Take a rig banner down, once it may go.
     DismissRigBanner {
         banner: RigBanner,

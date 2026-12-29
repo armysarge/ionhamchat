@@ -271,6 +271,8 @@ pub struct RigView {
     /// `restarting`, `failed: <reason>` or `notFound`; `None` without one.
     pub daemon: Option<String>,
     pub modem_keyed: bool,
+    /// The Band page can show this radio's spectrum, perhaps after a setting is changed.
+    pub band_scope: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -349,6 +351,7 @@ pub struct RigPolicy {
     owner_check: OwnerCheck,
     tx_level: Option<TxLevelResult>,
     daemon: Option<String>,
+    band_scope: bool,
 }
 
 impl RigPolicy {
@@ -384,6 +387,7 @@ impl RigPolicy {
             owner_check: OwnerCheck::Unknown,
             tx_level: None,
             daemon: None,
+            band_scope: false,
         }
     }
 
@@ -414,6 +418,9 @@ impl RigPolicy {
     }
     pub fn set_owner_check(&mut self, c: OwnerCheck) {
         self.owner_check = c;
+    }
+    pub fn set_band_scope(&mut self, there: bool) {
+        self.band_scope = there;
     }
     pub fn owner_check(&self) -> &OwnerCheck {
         &self.owner_check
@@ -748,6 +755,7 @@ impl RigPolicy {
             owner_check: self.owner_check.clone(),
             tx_level_applied: self.tx_level.clone(),
             daemon: self.daemon.clone(),
+            band_scope: self.band_scope,
         }
     }
 }

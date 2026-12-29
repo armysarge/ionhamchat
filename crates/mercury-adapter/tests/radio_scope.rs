@@ -22,9 +22,13 @@ struct Station {
 
 impl Station {
     async fn with(radio: Icom) -> Station {
+        Station::of("Icom IC-7300", radio).await
+    }
+
+    async fn of(name: &str, radio: Icom) -> Station {
         let (path, radio, power) = power_on(radio).unwrap();
         let link = ScopeLink::default();
-        let file = builtin().into_iter().find(|r| r.name == "Icom IC-7300").unwrap();
+        let file = builtin().into_iter().find(|r| r.name == name).unwrap();
         let line = SerialRadio::open(&path, 115_200).unwrap();
         let engine = Engine::new(file, Box::new(line)).with_scope(link.clone());
         let server = CatServer::start("127.0.0.1:0".parse().unwrap(), engine).await.unwrap();
@@ -113,6 +117,29 @@ async fn the_data_flows_only_while_someone_looks_and_the_radio_is_left_as_found(
     assert!(!r.sending && !r.scope_on);
     assert_eq!((r.mode, r.span_hz), (1, 100_000), "as it was found");
     assert!(st.link.sweeps().borrow().is_none());
+}
+
+/// A radio with more points, in more pieces, on a taller scale.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_larger_icom_streams_and_obeys_too() {
+    let big = Icom { addr: 0x98, pieces: 15, points: 689, ..Icom::default() };
+    let st = Station::of("Icom IC-7610", big).await;
+    let view = st.link.view();
+    st.reaches(ScopeState::On).await;
+    let mut sweeps = st.link.sweeps();
+    let seen = tokio::time::timeout(Duration::from_secs(5), sweeps.wait_for(|s| s.is_some())).await;
+    let s = seen.unwrap().unwrap().clone().unwrap();
+    assert_eq!((s.points.len(), s.points[0], s.points[344]), (689, 16, 96));
+    let mut rig = st.client().await;
+    for _ in 0..10 {
+        assert_eq!(rig.ask("T 1").await, "RPRT 0");
+        assert!(st.radio().keyed);
+        assert_eq!(rig.ask("T 0").await, "RPRT 0");
+        assert!(!st.radio().keyed);
+    }
+    drop(view);
+    st.reaches(ScopeState::Off).await;
+    assert!(!st.radio().sending);
 }
 
 /// A width set on the radio by hand is not undone when the page closes.
