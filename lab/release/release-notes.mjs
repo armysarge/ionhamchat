@@ -77,6 +77,9 @@ ${news}
 - PTT on the Xiegu G90 with built-in radio control was changed, but not yet confirmed on the radio.
 - Relaying a message through another station has been tested with simulated stations only.
 - CQ, beacons, broadcasts and the spectrum have been checked with Data2G and XARA HF over virtual audio, and with Aether HF over its own simulated channel, not on the air. With VARA HF itself they have not been tried yet.
+- Planned contacts and nets have been tested with simulated stations only, not on the air.
+- The Band page has been tested with simulated radios only, not yet with a real Icom. Try it with a dummy load first.
+- No real GPS receiver and no real logging program has been tried yet, only stand-ins for them.
 - The Windows installer is not code-signed yet.
 
 ## Inside this release
