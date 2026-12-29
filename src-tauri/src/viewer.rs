@@ -4,7 +4,7 @@
 //! window closed. What the window sees of it is a `ViewerView`, also sent as
 //! the `viewer-status` event.
 
-use crate::{spectrum, Reply, Shell, EVENT_CHANNEL};
+use crate::{band, spectrum, Reply, Shell, EVENT_CHANNEL};
 use mc_core::app::{AppCommand, AppError, AppHandle as Core, CommandOk};
 use mc_remote::client::{CallError, ClientEvent, Fetched};
 use mc_remote::viewer::{Viewer, ViewerError, ViewerView};
@@ -41,8 +41,12 @@ pub fn start(app: &tauri::AppHandle, data_root: &Path) {
                     let frame = spectrum::Frame { fft_size: bins.len() as u16, sample_rate: s.sample_rate, bins };
                     window.emit(spectrum::CHANNEL, Some(frame).filter(|f| !f.bins.is_empty()))
                 }
+                Ok(ClientEvent::Band(picture)) => window.emit(band::CHANNEL, picture),
                 // A picture that has stopped is not left standing.
-                Ok(ClientEvent::Ended(_)) => window.emit(spectrum::CHANNEL, None::<spectrum::Frame>),
+                Ok(ClientEvent::Ended(_)) => {
+                    let _ = window.emit(band::CHANNEL, None::<Value>);
+                    window.emit(spectrum::CHANNEL, None::<spectrum::Frame>)
+                }
                 // The window sees the gap in the events' numbers and asks.
                 Ok(ClientEvent::Missed) | Err(RecvError::Lagged(_)) => Ok(()),
                 Err(RecvError::Closed) => return,
@@ -190,8 +194,10 @@ pub fn viewer_pair_stop(screen: State<'_, Screen>) {
 pub async fn viewer_show(shell: State<'_, Shell>, screen: State<'_, Screen>, id: Option<String>) -> Answer<()> {
     if let Shell::Running(r) = shell.inner() {
         r.waterfall.send_replace(false);
+        r.band.send_replace(false);
     }
     screen.0.spectrum(false).await;
+    screen.0.band(false).await;
     screen.0.show(id.as_deref()).map_err(why)
 }
 
