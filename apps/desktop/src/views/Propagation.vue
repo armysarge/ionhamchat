@@ -11,7 +11,7 @@ import { call, describeError } from "../api";
 import type { HeardObservation } from "../bindings/HeardObservation";
 import type { PskSpot } from "../bindings/PskSpot";
 import { BANDS, bandCounts, bandHourGrid, heardOverlay, historyCells, pathBetween, pickTarget, spotCells, sunTimes, type Level } from "../propagation";
-import { activeProfile, discovery, snapshot } from "../store";
+import { activeProfile, discovery, snapshot, stationGrid } from "../store";
 
 const { t } = useI18n();
 
@@ -37,7 +37,7 @@ onMounted(() => {
 });
 onUnmounted(() => { if (ticker) clearInterval(ticker); });
 
-const profileGrid = computed(() => activeProfile.value?.grid ?? "");
+const profileGrid = computed(() => stationGrid.value ?? "");
 const me = computed(() => (profileGrid.value ? locatorToLatLon(profileGrid.value) : null));
 
 // ---- the target: a heard station with a grid, or a valid grid typed in (a valid typed grid wins)

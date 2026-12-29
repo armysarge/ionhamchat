@@ -2,7 +2,7 @@
 //! groups below, and a new command that is in none does not compile: nothing
 //! becomes remote by accident.
 
-use mc_core::app::{AppCommand, AppSnapshot, LogPlace, RigChange, RigConfig, WaitKind};
+use mc_core::app::{AppCommand, AppSnapshot, GpsSource, GpsView, LogPlace, RigChange, RigConfig, WaitKind};
 use serde::{Deserialize, Serialize};
 
 /// The level the operator gave a device.
@@ -79,7 +79,8 @@ commands! {
         SetRigConfig, TestRig, SerialPorts, HamlibModels, CatRadios, ImportCatFile, CatLog, SetBandLevels,
         SetAudio, SetBusyDetect, SetBusySettings, StartBusyCalibration, ClearBusyCalibration,
         SetRegion, SetSchedule, SetRelaySettings, SetShareSettings, SetFileSettings,
-        SetFinaliseOnDisconnect, SetAdifMode, SaveLogProgram, SetLogTarget, DeleteLogTarget, TestLogTarget, SetPskReporter, SetPskLookup,
+        SetFinaliseOnDisconnect, SetAdifMode, SaveLogProgram, SetLogTarget, DeleteLogTarget, TestLogTarget,
+        SetGps, SetGpsOn, SetPskReporter, SetPskLookup,
         AcknowledgeEncryptionNotice, SetEncryptionOn, SetSigningOn, SetWizard,
     ]
     Need::Station => [
@@ -242,12 +243,39 @@ pub fn redact(role: Role, snapshot: &mut AppSnapshot) {
     }
     if role == Role::View {
         snapshot.profiles.iter_mut().for_each(|p| p.email = None);
+        hide_position(&mut snapshot.gps);
+    }
+}
+
+/// The locator is what the station tells anyone; the exact place is not.
+pub fn hide_position(gps: &mut GpsView) {
+    (gps.lat, gps.lon) = (None, None);
+}
+
+/// The receiver a device may choose: one on a port that the station lists, or
+/// the one it has.
+pub fn gps_allowed(new: &GpsSource, now: &GpsSource, listed: &[String]) -> bool {
+    match new {
+        GpsSource::Serial { port, .. } => {
+            listed.contains(port) || matches!(now, GpsSource::Serial { port: p, .. } if p == port)
+        }
+        GpsSource::Gpsd { .. } | GpsSource::Network { .. } => true,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_device_picks_a_gps_only_on_a_port_the_station_lists() {
+        let serial = |p: &str| GpsSource::Serial { port: p.into(), baud: 9600 };
+        let (now, listed) = (serial("/dev/serial0"), ["/dev/ttyACM0".to_string()]);
+        assert!(gps_allowed(&serial("/dev/ttyACM0"), &now, &listed));
+        assert!(gps_allowed(&serial("/dev/serial0"), &now, &listed), "the one it has");
+        assert!(!gps_allowed(&serial("/etc/passwd"), &now, &listed));
+        assert!(!gps_allowed(&serial("/dev/ttyACM1"), &GpsSource::Gpsd { host: "::1".into(), port: 2947 }, &listed));
+    }
 
     /// The names are the ones the window uses (the generated TypeScript type).
     #[test]

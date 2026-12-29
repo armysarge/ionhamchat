@@ -304,6 +304,19 @@
   <tr><th>{{onAir.channel.unknown}}</th><td>No modem is connected.</td></tr>
 </table>
 
+<h2 id="gps">Your position from a GPS receiver</h2>
+<p>If you operate from different places, a GPS receiver can keep your locator right. Set it up under {{nav.settings}} → {{settings.tabs.gps}}: choose the receiver, press {{gps.save}}, then turn on {{gps.switch}}. It is off until you do, and it works the same with every modem.</p>
+<table>
+  <tr><th>{{gps.source}}</th><th>For</th></tr>
+  <tr><td>{{gps.kind.serial}}</td><td>Receivers that send standard NMEA text, on Windows and Linux</td></tr>
+  <tr><td>{{gps.kind.gpsd}}</td><td>The usual GPS service on Linux and the Raspberry Pi</td></tr>
+  <tr><td>{{gps.kind.network}}</td><td>NMEA over TCP, for example from a phone app on the same Wi-Fi</td></tr>
+</table>
+<p>The GPS's locator takes the place of the one you typed: in beacons, station information, the logbook, PSK Reporter and on the map. When you turn GPS off, the typed one is back. After a restart, the typed one is used until the GPS has a position. If the signal is lost, the last position stays in use, and the page shows how old it is.</p>
+<p>The locator has 6 characters, a square of about 5 by 9 km. You can choose 4 or 8 instead. Everyone who hears your beacon can see it. Your exact position is shown only on your own screens. It is never sent, reported or logged.</p>
+<p><b>Take care with the port.</b> Opening the serial port of your radio can start a transmission. IonHamChat refuses the ports in your radio settings, and it never tries ports to find a receiver. It opens only the one that you pick.</p>
+<p>When you control the station from another device, the GPS is the one at the station.</p>
+<p>No real GPS receiver or phone app has been tried yet, only recorded positions and the gpsd program. If you use one, please tell us how it went.</p>
 <h2 id="map">The map</h2>
 <shot name="map" class="wide" alt="A world map with the stations heard as pins, joined to your station by lines">Dashed lines join stations you heard, solid lines stations you worked.</shot>
 <p>Each pin is at the centre of the grid square the station gave. Turn the mouse wheel to zoom and drag to move. Choose a day, or the 7 or 30 days up to it. Click a pin, then {{map.open}}, to go to that station's chat. The map is built in and works without internet.</p>
@@ -662,6 +675,7 @@
   <tr><th>{{settings.tabs.chat}}</th><td>Spelling, "is typing", asking before a call, and your away message.</td></tr>
   <tr><th>{{settings.tabs.files}}</th><td>The largest file to accept, the receive folder and the photo size.</td></tr>
   <tr><th>{{settings.tabs.logging}}</th><td>Closing records automatically, and the logging programs and files that contacts go to.</td></tr>
+  <tr><th>{{settings.tabs.gps}}</th><td>A <a href="#gps">GPS receiver</a> that keeps your locator right.</td></tr>
   <tr><th>{{settings.tabs.relay}}</th><td>Whether you <a href="#relay">pass on messages</a> for others, for whom, and how many at once.</td></tr>
   <tr><th>{{settings.tabs.remote}}</th><td>Using this station <a href="#remote-access">from another computer</a>, or another station from this one.</td></tr>
   <tr><th>{{settings.tabs.notifications}}</th><td>Desktop notifications, quiet hours and the app's own sounds.</td></tr>

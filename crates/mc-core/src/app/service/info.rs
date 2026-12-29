@@ -109,7 +109,7 @@ impl App {
                     Err(reason) => empty(reason),
                 },
                 InfoWhat::Station => {
-                    let share = match self.active_profile() {
+                    let share = match self.station_now() {
                         Some(p) => station_share(&p, &ShareConfig::load(&self.store, &p.id)),
                         None => StationShare::default(),
                     };

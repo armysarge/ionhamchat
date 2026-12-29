@@ -544,6 +544,7 @@
       "chat": "Chat",
       "files": "Files",
       "logging": "Logging",
+      "gps": "GPS",
       "modem": "Modem",
       "encryption": "Encryption & signing",
       "computer": "This computer",
@@ -1005,6 +1006,58 @@
     "twice": "Contacts already go there.",
     "nowhere": "Switch on a logging program under Settings → Logging first.",
     "practice": "Practice contacts with the simulator are not sent to logging programs."
+  },
+  "gps": {
+    "title": "GPS",
+    "what": "A GPS receiver keeps your locator right when you move. Its locator takes the place of the one you typed: in beacons, station information, the logbook, PSK Reporter and on the map. This works with every modem.",
+    "switch": "Use a GPS receiver",
+    "position": "Position",
+    "locator": "Locator in use",
+    "typed": "(typed, until the GPS has a position)",
+    "none": "None until the GPS has a position.",
+    "private": "Only your own screens show the exact position. It is not sent, reported or logged. Your beacon and sharing settings still decide who gets the locator.",
+    "inUse": "GPS is on: {locator} is used instead of the locator typed here.",
+    "receiver": "Receiver",
+    "source": "Type of receiver",
+    "kind": {
+      "serial": "USB or serial receiver",
+      "gpsd": "gpsd",
+      "network": "Network address"
+    },
+    "kindHint": {
+      "serial": "For receivers that send standard NMEA text. Never pick the port of your radio: opening it can start a transmission. IonHamChat refuses the ports in your radio settings and opens no port that you did not pick.",
+      "gpsd": "The usual GPS service on Linux and the Raspberry Pi. It runs on this computer unless you set it up elsewhere.",
+      "network": "For a phone app that serves its position as NMEA over TCP on the same Wi-Fi. The app shows the address and the port."
+    },
+    "serialPort": "Serial port",
+    "speed": "Speed",
+    "exact": "How exact the locator is",
+    "chars": {
+      "4": "4 characters (about 100 by 200 km)",
+      "6": "6 characters (about 5 by 9 km)",
+      "8": "8 characters (about 500 by 900 m)"
+    },
+    "exactHint": "Everyone who hears your beacon can see the locator. It changes once you have been outside the old square for 30 seconds.",
+    "save": "Use this receiver",
+    "saved": "Saved.",
+    "noPort": "Choose the port of the receiver first.",
+    "radioPort": "That port is in your radio settings. Opening it could start a transmission, so choose another.",
+    "state": {
+      "opening": "Opening the receiver…",
+      "searching": "The receiver works and is looking for satellites. It needs a view of the sky.",
+      "lost": "No signal. The last position stays in use.",
+      "fix": "The receiver knows where it is."
+    },
+    "problem": {
+      "portFailed": "The port could not be opened. Another program may be using it.",
+      "radioPort": "This is the port of your radio now, so it is not opened. Choose another port.",
+      "otherDevice": "Another device is on this port now. Choose the port of the receiver again.",
+      "notReached": "Nothing answers at this address. It is tried again by itself.",
+      "lost": "The receiver is gone. It is tried again by itself.",
+      "silent": "Nothing comes from the receiver.",
+      "notGps": "What comes is not from a GPS. Check the port and the speed.",
+      "noReceiver": "gpsd is running, but it has no receiver."
+    }
   },
   "macros": {
     "button": "Macros",
@@ -2934,6 +2987,7 @@
       "manual": "The whole user manual, inside the app. You can search it, and keep it open beside what you are doing.",
       "logbook-export": "Saves your contacts as ADIF for a logging program, or as CSV for a spreadsheet.",
       "logging": "Sends each finished contact to your logging program by itself, or adds it to an ADIF file. It stays on this computer or your own network. The programs do not answer, so \"sent\" means that it left, not that it was saved.",
+      "gps": "A GPS receiver keeps your locator right when you move. The locator takes the place of the one you typed. Your exact position is only shown here.",
       "heard": "Stations heard since the app started, and how. Click one to open its chat: that sends nothing. A station you hear may not hear you.",
       "star": "Marks this station as a favourite. You can get a notification when it is heard, and choose to relay messages for favourites only.",
       "station-menu": "What else you can do with this station, such as pinging it, suggesting another frequency or saving the chat. A call, a ping and a suggestion transmit.",

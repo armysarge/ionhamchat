@@ -31,6 +31,7 @@
     discovery: { malformed: 0, unsupported: 0 },
     telemetry: { link: { type: "up" }, snrDb: null, txMode: null, rxMode: null, queuedBytes: null, ackedBps: null, audio: null, frequency: read(14_110_000), band: "20m", listenMode: null },
     currentQso: null, finaliseOnDisconnect: false, adifMode: "DYNAMIC", busyDetect: true, logTargets: [{ id: "p1", on: true, place: { kind: "program", format: "adif", host: "127.0.0.1", port: 2333 } }, { id: "f1", on: false, place: { kind: "file", path: "/home/pat/ionhamchat-log.adi" } }],
+    gps: { on: options.has("gps"), source: { kind: "serial", port: "/dev/ttyACM0", baud: 9600 }, chars: 6, state: options.has("gps") ? "fix" : "off", problem: null, detail: null, lat: options.has("gps") ? -25.7479 : null, lon: options.has("gps") ? 28.2293 : null, atUtc: options.has("gps") ? at(0) : null, locator: options.has("gps") ? "KG44cg" : null },
     busyTuning: { settings: { thresholdDb: 6, hysteresisDb: 2, debounceMs: 100, hangMs: 500 }, saved: false, taken: null, calibration: null },
     txWait: null, ignoreBusyUntilUtc: null, broadcastGaps: { cq: null, beacon: null, qsy: null, message: null }, stationId: { linkSinceUtc: null },
     uiLanguage: options.get("lang") ?? "en",
