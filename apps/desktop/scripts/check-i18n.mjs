@@ -333,6 +333,11 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     // M5: the wizard's steps, and My own Mercury's endpoints (endpoints.rs names them).
     "wizard.steps.": () => constOf("wizard.ts", "STEPS"),
     "licences.kind.": () => constOf("components/Licences.vue", "KINDS"),
+    "gps.kind.": () => ["serial", "gpsd", "network"],
+    "gps.kindHint.": () => ["serial", "gpsd", "network"],
+    "gps.chars.": () => ["4", "6", "8"],
+    "gps.state.": () => ["opening", "searching", "lost", "fix"],
+    "gps.problem.": () => unionOf("GpsProblem.ts"),
     "logging.format.": () => unionOf("LogFormat.ts"),
     "logging.formatHint.": () => unionOf("LogFormat.ts"),
     "logging.failure.": () => unionOf("LogFailure.ts"),

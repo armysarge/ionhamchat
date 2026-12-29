@@ -334,6 +334,27 @@ async fn a_beacon_goes_out_and_is_heard_by_another_modem_of_the_kind() {
     }
 }
 
+/// Whatever modem sends it, a beacon carries where the GPS says the station is.
+#[tokio::test]
+async fn a_beacon_carries_the_locator_of_the_gps() {
+    let phone = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let source =
+        mc_core::app::GpsSource::Network { host: "127.0.0.1".into(), port: phone.local_addr().unwrap().port() };
+    for driver in MODEMS {
+        let mut m = modem(driver).await;
+        m.app.h.call(AppCommand::SetGps { source: source.clone(), chars: 6 }).await.unwrap();
+        m.app.h.call(AppCommand::SetGpsOn { on: true }).await.unwrap();
+        let (mut line, _) = phone.accept().await.unwrap();
+        line.write_all(b"$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A\r\n").await.unwrap();
+        m.wait("a position", |e| matches!(e, AppEvent::Gps { gps } if gps.locator.is_some()).then_some(())).await;
+        m.app.h.call(AppCommand::SendBeaconNow).await.unwrap();
+        let beacon = m.frame_sent().await;
+        let mut other = modem(driver).await;
+        other.hears.send(beacon).await.unwrap();
+        assert_eq!(other.heard().await.grid.as_deref(), Some("JN58sc"), "{driver:?}");
+    }
+}
+
 #[tokio::test]
 async fn a_message_to_everyone_goes_out_and_is_listed() {
     for driver in MODEMS {

@@ -42,6 +42,15 @@
 - **The outlines of the continents are easier to see**, in every theme.
 - **User manual:** day and night on the map.
 
+### GPS
+
+- **A GPS receiver can keep your locator right when you move.** Set it up under Settings → GPS: a USB or serial receiver, gpsd, or a phone app on your own network. It is off until you turn it on, and works with every modem.
+- **Its locator takes the place of the one you typed**, in beacons, station information, the logbook, PSK Reporter and on the map. Turn GPS off and the typed one is back.
+- **Your exact position stays on your own screens.** Only the locator is sent, with 4, 6 or 8 characters, and only where your beacon and sharing settings allow it.
+- **The radio's port is never opened for a GPS**, because that can start a transmission.
+- No real receiver has been tried yet. If you have one, please report how it went.
+- **User manual:** your position from a GPS receiver.
+
 ### logging programs
 
 - **Each finished contact can go to your logging program by itself.** Add the program under Settings → Logging: as an ADIF message (Log4OM and others), as WSJT-X's message (N3FJP and others), or at the end of an ADIF file. It works with every modem, and nothing is sent until you add a place.

@@ -72,7 +72,7 @@ These were planned for after 1.0 and moved before it (owner's decision, 23 Decem
     - **On the air:** a relaying station follows the same rules as any other. It waits for a clear channel and identifies itself. Passing on messages for others is restricted in some countries, so the Relay settings and the manual tell operators to check their licence first.
     - MercuryMail holds mail until it is collected; relay passes a chat message on while the stations are on the air.
 6. **GPS, world map and spotting:**
-   - **GPS device:** connect a GPS receiver for your own station's position.
+   - **GPS device:** connect a GPS receiver for your own station's position. *Built for the next version.*
    - **World map:** the stations you have contacted and heard, with a date picker that starts on today. *In the beta: pins from grid locators, with the Maidenhead grid, and day and night; GPS positions and gateway pins come later.*
    - **Positions:** each callsign is placed from a GPS position when one is known, otherwise from its grid locator. Email and AI gateway stations appear as pins on the map.
    - **PSK Reporter:** report the stations you hear to PSK Reporter. This sends data over the internet, so the setup guide explains what is sent and has a switch to turn it off, which is also in Settings. *In the beta: on by default (owner's decision, 2 Dec 2026).*

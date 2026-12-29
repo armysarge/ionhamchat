@@ -546,6 +546,7 @@
       "chat": "Chat",
       "files": "Arquivos",
       "logging": "Log",
+      "gps": "GPS",
       "modem": "Modem",
       "encryption": "Criptografia e assinatura",
       "computer": "Este computador",
@@ -1007,6 +1008,58 @@
     "twice": "Os contatos já vão para lá.",
     "nowhere": "Ative antes um programa de log em Configurações → Log.",
     "practice": "Contatos de treino com o simulador não são enviados aos programas de log."
+  },
+  "gps": {
+    "title": "GPS",
+    "what": "Um receptor GPS mantém o seu localizador certo quando você se desloca. Ele substitui o que você digitou: nos beacons, nas informações da estação, no logbook, no PSK Reporter e no mapa. Funciona com todos os modems.",
+    "switch": "Usar um receptor GPS",
+    "position": "Posição",
+    "locator": "Localizador em uso",
+    "typed": "(digitado, até o GPS ter uma posição)",
+    "none": "Nenhum até o GPS ter uma posição.",
+    "private": "Só as suas próprias telas mostram a posição exata. Ela não é enviada, informada nem registrada. As suas configurações de beacon e de compartilhamento continuam decidindo quem recebe o localizador.",
+    "inUse": "O GPS está ligado: {locator} é usado no lugar do localizador digitado aqui.",
+    "receiver": "Receptor",
+    "source": "Tipo de receptor",
+    "kind": {
+      "serial": "Receptor USB ou serial",
+      "gpsd": "gpsd",
+      "network": "Endereço de rede"
+    },
+    "kindHint": {
+      "serial": "Para receptores que enviam texto NMEA padrão. Nunca escolha a porta do seu rádio: abri-la pode iniciar uma transmissão. O IonHamChat recusa as portas das suas configurações de rádio e não abre nenhuma que você não escolheu.",
+      "gpsd": "O serviço de GPS habitual no Linux e no Raspberry Pi. Ele roda neste computador, a menos que você o tenha instalado em outro.",
+      "network": "Para um aplicativo de celular que oferece a posição como NMEA por TCP no mesmo Wi-Fi. O aplicativo mostra o endereço e a porta."
+    },
+    "serialPort": "Porta serial",
+    "speed": "Velocidade",
+    "exact": "Precisão do localizador",
+    "chars": {
+      "4": "4 caracteres (cerca de 100 por 200 km)",
+      "6": "6 caracteres (cerca de 5 por 9 km)",
+      "8": "8 caracteres (cerca de 500 por 900 m)"
+    },
+    "exactHint": "Todos que ouvem o seu beacon podem ver o localizador. Ele muda depois de 30 segundos fora do quadrado anterior.",
+    "save": "Usar este receptor",
+    "saved": "Salvo.",
+    "noPort": "Escolha antes a porta do receptor.",
+    "radioPort": "Essa porta está nas suas configurações de rádio. Abri-la poderia iniciar uma transmissão: escolha outra.",
+    "state": {
+      "opening": "Abrindo o receptor…",
+      "searching": "O receptor funciona e está procurando satélites. Ele precisa ver o céu.",
+      "lost": "Sem sinal. A última posição continua em uso.",
+      "fix": "O receptor sabe onde está."
+    },
+    "problem": {
+      "portFailed": "Não foi possível abrir a porta. Outro programa pode estar usando.",
+      "radioPort": "Esta agora é a porta do seu rádio, por isso não é aberta. Escolha outra porta.",
+      "otherDevice": "Agora há outro dispositivo nesta porta. Escolha de novo a porta do receptor.",
+      "notReached": "Nada responde neste endereço. Uma nova tentativa é feita sozinha.",
+      "lost": "O receptor sumiu. Uma nova tentativa é feita sozinha.",
+      "silent": "Não chega nada do receptor.",
+      "notGps": "O que chega não é de um GPS. Confira a porta e a velocidade.",
+      "noReceiver": "O gpsd está rodando, mas não tem receptor."
+    }
   },
   "macros": {
     "button": "Macros",
@@ -2971,6 +3024,7 @@
       "manual": "O manual completo, dentro do aplicativo. Você pode pesquisar nele e deixá-lo aberto ao lado do que está fazendo.",
       "logbook-export": "Salva seus contatos como ADIF para um programa de log, ou como CSV para uma planilha.",
       "logging": "Envia cada contato finalizado para o seu programa de log, ou o adiciona a um arquivo ADIF. Tudo fica neste computador ou na sua própria rede. Os programas não respondem: \"enviado\" quer dizer que saiu, não que foi salvo.",
+      "gps": "Um receptor GPS mantém o seu localizador certo quando você se desloca. Ele substitui o que você digitou. A sua posição exata só aparece aqui.",
       "heard": "Estações ouvidas desde que o aplicativo abriu, e como. Clique em uma para abrir a conversa: isso não envia nada. Uma estação que você ouve pode não ouvir você.",
       "star": "Marca esta estação como favorita. Você pode receber um aviso quando ela for ouvida e escolher retransmitir só para favoritas.",
       "station-menu": "O que mais você pode fazer com esta estação, como um ping, sugerir outra frequência ou salvar a conversa. Uma chamada, um ping e uma sugestão transmitem.",

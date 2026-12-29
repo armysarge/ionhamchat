@@ -108,7 +108,7 @@ pub(super) async fn run(
     let watching = watch::channel(watches).0;
     // These end with the connection.
     let mut side = JoinSet::new();
-    side.spawn(send_events(events, watching.subscribe(), out.clone()));
+    side.spawn(send_events(events, device.role, watching.subscribe(), out.clone()));
     side.spawn(send_beats(beats.clone(), inner.timing.watch, watching.subscribe(), out.clone()));
     side.spawn(send_spectrum(inner.app.spectrum(), wanted, out.clone()));
     side.spawn(send_band(inner.app.band(), band_wanted, out.clone()));
@@ -223,6 +223,7 @@ fn is_news(e: &AppEvent) -> bool {
 
 async fn send_events(
     mut events: broadcast::Receiver<mc_core::app::EventEnvelope>,
+    role: Role,
     watching: watch::Receiver<bool>,
     out: Out,
 ) {
@@ -230,7 +231,10 @@ async fn send_events(
         let mut news = true;
         let m = match events.recv().await {
             Ok(env) if *watching.borrow() && !is_news(&env.event) => continue,
-            Ok(env) => {
+            Ok(mut env) => {
+                if let (Role::View, AppEvent::Gps { gps }) = (role, &mut env.event) {
+                    policy::hide_position(gps);
+                }
                 news = is_news(&env.event);
                 match serde_json::to_value(&env) {
                     Ok(envelope) => Down::Event { envelope },
@@ -557,6 +561,15 @@ async fn check_paths(inner: &Inner, cmd: &AppCommand) -> Result<(), AppError> {
                 _ => false,
             };
             fine.then_some(()).ok_or_else(at_station)
+        }
+        AppCommand::SetGps { source, .. } => {
+            let CommandOk::Snapshot(s) = inner.app.call(AppCommand::Snapshot).await? else {
+                return Err(at_station());
+            };
+            let CommandOk::SerialPorts { ports } = inner.app.call(AppCommand::SerialPorts).await? else {
+                return Err(at_station());
+            };
+            policy::gps_allowed(source, &s.gps.source, &ports).then_some(()).ok_or_else(at_station)
         }
         AppCommand::SetFileSettings { settings } => match inner.app.call(AppCommand::FileSettings).await? {
             CommandOk::FileSettings(now) if now.receive_dir == settings.receive_dir => Ok(()),

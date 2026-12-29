@@ -26,6 +26,7 @@ import type { Conversation } from "./bindings/Conversation";
 import type { HeardStation } from "./bindings/HeardStation";
 import type { MacroDef } from "./bindings/MacroDef";
 import type { NotifyPrefs } from "./bindings/NotifyPrefs";
+import type { GpsSource } from "./bindings/GpsSource";
 import type { LogFormat } from "./bindings/LogFormat";
 import type { Qso } from "./bindings/Qso";
 import type { QsoEdit } from "./bindings/QsoEdit";
@@ -78,6 +79,8 @@ export const activeProfile = computed(() => {
   const s = snapshot.value;
   return s?.profiles.find((p) => p.id === s.activeProfileId) ?? null;
 });
+/** The locator the station uses: the GPS's once it has one, else the typed one. */
+export const stationGrid = computed(() => snapshot.value?.gps?.locator ?? activeProfile.value?.grid ?? null);
 export const modemCapabilities = computed(() => {
   const s = snapshot.value;
   return s?.activeProfileId ? s.modemCapabilities?.[s.activeProfileId] : undefined;
@@ -1004,6 +1007,10 @@ export async function setFinaliseOnDisconnect(on: boolean) {
   // No event carries this setting: keep the local copy in step with the core.
   mirror.patch({ finaliseOnDisconnect: on });
 }
+
+/** Settings → GPS. Its events carry what changes. */
+export const setGps = (source: GpsSource, chars: number) => call({ type: "setGps", source, chars });
+export const setGpsOn = (on: boolean) => call({ type: "setGpsOn", on });
 
 /** Settings → Logging: no event carries the places, so they are read again after a change. */
 async function changeLogTargets(cmd: AppCommand) {

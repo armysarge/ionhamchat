@@ -308,6 +308,11 @@ pub(super) struct BuiltInRig {
 }
 
 impl RigSide {
+    /// The port Mercury says that its radio is on.
+    pub(super) fn mercurys_port(&self) -> Option<&str> {
+        self.radio_list.as_ref().map(|r| r.device_path.as_str())
+    }
+
     /// Where IonHamChat's own rigctld listens for the active profile.
     pub(super) fn listen(&self) -> SocketAddr {
         self.builtin.as_ref().map_or(self.managed_listen, |b| b.listen)
@@ -911,6 +916,7 @@ impl App {
         let mut config = config;
         config.external.host = config.external.host.trim().to_string();
         config.save(&mut self.store, &id).map_err(|message| AppError::Storage { message })?;
+        self.check_gps_port();
         self.start_rig(Some(&id));
         self.rig.ptt_sent = None;
         self.rig.ptt_tries = 0;
@@ -1826,7 +1832,11 @@ impl App {
         match msg {
             TelemetryMsg::RadioList(rl) => {
                 let before = self.rig.policy.owner_check().clone();
+                let moved = self.rig.mercurys_port() != Some(rl.device_path.as_str());
                 self.rig.radio_list = Some(rl.clone());
+                if moved {
+                    self.check_gps_port();
+                }
                 self.push_mercury_ptt();
                 let after = owner_check(&self.rig.cfg, Some(rl), self.rig.listen());
                 if after != before {

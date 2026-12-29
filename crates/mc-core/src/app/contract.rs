@@ -116,6 +116,8 @@ pub struct AppSnapshot {
     pub encryption: Box<super::encryption::EncryptionState>,
     /// Where finished contacts are sent (app-wide; none until one is added).
     pub log_targets: Box<[super::logsend::LogTarget]>,
+    /// The station's GPS receiver (app-wide; off by default).
+    pub gps: Box<super::gps::GpsView>,
     /// Reporting heard stations to PSK Reporter (an app-wide switch, on by default).
     pub psk: Box<super::psk_reporter::PskView>,
     /// The rig as IonHamChat reads it through rigctld (M3b).
@@ -335,6 +337,16 @@ pub enum AppCommand {
     HeardObservations {
         from_utc: String,
         to_utc: String,
+    },
+    /// The GPS receiver and how many characters its locator has: 4, 6 or 8.
+    /// Refused for the radio's port.
+    SetGps {
+        source: super::gps::GpsSource,
+        chars: u8,
+    },
+    /// On: its locator takes the place of the typed one. Off: the typed one is back.
+    SetGpsOn {
+        on: bool,
     },
     /// Switch reporting of heard stations to PSK Reporter on or off (app-wide).
     SetPskReporter {

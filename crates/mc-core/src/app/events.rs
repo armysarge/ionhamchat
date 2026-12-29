@@ -222,6 +222,10 @@ pub enum AppEvent {
     Qso {
         qso: Qso,
     },
+    /// The GPS receiver: its state, its position or the locator in use changed.
+    Gps {
+        gps: super::gps::GpsView,
+    },
     /// Our ping ended (chat extras). `outcome`: `report`, `noReport` or `noAnswer`.
     PingResult {
         peer: String,

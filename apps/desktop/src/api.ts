@@ -64,7 +64,7 @@ export function describeError(e: unknown): string {
     const err = e as AppError;
     if (err.code === "validation" && err.errors.length) return err.errors.map((f) => `${f.field}: ${f.message}`).join("; ");
     // Encryption, chat-extras, planned-contact, net, relay, update and remote refusals have words of their own; the others show the core's.
-    if (err.code === "refused" && /^(encryption|extras|updates|plans|nets|psk|logging|relay|remote|viewer)\./.test(err.reason) && te(err.reason)) return t(err.reason);
+    if (err.code === "refused" && /^(encryption|extras|updates|plans|nets|psk|logging|gps|relay|remote|viewer)\./.test(err.reason) && te(err.reason)) return t(err.reason);
     if (te(err.key)) {
       return err.code === "notFound" ? t(err.key, { id: err.id }) : t(err.key, { message: "message" in err ? err.message : "" });
     }
@@ -252,6 +252,9 @@ export class Mirror {
         break;
       case "stationId":
         v.snapshot.stationId = ev.view;
+        break;
+      case "gps":
+        v.snapshot.gps = ev.gps;
         break;
       case "telemetry":
         v.snapshot.telemetry = ev.telemetry;

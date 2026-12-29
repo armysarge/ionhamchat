@@ -436,6 +436,22 @@ const scenarios = {
     assert.deepEqual(await p.evaluate(() => window.sent), ["sendQsos", "updateQso", "testLogTarget"]);
   },
 
+  async "the GPS shows where the station is, and what is wrong with it"(p) {
+    await p.click(".rail [data-rail=settings]");
+    assert.match(await p.locator(".gps-in-use").innerText(), /KG44cg/, "the typed locator is not in use");
+    await p.click("#tab-gps");
+    assert.equal(await p.locator(".gps-place").innerText(), "25.74790° S, 28.22930° E");
+    const tell = (change) => p.evaluate((c) => window.coreSays({ type: "gps", gps: { ...window.store.snapshot.value.gps, ...c } }), change);
+    await tell({ state: "problem", problem: "lost" });
+    await p.waitForFunction(() => document.querySelector(".gps-state.err")?.textContent.includes("gone"));
+    assert.match(await p.locator(".gps-locator").innerText(), /KG44cg/, "the last one stays");
+    await p.selectOption(".gps-kind", "network");
+    await p.fill(".gps-host", "192.168.1.30");
+    await p.click(".gps-save");
+    await p.uncheck(".gps-on", { force: true }).catch(() => {}); // it follows the core, which says nothing here
+    assert.deepEqual(await p.evaluate(() => window.sent), ["setGps", "setGpsOn"]);
+  },
+
   async "the first page offers a station somewhere else"(p) {
     await p.click(".open-connect");
     assert.equal(await p.locator(".device-name").inputValue(), "Garden laptop");
@@ -455,7 +471,8 @@ const OPTIONS = { "the band page marks clear spots, and a click in one keeps the
   "remote access shows its devices, and removing one is asked first": "?remote=code", "a device that asks to connect is let in only by Allow": "?remote=ask",
   "another station is on the screen, and what this device may not do is off": "?viewer=view", "a lost station says so, and the way back is one press": "?viewer=operate",
   "a station that has not answered yet holds the page, not the window": "?viewer=first", "a station is paired with by its code": "?viewer=known",
-  "the first page offers a station somewhere else": "?new", "finished contacts say what became of them, and only what can go is sent": "?contacts" };
+  "the first page offers a station somewhere else": "?new", "finished contacts say what became of them, and only what can go is sent": "?contacts",
+  "the GPS shows where the station is, and what is wrong with it": "?gps" };
 
 const server = await createServer({ server: { port: 0, strictPort: false, host: "127.0.0.1", hmr: false } });
 await server.listen();

@@ -546,6 +546,7 @@
       "chat": "Chat",
       "files": "Archivos",
       "logging": "Registro",
+      "gps": "GPS",
       "modem": "Módem",
       "encryption": "Cifrado y firma",
       "computer": "Este equipo",
@@ -1007,6 +1008,58 @@
     "twice": "Los contactos ya van ahí.",
     "nowhere": "Activa antes un programa de log en Ajustes → Registro.",
     "practice": "Los contactos de práctica con el simulador no se envían a los programas de log."
+  },
+  "gps": {
+    "title": "GPS",
+    "what": "Un receptor GPS mantiene correcto tu localizador cuando te mueves. Reemplaza al que escribiste: en las balizas, la información de la estación, el libro de guardia, PSK Reporter y el mapa. Funciona con todos los módems.",
+    "switch": "Usar un receptor GPS",
+    "position": "Posición",
+    "locator": "Localizador en uso",
+    "typed": "(escrito, hasta que el GPS tenga una posición)",
+    "none": "Ninguno hasta que el GPS tenga una posición.",
+    "private": "La posición exacta solo se ve en tus propias pantallas. No se envía, ni se notifica, ni se registra. Tus ajustes de baliza y de datos compartidos siguen decidiendo quién recibe el localizador.",
+    "inUse": "El GPS está activado: se usa {locator} en lugar del localizador escrito aquí.",
+    "receiver": "Receptor",
+    "source": "Tipo de receptor",
+    "kind": {
+      "serial": "Receptor USB o serie",
+      "gpsd": "gpsd",
+      "network": "Dirección de red"
+    },
+    "kindHint": {
+      "serial": "Para receptores que envían texto NMEA estándar. No elijas nunca el puerto de tu radio: abrirlo puede iniciar una transmisión. IonHamChat rechaza los puertos de tus ajustes de radio y no abre ninguno que no hayas elegido.",
+      "gpsd": "El servicio GPS habitual en Linux y Raspberry Pi. Funciona en este equipo, salvo que lo hayas instalado en otro.",
+      "network": "Para una aplicación de teléfono que ofrece su posición como NMEA por TCP en la misma Wi-Fi. La aplicación muestra la dirección y el puerto."
+    },
+    "serialPort": "Puerto serie",
+    "speed": "Velocidad",
+    "exact": "Precisión del localizador",
+    "chars": {
+      "4": "4 caracteres (unos 100 por 200 km)",
+      "6": "6 caracteres (unos 5 por 9 km)",
+      "8": "8 caracteres (unos 500 por 900 m)"
+    },
+    "exactHint": "Todos los que oyen tu baliza pueden ver el localizador. Cambia cuando llevas 30 segundos fuera de la cuadrícula anterior.",
+    "save": "Usar este receptor",
+    "saved": "Guardado.",
+    "noPort": "Elige antes el puerto del receptor.",
+    "radioPort": "Ese puerto está en tus ajustes de radio. Abrirlo podría iniciar una transmisión: elige otro.",
+    "state": {
+      "opening": "Abriendo el receptor…",
+      "searching": "El receptor funciona y busca satélites. Necesita ver el cielo.",
+      "lost": "Sin señal. Se sigue usando la última posición.",
+      "fix": "El receptor sabe dónde está."
+    },
+    "problem": {
+      "portFailed": "No se pudo abrir el puerto. Quizá lo use otro programa.",
+      "radioPort": "Ahora este es el puerto de tu radio, así que no se abre. Elige otro puerto.",
+      "otherDevice": "Ahora hay otro dispositivo en este puerto. Elige de nuevo el puerto del receptor.",
+      "notReached": "Nada responde en esta dirección. Se volverá a intentar solo.",
+      "lost": "El receptor ya no está. Se volverá a intentar solo.",
+      "silent": "No llega nada del receptor.",
+      "notGps": "Lo que llega no es de un GPS. Comprueba el puerto y la velocidad.",
+      "noReceiver": "gpsd está en marcha, pero no tiene receptor."
+    }
   },
   "macros": {
     "button": "Macros",
@@ -2971,6 +3024,7 @@
       "manual": "El manual completo, dentro de la aplicación. Puedes buscar en él y dejarlo abierto junto a lo que estás haciendo.",
       "logbook-export": "Guarda tus contactos como ADIF para un programa de registro, o como CSV para una hoja de cálculo.",
       "logging": "Envía cada contacto terminado a tu programa de log, o lo añade a un archivo ADIF. Todo queda en este equipo o en tu propia red. Los programas no responden: «enviado» significa que salió, no que se guardó.",
+      "gps": "Un receptor GPS mantiene correcto tu localizador cuando te mueves. Ese localizador reemplaza al que escribiste. Tu posición exacta solo se muestra aquí.",
       "heard": "Estaciones oídas desde que se abrió la aplicación, y cómo. Haz clic en una para abrir su chat: eso no envía nada. Una estación que oyes quizá no te oiga a ti.",
       "star": "Marca esta estación como favorita. Puedes recibir un aviso cuando se oiga y elegir retransmitir mensajes solo de favoritas.",
       "station-menu": "Qué más puedes hacer con esta estación, como hacerle ping, sugerir otra frecuencia o guardar el chat. Una llamada, un ping y una sugerencia transmiten.",
