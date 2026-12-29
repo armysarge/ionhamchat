@@ -37,7 +37,7 @@ import { act, capture } from "./capture.mjs";
 // More than SIM1 beacons, so the map has pins to show (the simulator's MC_SIM_CROWD).
 process.env.MC_SIM_CROWD = "1";
 
-const MAX_BYTES = 300 * 1024;
+const MAX_BYTES = 400 * 1024;
 /** The Games page shows a match on its 3D board (WebGL), not the flat fallback. */
 const GAME_3D = "!!document.querySelector('.games article canvas') && getComputedStyle(document.querySelector('.games article canvas')).display !== 'none'";
 const WIDTH = 1500;
