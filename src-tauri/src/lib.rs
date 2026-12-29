@@ -4,6 +4,7 @@
 //! `mc://event`.
 
 mod appearance;
+mod band;
 mod desktop;
 mod devserver;
 mod links;
@@ -51,6 +52,8 @@ struct Running {
     core: Core,
     /// Whether the window shows the spectrum or waterfall (spectrum.rs).
     waterfall: tokio::sync::watch::Sender<bool>,
+    /// Whether the window shows the Band page (band.rs).
+    band: tokio::sync::watch::Sender<bool>,
     data_root: PathBuf,
     db_path: PathBuf,
     /// Endpoint locks (MOD-02), shared by every instance on this machine.
@@ -626,6 +629,27 @@ async fn set_waterfall_visible(
     }
 }
 
+/// The window shows (true) or leaves (false) the Band page: the radio sends its
+/// own spectrum only while shown. False: the station on the screen is too old
+/// to send it.
+#[tauri::command]
+async fn set_band_visible(
+    app: tauri::AppHandle,
+    shell: tauri::State<'_, Shell>,
+    visible: bool,
+) -> Result<bool, AppError> {
+    if let Some(station) = viewer::other(&app) {
+        return Ok(station.band(visible).await);
+    }
+    match shell.inner() {
+        Shell::Running(r) => {
+            r.band.send_replace(visible);
+            Ok(true)
+        }
+        Shell::Failed(message) => Err(AppError::Internal { message: message.clone() }),
+    }
+}
+
 /// Open one of About's named web pages in the system browser (links.rs).
 #[tauri::command]
 fn open_link(link: String) -> Result<(), String> {
@@ -765,10 +789,18 @@ fn start(app: &tauri::AppHandle) -> Result<Shell, Box<dyn std::error::Error>> {
             let _ = window.emit(spectrum::CHANNEL, frame);
         }
     }));
+    let (band, visible) = tokio::sync::watch::channel(false);
+    let window = app.clone();
+    tauri::async_runtime::spawn(band::forward(core.band(), visible, move |picture| {
+        if viewer::other(&window).is_none() {
+            let _ = window.emit(band::CHANNEL, picture);
+        }
+    }));
     remote::start(app, core.clone(), &root);
     Ok(Shell::Running(Box::new(Running {
         core,
         waterfall,
+        band,
         data_root: root,
         db_path,
         locks_dir,
@@ -959,6 +991,7 @@ pub fn run() {
             ping,
             open_link,
             set_waterfall_visible,
+            set_band_visible,
             modem_probe,
             appearance_load,
             appearance_save,

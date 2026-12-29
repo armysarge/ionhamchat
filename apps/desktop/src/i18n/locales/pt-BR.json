@@ -99,6 +99,7 @@
     "gamesNew": "{n} jogada nova desde a última vez | {n} jogadas novas desde a última vez",
     "label": "Seções",
     "operate": "Operar",
+    "band": "Banda",
     "conversations": "Histórico",
     "settings": "Configurações",
     "diagnostics": "Diagnóstico",
@@ -2380,6 +2381,38 @@
     "installFailed": "Não foi possível instalar a atualização: {reason}",
     "coreStopped": "O instalador não iniciou, e o controle do rádio já tinha sido parado para ele. Reinicie o IonHamChat para recuperá-lo. ({reason})"
   },
+  "band": {
+    "title": "Banda",
+    "from": "O que o seu próprio rádio ouve",
+    "width": "Largura, kHz",
+    "span": "±{khz}",
+    "hint": "Clique em um sinal para sintonizá-lo. A parte sombreada é o que o seu modem usa, {hz} Hz.",
+    "tuneTo": "Clique para sintonizar {freq} MHz.",
+    "onAir": "Você está transmitindo, então a imagem fica parada.",
+    "scale": "Intensidade: a escala do próprio rádio",
+    "spectrumAria": "Espectro: intensidade do sinal contra a frequência na banda",
+    "waterfallAria": "Cascata: a banda ao longo do tempo, o mais recente no topo",
+    "mark": "Marcar espaços livres",
+    "clearNote": "Nada foi ouvido aqui nos últimos 10 segundos, e o seu modem cabe. É só uma dica: escute antes de transmitir.",
+    "clearNone": "Nenhum espaço livre com largura para o seu modem.",
+    "clearWait": "Escutando para achar espaços livres…",
+    "clearTooWide": "Os espaços livres são marcados com ±50 kHz ou menos.",
+    "openRig": "Abrir as configurações do rádio",
+    "again": "Tentar de novo",
+    "why": {
+      "starting": "Aguardando o espectro do rádio…",
+      "linkDown": "O rádio não responde. O espectro aparece quando ele responder.",
+      "tooSlow": "Este rádio envia o espectro só a 115200 baud, e o seu rádio está configurado com uma velocidade menor. Mude dos dois lados:",
+      "refused": "O rádio respondeu que não vai enviar o espectro. Confira estas configurações:",
+      "noData": "O rádio aceitou enviar o espectro, mas nada chegou. Confira estas configurações:",
+      "stopped": "O espectro foi desligado, porque o rádio parou de responder aos comandos enquanto o enviava. A sintonia e o PTT vêm primeiro."
+    },
+    "step": {
+      "link": "No rádio, abra MENU, SET, Connectors, CI-V e coloque CI-V USB Port em “Unlink from [REMOTE]”, se aparecer.",
+      "baud": "No mesmo lugar, coloque CI-V USB Baud Rate em 115200, se aparecer.",
+      "app": "No IonHamChat, escolha 115200 em Configurações → Rádio."
+    }
+  },
   "propagation": {
     "title": "Propagação",
     "estimateNote": "Uma estimativa pela hora do dia, pela estação do ano e por um ciclo solar típico. Não é uma previsão, e as condições reais variam.",
@@ -2930,6 +2963,9 @@
       "logbook": "Um registro de cada contato. Clique em um para ver ou completar. Um registro fechado não pode mais ser alterado.",
       "games": "Jogos por turnos com outra estação. As jogadas viajam como linhas comuns de conversa e esperam até haver link, então um jogo pode durar dias.",
       "map": "As estações que você ouviu ou contatou, posicionadas pela quadrícula que informaram. Gire a roda do mouse para ampliar, arraste para mover e clique em um ponto para ver a estação. A parte sombreada é onde é noite agora, mais escura quanto mais baixo está o sol.",
+      "band": "A parte da banda em volta da sua frequência, como o próprio rádio a ouve, com o último meio minuto na cascata. Clique em um sinal para sintonizá-lo. Funciona com o Icom IC-7300, alguns outros rádios Icom e o controle de rádio integrado, com todos os modems.",
+      "band-width": "Quanto da banda você vê de cada lado da sua frequência. A tela do rádio também muda, e volta a ser como era quando você sai desta página.",
+      "clear-spots": "As marcas verdes sob o espectro mostram onde o seu modem cabe e nada foi ouvido nos últimos 10 segundos. Um clique ali sintoniza para que todo o seu sinal fique dentro. É só uma dica: uma estação fraca ou em silêncio pode passar despercebida.",
       "propagation": "Uma estimativa de quais bandas devem estar abertas, hora a hora em UTC. Vem da hora, da estação do ano e de um ciclo solar típico, não de dados ao vivo. Precisa do seu localizador.",
       "diagnostics": "Detalhes técnicos para achar falhas. Você não precisa desta página para operar.",
       "manual": "O manual completo, dentro do aplicativo. Você pode pesquisar nele e deixá-lo aberto ao lado do que está fazendo.",

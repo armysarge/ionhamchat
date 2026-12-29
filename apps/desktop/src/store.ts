@@ -45,7 +45,7 @@ import { isGameMove } from "./games/frame.ts";
 export const MAX_BYTES = 4096; // CHT-01
 export const PAGE = 50; // messages per history page
 
-export type ViewName = "games" | "operate" | "conversations" | "files" | "logbook" | "map" | "propagation" | "broadcasts" | "relay" | "planned" | "settings" | "diagnostics";
+export type ViewName = "games" | "operate" | "conversations" | "files" | "logbook" | "map" | "band" | "propagation" | "broadcasts" | "relay" | "planned" | "settings" | "diagnostics";
 export type Drawer = "peers" | "session" | null;
 
 export const app = reactive({

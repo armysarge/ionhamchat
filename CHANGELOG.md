@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### the band, from your radio
+
+- **A new page, Band, shows the spectrum the radio itself sees**, up to 500 kHz on each side of your frequency, with a waterfall. It is in the menu below Operate, only for a radio that supports it: for now an Icom IC-7300, IC-7300MK2, IC-705, IC-7610, IC-7760 or IC-7850/7851 with Built-in radio control. It works with every modem, because the picture comes from the radio over its USB cable.
+- **Click a signal to tune to it.** It lands in the middle of the modem's sound, and the part of the band your modem uses is shaded. During a call and while you transmit, a click changes nothing.
+- **Clear spots are marked green**, at widths up to ±50 kHz: gaps where your modem fits and nothing was heard in the last 10 seconds. They are a hint only, so listen before you send.
+- **Two settings on the radio are needed:** CI-V USB Port on "Unlink from [REMOTE]" and CI-V USB Baud Rate on 115200. The page tells you when one is missing.
+- **Tuning and PTT come first.** The radio sends its spectrum only while the page is open. If it stops answering commands meanwhile, the spectrum is switched off. The radio's own screen goes back to how it was when you leave the page.
+- A device that uses your station from another computer sees the page too, if both run this version.
+- It has been tested with simulated radios only, not yet with a real one.
+- **User manual:** the new page and the settings on the radio.
+
 ### planned contacts
 
 - **Agree with another station on when and where to meet next.** The new Planned page and the menu of each station have "Plan a contact": the time in UTC, the frequency, who calls, and whether it repeats every day or week. The other operator accepts, declines or suggests another time.

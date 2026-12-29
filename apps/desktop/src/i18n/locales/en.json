@@ -98,6 +98,7 @@
     "gamesNew": "{n} game move since you last looked | {n} game moves since you last looked",
     "label": "Sections",
     "operate": "Operate",
+    "band": "Band",
     "conversations": "History",
     "settings": "Settings",
     "diagnostics": "Diagnostics",
@@ -2379,6 +2380,38 @@
     "installFailed": "Could not install the update: {reason}",
     "coreStopped": "The installer did not start, and radio control was already stopped for it. Restart IonHamChat to get it back. ({reason})"
   },
+  "band": {
+    "title": "Band",
+    "from": "What your radio itself hears",
+    "width": "Width, kHz",
+    "span": "±{khz}",
+    "hint": "Click a signal to tune to it. The shaded part is what your modem uses, {hz} Hz.",
+    "tuneTo": "Click to tune to {freq} MHz.",
+    "onAir": "You are transmitting, so the picture stands still.",
+    "scale": "Strength: the radio's own scale",
+    "spectrumAria": "Spectrum: signal strength against frequency on the band",
+    "waterfallAria": "Waterfall: the band over time, newest at the top",
+    "mark": "Mark clear spots",
+    "clearNote": "Nothing was heard here in the last 10 seconds, and your modem fits. It is a hint only: listen before you send.",
+    "clearNone": "No clear spot wide enough for your modem.",
+    "clearWait": "Listening for clear spots…",
+    "clearTooWide": "Clear spots are marked at ±50 kHz or less.",
+    "openRig": "Open the radio settings",
+    "again": "Try again",
+    "why": {
+      "starting": "Waiting for the radio's spectrum…",
+      "linkDown": "The radio does not answer. The spectrum appears when it does.",
+      "tooSlow": "This radio sends its spectrum only at 115200 baud, and your radio is set up with a lower speed. Change it on both sides:",
+      "refused": "The radio answered that it will not send its spectrum. Check these settings:",
+      "noData": "The radio agreed to send its spectrum, but nothing came. Check these settings:",
+      "stopped": "The spectrum was switched off, because the radio stopped answering commands while it was sent. Tuning and PTT come first."
+    },
+    "step": {
+      "link": "On the radio, open MENU, SET, Connectors, CI-V, and set CI-V USB Port to “Unlink from [REMOTE]”, if it is there.",
+      "baud": "In the same place, set CI-V USB Baud Rate to 115200, if it is there.",
+      "app": "In IonHamChat, choose 115200 under Settings → Rig."
+    }
+  },
   "propagation": {
     "title": "Propagation",
     "estimateNote": "An estimate from the time of day, the season and a typical solar cycle. It is not a forecast, and real conditions vary.",
@@ -2929,6 +2962,9 @@
       "logbook": "A record of every contact. Click one to see it or add to it. A closed record can no longer be changed.",
       "games": "Turn-based games with another station. Moves travel as ordinary chat lines and wait until you are linked, so a game can last for days.",
       "map": "The stations you have heard or worked, placed by the grid square they gave. Turn the mouse wheel to zoom, drag to move, and click a pin for that station. The shaded part is where it is night now, darker as the sun gets lower.",
+      "band": "The part of the band around your frequency, as the radio itself hears it, with the last half minute in the waterfall. Click a signal to tune to it. It works with the Icom IC-7300, some other Icom radios and Built-in radio control, with every modem.",
+      "band-width": "How much of the band you see on each side of your frequency. The radio's own screen changes too, and goes back to what it was when you leave this page.",
+      "clear-spots": "Green marks under the spectrum show where your modem fits and nothing was heard in the last 10 seconds. A click there tunes so that all of your signal lies inside. It is a hint only: a weak or silent station can be missed.",
       "propagation": "An estimate of which bands are likely open, hour by hour in UTC. It comes from the time, the season and a typical solar cycle, not from live data. It needs your locator.",
       "diagnostics": "Technical details for finding faults. You do not need this page to operate.",
       "manual": "The whole user manual, inside the app. You can search it, and keep it open beside what you are doing.",

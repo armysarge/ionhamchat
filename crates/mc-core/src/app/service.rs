@@ -3,6 +3,7 @@
 //! refused at once rather than making the UI wait. Every state change is
 //! persisted first, then published as an event.
 
+use super::bandscope::{BandFeed, BandScope};
 use super::beacon::{
     bytes_left, BeaconContentView, BeaconPrefs, BeaconState, Tick, MAX_INTERVAL_MIN, MIN_INTERVAL_MIN, SILENT_HOLD,
     STATUS_MAX,
@@ -220,6 +221,7 @@ pub struct AppHandle {
     tx: mpsc::Sender<Request>,
     events: broadcast::Sender<EventEnvelope>,
     spectrum: watch::Receiver<Option<Arc<Spectrum>>>,
+    band: BandScope,
 }
 
 fn stopped() -> AppError {
@@ -283,6 +285,12 @@ impl AppHandle {
     /// event stream: a viewer reads it at its own pace.
     pub fn spectrum(&self) -> watch::Receiver<Option<Arc<Spectrum>>> {
         self.spectrum.clone()
+    }
+
+    /// The spectrum the radio itself sends, for the Band page. The radio sends
+    /// it only while someone holds a view of it.
+    pub fn band(&self) -> BandFeed {
+        self.band.feed()
     }
 
     fn send(&self, r: Request) -> Result<(), AppError> {
@@ -394,6 +402,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
     app.modem_opts.busy_detect = app.busy_detect();
     app.channel.restart(app.modem_opts.busy_detect, tokio::time::Instant::now());
     let spectrum = app.modem_opts.spectrum.0.subscribe();
+    let band = app.rig.band_scope.clone();
     let (silence_tx, mut silence) = tokio::sync::watch::channel(false);
     tokio::spawn(super::channel::watch_silence(spectrum.clone(), silence_tx));
     tokio::spawn(async move {
@@ -579,7 +588,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             app.sync_auto();
         }
     });
-    AppHandle { tx, events, spectrum }
+    AppHandle { tx, events, spectrum, band }
 }
 
 struct App {
@@ -1315,6 +1324,7 @@ impl App {
             }
             AppCommand::SetRigConfig { config } => self.set_rig_config(config),
             AppCommand::RigSet { change } => self.rig_set(change),
+            AppCommand::SetBandSpan { hz } => self.set_band_span(hz),
             AppCommand::DismissRigBanner { banner } => self.dismiss_rig_banner(banner),
             AppCommand::SetBandLevels { band, levels } => self.set_band_levels(band, levels),
             AppCommand::Tune { on } => self.tune(on),

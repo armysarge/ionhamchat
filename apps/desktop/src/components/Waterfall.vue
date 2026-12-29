@@ -17,7 +17,10 @@ import { settingsTabRequest } from "../builtin";
 import { isPairedModem, pairedModemNames } from "../modems";
 import { activeProfile, app, session, snapshot } from "../store";
 import { bandEdges, bandwidthHz, CENTRE_HZ, resample, ticks, windowBins, xOf } from "../spectrumView";
-import { adjust, BRIGHTNESS, CONTRAST, type Look, PALETTES, paletteLut, readLook, rowEvery, SPEEDS } from "../waterfallLook";
+import { storedLook } from "../storedLook";
+import { channels, fit, token } from "../canvas";
+import { adjust, paletteLut, rowEvery } from "../waterfallLook";
+import WaterfallLook from "./WaterfallLook.vue";
 
 /** `large`: the station home's full-width form (owner, 24 Nov: bigger), open unless closed there. */
 const props = defineProps<{ shown: boolean; large?: boolean }>();
@@ -47,21 +50,7 @@ watch(open, (v) => {
 });
 
 // Speed, colours, brightness and contrast (owner, 30 Nov), per computer.
-const LOOK_KEY = "mc.waterfallLook";
-const look = ref<Look>((() => {
-  try {
-    return readLook(localStorage.getItem(LOOK_KEY));
-  } catch {
-    return readLook(null);
-  }
-})());
-watch(look, (v) => {
-  try {
-    localStorage.setItem(LOOK_KEY, JSON.stringify(v));
-  } catch {
-    // Storage may be unavailable: the choice then lasts for this run only.
-  }
-}, { deep: true });
+const look = storedLook();
 /** The look's controls, in a small panel that slides down from the settings
  *  button beside Hide (owner, 1 Dec); closed at first, and on Escape. */
 const lookOpen = ref(false);
@@ -115,27 +104,7 @@ const error = ref("");
 /** Unique per spectrum: the strip and the station home can both show one. */
 const bodyId = useId();
 
-/** A theme token's value, as CSS gives it. */
-const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
-/** A theme token's red, green and blue, read through a canvas so any CSS form works. */
-function channels(name: string): [number, number, number] {
-  const value = token(name);
-  const c = document.createElement("canvas").getContext("2d");
-  if (!c || !value) return [0, 0, 0];
-  c.fillStyle = value;
-  const hex = c.fillStyle.replace("#", "");
-  return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) || 0) as [number, number, number];
-}
 const level = (db: number) => Math.min(1, Math.max(0, (db - DB_MIN) / (DB_MAX - DB_MIN)));
-
-function fit(canvas: HTMLCanvasElement) {
-  const w = Math.max(1, Math.round(canvas.clientWidth * devicePixelRatio));
-  const h = Math.max(1, Math.round(canvas.clientHeight * devicePixelRatio));
-  if (canvas.width !== w || canvas.height !== h) {
-    canvas.width = w;
-    canvas.height = h;
-  }
-}
 
 /** The bandwidth in use: the session's, else the BW2300 set at attach. */
 const bandHz = computed(() => bandwidthHz(session.value?.bandwidth));
@@ -328,31 +297,7 @@ const AXIS_DB = [-20, -70, -120];
         </button>
       </span>
     </div>
-    <Transition name="look-slide">
-      <div v-if="lookShown && lookOpen" :id="lookId" class="look small" role="group" :aria-label="t('waterfall.settings')" @keydown="onLookKey">
-        <label>
-          {{ t("waterfall.speed") }}
-          <select v-model="look.speed" class="wf-speed">
-            <option v-for="s in SPEEDS" :key="s" :value="s">{{ t(`waterfall.speedOpt.${s}`) }}</option>
-          </select>
-        </label>
-        <label>
-          {{ t("waterfall.colours") }}
-          <select v-model="look.palette" class="wf-palette">
-            <option v-for="p in PALETTES" :key="p" :value="p">{{ t(`waterfall.palette.${p}`) }}</option>
-          </select>
-        </label>
-        <label>
-          {{ t("waterfall.brightness") }}
-          <input v-model.number="look.brightness" class="wf-brightness" type="range" :min="BRIGHTNESS.min" :max="BRIGHTNESS.max" step="0.05" />
-        </label>
-        <label>
-          {{ t("waterfall.contrast") }}
-          <input v-model.number="look.contrast" class="wf-contrast" type="range" :min="CONTRAST.min" :max="CONTRAST.max" step="0.1" />
-        </label>
-        <button class="quiet small wf-reset" type="button" @click="look = readLook(null)">{{ t("waterfall.reset") }}</button>
-      </div>
-    </Transition>
+    <WaterfallLook :id="lookId" v-model="look" :open="lookShown && lookOpen" @keydown="onLookKey" />
     <div v-if="open" :id="bodyId" class="body">
       <!-- Not connected: the same panels, empty, with the reason over them (nothing is drawn that was not heard). -->
       <div :class="['panels', { idle: !up }]" :data-drawing="String(drawing)">
@@ -405,18 +350,6 @@ canvas { width: 100%; height: 100%; display: block; background: var(--canvas); b
 .wf-settings { padding: 0 6px; }
 .wf-settings svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .wf-settings.on { color: var(--accent); }
-/* The look's small slide-down, under the header (owner, 1 Dec). */
-.look {
-  display: flex; flex-wrap: wrap; align-items: end; gap: 6px 16px; margin: 6px 0 8px; padding: 8px 10px;
-  color: var(--text-2); background: var(--raised); border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
-}
-.look-slide-enter-active, .look-slide-leave-active { transition: max-height 160ms ease-out, opacity 160ms ease-out; max-height: 160px; }
-.look-slide-enter-from, .look-slide-leave-to { max-height: 0; opacity: 0; }
-@media (prefers-reduced-motion: reduce) {
-  .look-slide-enter-active, .look-slide-leave-active { transition: none; }
-}
-.look label { display: grid; gap: 2px; }
-.look input[type="range"] { width: 120px; }
 .x, .y { position: absolute; pointer-events: none; font-size: 9px; line-height: 1; color: var(--text-2); opacity: 0.85; }
 .x { left: 3px; right: 3px; bottom: 2px; display: flex; justify-content: space-between; }
 .y { top: 2px; bottom: 12px; left: 3px; display: flex; flex-direction: column; justify-content: space-between; }
