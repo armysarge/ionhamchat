@@ -16,6 +16,7 @@
 - **Send files** and photos
 - **Call CQ**, send beacons and see who you hear, in a list or on a map
 - **Relay** a message through another station
+- **Plan contacts** with other stations, and run a net
 - **Use your station from another computer** over an encrypted connection
 - **Control your radio** with Hamlib, FLRig or built-in CAT
 - **Log contacts** and export them as ADIF or CSV
@@ -52,11 +53,11 @@ Chess, Battleships, Four in a Row and tic-tac-toe travel as short chat messages.
 
 ## Testers wanted
 
-IonHamChat is in beta. Only an Icom IC-7300 has been tried on air so far, and contacts between two stations still need field testing. Relaying, signing and encryption have not been tried on air. If you have another radio, please try it and [tell us how it went](https://github.com/armysarge/ionhamchat/issues), good or bad.
+IonHamChat is in beta. Only an Icom IC-7300 has been tried on air so far, and contacts between two stations still need field testing. Relaying, signing, encryption, planned contacts and nets have not been tried on air. The new Band page needs testing with a real Icom, GPS with a real receiver, and logging with real programs. If you have another radio, please try it and [tell us how it went](https://github.com/armysarge/ionhamchat/issues), good or bad.
 
 ## Coming next
 
-**0.6.0** will let you run your station on a Raspberry Pi without a screen. That is built and needs testing. A phone app, mail and GPS are also planned. See the [roadmap](ROADMAP.md).
+**0.6.0** will let you run your station on a Raspberry Pi without a screen. That is built and needs testing. A phone app and mail are also planned. See the [roadmap](ROADMAP.md).
 
 ## Help out
 
