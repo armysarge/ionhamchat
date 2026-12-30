@@ -3,6 +3,8 @@
 ## Unreleased
 
 - **The Band page works.** In 0.6.0-beta.1 it said "Command set_band_visible not allowed by ACL" and showed no picture, because the app refused its own page's request.
+- **The three dots of a chat are inside its card**, in the top right corner, and the card uses the full width of the list.
+- **Fixed:** a chat with only short texts showed them in the middle of its card, with a wide gap on the left.
 
 ## 0.6.0-beta.1 — 29 December 2026
 
