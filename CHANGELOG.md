@@ -1,5 +1,10 @@
 # Planning changes
 
+## Unreleased
+
+- **The three dots of a chat are inside its card**, in the top right corner, and the card uses the full width of the list.
+- **Fixed:** a chat with only short texts showed them in the middle of its card, with a wide gap on the left.
+
 ## 0.6.0-beta.1 — 29 December 2026
 
 ### the band, from your radio

@@ -220,10 +220,14 @@ function openEntry() {
 .section { display: grid; gap: 4px; }
 .section .label { margin: 0; font-size: calc(11px * var(--font-scale)); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
 .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.item { width: 100%; text-align: left; display: grid; gap: 2px; padding: 8px 10px; border-color: transparent; background: transparent; border-radius: 12px; }
+/* The column fills the card: without it the button centres its text, with a gap on the left. */
+.item { width: 100%; text-align: left; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 8px 10px; border-color: transparent; background: transparent; border-radius: 12px; }
 .item.active { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); background: var(--raised); }
-.conv-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px; }
-.more { min-height: 0; padding: 4px 8px; border-color: transparent; font-size: calc(16px * var(--font-scale)); line-height: 1; color: var(--text-2); }
+/* The station's menu lies in the card's top right corner; the first line leaves room for it. */
+.conv-row { position: relative; }
+.conv-row:hover .item { border-color: var(--accent); }
+.conv-row .top { padding-right: calc(16px * var(--font-scale) + 14px); }
+.more { position: absolute; top: 4px; right: 4px; min-height: 0; padding: 4px 8px; border-color: transparent; font-size: calc(16px * var(--font-scale)); line-height: 1; color: var(--text-2); }
 .top { gap: 6px; }
 .preview { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .meta { display: flex; flex-wrap: wrap; gap: 2px 8px; }
