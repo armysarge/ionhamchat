@@ -3069,7 +3069,7 @@
       "ptt-test": "Esto transmite: pone tu radio en emisión con un tono de prueba, para comprobar que funcionan el PTT y el sonido. Conecta una antena o carga ficticia, elige una frecuencia libre que puedas usar y pon antes poca potencia.",
       "cat": "Elige tu radio, el puerto serie en el que está y la misma velocidad que en el menú de la radio. Deja los demás valores como están, salvo que el manual de tu radio diga otra cosa. Después guarda y prueba.",
       "cat-import": "Añade radios desde un archivo de texto. Ese archivo decide lo que se envía a tu radio, así que importa solo archivos de personas de confianza.",
-      "rig-test": "Guarda estos ajustes y prueba la conexión. Solo lee de la radio y nunca transmite. Una marca señala cada parte que funciona. La primera línea sin ella indica dónde mirar.",
+      "rig-test": "Guarda estos ajustes y prueba la conexión. Solo lee de la radio y nunca transmite. Una marca señala cada parte que funciona. La primera cruz indica dónde mirar. Un guion significa que esa parte no se comprobó.",
       "cat-log": "Lo que se ha enviado a la radio y lo que ha contestado. Cópialo cuando pidas ayuda con una radio.",
       "frequency-control": "Cómo lee y cambia la aplicación la frecuencia de la radio. Hamlib sirve para la mayoría. Elige Ninguno si no hay cable a la radio: entonces sintonizas a mano.",
       "rig-reading": "El desplazamiento se suma a la frecuencia que indica la radio, para un transversor o una radio algo desviada. Después están cada cuánto se consulta la radio y el modo en que la pone la aplicación antes de transmitir datos.",

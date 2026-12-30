@@ -675,7 +675,7 @@ async fn a_radio_that_comes_back_is_used_again() {
     c.cat.serial_port = port.to_str().unwrap().into();
     c.cat.baud = 19200;
     c.ptt.method = PttMethod::Cat;
-    st.h.call(AppCommand::SetRigConfig { config: c }).await.unwrap();
+    st.h.call(AppCommand::SetRigConfig { config: c.clone() }).await.unwrap();
     snap_until(&st.h, 20, "the port named", lost).await;
     st.deselect().await;
     st.select().await;
@@ -689,6 +689,14 @@ async fn a_radio_that_comes_back_is_used_again() {
 
     let radio = plug_in_a_g90(&port);
     snap_until(&st.h, 60, "the radio, then Mercury", |s| up(s) && listening(s)).await;
+    let test = st.h.call(AppCommand::TestRig { config: c }).await.unwrap();
+    let CommandOk::RigTest { steps } = test else { panic!("{test:?}") };
+    let step = |name| steps.iter().find(|s| s.name == name).unwrap();
+    assert_eq!(step("frequency").ok, Some(true), "{steps:?}");
+    // Nothing was asked of the radio's PTT: no tick.
+    assert_eq!(step("ptt").ok, None, "{steps:?}");
+    let CommandOk::CatLog { lines } = st.h.call(AppCommand::CatLog).await.unwrap() else { panic!() };
+    assert!(lines.iter().any(|l| l.contains("sent FE FE A4 E0 03 FD, answer ")), "{lines:?}");
     drop(radio);
     snap_until(
         &st.h,

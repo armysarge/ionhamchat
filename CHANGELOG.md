@@ -1,5 +1,14 @@
 # Planning changes
 
+## Unreleased
+
+### a radio that answers at some times only
+
+- **Save and test asks a radio that missed a command again**, up to three times, before it says that the radio did not answer.
+- **PTT read-back shows a dash with Built-in radio control.** It showed a tick even with the radio switched off, because the app answered from what it had sent itself. Press Test PTT to try the radio's PTT.
+- **The CAT log shows what Built-in radio control sent and what came back**: an answer, no answer, or only the echo of the command, which means that the cable works and the radio did not answer.
+- **User manual:** a radio that answers at some times and not at others.
+
 ## 0.6.0-beta.1 — 29 December 2026
 
 ### the band, from your radio
