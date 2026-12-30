@@ -1,5 +1,9 @@
 # Planning changes
 
+## Unreleased
+
+- **The Band page works.** In 0.6.0-beta.1 it said "Command set_band_visible not allowed by ACL" and showed no picture, because the app refused its own page's request.
+
 ## 0.6.0-beta.1 — 29 December 2026
 
 ### the band, from your radio
