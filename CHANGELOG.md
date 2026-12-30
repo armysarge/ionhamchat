@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The three dots of a chat are inside its card**, in the top right corner, and the card uses the full width of the list.
+- **Fixed:** a chat with only short texts showed them in the middle of its card, with a wide gap on the left.
+
 ### a radio that answers at some times only
 
 - **Save and test asks a radio that missed a command again**, up to three times, before it says that the radio did not answer.
