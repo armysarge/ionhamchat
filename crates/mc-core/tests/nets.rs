@@ -458,6 +458,38 @@ async fn a_net_is_still_there_after_a_restart() {
     assert_eq!(a.nets().await, (None, vec![]), "put aside, then deleted");
 }
 
+/// A station that left and checks in again: the net is kept with its end, and
+/// does not come back when the app starts.
+#[tokio::test]
+async fn a_net_that_ends_while_a_station_checks_in_again_is_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let air = Air::default();
+    let gap = GapTiming { broadcast: Duration::from_secs(2), beacon: None };
+    let opts = AppOptions { gap_timing: Some(gap), ..quick(dir.path(), CALLS[1]) };
+    let a = App::new(dir.path(), CALLS[1], modem(ModemDriver::VaraHf, &air).await, opts).await;
+    air.say(&format!("{NET}: NET OPEN Sunday Net"));
+    a.net("the opening", |_| true).await;
+    a.act(check_in(NetTraffic::None)).await.unwrap();
+    a.net("the check-in", |n| n.me == NetMe::Sent).await;
+    air.say(&format!("{NET}: NET OK 1 ZS1ABC"));
+    a.net("the confirmation", |n| n.me == NetMe::In).await;
+    tokio::time::sleep(Duration::from_millis(2100)).await;
+    a.act(NetAction::Leave).await.unwrap();
+    a.net("leaving", |n| n.me == NetMe::Left).await;
+    a.act(check_in(NetTraffic::None)).await.unwrap();
+    assert_eq!(a.net("", |_| true).await.me, NetMe::Waiting);
+    // Taken back: it is where it was before, not a station that only listens.
+    a.act(NetAction::Leave).await.unwrap();
+    assert_eq!(a.net("", |_| true).await.me, NetMe::Left);
+    a.act(check_in(NetTraffic::None)).await.unwrap();
+    air.say(&format!("{NET}: NET CLOSE"));
+    let n = a.net("the closing", |n| n.closed_utc.is_some()).await;
+    a.act(NetAction::Dismiss { id: n.id }).await.unwrap();
+    let (now, past) = a.nets().await;
+    assert_eq!((now, past.len()), (None, 1));
+    assert_eq!(past[0].ended.as_deref(), Some("closed"));
+}
+
 #[tokio::test]
 async fn a_net_whose_opening_was_missed_is_joined_and_put_aside() {
     let dir = tempfile::tempdir().unwrap();

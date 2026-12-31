@@ -286,9 +286,11 @@ impl App {
 
     /// The other station hears of it now, or on the next link.
     fn call_off(&self, r: &mut PlanRow) {
-        // A proposal that never went out, and a note of our own, are nobody's business.
-        r.cancel_due =
-            r.state == PlanState::Agreed || (r.state == PlanState::Proposed && r.detail.as_deref() == Some(SENT));
+        // A proposal that never went out, and a note of our own, are nobody's
+        // business; one that was kept as a note may still have to be told.
+        r.cancel_due = r.cancel_due
+            || r.state == PlanState::Agreed
+            || (r.state == PlanState::Proposed && r.detail.as_deref() == Some(SENT));
         if r.cancel_due {
             self.tell(&r.peer, PeerMsg::PlanCancel(ObjectId(r.wire_id)));
         }
@@ -392,8 +394,10 @@ impl App {
         if wake >= self.plans.tidy {
             self.plans.tidy = wake + TIDY_EVERY;
             let before = plans::text(Utc::now() - chrono::Duration::days(TELL_DAYS));
-            if let Some(Err(e)) = self.chat.as_mut().map(|c| c.plans_tidy(&before)) {
-                tracing::warn!("could not tidy the planned contacts: {e}");
+            match self.chat.as_mut().map(|c| c.plans_tidy(&before, &plans::text(now))) {
+                Some(Ok(true)) => self.emit(AppEvent::PlansChanged),
+                Some(Err(e)) => tracing::warn!("could not tidy the planned contacts: {e}"),
+                Some(Ok(false)) | None => {}
             }
         }
     }
@@ -524,6 +528,7 @@ impl App {
         let now = self.plans_now();
         let mut r = plans::offered(peer, id, p, now);
         let Some(store) = self.chat.as_mut() else { return };
+        let mut replaced = false;
         if let Some(old) = &p.replaces {
             // Only our own unanswered proposal can be answered this way.
             match store.plan(peer, &old.0) {
@@ -533,6 +538,7 @@ impl App {
                         return tracing::warn!("could not replace a planned contact: {e}");
                     }
                     self.emit(AppEvent::PlansChanged);
+                    replaced = true;
                 }
                 Ok(_) => {}
                 Err(e) => return tracing::warn!("could not read a planned contact: {e}"),
@@ -541,7 +547,8 @@ impl App {
         let Some(Ok(open)) = self.chat.as_ref().map(|c| c.plans_open()) else { return };
         let from_them =
             open.iter().filter(|o| o.kind != "net" && o.state == PlanState::Offered && o.peer == peer).count();
-        if open.len() >= MAX_OPEN_PLANS as usize || from_them >= MAX_OFFERS {
+        // The answer to our own proposal always has room: that one has just ended.
+        if open.len() >= MAX_OPEN_PLANS as usize || (from_them >= MAX_OFFERS && !replaced) {
             self.send_answer(peer, id, AnswerCode::Full);
             return;
         }

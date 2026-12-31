@@ -923,21 +923,31 @@ async fn what_a_device_left_running_stops_while_it_watches() {
     c.call(&AppCommand::Snapshot).await.unwrap();
 }
 
+/// A screen in `dir` that shows `station`, and the station's id there.
+async fn screen_on(station: &Station, dir: &Path) -> (Viewer, String) {
+    let v = Viewer::new(dir.into(), APP.into());
+    let code = station.open_pairing(Role::Operate, vec!["127.0.0.1".into()]).text();
+    let mut asking = station.view();
+    let operator = async {
+        let id = asking.wait_for(|v| v.asking.is_some()).await.unwrap().asking.clone().unwrap().id;
+        station.answer(&id, Some(Role::Operate));
+    };
+    let (id, ()) = tokio::join!(v.pair(&code, "Phone"), operator);
+    let id = id.unwrap();
+    v.show(Some(&id)).unwrap();
+    sees(&v, "a connection", up).await;
+    (v, id)
+}
+
+fn up(v: &ViewerView) -> bool {
+    matches!(v.link, Some(Link::Up { .. }))
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_screen_put_away_watches_and_comes_back() {
     let b = bench().await;
     let screen = tempfile::tempdir().unwrap();
-    let v = Viewer::new(screen.path().into(), APP.into());
-    let code = b.station.open_pairing(Role::Operate, vec!["127.0.0.1".into()]).text();
-    let mut asking = b.station.view();
-    let operator = async {
-        let id = asking.wait_for(|v| v.asking.is_some()).await.unwrap().asking.clone().unwrap().id;
-        b.station.answer(&id, Some(Role::Operate));
-    };
-    let (id, ()) = tokio::join!(v.pair(&code, "Phone"), operator);
-    v.show(Some(&id.unwrap())).unwrap();
-    let up = |v: &ViewerView| matches!(v.link, Some(Link::Up { .. }));
-    sees(&v, "a connection", up).await;
+    let (v, _) = screen_on(&b.station, screen.path()).await;
     let first = v.client().unwrap();
 
     assert!(v.watch(true).await);
@@ -1215,11 +1225,28 @@ async fn the_radios_own_spectrum_goes_to_a_device_that_shows_it() {
     assert!(c.call(&AppCommand::SetBandSpan { hz: 25_000 }).await.is_err());
     assert_eq!(radio.lock().unwrap().span_hz, 100_000);
     drop((c, rx));
-    let end = Instant::now() + common::secs(10);
-    while radio.lock().unwrap().sending {
-        assert!(Instant::now() < end, "still sent to nobody");
-        sleep(Duration::from_millis(50)).await;
-    }
+    let sends = async |on: bool, what: &str| {
+        let end = Instant::now() + common::secs(10);
+        while radio.lock().unwrap().sending != on {
+            assert!(Instant::now() < end, "{what}");
+            sleep(Duration::from_millis(50)).await;
+        }
+    };
+    sends(false, "still sent to nobody").await;
+
+    // A phone put away does not ask for it again when its connection is renewed.
+    let screen = tempfile::tempdir().unwrap();
+    let (v, id) = screen_on(&station, screen.path()).await;
+    assert!(v.band(true).await);
+    sends(true, "not sent to the screen").await;
+    assert!(v.watch(true).await);
+    sends(false, "still sent to a phone put away").await;
+    v.show(Some(&id)).unwrap();
+    sees(&v, "the station again", up).await;
+    sleep(Duration::from_millis(1000)).await;
+    assert!(!radio.lock().unwrap().sending, "sent to a phone put away");
+    v.watch(false).await;
+    sends(true, "not sent once the operator is back").await;
 }
 
 // ---- The spectrum ----

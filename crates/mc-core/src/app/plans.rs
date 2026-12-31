@@ -244,16 +244,23 @@ pub(super) fn announced(peer: &str, start: DateTime<Utc>, freq_hz: u64, modem: &
 }
 
 /// Move a plan on once its time is over: a repeating one to its next time.
+/// A yes that never reached the other station is worth nothing after the
+/// start: that station has given its proposal up, and does not come again.
 pub(super) fn finish(r: &mut PlanRow, now: DateTime<Utc>, missed: bool) {
     if missed {
         r.missed_utc = Some(r.start_utc.clone());
     }
-    match time(&r.start_utc).and_then(|t| next_time(t, &r.repeat, now)) {
+    let untold = r.detail.as_deref() == Some(UNTOLD);
+    let start = time(&r.start_utc).filter(|t| !untold || now < *t);
+    match start.and_then(|t| next_time(t, &r.repeat, now)) {
         Some(next) => {
             r.start_utc = text(next);
             (r.reminded, r.started, r.moved) = (false, false, PlanMoved::No);
         }
-        None => r.state = if missed { PlanState::Missed } else { PlanState::Done },
+        None => {
+            r.state = if missed { PlanState::Missed } else { PlanState::Done };
+            r.detail = r.detail.take().filter(|_| !untold);
+        }
     }
     (r.from_hz, r.from_mode) = (None, None);
 }
@@ -281,6 +288,33 @@ mod tests {
         assert_eq!(next("weekly", "2026-12-20T00:00:00Z").unwrap(), "2027-01-07T23:50:00.000Z");
         // A start of 1970 off the air does not overflow.
         assert!(next_time(DateTime::UNIX_EPOCH, "daily", start).unwrap() > start);
+    }
+
+    #[test]
+    fn a_yes_that_was_never_heard_does_not_repeat_after_the_start() {
+        let p = Proposal {
+            start: 1_798_790_400,
+            clock: 0,
+            repeat: Repeat::Weekly,
+            sender_calls: true,
+            freq_hz: 7_105_000,
+            mode: Mode::PktUsb,
+            modem: PlanModem::Unspecified,
+            note: String::new(),
+            replaces: None,
+        };
+        let start = DateTime::from_timestamp(p.start.into(), 0).unwrap();
+        let after = |detail: Option<&str>, now| {
+            let mut r = offered("ZS6ABC", ObjectId([1; 16]), &p, now);
+            (r.state, r.detail) = (PlanState::Agreed, detail.map(str::to_string));
+            finish(&mut r, now, false);
+            (r.state, r.detail, time(&r.start_utc).unwrap())
+        };
+        assert_eq!(after(Some(UNTOLD), start + WINDOW), (PlanState::Done, None, start));
+        // Before the start they still ask, and are told.
+        let next = start + Duration::days(7);
+        assert_eq!(after(Some(UNTOLD), start - WINDOW), (PlanState::Agreed, Some(UNTOLD.into()), next));
+        assert_eq!(after(None, start + WINDOW), (PlanState::Agreed, None, next));
     }
 
     #[test]

@@ -320,6 +320,41 @@ async fn another_time_takes_the_place_of_the_first() {
     assert_eq!(b.state("agreed").await.start_utc, utc(later));
 }
 
+/// "Only for me", then cancelled, both without a link: the other station has
+/// the proposal, and is still to be told.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_proposal_kept_as_a_note_and_cancelled_is_still_called_off() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_net, a, b) = mercuries(dir.path()).await;
+    link(&a, &b).await;
+    let mine = a.propose(draft(B, in_an_hour())).await;
+    b.state("offered").await;
+    hang_up(&a, &b).await;
+    a.h.call(AppCommand::KeepPlan { peer: mine.peer.clone(), id: mine.id.clone() }).await.unwrap();
+    a.cancel(&mine).await;
+    assert!(a.state("cancelled").await.untold);
+    link(&a, &b).await;
+    assert_eq!(b.state("cancelled").await.detail.as_deref(), Some("them"));
+    a.plan("the confirmation", |p| !p.untold).await;
+}
+
+/// With five of their proposals waiting, another time for one of ours still
+/// arrives: ours has ended, and both would be lost.
+#[tokio::test(flavor = "multi_thread")]
+async fn another_time_for_our_proposal_always_has_room() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_net, a, b) = mercuries(dir.path()).await;
+    link(&a, &b).await;
+    a.propose(draft(B, in_an_hour())).await;
+    let theirs = b.state("offered").await;
+    for n in 1..=5 {
+        b.propose(draft(A, in_an_hour() + Span::minutes(n))).await;
+    }
+    let later = in_an_hour() + Span::hours(3);
+    b.propose(PlanDraft { replaces: Some(theirs.id), ..draft(A, later) }).await;
+    a.plan("the other time", |p| p.state == "offered" && p.start_utc == utc(later)).await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn no_more_than_five_proposals_wait_from_one_station() {
     let dir = tempfile::tempdir().unwrap();

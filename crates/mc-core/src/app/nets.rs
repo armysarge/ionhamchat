@@ -408,6 +408,19 @@ impl NetView {
         }
     }
 
+    /// The check-in does not go out: this station (`me`) is where it was before.
+    pub fn take_back_check_in(&mut self, me: &str) {
+        if self.me != NetMe::Waiting {
+            return;
+        }
+        self.me = match self.stations.iter().find(|s| s.call == me) {
+            None => NetMe::No,
+            Some(s) if s.left_utc.is_some() => NetMe::Left,
+            Some(s) if s.confirmed => NetMe::In,
+            Some(_) => NetMe::Sent,
+        };
+    }
+
     fn find(&mut self, call: &str) -> Option<&mut NetStation> {
         self.stations.iter_mut().find(|s| s.call == call)
     }

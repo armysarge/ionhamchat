@@ -92,12 +92,28 @@ fn only_the_newest_closed_plans_are_kept() {
         s.plan_save(&PlanRow { cancel_due: n == 0, ..plan("A1A", n, PlanState::Cancelled, "2027-01-01") }).unwrap();
     }
     s.plan_save(&plan("A1A", 200, PlanState::Agreed, "2027-01-01")).unwrap();
-    s.plans_tidy("2020-01-01").unwrap();
+    s.plans_tidy("2020-01-01", "2020-01-01").unwrap();
     let kept = |s: &Store, n: u8| s.plan("A1A", &[n; 16]).unwrap().is_some();
     assert!(kept(&s, 0), "its cancellation has still to be told");
     assert!(!kept(&s, 9) && kept(&s, 10) && kept(&s, 109) && kept(&s, 200));
     // Nobody confirmed it for too long: given up.
-    s.plans_tidy("9999-01-01").unwrap();
+    s.plans_tidy("9999-01-01", "2020-01-01").unwrap();
     assert!(s.plans_to_tell("A1A").unwrap().is_empty());
     assert!(!kept(&s, 0));
+}
+
+#[test]
+fn an_answer_nobody_asks_for_any_more_is_given_up() {
+    let mut s = Store::open_in_memory().unwrap();
+    let start = "2027-01-01T10:00:00.000Z";
+    for (n, state) in [(1, PlanState::Declined), (2, PlanState::Done), (3, PlanState::Agreed)] {
+        s.plan_save(&PlanRow { detail: Some("untold".into()), ..plan("ZS6ABC", n, state, start) }).unwrap();
+    }
+    let details = |s: &Store| [1u8, 2, 3].map(|n| s.plan("ZS6ABC", &[n; 16]).unwrap().unwrap().detail);
+    let untold = Some("untold".to_string());
+    // They may still ask until its start.
+    assert!(!s.plans_tidy("2020-01-01", "2027-01-01T09:59:59.000Z").unwrap());
+    assert_eq!(details(&s), [untold.clone(), untold.clone(), untold.clone()]);
+    assert!(s.plans_tidy("2020-01-01", start).unwrap());
+    assert_eq!(details(&s), [Some("me".into()), None, untold]);
 }

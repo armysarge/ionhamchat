@@ -358,6 +358,8 @@ async fn ping_cancelled_by_hand_ends_at_once() {
     let mut app = app(dir.path(), 4.5, Some(windows)).await;
     app.call(AppCommand::Ping { peer: PEER.into() }).await.unwrap();
     tokio::time::sleep(Duration::from_millis(500)).await;
+    // Another one meanwhile is refused, and takes nothing from the first.
+    assert!(app.call(AppCommand::Ping { peer: "ZS1ABC".into() }).await.is_err());
     app.call(AppCommand::CancelCall).await.unwrap();
     let r = app.event(Duration::from_secs(5), ping_result).await.expect("a ping result after the cancel");
     assert!(matches!(r, AppEvent::PingResult { ref outcome, .. } if outcome == "cancelled"), "{r:?}");

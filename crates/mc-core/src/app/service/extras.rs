@@ -96,7 +96,8 @@ impl App {
     pub(super) fn ping(&mut self, peer: String) -> Result<CommandOk, AppError> {
         // Marked first, so the call command that goes out (now or after the
         // wait for a clear channel) is a ping; taken back if the call is refused.
-        self.extras.ping = Some(PingRun {
+        // One already under way goes on: its call is out, and refuses this one.
+        let before = self.extras.ping.replace(PingRun {
             peer: peer.to_ascii_uppercase(),
             started: Instant::now(),
             linked: None,
@@ -106,7 +107,7 @@ impl App {
         match self.place_call(peer) {
             Ok(ok) => Ok(ok),
             Err(e) => {
-                self.extras.ping = None;
+                self.extras.ping = before;
                 Err(e)
             }
         }

@@ -236,6 +236,21 @@ mod supervisor {
         assert_eq!(state, DaemonState::Running);
     }
 
+    /// One that starts well and dies again, each time for the same reason: it
+    /// is not left standing as running.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_rigctld_that_keeps_dying_is_said_to_have_failed_each_time() {
+        // Long enough to be seen running: Windows is slow to tell of a port that just opened.
+        let (_d, mut rx) = start(free_addr(), &[("FAKE_RIGCTLD_QUITS", "3000")]);
+        assert_eq!(next(&mut rx).await, DaemonState::Starting);
+        assert_eq!(next(&mut rx).await, DaemonState::Running);
+        assert_eq!(next(&mut rx).await, DaemonState::Restarting);
+        for _ in 0..2 {
+            assert_eq!(next(&mut rx).await, DaemonState::Running);
+            assert!(matches!(next(&mut rx).await, DaemonState::Failed { .. }));
+        }
+    }
+
     /// Opening the port moves the lines that key such a radio: two tries, no more.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_radio_keyed_by_a_serial_line_is_not_tried_for_ever() {
