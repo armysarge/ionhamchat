@@ -3068,7 +3068,7 @@
       "ptt-test": "This transmits: it keys your radio with a test tone, to show that PTT and sound work. Connect an antenna or dummy load, choose a clear frequency you may use, and set low power first.",
       "cat": "Choose your radio, the serial port it is on, and the same speed as in the radio's own menu. Leave the other values as they are, unless your radio's manual says otherwise. Then save and test.",
       "cat-import": "Adds radios from a text file. Such a file decides what is sent to your radio, so import only files from people you trust.",
-      "rig-test": "Saves these settings and tries the link. It only reads from the radio and never transmits. A tick marks each part that works. The first line without one shows where to look.",
+      "rig-test": "Saves these settings and tries the link. It only reads from the radio and never transmits. A tick marks each part that works. The first cross shows where to look. A dash means that the part was not checked.",
       "cat-log": "What was sent to the radio and what it answered. Copy it when you ask for help with a radio.",
       "frequency-control": "How the app reads and sets the radio's frequency. Hamlib suits most radios. Choose None if there is no cable to the radio: you then tune by hand.",
       "rig-reading": "The offset is added to the frequency the radio reports, for a transverter or a radio that is a little off. Then come how often the radio is asked, and the mode the app puts it in before it transmits data.",

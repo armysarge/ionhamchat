@@ -3069,7 +3069,7 @@
       "ptt-test": "Ceci émet : votre poste passe en émission avec une tonalité de test, pour vérifier le PTT et le son. Branchez une antenne ou une charge fictive, choisissez une fréquence libre autorisée et réglez d'abord une faible puissance.",
       "cat": "Choisissez votre poste, son port série et la même vitesse que dans le menu du poste. Laissez les autres valeurs telles quelles, sauf si le manuel du poste dit autre chose. Enregistrez et testez ensuite.",
       "cat-import": "Ajoute des postes à partir d'un fichier texte. Ce fichier décide de ce qui est envoyé à votre poste : n'importez que ceux de personnes de confiance.",
-      "rig-test": "Enregistre ces réglages et essaie la liaison. Il ne fait que lire le poste et n'émet jamais. Une coche marque chaque partie qui marche. La première ligne sans coche montre où chercher.",
+      "rig-test": "Enregistre ces réglages et essaie la liaison. Il ne fait que lire le poste et n'émet jamais. Une coche marque chaque partie qui marche. La première croix montre où chercher. Un tiret signifie que la partie n'a pas été vérifiée.",
       "cat-log": "Ce qui a été envoyé au poste et ce qu'il a répondu. Copiez-le quand vous demandez de l'aide pour un poste.",
       "frequency-control": "Comment l'application lit et règle la fréquence du poste. Hamlib convient à la plupart. Choisissez Aucun s'il n'y a pas de câble : vous réglez alors à la main.",
       "rig-reading": "Le décalage s'ajoute à la fréquence indiquée par le poste, pour un transverter ou un poste un peu décalé. Viennent ensuite la cadence de lecture du poste et le mode dans lequel l'application le met avant d'émettre des données.",

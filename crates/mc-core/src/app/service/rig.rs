@@ -141,6 +141,25 @@ impl CatEngine {
     }
 }
 
+/// The CAT log's own lines: the rig link's errors, and what the built-in radio
+/// control sent and heard.
+#[derive(Clone, Default)]
+struct CatLog(Arc<std::sync::Mutex<VecDeque<String>>>);
+
+impl CatLog {
+    fn note(&self, line: &str) {
+        let mut l = self.0.lock().unwrap();
+        if l.len() == LOG_LINES {
+            l.pop_front();
+        }
+        l.push_back(format!("{} {line}", now_utc()));
+    }
+
+    fn lines(&self) -> Vec<String> {
+        self.0.lock().unwrap().iter().cloned().collect()
+    }
+}
+
 /// The wait before a radio's port that did not open is tried again.
 const ENGINE_RETRY: Duration = Duration::from_secs(3);
 
@@ -153,12 +172,14 @@ async fn start_engine(
     stop_owed: bool,
     limit_out: mpsc::Sender<RigMsg>,
     scope: Option<mercury_adapter::cat::scope::ScopeLink>,
+    log: CatLog,
 ) -> Result<mercury_adapter::cat::server::CatServer, String> {
     use mercury_adapter::cat::{serial::SerialRadio, server};
     let path = port.to_string();
     let opened = tokio::task::spawn_blocking(move || SerialRadio::open(&path, baud)).await;
     let line = opened.map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
-    let line = line.on_reopen([radio.start.clone(), radio.ptt_off.clone()].concat());
+    let line =
+        line.on_reopen([radio.start.clone(), radio.ptt_off.clone()].concat()).logged(Box::new(move |l| log.note(&l)));
     let mut engine = server::Engine::new(radio, Box::new(line));
     tokio::spawn(forward_tx_limit(engine.limit_events(), limit_out));
     if stop_owed {
@@ -286,7 +307,7 @@ pub(super) struct RigSide {
     /// bundled one, on the profile's port, and never one already running.
     pub(super) builtin: Option<BuiltInRig>,
     /// IonHamChat's own rig link errors, for the CAT log.
-    cat_log: VecDeque<String>,
+    cat_log: CatLog,
     /// Mercury's PTT setting, last sent (and when): not sent again until
     /// Mercury's radio_list has had time to answer it.
     ptt_sent: Option<(TelemetryCmd, Instant)>,
@@ -337,10 +358,7 @@ impl RigSide {
     }
 
     fn cat_note(&mut self, line: String) {
-        if self.cat_log.len() == LOG_LINES {
-            self.cat_log.pop_front();
-        }
-        self.cat_log.push_back(format!("{} {line}", now_utc()));
+        self.cat_log.note(&line);
     }
 
     /// The rigctld to start: the test's, else on the PATH or in `hamlib_dir`.
@@ -391,7 +409,7 @@ impl Default for RigSide {
             rigctld_program: None,
             managed_listen: MANAGED_LISTEN.parse().unwrap(),
             builtin: None,
-            cat_log: VecDeque::new(),
+            cat_log: CatLog::default(),
             ptt_sent: None,
             ptt_tries: 0,
             ptt_refused: None,
@@ -597,6 +615,7 @@ impl App {
                             let limit_out = out_tx.clone();
                             let closed = Arc::new(std::sync::Mutex::new(None));
                             let why_closed = closed.clone();
+                            let log = r.cat_log.clone();
                             let stop_owed = r.policy.owes_tx_stop();
                             let (stop, mut stop_rx) =
                                 tokio::sync::oneshot::channel::<tokio::sync::oneshot::Sender<()>>();
@@ -625,6 +644,7 @@ impl App {
                                         stop_owed,
                                         limit_out,
                                         scope.clone(),
+                                        log.clone(),
                                     )
                                     .await;
                                     let reason = match started {
@@ -810,7 +830,7 @@ impl App {
     /// IonHamChat's rigctld's output, then the rig link's own errors.
     pub(super) fn rig_log_lines(&self) -> Vec<String> {
         let mut lines = self.rig.daemon.as_ref().map(|d| d.log()).unwrap_or_default();
-        lines.extend(self.rig.cat_log.iter().cloned());
+        lines.extend(self.rig.cat_log.lines());
         lines
     }
 
@@ -859,6 +879,7 @@ impl App {
             config.external.host = l.ip().to_string();
             config.external.port = l.port();
         }
+        let own_engine = config.freq_control == FreqControl::CatFile;
         let host = config.external.host.trim().to_string();
         if host.is_empty() || host.chars().any(|c| c.is_whitespace() || c.is_control()) || config.external.port == 0 {
             let _ = reply.send(Err(invalid("host", "Enter the rigctld host and port, e.g. 127.0.0.1 and 4532")));
@@ -883,6 +904,18 @@ impl App {
                 .await
                 .into_iter()
                 .map(|s| RigTestStep { name: s.name.into(), ok: s.ok, detail: s.detail })
+                .map(|s| match (s.name.as_str(), s.ok) {
+                    // Built-in radio control answers from what it sent itself: a
+                    // tick would say that the radio's PTT works.
+                    ("ptt", Some(true)) if own_engine => RigTestStep {
+                        ok: None,
+                        detail:
+                            "not checked: this radio control cannot read PTT from the radio. Press Test PTT to try it"
+                                .into(),
+                        ..s
+                    },
+                    _ => s,
+                })
                 .collect();
             steps.push(owner);
             let _ = reply.send(Ok(CommandOk::RigTest { steps }));

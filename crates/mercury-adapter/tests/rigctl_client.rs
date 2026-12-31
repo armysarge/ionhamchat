@@ -144,6 +144,28 @@ async fn probe_explains_a_radio_that_does_not_answer() {
     assert!(steps[2].detail.starts_with("the radio did not answer (RPRT -6)"), "{steps:?}");
 }
 
+/// One missed command, as just after the port was opened, is not a silent radio.
+#[tokio::test]
+async fn probe_asks_a_radio_that_missed_a_command_again() {
+    use mercury_adapter::cat::server::{fake::FakeRadio, CatServer, Engine, Port, Reply};
+    struct Misses(u32, FakeRadio);
+    impl Port for Misses {
+        fn transact(&mut self, cmd: &[u8], reply: Reply) -> std::io::Result<Vec<u8>> {
+            if reply != Reply::None && self.0 > 0 {
+                self.0 -= 1;
+                return Err(std::io::ErrorKind::TimedOut.into());
+            }
+            self.1.transact(cmd, reply)
+        }
+    }
+    let radio = mercury_adapter::cat::file::builtin().into_iter().find(|r| r.name == "Xiegu G90").unwrap();
+    let (fake, _log) = FakeRadio::new(radio.clone(), "FEFEE0A403", "FD", true);
+    let any = "127.0.0.1:0".parse().unwrap();
+    let server = CatServer::start(any, Engine::new(radio, Box::new(Misses(2, fake)))).await.unwrap();
+    let steps = probe(&server.addr.to_string(), Duration::from_secs(2)).await;
+    assert_eq!((steps[2].name, steps[2].ok), ("frequency", Some(true)), "{steps:?}");
+}
+
 /// Built-in radio control does not ask the radio for its mode, which is no
 /// fault: the test says so instead of showing its error code.
 #[tokio::test]

@@ -20,6 +20,17 @@ pub const RPRT_PTT_UNREADABLE: i32 = -11;
 /// What `m` answers when the mode cannot be read (Hamlib's RIG_ENAVAIL).
 const RPRT_MODE_UNREADABLE: i32 = -11;
 
+/// How often the frequency is asked for before the radio counts as silent, and
+/// the wait in between. A radio may miss a command, above all just after its
+/// port was opened.
+const FREQ_TRIES: u32 = 3;
+const FREQ_AGAIN: Duration = Duration::from_millis(300);
+
+/// Whether `e` says that the radio itself was silent (Hamlib's timeout and I/O error).
+fn radio_silent(e: &str) -> bool {
+    matches!(e, "RPRT -5" | "RPRT -6")
+}
+
 /// What an error to `f` means, for the operator: the radio is reached through
 /// the serial port, so it is nearly always one of its settings.
 fn explain_no_reading(e: &str) -> Option<String> {
@@ -102,7 +113,15 @@ pub async fn probe(addr: &str, timeout: Duration) -> Vec<ProbeStep> {
             steps.push(step(name, None, "skipped: the connection stopped answering"));
             continue;
         }
-        let s = match ask(&mut sock, &req, timeout, &mut vfo_mode).await {
+        let mut answer = ask(&mut sock, &req, timeout, &mut vfo_mode).await;
+        for _ in 1..FREQ_TRIES {
+            if name != "frequency" || !answer.as_ref().is_err_and(|e| radio_silent(e)) {
+                break;
+            }
+            tokio::time::sleep(FREQ_AGAIN).await;
+            answer = ask(&mut sock, &req, timeout, &mut vfo_mode).await;
+        }
+        let s = match answer {
             Ok(RigReply::Caps(c)) => {
                 mode_unreadable = !c.can_get_mode;
                 step(name, Some(true), format!("{} ({} modes)", c.model, c.modes.len()))

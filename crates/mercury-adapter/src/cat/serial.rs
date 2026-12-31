@@ -14,6 +14,50 @@ const ACK_WAIT: Duration = Duration::from_millis(100);
 /// At most this many reads to empty what is left of an earlier reply.
 const DRAIN_READS: usize = 8;
 
+/// Where each line for the CAT log goes.
+pub type WireLog = Box<dyn Fn(String) + Send>;
+
+/// What went over the line, for the CAT log. The frequency is read all the
+/// time: a read is written down only when the radio starts or stops
+/// answering it.
+#[derive(Default)]
+struct Wire {
+    log: Option<WireLog>,
+    /// Reads, and whether each was answered the last time.
+    reads: Vec<(Vec<u8>, bool)>,
+}
+
+impl Wire {
+    fn note(&mut self, cmd: &[u8], reply: Reply, heard: &[u8], done: &io::Result<Vec<u8>>) {
+        let Some(log) = &self.log else { return };
+        if reply != Reply::None {
+            match self.reads.iter_mut().find(|(c, _)| c == cmd) {
+                Some((_, ok)) if *ok == done.is_ok() => return,
+                Some((_, ok)) => *ok = done.is_ok(),
+                None => self.reads.push((cmd.to_vec(), done.is_ok())),
+            }
+        }
+        let sent = shown(cmd);
+        log(match done {
+            Err(e) if e.kind() != io::ErrorKind::TimedOut => format!("sent {sent}: {e}"),
+            // Many radios say nothing to a command that is not CI-V.
+            Ok(_) if heard.is_empty() && !is_civ(cmd) => format!("sent {sent}"),
+            _ if heard.is_empty() => format!("sent {sent}, no answer"),
+            _ if heard == cmd => format!("sent {sent}, only its echo came back: no answer from the radio"),
+            Err(_) => format!("sent {sent}, answer {} is not complete", shown(heard)),
+            Ok(_) => format!("sent {sent}, answer {}", shown(heard)),
+        });
+    }
+}
+
+/// Bytes as the CAT log shows them: text as it is, anything else in hex.
+fn shown(bytes: &[u8]) -> String {
+    if bytes.iter().all(|b| (0x20..0x7F).contains(b)) {
+        return String::from_utf8_lossy(bytes).into_owned();
+    }
+    bytes.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" ")
+}
+
 /// The wait between attempts to open a port that has gone.
 const REOPEN_EVERY: Duration = Duration::from_secs(1);
 
@@ -29,6 +73,7 @@ pub struct SerialRadio {
     lost: Option<(String, Instant)>,
     /// While the radio streams its scope data: what has been read of it.
     stream: Option<Stream>,
+    wire: Wire,
 }
 
 /// The line while an Icom radio streams scope data on it. It is never quiet
@@ -94,13 +139,27 @@ impl SerialRadio {
     /// Open `path` (`COM3`, `/dev/ttyUSB0`) at `baud`, 8N1 with no flow control.
     pub fn open(path: &str, baud: u32) -> io::Result<SerialRadio> {
         let port = Some(open(path, baud)?);
-        Ok(SerialRadio { path: path.into(), baud, port, on_reopen: vec![], lost: None, stream: None })
+        Ok(SerialRadio {
+            path: path.into(),
+            baud,
+            port,
+            on_reopen: vec![],
+            lost: None,
+            stream: None,
+            wire: Wire::default(),
+        })
     }
 
     /// What a radio whose port was lost gets first when it is back: its start
     /// commands and its stop command, as it may have been left transmitting.
     pub fn on_reopen(mut self, commands: Vec<Vec<u8>>) -> SerialRadio {
         self.on_reopen = commands;
+        self
+    }
+
+    /// Have what is sent and what comes back written to the CAT log.
+    pub fn logged(mut self, log: WireLog) -> SerialRadio {
+        self.wire.log = Some(log);
         self
     }
 
@@ -132,11 +191,10 @@ impl SerialRadio {
     /// answer and the next command share one line on many radios, and a slow
     /// one (the Xiegu G90) misses a command sent while it is still answering:
     /// the PTT, which follows the data mode at once.
-    fn await_ack(port: &mut dyn SerialPort, cmd: &[u8]) {
-        let mut got = Vec::new();
+    fn await_ack(port: &mut dyn SerialPort, cmd: &[u8], got: &mut Vec<u8>) {
         let mut buf = [0u8; 64];
         let start = Instant::now();
-        while start.elapsed() < ACK_WAIT && !civ_answered(&got, cmd) {
+        while start.elapsed() < ACK_WAIT && !civ_answered(got, cmd) {
             match port.read(&mut buf) {
                 Ok(n) => got.extend_from_slice(&buf[..n]),
                 Err(e) if e.kind() == io::ErrorKind::TimedOut => {}
@@ -219,10 +277,15 @@ impl SerialRadio {
     }
 
     fn converse(&mut self, cmd: &[u8], reply: Reply) -> io::Result<Vec<u8>> {
-        match (self.port.as_mut(), self.stream.as_mut()) {
-            (Some(port), Some(stream)) if is_civ(cmd) => Self::exchange_in_stream(port.as_mut(), stream, cmd, reply),
-            _ => self.exchange(cmd, reply),
-        }
+        let mut heard = Vec::new();
+        let done = match (self.port.as_mut(), self.stream.as_mut()) {
+            (Some(port), Some(stream)) if is_civ(cmd) => {
+                Self::exchange_in_stream(port.as_mut(), stream, cmd, reply, &mut heard)
+            }
+            _ => self.exchange(cmd, reply, &mut heard),
+        };
+        self.wire.note(cmd, reply, &heard, &done);
+        done
     }
 
     /// Send `cmd` and wait for its own answer, while scope data keeps coming.
@@ -231,6 +294,7 @@ impl SerialRadio {
         stream: &mut Stream,
         cmd: &[u8],
         reply: Reply,
+        heard: &mut Vec<u8>,
     ) -> io::Result<Vec<u8>> {
         read_waiting(port, stream)?;
         let wait = if reply == Reply::None { ACK_WAIT } else { REPLY_WAIT };
@@ -250,6 +314,7 @@ impl SerialRadio {
                 };
                 if let Some(f) = stream.sort(&buf[..n]).into_iter().find(|f| answers(f, cmd)) {
                     stream.unanswered = 0;
+                    heard.clone_from(&f);
                     return Ok(if reply == Reply::None { vec![] } else { f });
                 }
             }
@@ -262,7 +327,7 @@ impl SerialRadio {
         }
     }
 
-    fn exchange(&mut self, cmd: &[u8], reply: Reply) -> io::Result<Vec<u8>> {
+    fn exchange(&mut self, cmd: &[u8], reply: Reply, got: &mut Vec<u8>) -> io::Result<Vec<u8>> {
         let port = self.port.as_mut().ok_or_else(|| io::Error::other("the radio's port is closed"))?;
         port.clear(ClearBuffer::Input).map_err(io::Error::other)?;
         // The IC-7300's USB driver keeps bytes the clear should have dropped (a
@@ -279,13 +344,12 @@ impl SerialRadio {
         let want = match reply {
             Reply::None => {
                 if is_civ(cmd) {
-                    Self::await_ack(port.as_mut(), cmd);
+                    Self::await_ack(port.as_mut(), cmd, got);
                 }
                 return Ok(vec![]);
             }
             Reply::Bytes(n) => n,
         };
-        let mut got = Vec::new();
         let mut buf = [0u8; 64];
         let start = Instant::now();
         let mut last = Instant::now();
@@ -301,11 +365,11 @@ impl SerialRadio {
             }
             // Enough, and quiet: the echo (if any) and the reply are both in.
             if got.len() >= want && last.elapsed() >= IDLE_GAP {
-                return Ok(got);
+                return Ok(got.clone());
             }
             if start.elapsed() >= REPLY_WAIT {
                 return if got.len() >= want {
-                    Ok(got)
+                    Ok(got.clone())
                 } else {
                     Err(io::Error::new(io::ErrorKind::TimedOut, "the radio did not answer"))
                 };
@@ -359,7 +423,53 @@ mod tests {
             on_reopen: vec![],
             lost: None,
             stream: None,
+            wire: Wire::default(),
         }
+    }
+
+    /// The CAT log tells a silent radio from one that refuses a command and
+    /// from a cable that only echoes, and is not filled by the frequency reads.
+    #[cfg(unix)]
+    #[test]
+    fn the_log_shows_what_was_sent_and_what_came_back() {
+        use serialport::TTYPort;
+        use std::sync::{Arc, Mutex};
+        let (mut radio, app) = TTYPort::pair().unwrap();
+        let lines = Arc::new(Mutex::new(vec![]));
+        let to = lines.clone();
+        let mut port = over(app).logged(Box::new(move |l| to.lock().unwrap().push(l)));
+        let read = [0xFE, 0xFE, 0xA4, 0xE0, 0x03, 0xFD];
+        let freq = [0xFE, 0xFE, 0xE0, 0xA4, 0x03, 0x00, 0x60, 0x04, 0x07, 0x00, 0xFD];
+        let answered = |port: &mut SerialRadio, radio: &mut TTYPort, cmd: &[u8], reply, answer: &[u8]| {
+            std::thread::scope(|s| {
+                s.spawn(|| {
+                    std::thread::sleep(Duration::from_millis(30));
+                    radio.write_all(answer).unwrap();
+                });
+                port.transact(cmd, reply)
+            })
+        };
+        for _ in 0..2 {
+            assert!(port.transact(&read, Reply::Bytes(11)).is_err());
+        }
+        for _ in 0..2 {
+            assert_eq!(answered(&mut port, &mut radio, &read, Reply::Bytes(11), &freq).unwrap(), freq);
+        }
+        assert!(answered(&mut port, &mut radio, &read, Reply::Bytes(11), &read).is_err());
+        let ptt = [0xFE, 0xFE, 0xA4, 0xE0, 0x1C, 0x00, 0x01, 0xFD];
+        let no = [0xFE, 0xFE, 0xE0, 0xA4, 0xFA, 0xFD];
+        answered(&mut port, &mut radio, &ptt, Reply::None, &no).unwrap();
+        port.transact(b"TX;", Reply::None).unwrap();
+        assert_eq!(
+            *lines.lock().unwrap(),
+            [
+                "sent FE FE A4 E0 03 FD, no answer",
+                "sent FE FE A4 E0 03 FD, answer FE FE E0 A4 03 00 60 04 07 00 FD",
+                "sent FE FE A4 E0 03 FD, only its echo came back: no answer from the radio",
+                "sent FE FE A4 E0 1C 00 01 FD, answer FE FE E0 A4 FA FD",
+                "sent TX;",
+            ]
+        );
     }
 
     /// The cable pulled out and put back: the same port works again without
