@@ -12,6 +12,7 @@
 - **Fixed:** a second Ping, refused because one was running, took the result of the first one away.
 - **Fixed:** a radio control program (rigctld) that kept stopping for the same reason was shown as running.
 - **Fixed:** a phone that only watches the station asked for the spectrum again each time its connection was renewed.
+- **A phone that only watches the station is told of planned contacts and nets too**: the reminder, the start, a proposal, and your turn in a net.
 - Libraries with known faults are updated.
 
 ### a radio that answers at some times only

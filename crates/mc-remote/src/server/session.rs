@@ -209,6 +209,7 @@ async fn write_all(mut write: impl AsyncWrite + Unpin, mut queue: mpsc::Receiver
 fn is_news(e: &AppEvent) -> bool {
     match e {
         AppEvent::Session { .. } | AppEvent::CallFailed { .. } | AppEvent::Fault { .. } => true,
+        AppEvent::PlanNotice { .. } | AppEvent::NetNotice { .. } => true,
         AppEvent::ModemState { state, .. } => matches!(state, ModemState::Faulted | ModemState::Recovering),
         AppEvent::MessageChanged { message: m } => {
             matches!((m.direction.as_str(), m.state.as_str()), ("in", "received") | ("out", "uncertain" | "failed"))
@@ -624,6 +625,12 @@ async fn carry_out(inner: &Inner, key: Fingerprint, name: &str, cmd: AppCommand)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_net_that_calls_is_news_to_a_device_that_watches() {
+        let turn = AppEvent::NetNotice { kind: "turn".into(), net_call: "N1TEST".into(), name: "Test net".into() };
+        assert!(is_news(&turn) && !is_news(&AppEvent::NetsChanged));
+    }
 
     #[tokio::test(start_paused = true)]
     async fn a_command_is_late_by_the_beat_it_names() {

@@ -48,7 +48,7 @@ Using the station's own window takes these over from the device. A command names
 
 ## A phone that was put away
 
-A device can say that it only watches. The station then sends it a beat a minute and only what is news to its operator: a session, a message, a file, a favourite heard, a call that failed, a fault. It gets no spectrum. For everything in the table above it counts as silent from that moment, so nobody is at a station that is only watched. It may still read and still stop something. Once its operator is back it says so, gets a fresh beat, and is in charge again. After two and a half minutes without a word from it, the connection ends.
+A device can say that it only watches. The station then sends it a beat a minute and only what is news to its operator: a session, a message, a file, a favourite heard, a call that failed, a fault, a planned contact, a net. It gets no spectrum. For everything in the table above it counts as silent from that moment, so nobody is at a station that is only watched. It may still read and still stop something. Once its operator is back it says so, gets a fresh beat, and is in charge again. After two and a half minutes without a word from it, the connection ends.
 
 The station's welcome says whether it knows this. A device lets go of one that does not, rather than hold its place while nobody looks.
 
