@@ -180,6 +180,14 @@ broadcasts on Aether's simulated channel. It has not been tried with a radio.
    modems all work over a connected link and JS8Call does not, so this needs a
    new "slow text" kind of chat first. JS8Call has its own relaying and stored
    messages; how they fit with IonHamChat's relay is not decided. No date yet.
+6. **Add ARDOP.** ARDOP is an open protocol, free to use and known from Winlink.
+   IonHamChat would connect to an ARDOP modem that the operator installs
+   separately, starting with [ardopcf](https://github.com/pflarue/ardop) for
+   Windows and Linux, for chat, files and relay, with CQ, beacons, broadcasts and
+   Tune where ARDOP allows them. It works over a connected link, 200 to 2000 Hz
+   wide, but has its own commands, so it needs its own adapter. Both stations
+   would need IonHamChat and ARDOP. The author of ardopcf has stopped developing
+   it, so the first step is to choose which ARDOP program to support. No date yet.
 
 ## After everything above
 
