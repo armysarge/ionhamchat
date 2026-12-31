@@ -38,6 +38,7 @@ fn main() {
         "ping",
         "open_link",
         "set_waterfall_visible",
+        "set_band_visible",
         "modem_probe",
         "splash_status",
         "quit_app",
