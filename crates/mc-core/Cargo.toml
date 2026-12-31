@@ -49,6 +49,8 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 # The `ring` provider rustls already uses in this build (the updater), not aws-lc (it needs cmake).
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# A USB or serial GPS receiver, as mercury-adapter's radio line.
+serialport = { version = "4", default-features = false }
 zip = { version = "9.8.2", default-features = false, features = ["deflate-flate2"] }
 
 # Stopping the built-in Mercury asks it to quit first (SIGTERM, M5 §5.4).

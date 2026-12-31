@@ -37,7 +37,7 @@ import { act, capture } from "./capture.mjs";
 // More than SIM1 beacons, so the map has pins to show (the simulator's MC_SIM_CROWD).
 process.env.MC_SIM_CROWD = "1";
 
-const MAX_BYTES = 300 * 1024;
+const MAX_BYTES = 400 * 1024;
 /** The Games page shows a match on its 3D board (WebGL), not the flat fallback. */
 const GAME_3D = "!!document.querySelector('.games article canvas') && getComputedStyle(document.querySelector('.games article canvas')).display !== 'none'";
 const WIDTH = 1500;
@@ -82,7 +82,7 @@ const maxBytes = list.maxKB ? list.maxKB * 1024 : MAX_BYTES;
 
 // The rail by its ids, not its labels (Operate is "Chats" there).
 const rail = (id) => `document.querySelector('.rail [data-rail=${id}]')`;
-const VIEW_RAIL = { home: "operate", operate: "chats", logbook: "logbook", settings: "settings", map: "map", games: "games", files: "files", broadcasts: "broadcasts", propagation: "propagation" };
+const VIEW_RAIL = { home: "operate", operate: "chats", logbook: "logbook", settings: "settings", map: "map", games: "games", files: "files", broadcasts: "broadcasts", planned: "planned", band: "band", propagation: "propagation" };
 // The sidebar has no tabs (owner, 1 Dec): the rail's Chats shows the chats, any
 // other item the heard stations; Operate is the one that stays on this view.
 const sideTab = (id) =>

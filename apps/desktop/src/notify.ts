@@ -4,11 +4,14 @@
 // Notice is an i18n key with its parameters; the caller translates and sends.
 // Later milestones add their kinds here (file offers in M4, QSY in M3c).
 import type { AppEvent } from "./bindings/AppEvent";
+import type { PlanView } from "./bindings/PlanView";
 import type { NotifyPrefs } from "./bindings/NotifyPrefs";
+import { NET_NOTICES } from "./nets.ts";
+import { NET_PLAN_NOTICES, PLAN_NOTICES } from "./plans.ts";
 import { FRAME, isGameMove } from "./games/frame.ts";
 
 export type NoticeKind =
-  | "message" | "incoming" | "callFailed" | "delivery" | "heardFavourite" | "heardAny" | "fault" | "beaconRefused";
+  | "message" | "incoming" | "callFailed" | "delivery" | "heardFavourite" | "heardAny" | "fault" | "beaconRefused" | "plan";
 
 export type Text = { key: string; params: Record<string, string | number> };
 
@@ -44,6 +47,7 @@ export const DEFAULT_PREFS: NotifyPrefs = {
   enabled: true, message: true, incoming: true, callFailed: true, delivery: true, heardFavourite: true,
   heardAny: false, fault: true, beaconRefused: false, sound: true, hideText: false,
   quietStart: null, quietEnd: null, labEnabled: false,
+  plan: true, planMinutes: 10,
 };
 
 /** Characters of message text a notification shows at most. */
@@ -85,6 +89,23 @@ function gameNotice(peer: string, body: string, ctx: NotifyContext): Notice | nu
           ? "gaveUp"
           : "turn";
   return { kind: "message", title: text(`notify.game.${what}`, { callsign: peer }), body: null, tag: "page:games", urgent: false };
+}
+
+/** A planned contact. Its reminder and its start are also shown in quiet
+ *  hours: the operator agreed to be there. */
+function planNotice(kind: string, p: PlanView, ctx: NotifyContext): Notice | null {
+  const net = p.kind === "net";
+  if (!((net ? NET_PLAN_NOTICES : PLAN_NOTICES) as readonly string[]).includes(kind)) return null;
+  const urgent = kind === "soon" || kind === "start";
+  if (!urgent && ctx.focused && ctx.page === "planned") return null;
+  const at = { time: p.startUtc.slice(0, 16).replace("T", " "), freq: (p.freqHz / 1000).toFixed(1) };
+  return { kind: "plan", title: net ? text(`notify.netPlan.${kind}`, { name: p.note || p.peer }) : text(`notify.plan.${kind}`, { callsign: p.peer }), body: text("notify.plan.when", at), tag: "page:planned", urgent };
+}
+
+/** A net. This station's turn is also shown in quiet hours, and at once. */
+function netNotice(kind: string, name: string, ctx: NotifyContext): Notice | null {
+  if (!(NET_NOTICES as readonly string[]).includes(kind) || (ctx.focused && ctx.page === "planned")) return null;
+  return { kind: "plan", title: text(`notify.net.${kind}`, { name }), body: null, tag: "page:planned", urgent: kind === "turn" };
 }
 
 /** What `event` should show, before quiet hours and switches are applied. */
@@ -142,6 +163,10 @@ function candidate(event: AppEvent, ctx: NotifyContext): Notice | null {
     case "broadcast":
       if (event.kind !== "beacon" || event.outcome.type !== "refused") return null;
       return { kind: "beaconRefused", title: text("notify.beaconRefused.title"), body: text("notify.reason", { reason: event.outcome.reason }), tag: "page:operate", urgent: false };
+    case "planNotice":
+      return planNotice(event.kind, event.plan, ctx);
+    case "netNotice":
+      return netNotice(event.kind, event.name || event.netCall, ctx);
     default:
       return null;
   }
@@ -167,6 +192,7 @@ const MORE: Record<NoticeKind, string> = {
   heardAny: "notify.heard.more",
   fault: "notify.fault.more",
   beaconRefused: "notify.beaconRefused.more",
+  plan: "notify.plan.more",
 };
 
 /**
@@ -186,6 +212,8 @@ export class Coalescer {
   /** The notice to show now, or null when it is held for the summary. */
   push(n: Notice | null, now: number): Notice | null {
     if (!n) return null;
+    // "Now" is no use ten seconds later in a summary.
+    if (n.kind === "plan" && n.urgent) return n;
     const g = Coalescer.group(n);
     const w = this.windows.get(g);
     if (w && now < w.until) {

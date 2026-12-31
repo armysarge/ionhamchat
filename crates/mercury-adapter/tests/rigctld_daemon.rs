@@ -138,7 +138,7 @@ mod supervisor {
     }
 
     async fn next(rx: &mut mpsc::Receiver<DaemonState>) -> DaemonState {
-        tokio::time::timeout(Duration::from_secs(10), rx.recv()).await.expect("a state in time").expect("open")
+        tokio::time::timeout(Duration::from_secs(20), rx.recv()).await.expect("a state in time").expect("open")
     }
 
     async fn answers(addr: SocketAddr) -> bool {
@@ -215,6 +215,103 @@ mod supervisor {
             DaemonState::Failed { reason } => assert!(reason.contains("IO error"), "{reason}"),
             other => panic!("{other:?}"),
         }
+    }
+
+    /// The radio switched on some time after the app: rigctld is started again
+    /// until it stays, and the reason is said once.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_radio_switched_on_later_is_found() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join(std::path::Path::new(FAKE).file_name().unwrap());
+        std::fs::copy(FAKE, &exe).unwrap();
+        let fail = dir.path().join("fake-rigctld.fail");
+        std::fs::write(&fail, "rig_open: error = IO error").unwrap();
+        let (tx, mut rx) = mpsc::channel(16);
+        let _d = RigctldDaemon::start(exe, spec(free_addr()), tx);
+        assert_eq!(next(&mut rx).await, DaemonState::Starting);
+        assert_eq!(next(&mut rx).await, DaemonState::Restarting);
+        assert!(matches!(next(&mut rx).await, DaemonState::Failed { .. }));
+        std::fs::remove_file(&fail).unwrap();
+        let state = tokio::time::timeout(Duration::from_secs(20), rx.recv()).await.expect("tried again").unwrap();
+        assert_eq!(state, DaemonState::Running);
+    }
+
+    /// One that starts well and dies again, each time for the same reason: it
+    /// is not left standing as running.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_rigctld_that_keeps_dying_is_said_to_have_failed_each_time() {
+        // Long enough to be seen running: Windows is slow to tell of a port that just opened.
+        let (_d, mut rx) = start(free_addr(), &[("FAKE_RIGCTLD_QUITS", "3000")]);
+        assert_eq!(next(&mut rx).await, DaemonState::Starting);
+        assert_eq!(next(&mut rx).await, DaemonState::Running);
+        assert_eq!(next(&mut rx).await, DaemonState::Restarting);
+        for _ in 0..2 {
+            assert_eq!(next(&mut rx).await, DaemonState::Running);
+            assert!(matches!(next(&mut rx).await, DaemonState::Failed { .. }));
+        }
+    }
+
+    /// Opening the port moves the lines that key such a radio: two tries, no more.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_radio_keyed_by_a_serial_line_is_not_tried_for_ever() {
+        let (tx, mut rx) = mpsc::channel(16);
+        let spec = RigctldSpec { ptt_type: "RTS", ..spec(free_addr()) };
+        let _d = RigctldDaemon::start(PathBuf::from("no-such-rigctld"), spec, tx);
+        assert_eq!(next(&mut rx).await, DaemonState::Starting);
+        assert_eq!(next(&mut rx).await, DaemonState::Restarting);
+        assert!(matches!(next(&mut rx).await, DaemonState::Failed { .. }));
+        assert_eq!(next_or_end(&mut rx).await, None, "given up");
+    }
+
+    async fn next_or_end(rx: &mut mpsc::Receiver<DaemonState>) -> Option<DaemonState> {
+        tokio::time::timeout(Duration::from_secs(5), rx.recv()).await.expect("ended")
+    }
+
+    /// Someone else's rigctld is closed: ours takes over.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_reused_rigctld_that_stops_is_replaced() {
+        let addr = free_addr();
+        let (theirs, mut first) = start(addr, &[]);
+        while next(&mut first).await != DaemonState::Running {}
+        let (_d, mut rx) = start(addr, &[]);
+        assert_eq!(next(&mut rx).await, DaemonState::Reused);
+        theirs.shutdown().await;
+        assert_eq!(next(&mut rx).await, DaemonState::Starting);
+        assert_eq!(next(&mut rx).await, DaemonState::Running);
+    }
+
+    /// What `rigctld_dies_with_the_app` kills.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "run by rigctld_dies_with_the_app as a child process"]
+    async fn holder_process() {
+        let (_d, _rx) = start(std::env::var("MC_HOLDER_ADDR").unwrap().parse().unwrap(), &[]);
+        std::future::pending::<()>().await;
+    }
+
+    /// A rigctld left behind by a crash would hold the radio's port.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn rigctld_dies_with_the_app() {
+        let addr = free_addr();
+        let mut holder = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["holder_process", "--ignored", "--nocapture"])
+            .env("MC_HOLDER_ADDR", addr.to_string())
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let wait = |up: bool| async move {
+            tokio::time::timeout(Duration::from_secs(20), async {
+                while answers(addr).await != up {
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                }
+            })
+            .await
+            .is_ok()
+        };
+        let started = wait(true).await;
+        holder.kill().unwrap();
+        let _ = holder.wait();
+        assert!(started, "the holder's rigctld answers");
+        assert!(wait(false).await, "left running after the app died");
     }
 
     #[tokio::test(flavor = "multi_thread")]

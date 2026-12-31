@@ -12,10 +12,11 @@ import { currentLocale, t } from "./i18n";
 import { setSpellLanguage } from "./spellState";
 import {
   activeProfile, app, gameRevision, badges, canAbort, chat, detail, selectProfile, forgetStation, discovery, linkPeer, mirror, modemLabel, modemState, modeWord, offerFile, onAppEvent, openPeer, reloadChat, reloadDiscovery,
-  onAirNow, relay, reloadRelay, reloadTransfers, session, snapshot, stopTimers, txWait, type ViewName,
+  onAirNow, plans, relay, reloadNets, reloadPlans, reloadRelay, reloadTransfers, session, snapshot, stopTimers, txWait, type ViewName,
 } from "./store";
 import Conversations from "./views/Conversations.vue";
 import MapView from "./views/Map.vue";
+import Band from "./views/Band.vue";
 import Propagation from "./views/Propagation.vue";
 import Diagnostics from "./views/Diagnostics.vue";
 import Files from "./views/Files.vue";
@@ -62,6 +63,11 @@ import { keepFitted } from "./headerFit";
 import { badgeText, type BadgeItem } from "./badges";
 import { away, noteInput, setAway, startExtras, stopExtras } from "./chatExtrasState";
 import { isPreRelease, showDiagnostics } from "./buildKind";
+import Planned from "./views/Planned.vue";
+import PlanForm from "./components/PlanForm.vue";
+import NetNow from "./components/NetNow.vue";
+import PlanNow from "./components/PlanNow.vue";
+import { plansToAnswer } from "./plans";
 import Relay from "./views/Relay.vue";
 import { isHeld, toDecide } from "./relay";
 import { loadWizard, wizard, wizardLoaded } from "./wizardState";
@@ -87,8 +93,10 @@ const Games = defineAsyncComponent(() => import("./games/Games.vue"));
 type RailItem = { id: string; label: string; icon: string; page: ViewName; side?: "chats" };
 const RAIL: RailItem[] = [
   { id: "operate", page: "operate", label: "nav.operate", icon: "M4 17a8 8 0 1 1 16 0M12 17l4-5M3 20h18" },
+  { id: "band", page: "band", label: "nav.band", icon: "M3 19h18M3 15h3l2-6 2 6h2l2-11 2 11h5" },
   { id: "chats", page: "operate", side: "chats", label: "nav.chats", icon: "M7 4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9l-5 3v-4a4 4 0 0 1-1-3V8a4 4 0 0 1 4-4Zm0 6h10M7 13h6" },
   { id: "files", page: "files", label: "nav.files", icon: "M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5" },
+  { id: "planned", page: "planned", label: "nav.planned", icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 13v3l2 1" },
   { id: "relay", page: "relay", label: "nav.relay", icon: "M3 6h11v9H3zM3 6l5.5 5L14 6M14 18h7m-3-3 3 3-3 3" },
   { id: "broadcasts", page: "broadcasts", label: "nav.broadcasts", icon: "M4 11v2a1 1 0 0 0 1 1h2l5 4V6L7 10H5a1 1 0 0 0-1 1Zm13-2a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11" },
   { id: "logbook", page: "logbook", label: "nav.logbook", icon: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Zm0 13a3 3 0 0 1 3-3h11M9 8h6" },
@@ -125,8 +133,12 @@ watch(() => chat.open, (now, before) => { if (before && !now) viaOperate.value =
 watch(modemState, (s) => { if (callAsk.open && linkStarted(s)) answerCall(false); });
 /** Relay is on the rail while this station relays, or still holds a message. */
 const showRelay = computed(() => !!relay.settings?.on || relay.items.some(isHeld) || app.page === "relay");
+/** Only for a radio whose spectrum can be shown (owner, 28 Dec). */
+const showBand = computed(() => !!snapshot.value?.rig.bandScope);
+// Another radio was chosen while the page was open: there is nothing left on it.
+watch(showBand, (there) => { if (!there && snapshot.value && app.page === "band") app.page = "operate"; });
 /** The rail as shown: Diagnostics only in development builds (owner, 26 Dec). */
-const railItems = computed(() => RAIL.filter((r) => (r.id !== "diagnostics" || showDiagnostics(info.value)) && (r.id !== "relay" || showRelay.value)));
+const railItems = computed(() => RAIL.filter((r) => (r.id !== "diagnostics" || showDiagnostics(info.value)) && (r.id !== "relay" || showRelay.value) && (r.id !== "band" || showBand.value)));
 /** The rail item for where the operator is. */
 function railOn(r: RailItem): boolean {
   if (r.id === "operate") return atHome.value;
@@ -283,9 +295,9 @@ const RAIL_BADGE: Partial<Record<string, { item: BadgeItem; words: string }>> = 
   broadcasts: { item: "broadcasts", words: "nav.broadcastsNew" },
   games: { item: "games", words: "nav.gamesNew" },
 };
-/** Relay's counter is not news but work: the messages that wait for a yes or no. */
-const railCount = (id: string) => (id === "relay" ? toDecide(relay.items) : RAIL_BADGE[id] ? badges.count(RAIL_BADGE[id].item) : 0);
-const railWords = (id: string) => (id === "relay" ? "nav.relayDecide" : RAIL_BADGE[id]!.words);
+/** Relay's and Planned's counters are not news but work: what waits for a yes or no. */
+const railCount = (id: string) => (id === "relay" ? toDecide(relay.items) : id === "planned" ? plansToAnswer(plans.items) : RAIL_BADGE[id] ? badges.count(RAIL_BADGE[id].item) : 0);
+const railWords = (id: string) => (id === "relay" ? "nav.relayDecide" : id === "planned" ? "nav.plannedAnswer" : RAIL_BADGE[id]!.words);
 const where = computed(() => {
   const p = activeProfile.value;
   if (!p) return "";
@@ -417,6 +429,8 @@ watch(
       void reloadDiscovery();
       void reloadTransfers();
       void reloadRelay();
+      void reloadPlans();
+      void reloadNets();
     }
   },
 );
@@ -608,6 +622,8 @@ onUnmounted(() => {
       {{ b.text }}
       <button v-if="b.canDismiss" class="quiet" @click="dismissRigBanner(b.banner)">{{ t("banner.dismiss") }}</button>
     </p>
+    <PlanNow v-if="!setup" />
+    <NetNow v-if="!setup" />
     <p data-help="notice" v-if="app.view?.callFailed" class="banner err" role="alert">
       {{ t("banner.callFailed", { reason: app.view.callFailed }) }}
       <button class="quiet" @click="app.view && (app.view.callFailed = null)">{{ t("banner.dismiss") }}</button>
@@ -656,9 +672,11 @@ onUnmounted(() => {
         <Conversations v-else-if="app.page === 'conversations'" />
         <Games v-else-if="app.page === 'games' && activeProfile" :key="JSON.stringify([activeProfile.id,gameRevision])" :station="activeProfile" />
         <Files v-else-if="app.page === 'files'" />
+        <Planned v-else-if="app.page === 'planned'" />
         <Relay v-else-if="app.page === 'relay'" />
         <Logbook v-else-if="app.page === 'logbook'" />
         <MapView v-else-if="app.page === 'map'" />
+        <Band v-else-if="app.page === 'band'" />
         <Propagation v-else-if="app.page === 'propagation'" />
         <Broadcasts v-else-if="app.page === 'broadcasts'" />
         <Settings v-else-if="app.page === 'settings'" />
@@ -670,6 +688,7 @@ onUnmounted(() => {
   <StationMenu />
   <SendFileDialog />
   <CallConfirm />
+  <PlanForm />
   <SwitchConfirm />
   <BroadcastDetail />
   <Tour v-if="snapshot && !setup && !startupError" :go="tourGo" @begin="tourBegin" @end="tourEnd" />
@@ -772,7 +791,8 @@ header[data-fit~="2"] > .state { flex: none; }
 }
 .rail button:hover { color: var(--text); }
 .rail button.selected { background: var(--raised); color: var(--accent); }
-.rail button { position: relative; }
+/* On a low window the buttons give up their padding, not their words. */
+.rail button { position: relative; min-height: 46px; }
 .rail button[data-rail="diagnostics"] { margin-top: auto; }
 /* Without Diagnostics, Settings goes to the foot alone. */
 .rail button:not([data-rail="diagnostics"]) + button[data-rail="settings"] { margin-top: auto; }

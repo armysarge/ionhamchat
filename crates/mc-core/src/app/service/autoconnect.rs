@@ -26,6 +26,9 @@ fn joins_in(cmd: &AppCommand) -> bool {
             | AppCommand::SendUnencrypted { .. }
             | AppCommand::ProposeQsy { .. }
             | AppCommand::AnswerQsy { .. }
+            | AppCommand::ProposePlan { .. }
+            | AppCommand::AnswerPlan { .. }
+            | AppCommand::CancelPlan { .. }
     )
 }
 

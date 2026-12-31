@@ -136,6 +136,9 @@ mod tests {
             name_source: None,
             qth_source: None,
             modem: None,
+            my_call: None,
+            my_grid: None,
+            log_sent: None,
         }
     }
 

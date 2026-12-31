@@ -276,6 +276,20 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     // Relay: the lists in relay.ts and the results of a signature check.
     "relay.state.": () => constOf("relay.ts", "RELAY_STATES"),
     "relay.detail.": () => constOf("relay.ts", "RELAY_DETAILS"),
+    // Planned contacts: the lists in plans.ts.
+    "plans.state.": () => constOf("plans.ts", "PLAN_STATES"),
+    "plans.repeat.": () => constOf("plans.ts", "PLAN_REPEATS"),
+    "plans.time.": () => ["missing", "passed", "tooFar"],
+    // Nets: the lists in nets.ts.
+    "nets.stand.": () => constOf("nets.ts", "NET_STANDS"),
+    "nets.says.": () => constOf("nets.ts", "NET_SAYS"),
+    "nets.traffic.": () => constOf("nets.ts", "NET_TRAFFIC"),
+    "nets.state.": () => ["own", "offered"],
+    "nets.ended.": () => ["closed", "silent", "ended"],
+    "nets.now.": () => ["checkIn", "turn", "next", "confirm", "running"],
+    "notify.net.": () => constOf("nets.ts", "NET_NOTICES"),
+    "notify.netPlan.": () => constOf("plans.ts", "NET_PLAN_NOTICES"),
+    "notify.plan.": () => constOf("plans.ts", "PLAN_NOTICES"),
     "remote.level.": () => ["view", "operate", "settings"],
     "viewer.trouble.": () => VIEWER_TROUBLES,
     "remote.levelHint.": () => ["view", "operate", "settings"],
@@ -293,6 +307,8 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     // The waterfall's look (owner, 30 Nov).
     "waterfall.speedOpt.": () => constOf("waterfallLook.ts", "SPEEDS"),
     "waterfall.palette.": () => constOf("waterfallLook.ts", "PALETTES"),
+    // Why the Band page has no picture.
+    "band.why.": () => constOf("views/Band.vue", "WHY"),
     "rig.refused.": () => constOf("rig.ts", "REFUSALS"),
     "settings.tabs.": () => constOf("views/Settings.vue", "TABS"),
     // Updates (U1): the shell's states and the core's install refusals (updates.ts).
@@ -317,6 +333,15 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
     // M5: the wizard's steps, and My own Mercury's endpoints (endpoints.rs names them).
     "wizard.steps.": () => constOf("wizard.ts", "STEPS"),
     "licences.kind.": () => constOf("components/Licences.vue", "KINDS"),
+    "gps.kind.": () => ["serial", "gpsd", "network"],
+    "gps.kindHint.": () => ["serial", "gpsd", "network"],
+    "gps.chars.": () => ["4", "6", "8"],
+    "gps.state.": () => ["opening", "searching", "lost", "fix"],
+    "gps.problem.": () => unionOf("GpsProblem.ts"),
+    "logging.format.": () => unionOf("LogFormat.ts"),
+    "logging.formatHint.": () => unionOf("LogFormat.ts"),
+    "logging.failure.": () => unionOf("LogFailure.ts"),
+    "logging.state.": () => ["sent", "failed", "noBand", "notSent"],
     "logbook.export.formatOpt.": () => unionOf("ExportFormat.ts"),
     "features.": () => ["connectedChat", "files", "broadcast", "tune", "telemetry", "encryption", "busyControl"],
     "profile.endpoint.": () => ["control", "data", "broadcast", "telemetry"],

@@ -5,7 +5,8 @@
   // The whole window with the shell and the core replaced: a station with a link, a chat and heard
   // stations. Every command that is not a question goes to window.sent, so a test can see that
   // nothing was pressed. ?new shows the setup guide, ?lang=fr another language, ?full the fullest
-  // header there is (as lab/windows/header-check.mjs), ?rx Receive only.
+  // header there is (as lab/windows/header-check.mjs), ?rx Receive only, ?band a
+  // radio that sends its spectrum (window.bandPicture).
   const options = new URLSearchParams(location.search);
   localStorage.clear();
   // ?shots: for the manual's pictures, without the offer of a tour over the page.
@@ -30,17 +31,20 @@
     session: linked ? { peer: "N1TEST", direction: "outgoing", sinceUtc: at(3), peerApp: "IonHamChat", sessionId: "s", bandwidth: "500", caps: [], files: true, peerMaxFile: 1_000_000, security: "plain", ping: true, signature: null, relays: false } : null,
     discovery: { malformed: 0, unsupported: 0 },
     telemetry: { link: { type: "up" }, snrDb: null, txMode: null, rxMode: null, queuedBytes: null, ackedBps: null, audio: null, frequency: read(14_110_000), band: "20m", listenMode: null },
-    currentQso: null, finaliseOnDisconnect: false, adifMode: "DYNAMIC", busyDetect: true,
+    currentQso: null, finaliseOnDisconnect: false, adifMode: "DYNAMIC", busyDetect: true, logTargets: [{ id: "p1", on: true, place: { kind: "program", format: "adif", host: "127.0.0.1", port: 2333 } }, { id: "f1", on: false, place: { kind: "file", path: "/home/pat/ionhamchat-log.adi" } }],
+    gps: { on: options.has("gps"), source: { kind: "serial", port: "/dev/ttyACM0", baud: 9600 }, chars: 6, state: options.has("gps") ? "fix" : "off", problem: null, detail: null, lat: options.has("gps") ? -25.7479 : null, lon: options.has("gps") ? 28.2293 : null, atUtc: options.has("gps") ? at(0) : null, locator: options.has("gps") ? "KG44cg" : null },
     busyTuning: { settings: { thresholdDb: 6, hysteresisDb: 2, debounceMs: 100, hangMs: 500 }, saved: false, taken: null, calibration: null },
     txWait: null, ignoreBusyUntilUtc: null, broadcastGaps: { cq: null, beacon: null, qsy: null, message: null }, stationId: { linkSinceUtc: null },
     uiLanguage: options.get("lang") ?? "en",
-    notifyPrefs: { enabled: true, message: true, incoming: true, callFailed: true, delivery: true, heardFavourite: true, heardAny: false, fault: true, beaconRefused: true, sound: false, hideText: false, quietStart: null, quietEnd: null, labEnabled: false },
+    notifyPrefs: { enabled: true, message: true, incoming: true, callFailed: true, delivery: true, heardFavourite: true, heardAny: false, fault: true, beaconRefused: true, plan: true, planMinutes: 10, sound: false, hideText: false, quietStart: null, quietEnd: null, labEnabled: false },
     encryption: { available: true, hasKey: false, fingerprint: null, sharedAs: null, acknowledged: full, on: false, signingOn: false, trusted: [] },
     psk: { enabled: false, reporting: false, whyNot: null, spotsSent: 0, lastSentUtc: null, lastError: null, lookupOn: false },
     rig: { link: { type: "up" }, frequency: read(14_110_000), mode: "PKTUSB", passbandHz: 3000, vfo: null, split: null, rfPower: null, ptt: "off", pttCheckOff: false, fault: null, banners: [], meters: { swr: null, alc: null, power: null }, caps: null, ownerCheck: { type: "ok" }, txLevelApplied: null, daemon: null, modemKeyed: false },
     tune: { supported: true, active: false, endsUtc: null, levelDbfs: -10 }, scheduleNext: null, qsy: null, away: { on: full, auto: full }, autoConnect: [],
     modemCapabilities: { existing: can }, stationModems: [modem],
   };
+  // ?band: built-in control of a radio that can be tuned.
+  if (options.has("band")) Object.assign(snapshot.rig, { bandScope: true, frequency: read(14_105_000), caps: { canSetFreq: true, canSetMode: true, canSetVfo: false, canSplit: false, canSetPower: false, modes: ["USB", "PKTUSB"] } });
   // The core's questions and its answers; any other command is something being done.
   const point = { host: "127.0.0.1", port: 4532 };
   const answers = {
@@ -50,10 +54,48 @@
     history: { type: "history", messages: [message(1, "out", "Hello from Pretoria"), message(2, "in", "Good copy")] },
     rigSettings: { type: "rigSettings", config: { freqControl: "none", external: point, flrig: point, cat: {}, ptt: { method: "none" }, restoreOnStartup: false, offsetHz: 0, readEveryS: 1, dataMode: "keep", hamlibDir: "" }, region: 1, schedule: { enabled: false, slots: [] } },
   };
+  // ?plans: planned contacts of every kind, one of them taking place now and one missed.
+  const plan = (id, peer, state, minutes, more = {}) => ({ id, kind: "contact", peer, state, detail: null, startUtc: at(-minutes), repeat: "never", iCall: true, freqHz: 14_105_000, mode: "PKTUSB", modem: "mercury", note: "", untold: false, clockOffS: null, moveRadio: false, active: false, moved: "no", fromHz: null, missedUtc: null, ...more });
+  const plans = !options.has("plans") ? [] : [
+    plan("a1", "N1TEST", "agreed", -2, { active: true, moved: "yes", moveRadio: true, fromHz: 7_047_000, freqHz: 14_110_000 }),
+    plan("a2", "N2TEST", "agreed", -3, { active: true, iCall: false, modem: "varaHf" }),
+    plan("b1", "N3TAA", "offered", 1500, { note: "Bring the antenna results", clockOffS: 420, iCall: false }),
+    plan("c1", "N3TAB", "own", 2900, { repeat: "weekly", modem: "", missedUtc: at(9000) }),
+    plan("d1", "N3TAC", "proposed", 4000, { untold: true, repeat: "daily" }),
+    plan("d2", "N3TAD", "proposed", 4100, { detail: "unsupported", untold: true }),
+    plan("e1", "N3TAE", "declined", 600, { detail: "them" }),
+    plan("n1", "N0CALL", "own", 3000, { kind: "net", note: "Sunday Net", repeat: "weekly" }),
+    plan("n2", "N5NET", "offered", 1600, { kind: "net", note: "Coast Net", iCall: false, mode: "" }),
+    plan("e2", "N3TAF", "cancelled", 700, { detail: "me", untold: true }),
+  ];
+  // ?contacts: finished contacts, one of each kind that Settings → Logging makes.
+  const contact = (id, peer, freq, logSent) => ({ id, sessionId: null, peer, startUtc: at(60 * id), endUtc: at(60 * id - 12), grid: "JF96", band: freq && "20m", freq: freq && { ...read(freq), source: "operator" }, bandwidth: "500", txModes: null, rxModes: null, rstSent: "599", rstRcvd: "579", name: "Pat", qth: null, myPower: null, notes: null, state: "final", rstRcvdSource: null, nameSource: null, qthSource: null, modem: "Mercury", myCall: "N0CALL", myGrid: "KG33", logSent: logSent.map((failure) => ({ target: "p1", failure, detail: null, atUtc: at(5) })) });
+  if (options.has("contacts")) answers.qsos = { type: "qsos", qsos: [contact(1, "N1SENT", 14_110_000, [null]), contact(2, "N2FAIL", 14_110_000, ["nobodyListening"]), contact(3, "N3BAND", null, ["noBand"]), contact(4, "N4NEW", 14_110_000, [])] };
+  // ?net: a net with stations that stand everywhere they can: =mine run here, =heard one of another
+  // station, =in one this station is in (its turn), =over one that has ended. Any of them has a past one.
+  const seat = (no, call, more = {}) => ({ no, call, traffic: "none", byHand: false, confirmed: no !== null, inUtc: at(9), calledUtc: null, spokeUtc: null, leftUtc: null, ...more });
+  const line = (minutes, call, text) => ({ atUtc: at(minutes), call, text });
+  const netKind = options.get("net");
+  const callsign = profile.callsign;
+  const net = (more) => ({
+    id: 7, name: "Sunday Net", netCall: "N5NET", mine: false, modem: "mercury", freqHz: 7_110_000, openedUtc: at(10), lastUtc: at(1), closedUtc: null, ended: null, turn: "N2TEST", then: "N3TAA", me: "no", traffic: "none", report: "", reportOnTurn: false, hidden: false,
+    stations: [seat(1, "N1TEST", { traffic: "traffic", calledUtc: at(4), spokeUtc: at(3) }), seat(2, "N2TEST", { calledUtc: at(2) }), seat(3, "N3TAA"), seat(4, "N3TAB", { byHand: true }), seat(5, "N3TAC", { traffic: "priority", confirmed: false }), seat(6, "N3TAD", { leftUtc: at(2) }), seat(null, "N3TAE")],
+    lines: [line(10, "N5NET", "NET OPEN Sunday Net"), line(9, "N1TEST", "NET IN N5NET TFC"), line(6, "N5NET", "NET OK 1 N1TEST N2TEST N3TAA"), line(4, "N5NET", "NET NEXT 1 N1TEST N2TEST"), line(3, "N1TEST", "Rain 12 mm, one message for N3TAA"), line(2, "N5NET", "NET NEXT 2 N2TEST N3TAA")], ...more,
+  });
+  const nets = {
+    current: netKind === "mine" || netKind === "over" ? net({ mine: true, netCall: callsign, ...(netKind === "over" ? { closedUtc: at(0), ended: "closed", turn: null, then: null } : {}) }) : netKind === "heard" ? net({}) : netKind === "in" ? net({ me: "in", turn: callsign, stations: [...net({}).stations, seat(8, callsign, { calledUtc: at(1) })] }) : null,
+    past: netKind ? [net({ id: 3, openedUtc: at(10_000), closedUtc: at(9_950), lines: [] })] : [],
+  };
   const lists = { heardBroadcasts: "broadcasts", activity: "entries", frequencies: "entries", transfers: "transfers", qsos: "qsos", macros: "macros", relayItems: "items", mapStations: "stations", serialPorts: "ports", catRadios: "radios" };
   const questions = ["relaySettings", "bandLevels", "awaySettings", "builtInInfo", "audioSettings", "beaconContent", "previewBeaconFields", "shareSettings", "fileSettings", "hamlibModels", "catLog", "getModemLaunch", "updateBlocker"];
   function core(cmd) {
     if (answers[cmd.type]) return answers[cmd.type];
+    if (cmd.type === "plans") return { type: "plans", plans };
+    if (cmd.type === "nets") return { type: "nets", ...nets };
+    if (cmd.type === "netDo") {
+      window.sent.push(`netDo ${JSON.stringify(cmd.action)}`);
+      return { type: "nets", ...nets };
+    }
     if (lists[cmd.type]) return { type: cmd.type, [lists[cmd.type]]: [] };
     if (!questions.includes(cmd.type)) window.sent.push(cmd.type);
     return { type: "done" };
@@ -71,8 +113,8 @@
   // ?viewer: this window shows another station; =operate or =view is this device's level, =down an unreachable
   // station, =first one that has not answered yet, =known this computer's own with a station it knows.
   const mode = options.get("viewer");
-  const reads = ["snapshot", "conversations", "history", "searchHistory", "heard", "heardBroadcasts", "activity", "macros", "frequencies", "bandLevels", "relayItems", "relaySettings", "transfers", "qsos", "getWizard", "builtInInfo", "awaySettings", "rigSettings", "fileSettings", "audioSettings", "shareSettings", "beaconContent", "previewBeaconFields", "mapStations", "heardObservations"];
-  const operates = ["call", "sendChat", "expandMacro", "sendCq", "sendBeaconNow", "sendBroadcastMessage", "setBeacon", "setReceiveOnly", "sendFile", "rigSet", "tune", "setFavourite", "saveMacro", "saveFrequency", "setAway", "decideRelay", "updateQso"];
+  const reads = ["snapshot", "conversations", "history", "searchHistory", "heard", "heardBroadcasts", "activity", "macros", "frequencies", "bandLevels", "relayItems", "relaySettings", "plans", "nets", "transfers", "qsos", "getWizard", "builtInInfo", "awaySettings", "rigSettings", "fileSettings", "audioSettings", "shareSettings", "beaconContent", "previewBeaconFields", "mapStations", "heardObservations"];
+  const operates = ["call", "sendChat", "expandMacro", "sendCq", "sendBeaconNow", "sendBroadcastMessage", "setBeacon", "setReceiveOnly", "sendFile", "rigSet", "tune", "setFavourite", "saveMacro", "saveFrequency", "setAway", "decideRelay", "proposePlan", "answerPlan", "cancelPlan", "finishPlan", "setPlanRadio", "keepPlan", "dismissPlan", "netDo", "updateQso"];
   const role = mode === "view" ? "view" : "operate";
   const known = { id: "d4", name: options.has("shots") ? "N0CALL" : "ZS6ABC", hosts: ["192.168.1.20", "shack-pc.local"], port: 47810, role };
   const down = { state: "down", why: "unreachable", again: true };
@@ -88,6 +130,26 @@
   // An event of the core's, in its turn: window.coreSays({ type: "activity", entry: {...} }).
   let seq = snapshot.seq;
   window.coreSays = (event) => window.shell("mc://event", { seq: ++seq, generation: snapshot.generation, event });
+  /** The radio's spectrum around `dial` in USB: noise, and a few signals at their own frequencies. */
+  window.bandPicture = (dial, span = 25_000) => {
+    const signals = [[14_093_200, 110, 300], [14_098_600, 85, 1100], [14_106_400, 62, 1100], [14_119_000, 120, 1300], [14_124_800, 95, 250]];
+    const points = Array.from({ length: 475 }, (_, i) => {
+      const hz = dial - span + (i / 474) * 2 * span;
+      const on = signals.reduce((sum, [at, high, half]) => sum + high * Math.exp(-(((hz - at) / half) ** 4)), 0);
+      return Math.round(Math.min(160, 26 + Math.random() * 14 + on * (0.8 + Math.random() * 0.2)));
+    });
+    return { state: "on", lowHz: dial - span, highHz: dial + span, centred: true, points: points.map((v) => v.toString(16).padStart(2, "0").toUpperCase()).join("") };
+  };
+  /** Half a minute of it, at once. */
+  window.bandFor = (dial) => {
+    const now = performance.now;
+    const start = performance.now();
+    for (let i = 0; i <= 150; i++) {
+      performance.now = () => start + i * 200;
+      window.shell("mc://band", window.bandPicture(dial));
+    }
+    performance.now = now;
+  };
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
   window.__TAURI_INTERNALS__ = {
     metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } },
@@ -96,6 +158,7 @@
       if (name === "plugin:event|listen") return (heardBy[args.event] ??= []).push(args.handler);
       if (name === "app_call") return structuredClone(core(args.cmd));
       if (name === "app_info") return { app_version: "0.5.0", build: "test", startup_error: null, simulator: options.has("remote") };
+      if (name === "set_band_visible") return window.sent.push(`band ${args.visible}`);
       if (name === "viewer_status") return viewer;
       if (name.startsWith("viewer_")) window.sent.push(`${name} ${JSON.stringify(args)}`);
       if (name === "viewer_pair") return new Promise((done, fail) => (window.answerPairing = (reason) => (reason ? fail({ code: "refused", key: "errors.refused", reason, message: "" }) : done("d4"))));

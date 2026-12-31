@@ -63,8 +63,8 @@ export function describeError(e: unknown): string {
   if (e && typeof e === "object" && "code" in e) {
     const err = e as AppError;
     if (err.code === "validation" && err.errors.length) return err.errors.map((f) => `${f.field}: ${f.message}`).join("; ");
-    // Encryption, chat-extras, relay, update and remote refusals have words of their own; the others show the core's.
-    if (err.code === "refused" && /^(encryption|extras|updates|psk|relay|remote|viewer)\./.test(err.reason) && te(err.reason)) return t(err.reason);
+    // Encryption, chat-extras, planned-contact, net, relay, update and remote refusals have words of their own; the others show the core's.
+    if (err.code === "refused" && /^(encryption|extras|updates|plans|nets|psk|logging|gps|relay|remote|viewer)\./.test(err.reason) && te(err.reason)) return t(err.reason);
     if (te(err.key)) {
       return err.code === "notFound" ? t(err.key, { id: err.id }) : t(err.key, { message: "message" in err ? err.message : "" });
     }
@@ -72,6 +72,12 @@ export function describeError(e: unknown): string {
   }
   return String(e);
 }
+
+/** The core refused what was typed in this field. */
+export const wrongField = (e: unknown, field: string): boolean => {
+  const err = e as AppError | null;
+  return !!err && typeof err === "object" && err.code === "validation" && err.errors.some((f) => f.field === field);
+};
 
 export interface View {
   snapshot: AppSnapshot;
@@ -100,6 +106,10 @@ export interface MirrorHooks {
   transfer?: (t: TransferView) => void;
   /** The messages carried for others changed: read them again. */
   relayChanged?: () => void;
+  /** A planned contact changed: read them again. */
+  plansChanged?: () => void;
+  /** The net on the screen or the past ones changed: read them again. */
+  netsChanged?: () => void;
   /** Every event, after it is applied (desktop notifications). */
   event?: (event: AppEvent) => void;
   /** The local copy was rebuilt from a snapshot: message events may be missing. */
@@ -243,6 +253,9 @@ export class Mirror {
       case "stationId":
         v.snapshot.stationId = ev.view;
         break;
+      case "gps":
+        v.snapshot.gps = ev.gps;
+        break;
       case "telemetry":
         v.snapshot.telemetry = ev.telemetry;
         break;
@@ -292,6 +305,12 @@ export class Mirror {
         break;
       case "transfer":
         this.safely(() => this.hooks.transfer?.(ev.transfer));
+        break;
+      case "plansChanged":
+        this.safely(() => this.hooks.plansChanged?.());
+        break;
+      case "netsChanged":
+        this.safely(() => this.hooks.netsChanged?.());
         break;
       case "relayChanged":
         this.safely(() => this.hooks.relayChanged?.());

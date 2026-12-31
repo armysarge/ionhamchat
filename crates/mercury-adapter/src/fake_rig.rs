@@ -25,6 +25,7 @@ struct State {
     /// `set_ptt` answers this error and leaves the PTT as it was.
     set_ptt_error: Option<i32>,
     delay: Duration,
+    silent: bool,
     caps: RigCaps,
     levels: HashMap<&'static str, f32>,
     log: Vec<String>,
@@ -92,6 +93,7 @@ impl FakeRigctld {
             ptt_error: None,
             set_ptt_error: None,
             delay: Duration::ZERO,
+            silent: false,
             caps: dummy_caps(),
             levels: HashMap::from([("RFPOWER", 0.5), ("SWR", 1.2), ("ALC", 0.1), ("RFPOWER_METER", 0.4)]),
             log: vec![],
@@ -136,6 +138,10 @@ impl FakeRigctld {
     /// `set_ptt` fails with this Hamlib error code (None: it works).
     pub fn set_ptt_error(&self, code: Option<i32>) {
         self.state.lock().unwrap().set_ptt_error = code;
+    }
+    /// The radio is off: rigctld's frequency reads time out.
+    pub fn silent(&self, on: bool) {
+        self.state.lock().unwrap().silent = on;
     }
     /// Wait this long before every reply.
     pub fn delay(&self, d: Duration) {
@@ -223,6 +229,7 @@ fn answer(s: &mut State, line: &str) -> String {
     let args: Vec<&str> = it.collect();
     let ok = |name: &str| format!("{name}: {}\nRPRT 0\n", args.join(" "));
     match cmd {
+        "f" if s.silent => "get_freq:\nRPRT -5\n".into(),
         "f" => format!("get_freq:\nFrequency: {}\nRPRT 0\n", s.freq),
         "F" => match args.first().and_then(|a| a.parse().ok()) {
             Some(hz) => {

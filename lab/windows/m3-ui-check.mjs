@@ -487,7 +487,10 @@ try {
   await s.eval(setInput("form.station-info input[name=email]", "op@example.org"));
   await s.eval("document.querySelector('form.station-info button[type=submit]').click()");
   await until(s, "/saved/i.test(document.querySelector('form.station-info .saved')?.textContent ?? '')", "station information saved");
+  await s.eval("document.getElementById('tab-logging').click()");
+  await until(s, "!!document.querySelector('input.finalise-on-disconnect')", "the Logging tab");
   if (await s.eval("document.querySelector('input.finalise-on-disconnect').checked")) throw new Error("finalise on disconnect is on by default");
+  await s.eval("document.getElementById('tab-station').click()");
   await until(s, "document.querySelectorAll('.macro-editor .macro').length === 3", "the three seeded macros in the editor");
   await s.eval("document.querySelector('.macro-editor button.macro-add').click()");
   await s.eval(setInput(".macro-editor form.macro-edit input[name=name]", "Contact"));

@@ -10,7 +10,7 @@ import { call, describeError } from "../api";
 import type { AppError } from "../bindings/AppError";
 import type { ShareField } from "../bindings/ShareField";
 import { SHARE_FIELDS, setShareSettings, shareSettings } from "../extras";
-import { activeProfile } from "../store";
+import { activeProfile, snapshot } from "../store";
 import { markUnsaved } from "../unsavedForms";
 
 const { t } = useI18n();
@@ -115,6 +115,7 @@ async function save() {
         <span v-if="errors[f]" class="field-error">{{ errors[f] }}</span>
       </label>
     </div>
+    <p v-if="snapshot?.gps?.locator" class="muted small gps-in-use">{{ t("gps.inUse", { locator: snapshot.gps.locator }) }}</p>
     <p class="muted small">{{ t("stationInfo.emailNote") }}</p>
     <p v-if="formError" class="err" role="alert">{{ formError }}</p>
     <div class="row">

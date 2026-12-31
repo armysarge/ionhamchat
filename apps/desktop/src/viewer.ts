@@ -29,13 +29,13 @@ export const stationOnScreen = (s: ViewerStatus | null): KnownStation | null => 
 
 /** Done only at the station itself, whatever the device's level (policy.rs). */
 export const STATION_ONLY: ReadonlySet<string> = new Set([
-  "getModemLaunch", "setModemLaunch", "exportPublicKey", "readPublicKey", "addTrustedStation", "saveDiagnostics",
+  "getModemLaunch", "setModemLaunch", "saveLogFile", "exportPublicKey", "readPublicKey", "addTrustedStation", "saveDiagnostics",
   "createStationKey", "deleteStationKey", "removeTrustedStation", "deleteProfile",
   "showInFolder", "diagnosticsPreview", "updateBlocker", "holdForUpdate", "shutdown",
 ]);
 /** Done by the shell on this computer, or by it in another way, and the command there that decides. */
 const BY_THE_SHELL: Record<string, string | null> = {
-  setUiLanguage: null, setNotifyPrefs: null, exportLogbook: null, exportConversation: null, prepareFile: "sendFile",
+  setUiLanguage: null, setNotifyPrefs: null, exportLogbook: null, exportConversation: null, exportNet: null, prepareFile: "sendFile",
 };
 
 /** Why this device may not do `command` at the station, as an i18n key, or "". `commands`: what the station lets it do. */

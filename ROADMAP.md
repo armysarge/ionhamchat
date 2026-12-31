@@ -14,6 +14,8 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 | Beta 10 | Released 22 December 2026 |
 | Beta 11 | [Released 23 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.11) |
 | Beta 12 | [Released 26 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.12) |
+| Beta 13 | [Released 27 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.5.0-beta.13) |
+| 0.6.0-beta.1 | [Released 29 December 2026](https://github.com/armysarge/ionhamchat/releases/tag/v0.6.0-beta.1) |
 | 0.6.0 | The first release out of beta, with the features listed under "Before 1.0" |
 | 1.0 | February 2027 |
 
@@ -49,7 +51,7 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 
 ## Before 1.0
 
-- **Encryption** is *in the beta* for the Mercury modem, which encrypts by itself, and comes to VARA HF, XARA HF, Data2G and Aether HF in the next version, where IonHamChat encrypts: messages and files between two stations that hold each other's public key, never on by default. Setting up keys for your own Mercury comes later (see below). Encrypting amateur radio traffic is illegal in most countries. IonHamChat shows this warning, and encryption stays off until you have acknowledged it. Lawful use is your responsibility.
+- **Encryption** is *in the beta* for the Mercury modem, which encrypts by itself, and since 0.5.0-beta.13 for VARA HF, XARA HF, Data2G and Aether HF, where IonHamChat encrypts: messages and files between two stations that hold each other's public key, never on by default. Setting up keys for your own Mercury comes later (see below). Encrypting amateur radio traffic is illegal in most countries. IonHamChat shows this warning, and encryption stays off until you have acknowledged it. Lawful use is your responsibility.
 - **Done:** **signed messages** (in 0.5.0-beta.4), so that field testing covers them: "Sign my messages" (off by default) signs each link once at its start and each broadcast with a second frame, with the station key encryption uses; signatures received are always checked against the trusted stations.
 - **Field testing on air** between two stations with real radios, including longer sessions on links of varying quality.
 - **Modem benchmark:** Mercury against VARA HF over the same simulated channels.
@@ -60,7 +62,7 @@ IonHamChat is in beta. It has not been tested on air beyond one radio, an Icom I
 These were planned for after 1.0 and moved before it (owner's decision, 23 December 2026). Each item needs its own protocol proposal and tests before it ships.
 
 1. **Animated tour** of the app for new users. *Done early: in the beta, offered once and under Settings → About.*
-2. **Network station service:** your station (the desktop app, or a Raspberry Pi with no screen) can be controlled from another device over an encrypted connection. Devices are paired with a QR code and can be revoked. The modem's own ports are never exposed. *Built, and coming in 0.6.0. Not tried yet on a real Raspberry Pi or with a radio.*
+2. **Network station service:** your station (the desktop app, or a Raspberry Pi with no screen) can be controlled from another device over an encrypted connection. Devices are paired with a QR code and can be revoked. The modem's own ports are never exposed. *In 0.5.0-beta.13: your station from another computer. The Raspberry Pi package is built and comes later. Not tried yet on a real Raspberry Pi or with a radio.*
 3. **IonHamChat Mobile:** an Android app first, then iOS, working as a remote screen for your station. The radio, modem and audio stay with the station.
 4. **MercuryMail:** addressed mail that is delivered later, with mailbox limits, expiry and delivery states, kept separate from chat.
 5. **Relay:** reach a station you cannot hear by passing a message through one that hears you both. *First part done: in 0.5.0-beta.12, through one station in between, with receipts. Tested with simulated stations only, not on the air.*
@@ -71,11 +73,11 @@ These were planned for after 1.0 and moved before it (owner's decision, 23 Decem
     - **On the air:** a relaying station follows the same rules as any other. It waits for a clear channel and identifies itself. Passing on messages for others is restricted in some countries, so the Relay settings and the manual tell operators to check their licence first.
     - MercuryMail holds mail until it is collected; relay passes a chat message on while the stations are on the air.
 6. **GPS, world map and spotting:**
-   - **GPS device:** connect a GPS receiver for your own station's position.
-   - **World map:** the stations you have contacted and heard, with a date picker that starts on today. *In the beta: pins from grid locators, with the Maidenhead grid; GPS positions and gateway pins come later.*
+   - **GPS device:** connect a GPS receiver for your own station's position. *In 0.6.0-beta.1. Not tried yet with a real receiver.*
+   - **World map:** the stations you have contacted and heard, with a date picker that starts on today. *In the beta: pins from grid locators, with the Maidenhead grid, and day and night; GPS positions and gateway pins come later.*
    - **Positions:** each callsign is placed from a GPS position when one is known, otherwise from its grid locator. Email and AI gateway stations appear as pins on the map.
    - **PSK Reporter:** report the stations you hear to PSK Reporter. This sends data over the internet, so the setup guide explains what is sent and has a switch to turn it off, which is also in Settings. *In the beta: on by default (owner's decision, 2 Dec 2026).*
-7. **Other integrations:** logging programs, forms and an email gateway, each as a separate option with its own internet permission. A station that runs a gateway (email, AI) can advertise it in its beacon with a short abbreviation, with a switch per gateway, and only once that gateway is set up and working.
+7. **Other integrations:** logging programs, forms and an email gateway, each as a separate option with its own internet permission. A station that runs a gateway (email, AI) can advertise it in its beacon with a short abbreviation, with a switch per gateway, and only once that gateway is set up and working. *In 0.6.0-beta.1: finished contacts go to logging programs on your own network. Not tried yet with a real one.*
 8. **Frequency slots:** first dial-offset slots set through rig control, later audio slots inside the passband, which need a change to Mercury.
 9. **User manual:** a PDF with screenshots generated from the app. *Done early: [IonHamChat-manual.pdf](manual/IonHamChat-manual.pdf), in English.*
 10. **Help inside the app:** *Done early: in 0.5.0-beta.12.*
@@ -83,12 +85,16 @@ These were planned for after 1.0 and moved before it (owner's decision, 23 Decem
     - **A question mark button:** click it, then click anything on the screen you need help with, and the app explains it. That click only shows the help; it does not press the button or change the setting.
 11. **Raspberry Pi (ARM64)** testing and packages.
 12. **SDR tuner page:** a live spectrum and waterfall of a whole stretch of band from a receive-only SDR (software-defined radio), next to the radio you already use. Today's spectrum shows only the 3 kHz of audio the modem hears.
-    - **First step, the radio's own spectrum:** starting with the Icom IC-7300, draw the scope data the radio sends over its USB cable, with no SDR needed. It covers only the band around the radio's own frequency and cannot hear other stations while transmitting, so it serves click to tune and finding a clear spot, not a second frequency. The steady data must be tested alongside tuning and PTT.
+    - **First step, the radio's own spectrum:** starting with the Icom IC-7300, draw the scope data the radio sends over its USB cable, with no SDR needed. It covers only the band around the radio's own frequency and cannot hear other stations while transmitting, so it serves click to tune and finding a clear spot, not a second frequency. The steady data must be tested alongside tuning and PTT. *In 0.6.0-beta.1, also for other Icom radios, with click to tune and clear spots. Tested with simulated radios only.*
     - **Click to tune:** click a signal and your radio goes to that frequency, set so the signal lands in the middle of the modem's passband. The page can also follow the radio's dial. As now, the radio is not retuned during a call.
     - **Find a clear spot:** the page marks quiet gaps wide enough for the modem, to use before calling CQ or as a QSY proposal.
     - **Listen on a second frequency:** the SDR feeds a second, receive-only Mercury, so CQs and beacons on your usual calling frequency still reach the heard list while the radio is somewhere else.
     - **Hardware:** for a separate SDR, RTL-SDR and Airspy HF+ first, on Windows and Linux, through open-source drivers. SDRplay receivers need SDRplay's own driver, installed by the operator.
     - **Safety:** an SDR that shares the transmitting antenna can be destroyed by the radio's own signal. It needs its own antenna or an automatic transmit/receive switch, and the setup guide will warn about this before anything else.
+13. **Planned contacts:** agree with another station on a time, a frequency, a modem and who calls, once or every day or week. IonHamChat reminds both operators and can move the radio; the operator makes the call. Works with every modem. *In 0.6.0-beta.1. Tested with simulated stations only, not on the air.*
+14. **Nets:** a page for running a net: the list of stations that checked in, whose turn it is and what is still to be passed on, with the net's times announced in plain text so that stations with other programs can read them. Works with every modem. *In 0.6.0-beta.1. Tested with simulated stations only, not on the air.*
+15. **Simple layout:** a window with only the parts a new operator needs, with the rest one switch away.
+16. **Emergency layout:** large, plain controls for passing messages quickly, built on relay, planned contacts and nets.
 
 ## More modems
 
@@ -149,9 +155,9 @@ uses, which it finds by itself and opens beside the modem. On Linux with PipeWir
 found the input of a real XARA 0.1.2 and a real Data2G 0.6.2 program.
 
 **After beta 12,** [Aether HF](https://github.com/KK4ODA/aether-hf) joins them,
-asked for by its author in issue 137. It takes VARA HF's published commands. The
-adapter follows the source of Aether 0.3.0-beta.29 and was tested against a
-stand-in, not yet with the program itself.
+asked for by its author in issue 137. It takes VARA HF's published commands. Two
+real Aether 0.3.0-beta.29 programs passed calls, chat, files, resume and
+broadcasts on Aether's simulated channel. It has not been tried with a radio.
 
 ### Remaining modem work
 
@@ -174,6 +180,14 @@ stand-in, not yet with the program itself.
    modems all work over a connected link and JS8Call does not, so this needs a
    new "slow text" kind of chat first. JS8Call has its own relaying and stored
    messages; how they fit with IonHamChat's relay is not decided. No date yet.
+6. **Add ARDOP.** ARDOP is an open protocol, free to use and known from Winlink.
+   IonHamChat would connect to an ARDOP modem that the operator installs
+   separately, starting with [ardopcf](https://github.com/pflarue/ardop) for
+   Windows and Linux, for chat, files and relay, with CQ, beacons, broadcasts and
+   Tune where ARDOP allows them. It works over a connected link, 200 to 2000 Hz
+   wide, but has its own commands, so it needs its own adapter. Both stations
+   would need IonHamChat and ARDOP. The author of ardopcf has stopped developing
+   it, so the first step is to choose which ARDOP program to support. No date yet.
 
 ## After everything above
 
@@ -181,11 +195,9 @@ stand-in, not yet with the program itself.
 
 ## Ideas, not yet scheduled
 
-- **Interface modes:** Simple, Advanced and later EmComm layouts. Held until most features are in.
 Each would need a place in the order above before work starts.
 
 - **Bandwidth choice:** pick a narrow (about 500 Hz) or wide (about 2300 Hz) QSO. This depends on what the Mercury modem supports.
-- **UI modes:** Simple, Advanced and EmComm layouts.
 - **More languages:** at least 10 in total.
 - **VHF and UHF, including FM:** use IonHamChat on the VHF and UHF bands with FM radios, handhelds and repeaters, and not only on HF. Mercury's modes are made for HF single sideband, so this needs a modem that works over an FM channel, plus the frequency lists, band limits, rig control and PTT handling that go with it. Not scheduled until that modem is chosen.
 - **Winlink:** send and receive Winlink email from IonHamChat through the Winlink network. Winlink works through its own gateways and protocols, so this needs a way to talk to them that Mercury does not provide today; how is not decided. Not scheduled.

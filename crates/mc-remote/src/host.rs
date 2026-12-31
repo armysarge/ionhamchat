@@ -135,7 +135,7 @@ impl Host {
         let as_it_is = new == s.settings && s.station.is_some() == new.on;
         s.settings = new;
         if !as_it_is {
-            let from = self.stop(&mut s);
+            let from = self.stop(&mut s).await;
             if new.on {
                 self.start(&mut s).await;
             }
@@ -149,12 +149,15 @@ impl Host {
         Ok(())
     }
 
-    fn stop(&self, s: &mut State) -> Option<Handover> {
+    async fn stop(&self, s: &mut State) -> Option<Handover> {
         if let Some(p) = s.passing.take() {
             p.abort();
         }
         self.view.send_replace(HostView { on: s.settings.on, port: s.settings.port, ..HostView::default() });
-        s.station.take().map(Station::stop)
+        match s.station.take() {
+            Some(station) => Some(station.stop().await),
+            None => None,
+        }
     }
 
     async fn start(&self, s: &mut State) {

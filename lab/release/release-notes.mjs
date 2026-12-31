@@ -71,10 +71,15 @@ ${news}
 - Hamlib's \`rigctld\` (the program that controls most radios: the one inside IonHamChat, and the one you may run yourself) does not yet turn away commands sent by web pages. Hamlib has been told. IonHamChat's built-in radio control does turn them away. Until Hamlib changes this, close web pages you do not trust while you transmit through \`rigctld\`, or use the built-in radio control if your radio is on its list.
 - If you use your own Mercury (an "existing modem"), our protection of the bundled Mercury does not apply to it. Keep it off a network.
 - Messages and files go out in the clear unless you turn encryption on and have exchanged keys with the other station. CQ, beacons and broadcasts always go out in the clear. Encrypting amateur radio may be illegal where you are: it is in most countries.
-- Keys are set up in IonHamChat for the built-in modem only. Your own Mercury must be 1.9.27 or newer (an older one is not asked to answer or place calls), and its keys are set up in its own settings.
-- Encryption has not yet been tried on the air.
+- Your own Mercury must be 1.9.27 or newer (an older one is not asked to answer or place calls), and its encryption keys are set up in its own settings.
+- Encryption has not yet been tried on the air, nor with the real VARA HF program.
+- Using your station from another computer has not been tried between two computers or with a radio yet. The station program for a Raspberry Pi is not among the downloads.
+- PTT on the Xiegu G90 with built-in radio control was changed, but not yet confirmed on the radio.
 - Relaying a message through another station has been tested with simulated stations only.
-- CQ, beacons, broadcasts and the spectrum have been checked with Data2G and XARA HF over virtual audio, not on the air. With VARA HF itself they have not been tried yet.
+- CQ, beacons, broadcasts and the spectrum have been checked with Data2G and XARA HF over virtual audio, and with Aether HF over its own simulated channel, not on the air. With VARA HF itself they have not been tried yet.
+- Planned contacts and nets have been tested with simulated stations only, not on the air.
+- The Band page has been tested with simulated radios only, not yet with a real Icom. Try it with a dummy load first.
+- No real GPS receiver and no real logging program has been tried yet, only stand-ins for them.
 - The Windows installer is not code-signed yet.
 
 ## Inside this release

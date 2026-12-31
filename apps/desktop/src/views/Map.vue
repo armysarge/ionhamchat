@@ -4,14 +4,19 @@
 // pin sits at the centre of the locator the station gave (a GPS position will
 // replace it when stations can share one). The outline is bundled, so nothing
 // is fetched: the map works with no internet. The date picker starts on today
-// (UTC); the range reaches back from that day.
+// (UTC); the range reaches back from that day. The night side is shaded for the
+// present moment, whatever day the pins are from.
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { call, describeError } from "../api";
+import Switch from "../components/Switch.vue";
 import type { MapStation } from "../bindings/MapStation";
 import { gridLabels, gridLines, locatorToLatLon } from "../map/maidenhead";
+import { NIGHT_STEPS, nightPath } from "../map/night";
 import { WORLD_HEIGHT, WORLD_PATH, WORLD_WIDTH } from "../map/world";
-import { activeProfile, app, openPeer } from "../store";
+import { sunOverhead } from "../propagation";
+import { activeProfile, app, openPeer, stationGrid } from "../store";
+import { activeTheme } from "../themes/state";
 
 const { t } = useI18n();
 const U = 10; // units per degree (the outline's)
@@ -53,10 +58,33 @@ async function load() {
 let timer: ReturnType<typeof setInterval> | undefined;
 onMounted(() => {
   void load();
-  timer = setInterval(load, 60_000);
+  timer = setInterval(() => { now.value = new Date(); void load(); }, 60_000);
 });
 onUnmounted(() => clearInterval(timer));
 watch([day, range], load);
+
+// ---- day and night, now: on unless switched off, per computer
+const NIGHT_KEY = "mc.mapNight";
+const showNight = ref(
+  (() => {
+    try {
+      return localStorage.getItem(NIGHT_KEY) !== "0";
+    } catch {
+      return true;
+    }
+  })(),
+);
+watch(showNight, (v) => {
+  try {
+    localStorage.setItem(NIGHT_KEY, v ? "1" : "0");
+  } catch {
+    // Storage may be unavailable: the choice then lasts for this run only.
+  }
+});
+const now = ref(new Date());
+const sun = computed(() => sunOverhead(now.value));
+/** One shade over another: the deeper into the night, the darker. */
+const shades = computed(() => (showNight.value ? NIGHT_STEPS.map((h) => nightPath(sun.value, h)) : []));
 
 interface Pin {
   callsign: string;
@@ -76,8 +104,9 @@ const placed = computed<Pin[]>(() =>
 const unplaced = computed(() => stations.value.filter((s) => !s.grid || !locatorToLatLon(s.grid)));
 const me = computed(() => {
   const p = activeProfile.value;
-  const g = p?.grid ? locatorToLatLon(p.grid) : null;
-  return p && g ? { callsign: p.callsign, x: px(g.lon), y: py(g.lat), grid: p.grid ?? "" } : null;
+  const grid = stationGrid.value;
+  const g = grid ? locatorToLatLon(grid) : null;
+  return p && g ? { callsign: p.callsign, x: px(g.lon), y: py(g.lat), grid: grid ?? "" } : null;
 });
 
 // ---- the view: centre and zoom, in the outline's units
@@ -198,11 +227,17 @@ async function openChat(call_: string) {
         </select>
       </label>
       <button class="quiet small" @click="day = today()">{{ t("map.today") }}</button>
+      <label class="small">
+        <Switch :checked="showNight" input-class="map-night" @change="showNight = !showNight" />
+        {{ t("map.night") }}
+      </label>
       <span class="grow"></span>
-      <button class="quiet small" :aria-label="t('map.zoomIn')" :title="t('map.zoomIn')" @click="zoomAt(1.5)">+</button>
-      <button class="quiet small" :aria-label="t('map.zoomOut')" :title="t('map.zoomOut')" @click="zoomAt(1 / 1.5)">−</button>
-      <button class="quiet small map-fit" @click="fit">{{ t("map.fit") }}</button>
-      <button class="quiet small" @click="reset">{{ t("map.world") }}</button>
+      <div class="row">
+        <button class="quiet small" :aria-label="t('map.zoomIn')" :title="t('map.zoomIn')" @click="zoomAt(1.5)">+</button>
+        <button class="quiet small" :aria-label="t('map.zoomOut')" :title="t('map.zoomOut')" @click="zoomAt(1 / 1.5)">−</button>
+        <button class="quiet small map-fit" @click="fit">{{ t("map.fit") }}</button>
+        <button class="quiet small" @click="reset">{{ t("map.world") }}</button>
+      </div>
     </header>
 
     <div ref="box" class="stage" @wheel.prevent="onWheel">
@@ -218,6 +253,15 @@ async function openChat(call_: string) {
       >
         <rect x="0" y="0" :width="WORLD_WIDTH" :height="WORLD_HEIGHT" class="sea" />
         <path :d="WORLD_PATH" class="land" fill-rule="evenodd" />
+        <g v-if="showNight" class="night" aria-hidden="true">
+          <rect v-if="activeTheme.scheme === 'dark'" class="daylight" x="0" y="0" :width="WORLD_WIDTH" :height="WORLD_HEIGHT" />
+          <path v-for="(d, i) in shades" :key="i" class="shade" :d="d" />
+          <g class="sun" :transform="`translate(${px(sun.lon)} ${py(sun.lat)}) scale(${px_(1)})`">
+            <circle r="5" />
+            <path d="M0-9V-13M0 9V13M-9 0H-13M9 0H13M-6.4-6.4L-9.2-9.2M6.4 6.4L9.2 9.2M-6.4 6.4L-9.2 9.2M6.4-6.4L9.2-9.2" />
+          </g>
+        </g>
+        <path :d="WORLD_PATH" class="coast" aria-hidden="true" />
         <g class="grid" aria-hidden="true">
           <line v-for="l in lines.lon" :key="`x${l.at}`" :x1="px(l.at)" :x2="px(l.at)" y1="0" :y2="WORLD_HEIGHT" :class="{ major: l.major }" vector-effect="non-scaling-stroke" />
           <line v-for="l in lines.lat" :key="`y${l.at}`" :y1="py(l.at)" :y2="py(l.at)" x1="0" :x2="WORLD_WIDTH" :class="{ major: l.major }" vector-effect="non-scaling-stroke" />
@@ -256,6 +300,7 @@ async function openChat(call_: string) {
       <span v-if="!stations.length && !error">{{ t("map.empty") }}</span>
       <span v-if="error" class="err" role="alert">{{ error }}</span>
       <span class="grow"></span>
+      <span v-if="showNight" class="map-night-at">{{ t("map.nightAt", { time: now.toISOString().slice(11, 16) }) }}</span>
       <span>{{ t("map.credit") }}</span>
     </footer>
   </section>
@@ -271,7 +316,14 @@ async function openChat(call_: string) {
 .world { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; }
 .world:active { cursor: grabbing; }
 .sea { fill: var(--canvas); }
-.land { fill: var(--raised); stroke: var(--border); stroke-width: 0.6; vector-effect: non-scaling-stroke; }
+.land { fill: var(--raised); }
+/* Over the night shade, so that the continents stay clear in the dark. */
+.coast { fill: none; stroke: var(--text-2); stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.night { pointer-events: none; }
+/* In a dark theme only: lifts the land and sea a little, so that they stay readable at night. */
+.night .daylight { fill: color-mix(in srgb, var(--text) 12%, transparent); }
+.night .shade { fill: var(--shadow); opacity: 0.6; }
+.night .sun { fill: none; stroke: var(--warning); stroke-width: 2; stroke-linecap: round; }
 .grid line { stroke: var(--border); stroke-width: 1; opacity: 0.45; }
 .grid line.major { opacity: 0.9; }
 .cells text { fill: var(--text-2); opacity: 0.7; pointer-events: none; font-family: var(--font-mono); }

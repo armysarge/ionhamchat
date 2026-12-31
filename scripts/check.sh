@@ -55,6 +55,8 @@ node --test apps/desktop/scripts/rigForm.test.mjs
 node --test apps/desktop/scripts/heardRun.test.mjs
 # The Map: Maidenhead locators to positions, and the grid lines (map/maidenhead.ts).
 node --test apps/desktop/scripts/maidenhead.test.mjs
+# The Map's day and night: the shade lies exactly where the sun is down (map/night.ts).
+node --test apps/desktop/scripts/night.test.mjs
 # The Propagation page: sun, path, band estimate and heard overlay (propagation.ts).
 node --test apps/desktop/scripts/propagation.test.mjs
 node --test apps/desktop/scripts/trustedForm.test.mjs
@@ -69,6 +71,8 @@ node --test apps/desktop/scripts/transfers.test.mjs
 node --test apps/desktop/scripts/wizard.test.mjs
 node --test apps/desktop/scripts/third-party.test.mjs
 node --test apps/desktop/scripts/logExport.test.mjs
+# Contacts sent to logging programs: what the Logbook says of each (logSend.ts).
+node --test apps/desktop/scripts/logSend.test.mjs
 # The latest broadcasts: the list, its dates and S/N (broadcastList.ts).
 node --test apps/desktop/scripts/broadcastList.test.mjs
 node --test apps/desktop/scripts/onAir.test.mjs
@@ -77,6 +81,10 @@ node --test apps/desktop/scripts/onAirLog.test.mjs
 node --test apps/desktop/scripts/txWave.test.mjs
 # Relay: the carried messages' order and the words under a relayed message (relay.ts).
 node --test apps/desktop/scripts/relay.test.mjs
+# Planned contacts: the lists, the times in UTC and here, and what the form takes (plans.ts).
+node --test apps/desktop/scripts/plans.test.mjs
+# Nets: how their texts read, where each station stands and who is next (nets.ts).
+node --test apps/desktop/scripts/nets.test.mjs
 # Remote access: the port, the QR code's shape and who is connected (remote.ts).
 node --test apps/desktop/scripts/remote.test.mjs
 # Another station on this screen: what this device may do there (viewer.ts).
@@ -98,6 +106,9 @@ node --test apps/desktop/scripts/desktop.test.mjs
 node --test apps/desktop/scripts/chimes.test.mjs
 node --test apps/desktop/scripts/waterfallLook.test.mjs
 node --test apps/desktop/scripts/spectrumView.test.mjs
+node --test apps/desktop/scripts/bandView.test.mjs
+# Every command the window calls is allowed by the shell (build.rs and capabilities/).
+node --test apps/desktop/scripts/commands.test.mjs
 # The counters beside Heard, Broadcasts and Chats (badges.ts).
 node --test apps/desktop/scripts/badges.test.mjs
 # Diagnostics on the rail only for development builds and pre-releases.

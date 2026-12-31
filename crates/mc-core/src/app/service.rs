@@ -3,6 +3,7 @@
 //! refused at once rather than making the UI wait. Every state change is
 //! persisted first, then published as an event.
 
+use super::bandscope::{BandFeed, BandScope};
 use super::beacon::{
     bytes_left, BeaconContentView, BeaconPrefs, BeaconState, Tick, MAX_INTERVAL_MIN, MIN_INTERVAL_MIN, SILENT_HOLD,
     STATUS_MAX,
@@ -48,7 +49,11 @@ mod encryption;
 mod extras;
 mod files;
 mod freq;
+mod gps;
 mod info;
+mod logsend;
+mod nets;
+mod plans;
 mod qsy;
 mod relay;
 mod rig;
@@ -112,6 +117,12 @@ pub struct AppOptions {
     /// `None` is the real clock and 15 s.
     pub schedule_clock: Option<fn() -> chrono::NaiveTime>,
     pub schedule_tick: Option<std::time::Duration>,
+    /// The clock planned contacts go by and how often they are looked at
+    /// (tests); `None` is the real clock and 5 s.
+    pub plan_clock: Option<fn() -> chrono::DateTime<chrono::Utc>>,
+    pub plan_tick: Option<std::time::Duration>,
+    /// The longest a check-in to a net waits (tests); `None` is 90 s.
+    pub net_check_in_wait: Option<std::time::Duration>,
     /// The QSY windows (tests); `None` is B3's 60 s, 120 s and 20 s.
     pub qsy_windows: Option<super::qsy::QsyWindows>,
     /// The ping windows (tests shorten them).
@@ -149,6 +160,9 @@ pub struct AppOptions {
     /// the station that ended it, 10 s later for the other, and given up
     /// after 2 minutes (station-id design, 8 Dec 2026).
     pub id_timing: Option<IdTiming>,
+    /// How long the station is outside its GPS square before the locator
+    /// follows; tests shorten it.
+    pub gps_settle: Option<std::time::Duration>,
 }
 
 impl Default for AppOptions {
@@ -168,6 +182,9 @@ impl Default for AppOptions {
             managed_listen: None,
             schedule_clock: None,
             schedule_tick: None,
+            plan_clock: None,
+            plan_tick: None,
+            net_check_in_wait: None,
             qsy_windows: None,
             ping_windows: None,
             auto_connect_timing: None,
@@ -181,6 +198,7 @@ impl Default for AppOptions {
             unattended: false,
             busy_cal_timing: None,
             id_timing: None,
+            gps_settle: None,
         }
     }
 }
@@ -208,6 +226,7 @@ pub struct AppHandle {
     tx: mpsc::Sender<Request>,
     events: broadcast::Sender<EventEnvelope>,
     spectrum: watch::Receiver<Option<Arc<Spectrum>>>,
+    band: BandScope,
 }
 
 fn stopped() -> AppError {
@@ -273,6 +292,12 @@ impl AppHandle {
         self.spectrum.clone()
     }
 
+    /// The spectrum the radio itself sends, for the Band page. The radio sends
+    /// it only while someone holds a view of it.
+    pub fn band(&self) -> BandFeed {
+        self.band.feed()
+    }
+
     fn send(&self, r: Request) -> Result<(), AppError> {
         self.tx.try_send(r).map_err(|e| match e {
             mpsc::error::TrySendError::Full(_) => AppError::Busy { message: "too many pending requests".into() },
@@ -298,6 +323,8 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
     let (events, _) = broadcast::channel(opts.event_ring.max(1));
     let (reports, mut report_rx) = mpsc::channel(256);
     let stations_root = opts.stations_root.clone().or_else(|| opts.sim_root.as_ref().map(|r| r.join("stations")));
+    let (logging, mut log_done) = logsend::LogSide::new();
+    let gps = gps::GpsSide::new(store.setting(super::gps::SETTING).ok().flatten().as_deref(), opts.gps_settle);
     let mut app = App {
         store,
         log: EventLog::new(opts.event_ring),
@@ -361,12 +388,16 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         rig: RigSide::with_options(opts.tune_limit, opts.rigctld_program, opts.managed_listen),
         audio: crate::app::audio::AudioSide::default(),
         freq: FreqSide::new(opts.schedule_clock, opts.schedule_tick),
+        nets: nets::NetsSide::new(opts.net_check_in_wait),
+        plans: plans::PlansSide::new(opts.plan_clock, opts.plan_tick),
         info: info::InfoSide::default(),
         qsy: qsy::QsySide::new(opts.qsy_windows.unwrap_or_default()),
         extras: extras::ExtrasSide::new(opts.ping_windows.unwrap_or_default()),
         auto: super::autoconnect::AutoConnect::new(opts.auto_connect_timing.unwrap_or_default()),
         auto_shown: Vec::new(),
         files: files::FilesSide::default(),
+        logging,
+        gps,
         psk: opts.psk_endpoint.map(super::psk_reporter::spawn),
         psk_lookup: super::psk_lookup::Lookup::new(opts.psk_query_base),
     };
@@ -378,6 +409,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
     app.modem_opts.busy_detect = app.busy_detect();
     app.channel.restart(app.modem_opts.busy_detect, tokio::time::Instant::now());
     let spectrum = app.modem_opts.spectrum.0.subscribe();
+    let band = app.rig.band_scope.clone();
     let (silence_tx, mut silence) = tokio::sync::watch::channel(false);
     tokio::spawn(super::channel::watch_silence(spectrum.clone(), silence_tx));
     tokio::spawn(async move {
@@ -388,6 +420,9 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         // only: a stored listen preference never arms transmission, RF-02).
         if let Some(p) = app.active_profile() {
             app.switch_modem(Some(p));
+        }
+        if app.gps.on() {
+            app.start_gps();
         }
         // The current rigctld client's messages (none without one).
         let mut rig_rx: Option<mpsc::Receiver<mercury_adapter::rigctl::RigMsg>> = None;
@@ -408,6 +443,8 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             let snr_wake = app.discovery.snr_wake();
             let purge_wake = app.purge_next;
             let relay_wake = app.relay_next;
+            let nets_wake = app.nets.wake();
+            let plans_wake = app.plans.wake();
             tokio::select! {
                 req = rx.recv() => {
                     let Some(req) = req else { break };
@@ -457,6 +494,10 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                                 AppCommand::PskSpots { callsign } => {
                                     // The lookup waits on the network: it answers from its own task.
                                     app.psk_spots(callsign, reply);
+                                    continue;
+                                }
+                                AppCommand::TestLogTarget { id } => {
+                                    app.test_log_target(id, reply);
                                     continue;
                                 }
                                 AppCommand::HamlibModels { hamlib_dir } => {
@@ -512,6 +553,8 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                     let silent = *silence.borrow_and_update();
                     app.channel.on_silence(silent, tokio::time::Instant::now());
                 }
+                Some(done) = log_done.recv() => app.log_result(done),
+                news = app.gps.next() => app.on_gps(news),
                 Some(said) = app.busy.next() => app.busy_calibration(said),
                 // A throttled rig event or a held call is due: handled just below.
                 _ = tokio::time::sleep_until(rig_wake.unwrap_or_else(tokio::time::Instant::now)), if rig_wake.is_some() => {}
@@ -535,6 +578,8 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
                 }
                 _ = tokio::time::sleep_until(purge_wake) => app.purge_due(),
                 _ = tokio::time::sleep_until(relay_wake) => app.relay_due(),
+                _ = tokio::time::sleep_until(nets_wake) => app.nets_due(),
+                _ = tokio::time::sleep_until(plans_wake) => app.plans_due(),
                 // A QSY window ends or a re-call is due: handled just below.
                 _ = tokio::time::sleep_until(qsy_wake.unwrap_or_else(tokio::time::Instant::now)), if qsy_wake.is_some() => {}
                 // A ping window ends: handled just below.
@@ -554,7 +599,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
             app.sync_auto();
         }
     });
-    AppHandle { tx, events, spectrum }
+    AppHandle { tx, events, spectrum, band }
 }
 
 struct App {
@@ -642,9 +687,13 @@ struct App {
     rig: RigSide,
     audio: crate::app::audio::AudioSide,
     freq: FreqSide,
+    nets: nets::NetsSide,
+    plans: plans::PlansSide,
     info: info::InfoSide,
     qsy: qsy::QsySide,
     files: files::FilesSide,
+    logging: logsend::LogSide,
+    gps: gps::GpsSide,
     extras: extras::ExtrasSide,
     /// The stations to call when next heard, and what was last published of them.
     auto: super::autoconnect::AutoConnect,
@@ -848,6 +897,19 @@ impl App {
             AppCommand::CancelRelay { peer, id } => self.cancel_relay(&peer, &id),
             AppCommand::RelayItems => self.relay_items(),
             AppCommand::DecideRelay { origin, id, pass } => self.decide_relay(&origin, &id, pass),
+            AppCommand::Nets => self.nets(),
+            AppCommand::NetDo { action } => self.net_do(action),
+            AppCommand::ExportNet { id, path } => self.export_net(id, path),
+            AppCommand::Plans => self.plans(),
+            AppCommand::ProposePlan { plan } => self.propose_plan(plan),
+            AppCommand::AnswerPlan { peer, id, accept, move_radio } => {
+                self.answer_plan(&peer, &id, accept.then_some(move_radio))
+            }
+            AppCommand::CancelPlan { peer, id } => self.cancel_plan(&peer, &id),
+            AppCommand::FinishPlan { peer, id, go_back } => self.finish_plan(&peer, &id, go_back),
+            AppCommand::SetPlanRadio { peer, id, on } => self.set_plan_radio(&peer, &id, on),
+            AppCommand::KeepPlan { peer, id } => self.keep_plan(&peer, &id),
+            AppCommand::DismissPlan { peer, id } => self.dismiss_plan(&peer, &id),
             AppCommand::RelaySettings => self.relay_settings(),
             AppCommand::SetRelaySettings { settings } => self.set_relay_settings(settings),
             AppCommand::SetAway { on, auto } => self.set_away(on, auto),
@@ -1040,7 +1102,7 @@ impl App {
             }
             AppCommand::BeaconContent => self.beacon_content(),
             AppCommand::PreviewBeaconFields { name, qth, status } => {
-                let Some(p) = self.active_profile() else { return Err(conflict("no station is selected".into())) };
+                let Some(p) = self.station_now() else { return Err(conflict("no station is selected".into())) };
                 let status = status.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
                 let prefs = BeaconPrefs { name, qth, status, ..self.beacon.prefs.clone() };
                 let left = bytes_left(&prefs, &p, self.broadcast_capacity());
@@ -1063,17 +1125,35 @@ impl App {
             }
             AppCommand::UpdateQso { id, edit } => {
                 let edit = edit.validate().map_err(|errors| AppError::Validation { errors })?;
-                let row = self.chat_store()?.update_qso(&id, &edit).map_err(|e| qso_error(e, &id))?;
-                Ok(CommandOk::Qso(self.qso_changed(row)))
+                let store = self.chat_store()?;
+                let row = match (store.update_qso(&id, &edit), edit.freq_hz) {
+                    // A finished contact without a frequency gets one, and nothing else.
+                    (Err(StorageError::QsoFinal(_)), Some(hz)) => {
+                        store.complete_qso(&id, hz, edit.band.as_deref(), logbook::OPERATOR_SOURCE)
+                    }
+                    (r, _) => r,
+                }
+                .map_err(|e| qso_error(e, &id))?;
+                Ok(CommandOk::Qso(self.qso_finished(row)))
             }
             AppCommand::FinaliseQso { id } => {
                 let row = self.chat_store()?.finalise_qso(&id).map_err(|e| qso_error(e, &id))?;
-                Ok(CommandOk::Qso(self.qso_changed(row)))
+                Ok(CommandOk::Qso(self.qso_finished(row)))
             }
             AppCommand::SetFinaliseOnDisconnect { on } => {
                 self.store.set_setting(FINALISE_SETTING, if on { "true" } else { "false" }).map_err(storage)?;
                 Ok(CommandOk::Done)
             }
+            AppCommand::SaveLogProgram { id, format, host, port } => {
+                self.save_log_place(id, super::logsend::LogPlace::Program { format, host, port })
+            }
+            AppCommand::SaveLogFile { id, path } => self.save_log_place(id, super::logsend::LogPlace::File { path }),
+            AppCommand::SetLogTarget { id, on } => self.switch_log_target(id, on),
+            AppCommand::DeleteLogTarget { id } => self.delete_log_target(id),
+            AppCommand::TestLogTarget { .. } => {
+                Err(AppError::Internal { message: "TestLogTarget is answered by the service loop".into() })
+            }
+            AppCommand::SendQsos { id } => self.send_qsos(id),
             AppCommand::MapStations { from_utc, to_utc } => {
                 let store = self.chat_store()?;
                 let heard = store.heard_between(&from_utc, &to_utc).map_err(storage)?;
@@ -1085,6 +1165,8 @@ impl App {
                 let heard = store.heard_between(&from_utc, &to_utc).map_err(storage)?;
                 Ok(CommandOk::HeardObservations { observations: super::map::observations(&heard) })
             }
+            AppCommand::SetGps { source, chars } => self.set_gps(source, chars),
+            AppCommand::SetGpsOn { on } => self.switch_gps(on),
             AppCommand::SetPskReporter { on } => {
                 self.store.set_setting(super::psk_reporter::SETTING, if on { "1" } else { "0" }).map_err(storage)?;
                 self.sync_psk();
@@ -1187,7 +1269,7 @@ impl App {
                 Ok(CommandOk::Done)
             }
             AppCommand::ExpandMacro { id, peer, allow_email } => {
-                let p = self.active_profile().ok_or_else(|| conflict("no station is selected".into()))?;
+                let p = self.station_now().ok_or_else(|| conflict("no station is selected".into()))?;
                 let call = peer.as_deref().map(parse_peer).transpose()?;
                 let rows = self.store.macros(&p.id).map_err(storage)?;
                 let Some(row) = rows.into_iter().find(|m| m.id == id) else { return Err(AppError::NotFound { id }) };
@@ -1256,6 +1338,7 @@ impl App {
             }
             AppCommand::SetRigConfig { config } => self.set_rig_config(config),
             AppCommand::RigSet { change } => self.rig_set(change),
+            AppCommand::SetBandSpan { hz } => self.set_band_span(hz),
             AppCommand::DismissRigBanner { banner } => self.dismiss_rig_banner(banner),
             AppCommand::SetBandLevels { band, levels } => self.set_band_levels(band, levels),
             AppCommand::Tune { on } => self.tune(on),
@@ -1269,10 +1352,12 @@ impl App {
             | AppCommand::SerialPorts
             | AppCommand::DiagnosticsPreview
             | AppCommand::SaveDiagnostics { .. } => Err(AppError::Internal { message: "checked off the actor".into() }),
-            AppCommand::CheckBuiltInPorts { ports } => Ok(match crate::app::builtin::ports::check_free(&ports) {
-                Ok(()) => CommandOk::PortCheck { taken: None, suggestion: None },
-                Err(t) => CommandOk::PortCheck { taken: Some(t.port), suggestion: Some(t.suggestion) },
-            }),
+            AppCommand::CheckBuiltInPorts { ports } => {
+                Ok(match crate::app::builtin::ports::check_free_but(&ports, self.rig.own_port()) {
+                    Ok(()) => CommandOk::PortCheck { taken: None, suggestion: None },
+                    Err(t) => CommandOk::PortCheck { taken: Some(t.port), suggestion: Some(t.suggestion) },
+                })
+            }
             AppCommand::GetWizard => Ok(CommandOk::Wizard(self.wizard())),
             AppCommand::ExportLogbook { format, finalised_only, path } => {
                 self.export_logbook(format, finalised_only, path)
@@ -1640,7 +1725,7 @@ impl App {
 
     /// The beacon these settings make, checked against what the modem carries (B7).
     fn beacon_fits(&self, prefs: &BeaconPrefs) -> Result<(), AppError> {
-        let Some(p) = self.active_profile() else { return Err(conflict("no station is selected".into())) };
+        let Some(p) = self.station_now() else { return Err(conflict("no station is selected".into())) };
         let left = bytes_left(prefs, &p, self.broadcast_capacity());
         if left < 0 {
             let why = format!("That beacon is too long: {} bytes over", -left);
@@ -1650,7 +1735,7 @@ impl App {
     }
 
     fn beacon_content(&self) -> Result<CommandOk, AppError> {
-        let Some(p) = self.active_profile() else { return Err(conflict("no station is selected".into())) };
+        let Some(p) = self.station_now() else { return Err(conflict("no station is selected".into())) };
         let prefs = &self.beacon.prefs;
         Ok(CommandOk::BeaconContent(BeaconContentView {
             include_grid: prefs.include_grid,
@@ -1706,7 +1791,7 @@ impl App {
     fn send_beacon(&mut self) -> Result<(), AppError> {
         // Keying now would hold the QSY's retune back (M4 B7).
         self.qsy_owns_rig()?;
-        let Some(p) = self.active_profile() else { return Err(conflict("no station is selected".into())) };
+        let Some(p) = self.station_now() else { return Err(conflict("no station is selected".into())) };
         let payload = match self.beacon.payload(&p, self.broadcast_capacity()) {
             Ok(payload) => payload,
             Err(why) => return Err(self.refuse_broadcast(BroadcastKind::Beacon, why)),
@@ -1778,6 +1863,7 @@ impl App {
     fn publish_broadcasts(&mut self, outcomes: Vec<(BroadcastKind, BroadcastOutcome)>) {
         // A message's signature goes once its outcome is published.
         let mut sign_after = None;
+        let mut net_unsent = false;
         for (kind, outcome) in outcomes {
             // Its gap starts once the modem has taken it (send gaps), and is
             // given back if the modem then never keyed it: not on the air.
@@ -1807,6 +1893,7 @@ impl App {
                     // Not confirmed: the message did not (provably) go out, and is not listed as sent.
                     if kind == BroadcastKind::Message && matches!(outcome, BroadcastOutcome::NotConfirmed { .. }) {
                         self.pending_message = None;
+                        net_unsent = true;
                     }
                     self.discovery.note("broadcast", activity_text(kind, &outcome))
                 }
@@ -1821,7 +1908,11 @@ impl App {
                 self.reset_unkeyed_port(kind);
             }
         }
+        if net_unsent {
+            self.net_unsent();
+        }
         if let Some(text) = sign_after {
+            self.net_sent(&text);
             self.send_broadcast_signature(&text);
         }
     }
@@ -2006,6 +2097,7 @@ impl App {
                 self.emit_all(purged);
                 self.chat = Some(s);
                 self.files_reset(&dir);
+                self.nets_opened();
             }
             Err(e) => tracing::warn!("station store unavailable: {e}"),
         }
@@ -2021,6 +2113,10 @@ impl App {
             self.session = session.clone();
             self.emit(AppEvent::Session { session });
         }
+    }
+
+    fn notify_prefs(&self) -> NotifyPrefs {
+        NotifyPrefs::from_setting(self.store.setting(NOTIFY_SETTING).ok().flatten().as_deref())
     }
 
     /// The stored active profile, if it still exists and reads cleanly.
@@ -2111,6 +2207,7 @@ impl App {
         self.busy_profile_changed(target.as_ref());
         self.modem_opts.relay = self.relay_source(target.as_ref().map(|p| p.id.as_str()));
         self.relay_next = tokio::time::Instant::now();
+        self.plans.look_now();
         self.modem_opts.signing = target.as_ref().and_then(|p| self.signing_source(p));
         self.channel.restart(self.modem_opts.busy_detect, tokio::time::Instant::now());
         let abandoned = self.broadcasts.abandon();
@@ -2126,6 +2223,7 @@ impl App {
         self.beacon.select(target.as_ref().map(|p| p.id.clone()), &self.store);
         self.set_session(None);
         self.chat = None;
+        self.nets.forget();
         self.qso = None;
         self.discovery.modem_changed();
         // A new active profile (or none): its stored Receive only choice.
@@ -2286,6 +2384,7 @@ impl App {
                 if let Some(s) = started {
                     self.extras_session_started(&s);
                     self.auto_session_started(&s);
+                    self.plans_session_started(&s);
                 }
             }
             ReportKind::CallFailed { peer, reason } => {
@@ -2338,6 +2437,7 @@ impl App {
                 if !leaving {
                     self.auto_heard(&events);
                 }
+                self.nets_heard(&events);
                 self.emit_all(events);
             }
             ReportKind::TelemetryCmds(tx) => self.rig_telemetry(tx),
@@ -2429,7 +2529,8 @@ impl App {
     /// Draft the QSO record of a session that just started.
     /// `qsy_from`: the first session's QSO, when this is a QSY's re-call.
     fn begin_qso(&mut self, s: &SessionInfo, grid: Option<String>, tuning: &Tuning, qsy_from: Option<String>) {
-        let driver = self.active_profile().map_or(ModemDriver::Mercury, |p| p.modem.driver());
+        let Some(me) = self.station_now() else { return };
+        let driver = me.modem.driver();
         let Some(store) = self.chat.as_mut() else { return };
         let mut row = logbook::draft_row(&Start {
             session_id: &s.session_id,
@@ -2437,6 +2538,8 @@ impl App {
             start_utc: &s.since_utc,
             bandwidth: &s.bandwidth,
             modem: driver.adapter().name(),
+            my_call: &me.callsign,
+            my_grid: me.grid.clone(),
             grid,
             tuning,
         });
@@ -2462,7 +2565,7 @@ impl App {
         });
         match ended {
             Ok(Some(row)) => {
-                self.qso_changed(row);
+                self.qso_finished(row);
             }
             Ok(None) => {}
             Err(e) => tracing::warn!("could not end the QSO record: {e}"),
@@ -2510,7 +2613,7 @@ impl App {
 
     /// Why reports cannot go for the station in use, if they cannot.
     fn psk_receiver(&self) -> Result<crate::psk::Receiver, &'static str> {
-        let p = self.active_profile().ok_or("noStation")?;
+        let p = self.station_now().ok_or("noStation")?;
         if matches!(p.modem, ModemTarget::Simulator) {
             return Err("simulator");
         }
@@ -2666,8 +2769,10 @@ impl App {
             broadcast_gaps: Box::new(self.gaps.view(self.beacon_every())),
             station_id: self.station_id.view(),
             ui_language: self.ui_language(),
-            notify_prefs: NotifyPrefs::from_setting(self.store.setting(NOTIFY_SETTING).ok().flatten().as_deref()),
+            notify_prefs: self.notify_prefs(),
             encryption: Box::new(self.encryption_state()),
+            log_targets: self.log_targets().into(),
+            gps: Box::new(self.gps.view()),
             psk: Box::new(self.psk_view()),
             rig: Box::new(self.rig.policy.view(tokio::time::Instant::now())),
             tune: self.rig.tune.view(),

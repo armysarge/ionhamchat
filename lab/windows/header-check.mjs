@@ -27,7 +27,7 @@ const PICTURES = [768, 1024, 1104, 1184, 1280, 1504];
 
 /** What is wrong with the header now: [] when each part has its own room. */
 const FAULTS = `(() => {
-  const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.classList.contains('grow'); };
+  const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.matches('.grow, .tx-wave'); }; // the waves lie behind everything
   const name = (e) => e.className.split(' ')[0] || e.tagName.toLowerCase();
   const parts = [...document.querySelectorAll('.shell > header > *')].filter(shown);
   const out = [];

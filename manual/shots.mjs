@@ -33,10 +33,16 @@ const chat = {
     { name: "on-air", view: "home", theme: "daylight", clip: "section.on-air" },
     { name: "chat", view: "operate", theme: "daylight", setup: ["session", "chat", "panel", "qso"], side: "chats" },
     { name: "session", view: "operate", theme: "daylight", side: "chats", do: [openPanel, ["click", "#panel-tab-session"], ["click", ".session-menu .info-snr"], ["wait", "!!document.querySelector('.peer-snr')", "SIM1's signal report"]], clip: "#panel-pane-session section[aria-labelledby=h-session]", after: [["click", "#panel-tab-qso"], ...closePanel] },
+    // Linked with SIM1, which accepts every proposal.
+    { name: "plan-form", view: "operate", theme: "daylight", do: [["click", ".rail [data-rail=planned]"], ["click", ".plan-new"], ["wait", "!!document.querySelector('.modal .plan-peer')"], ["set", ".modal .plan-peer", "SIM1"], ["set", ".modal .plan-freq", "14.105"], ["set", ".modal .plan-note", "Bring the antenna results"], ["wait", "!document.querySelector('.modal .plan-send').disabled"]], clip: ".modal", margin: 0, after: [["click", ".modal .plan-send"], ["wait", "!!document.querySelector('.plan[data-state=agreed]')", "SIM1's answer"]] },
+    { name: "planned", view: "planned", theme: "daylight" },
     { name: "qso", view: "operate", theme: "daylight", do: [openPanel, ["pause", 500]], clip: "section.qso-card", after: closePanel },
     { name: "macros", view: "operate", theme: "daylight", do: [["set", "textarea.composer", "Good evening, the signal is steady here."], ["click", "button.macro-toggle"], ["wait", "!!document.querySelector('.macro-menu button')"]], clip: ".chat-pane", margin: 0, after: [["click", "button.macro-toggle"], ["set", "textarea.composer", ""]] },
     { name: "games", view: "games", theme: "daylight", setup: ["chess"], game: "C", ready: "!!document.querySelector('.games article canvas') && getComputedStyle(document.querySelector('.games article canvas')).display !== 'none'" },
     { name: "map", view: "map", theme: "daylight", setup: ["disconnect", "mapPins"], ready: "document.querySelectorAll('.map-page .pin').length >= 7", do: [["click", ".map-page .bar button:last-child"]] },
+    // Nobody checks in to a net of the simulator's: the stations are added by hand. A net cannot be
+    // opened during a link, so this comes after "map", which ends the one with SIM1.
+    { name: "net", view: "planned", theme: "daylight", do: [["click", ".net-open-now"], ["set", ".opening .net-name", "Sunday Net"], ["wait", "!document.querySelector('.net-open').disabled", "the minute between broadcasts"], ["click", ".net-open"], ["wait", "!!document.querySelector('.net[data-running=true]')", "the net"], ...["SIM1", "N1TEST", "N2TEST"].flatMap((c) => [["click", ".net-add"], ["set", ".net-add-call", c], ["click", ".net-add-yes"], ["wait", `!!document.querySelector('[data-station="${c}"]')`]])], after: [["click", ".net-close"], ["click", ".net-close-silent"], ["wait", "!!document.querySelector('.net-dismiss')"], ["click", ".net-dismiss"]] },
     { name: "heard", view: "home", theme: "daylight", side: "heard", do: [["wait", "document.querySelectorAll('.heard .row').length >= 6"]], clip: ".sidebar", margin: 0 },
     { name: "station-menu", view: "home", theme: "daylight", side: "heard", do: [["click", ".heard .row[data-callsign=SIM1] button.more"], ["wait", "!!document.querySelector('.station-menu button')"]], clip: ".station-menu", margin: 0, after: [["run", "document.querySelector('.station-menu button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); document.activeElement?.blur()"]] },
     { name: "propagation", view: "propagation", theme: "daylight", do: [["pick", ".prop-page select", "SIM6"]] },
@@ -70,13 +76,14 @@ const files = (photo) => ({
 export const simulatorRuns = (photo) => [chat, files(photo)];
 /** The setup guide's pictures (scripts/manual-setup-shots.mjs). */
 export const setupRun = { ...SIZE, port: 9372, names: ["guide-welcome", "guide-station", "guide-modem", "guide-audio", "guide-rig", "guide-operate", "guide-computer", "strip", "modem-menu", "rig-builtin", "rig-hamlib", "busy-detector", "frequency-list", "encryption", "spectrum-source"] };
-/** Remote access (scripts/manual-remote-shots.mjs): the window with the core replaced by a page's own answers
- *  (apps/desktop/scripts/help-fixture.html), so the addresses are made up and no second computer is needed. */
+/** Remote access and the Band page (scripts/manual-remote-shots.mjs): the window with the core replaced by a page's own answers
+ *  (apps/desktop/scripts/help-fixture.html), so the addresses and signals are made up, and no second computer or radio is needed. */
 export const remoteRun = [
   { name: "remote-pair", query: "?remote=code", tab: "remote", clip: ".remote-devices" },
   { name: "remote-allow", query: "?remote=ask", clip: ".modal" },
   { name: "remote-connect", query: "?viewer=known", tab: "remote", clip: ".connect-station" },
   { name: "remote-controlling", query: "?viewer=operate" },
+  { name: "band", query: "?band", band: 14_105_000 },
 ];
 /** The phone's pictures come from its own repository: `SHOTS=dir npm test` there makes heard.png and chat.png.
  *  They are kept as manual/pictures/phone-*.webp, and not taken here. */

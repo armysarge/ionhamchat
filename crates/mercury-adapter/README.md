@@ -78,10 +78,39 @@ It differs from VARA HF in these ways:
 - `TUNE <dB>` ignores the level and stops after 10 seconds.
 - Aether FM refuses the `BW` commands, so it is refused when IonHamChat attaches.
 
-The adapter follows the source of Aether 0.3.0-beta.29. Two real Aether programs
-have not been tried yet: start them joined by Aether's simulated channel, with
-their KISS ports 10 above their control ports, then run
-`everyone_audio_loopback` with `ION_EVERYONE_LAB=aether`.
+Two Aether 0.3.0-beta.29 programs built from source passed calls, chat, files,
+resume, Tune, CQ, beacons and broadcasts on Aether's simulated channel. It has
+not been tried with a radio.
+
+### Repeat the Aether HF test
+
+Start two `aetherd` programs, each with its own folder and `station.toml`. The
+second one has `connect` in place of `listen`, and its own ports, 18516, 18400
+and 18410:
+
+```toml
+schema_version = 23
+callsign = "K1ABC"
+[control]
+bind = "127.0.0.1:18515"
+[host]
+enabled = true
+bind = "127.0.0.1:18300"
+[kiss]
+enabled = true
+bind = "127.0.0.1:18310"
+[record]
+send_to_project = false
+[sim]
+listen = "127.0.0.1:18600"
+snr_db = 20.0
+```
+
+```sh
+cargo test -p mc-core --features sim --test chat -- --ignored --nocapture --test-threads=1 aether_sim
+ION_EVERYONE_LAB=aether \
+  cargo test -p mc-core --features sim --test chat -- --ignored --nocapture everyone_audio_loopback
+```
 
 ## Try VARA HF in beta 8
 

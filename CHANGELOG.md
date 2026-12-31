@@ -2,6 +2,89 @@
 
 ## Unreleased
 
+- **The Band page works.** In 0.6.0-beta.1 it said "Command set_band_visible not allowed by ACL" and showed no picture, because the app refused its own page's request.
+- **The three dots of a chat are inside its card**, in the top right corner, and the card uses the full width of the list.
+- **Fixed:** a chat with only short texts showed them in the middle of its card, with a wide gap on the left.
+- **Fixed:** a planned contact that you kept with "Only for me" and then cancelled was never told to the other station, which went on waiting for you.
+- **Fixed:** another time for a contact that you proposed was refused when that station already had five proposals waiting with you.
+- **Fixed:** an answer to a planned contact that never reached the other station went on being shown as not told, long after the contact's time, and a repeating contact repeated without the other station knowing of it.
+- **Fixed:** a net you took part in was missing from the saved nets when it ended while you were checking in again, and the page went on saying that your check-in was waiting.
+- **Fixed:** a second Ping, refused because one was running, took the result of the first one away.
+- **Fixed:** a radio control program (rigctld) that kept stopping for the same reason was shown as running.
+- **Fixed:** a phone that only watches the station asked for the spectrum again each time its connection was renewed.
+- Libraries with known faults are updated.
+
+### a radio that answers at some times only
+
+- **Save and test asks a radio that missed a command again**, up to three times, before it says that the radio did not answer.
+- **PTT read-back shows a dash with Built-in radio control.** It showed a tick even with the radio switched off, because the app answered from what it had sent itself. Press Test PTT to try the radio's PTT.
+- **The CAT log shows what Built-in radio control sent and what came back**: an answer, no answer, or only the echo of the command, which means that the cable works and the radio did not answer.
+- **User manual:** a radio that answers at some times and not at others.
+
+## 0.6.0-beta.1 — 29 December 2026
+
+### the band, from your radio
+
+- **A new page, Band, shows the spectrum the radio itself sees**, up to 500 kHz on each side of your frequency, with a waterfall. It is in the menu below Operate, only for a radio that supports it: for now an Icom IC-7300, IC-7300MK2, IC-705, IC-7610, IC-7760 or IC-7850/7851 with Built-in radio control. It works with every modem, because the picture comes from the radio over its USB cable.
+- **Click a signal to tune to it.** It lands in the middle of the modem's sound, and the part of the band your modem uses is shaded. During a call and while you transmit, a click changes nothing.
+- **Clear spots are marked green**, at widths up to ±50 kHz: gaps where your modem fits and nothing was heard in the last 10 seconds. They are a hint only, so listen before you send.
+- **Two settings on the radio are needed:** CI-V USB Port on "Unlink from [REMOTE]" and CI-V USB Baud Rate on 115200. The page tells you when one is missing.
+- **Tuning and PTT come first.** The radio sends its spectrum only while the page is open. If it stops answering commands meanwhile, the spectrum is switched off. The radio's own screen goes back to how it was when you leave the page.
+- A device that uses your station from another computer sees the page too, if both run this version.
+- It has been tested with simulated radios only, not yet with a real one.
+- **User manual:** the new page and the settings on the radio.
+
+### planned contacts
+
+- **Agree with another station on when and where to meet next.** The new Planned page and the menu of each station have "Plan a contact": the time in UTC, the frequency, who calls, and whether it repeats every day or week. The other operator accepts, declines or suggests another time.
+- **The modem is filled in** with the one your station is connected to. You can choose another.
+- **It gets through in the end.** What did not arrive goes again on the next link, and the page says so until then.
+- **You are reminded** ten minutes before and at the start, in quiet hours too. The time is under Settings → Notifications.
+- **Your radio can go to the frequency** a minute before the start, if the station is idle, and back again afterwards. The frequency schedule waits meanwhile.
+- **IonHamChat never calls by itself**: at the start a line on every page says who calls, with a Call button if that is you.
+- It works with Mercury, VARA HF, XARA HF, Data2G and Aether HF. Both stations need this version; for a contact with anyone else, "Only for me" keeps the reminder.
+- It has been tested with simulated stations only, not on the air.
+- **User manual:** planning a contact, and what happens when it starts.
+
+### nets
+
+- **Run a net, or take part in one, with stations that all use the same modem.** One operator opens the net on the Planned page. Stations that hear it check in with one click, and everyone sees the numbered list and whose turn it is.
+- **The operator who runs the net decides every step**: confirming stations, giving the turn, closing. IonHamChat writes the messages and never moves on by itself.
+- **Your report can wait for your turn.** Write it beforehand and it goes out when the turn comes, if you switch that on.
+- **Plan a net** with a time, a frequency and a reminder, and announce it on the air: stations that hear it can add it with one click.
+- **The list stays saved** with its times, and can be saved as a CSV file.
+- **Net messages are ordinary broadcasts in plain text**, so stations with an older version or another program can read them and take part by typing them. They go out at most once a minute, as every broadcast message.
+- It works with Mercury, VARA HF, XARA HF, Data2G and Aether HF. It has been tested with five simulated stations on each, not on the air.
+- **User manual:** running a net, and taking part in one.
+
+### the map
+
+- **The map shows day and night.** The part of the world where it is night now is shaded, darker through each stage of twilight, and moves with the time. A small sun marks where it is overhead. It is worked out from your computer's clock, without internet, and is the same with every modem. "Day and night" above the map switches it off.
+- **The outlines of the continents are easier to see**, in every theme.
+- **User manual:** day and night on the map.
+
+### GPS
+
+- **A GPS receiver can keep your locator right when you move.** Set it up under Settings → GPS: a USB or serial receiver, gpsd, or a phone app on your own network. It is off until you turn it on, and works with every modem.
+- **Its locator takes the place of the one you typed**, in beacons, station information, the logbook, PSK Reporter and on the map. Turn GPS off and the typed one is back.
+- **Your exact position stays on your own screens.** Only the locator is sent, with 4, 6 or 8 characters, and only where your beacon and sharing settings allow it.
+- **The radio's port is never opened for a GPS**, because that can start a transmission.
+- No real receiver has been tried yet. If you have one, please report how it went.
+- **User manual:** your position from a GPS receiver.
+
+### logging programs
+
+- **Each finished contact can go to your logging program by itself.** Add the program under Settings → Logging: as an ADIF message (Log4OM and others), as WSJT-X's message (N3FJP and others), or at the end of an ADIF file. It works with every modem, and nothing is sent until you add a place.
+- **Contacts stay on this computer or your own network**, never the internet.
+- **The logbook shows what became of each contact**, and can send it again or send all that were not sent. These programs do not answer, so "sent" means that it left, not that it was saved.
+- **Your callsign and your locator are kept with each contact** and are in the ADIF and CSV exports. With the mode DYNAMIC, VARA HF contacts also get ADIF's submode VARA HF.
+- **A closed record without a band or frequency can still get its frequency.** Logging programs refuse it without one.
+- "Finalise a session's record when it ends" moved from Settings → Station to Settings → Logging.
+- It has been tested with pretend logging programs, not yet with a real one.
+- **User manual:** sending contacts to your logging program.
+
+## 0.5.0-beta.13 — 27 December 2026
+
 ### encryption with every modem
 
 - **Chats and files can now be encrypted with VARA HF, XARA HF, Data2G and Aether HF too.** These modems have no encryption that IonHamChat can use, so IonHamChat does it. Mercury still encrypts by itself.
@@ -25,16 +108,37 @@
 - **Pair once** under Settings → Remote access, with a QR code or its text. The station asks before it lets a device in, and you choose whether it may only look, operate, or also change settings. You can remove a device at any time.
 - **The connection is encrypted**, and the station answers only on your own network or a private one such as Tailscale. The modem's own ports stay closed. Remote access is off until you switch it on.
 - **If the connection drops**, Tune stops after 5 seconds, a waiting transmission is dropped after 15, and a link you started ends after 2 minutes.
-- **The station can be a Raspberry Pi without a screen**, or another Linux computer. The new program `ionhamchat-station` has Mercury built in and starts with the computer. You pair from its terminal, then set up everything from your own computer.
+- **The station can be a Raspberry Pi without a screen**, or another Linux computer. The new program `ionhamchat-station` has Mercury built in and starts with the computer. You pair from its terminal, then set up everything from your own computer. Its package is not among this release's downloads yet: it still has to be tried on a real Raspberry Pi.
 - **With nobody connected, a station without a screen stays quiet**: it answers no calls and sends no beacons until you allow it to go on by itself.
 - **Switching remote access off stops what a device had running**, such as Tune.
 - Check that your licence allows remote control.
+- It has been tried with two copies of IonHamChat on one computer, not yet between two computers or with a radio.
 - **User manual:** a new part, "Your station from another computer".
 
 ### the top bar
 
 - **You can see on every page when your radio transmits.** Waves run from the logo along the top bar for as long as the PTT is on, with Mercury, VARA HF, XARA HF and Data2G, and while tuning. If your computer is set to show less motion, the bar lights up instead.
 - If the modem is lost while it transmits, the On air list no longer goes on counting "Transmitting".
+
+### starting and stopping Mercury
+
+- **Changing from External Mercury to the built-in one works while IonHamChat controls the radio.** Its own radio control held port 4532, so the app said the port was in use, stayed on External Mercury and went on reporting that it could not attach.
+- **If the built-in Mercury stops just after it starts, it is started once more**, and if it stops again you see Mercury's own reason. Before, the app only said that the connection was refused.
+- **Closing IonHamChat now stops the Mercury it started before the app ends.** A Mercury you started yourself keeps running.
+- This was tested with a real Mercury, but not yet on Windows with a radio.
+- **User manual:** what "could not attach" means.
+
+### when something is not switched on yet
+
+- **It no longer matters what you start first.** If your own Mercury is not running yet, IonHamChat says so and connects as soon as it is. With VARA HF, XARA HF, Data2G and Aether HF you still press Retry: they may have been started for another program, which IonHamChat would push out.
+- **A radio that was off, unplugged or in use by another program is picked up when it is back**, with built-in radio control and with Hamlib. The built-in Mercury waits for it and then starts. With Hamlib and PTT over a serial line (RTS or DTR) IonHamChat tries twice and then stops, so that it does not key your radio by accident.
+- **A radio that stops answering is shown as not connected**, instead of keeping its last frequency on screen.
+- **Built-in radio control says what is wrong with the port**, such as "COM3: access denied", and no longer only that the connection was refused.
+- **If IonHamChat crashes, rigctld closes with it.** Before, it could stay behind and hold your radio's port.
+- The built-in Mercury is restarted again after a later fault, if it had run well for ten minutes. Before, it got one restart until you chose the station again.
+- If you close another program's rigctld that IonHamChat was using, IonHamChat starts its own.
+- CQ and beacons work when the modem opens its broadcast port late.
+- This was tested with pretend radios, not yet with a real one.
 
 ### radio control and the rig test
 
@@ -51,7 +155,7 @@
 
 - **IonHamChat now works with a fifth modem, Aether HF** (beta), an open-source modem by KK4ODA. Chat with receipts, files, relaying, CQ, beacons, broadcasts, Tune and the spectrum are supported. Start Aether yourself, turn on *External programs* and *KISS programs* in its Setup, then choose **Aether HF (beta)** under Settings → Stations. Both stations need Aether HF.
 - Callsigns can have at most 9 characters with Aether HF. Aether FM does not work yet.
-- It has been tested against a stand-in that answers as Aether's source code says, not yet with the real program or on the air.
+- It has been tested with two real Aether HF programs on Aether's simulated channel, not yet with a radio.
 - **User manual:** Aether HF in "Choosing a modem" and wherever the modems are compared.
 
 ### menu and chat header

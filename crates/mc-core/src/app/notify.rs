@@ -30,6 +30,11 @@ pub struct NotifyPrefs {
     /// The modem lost, faulted or recovering: urgent, shown in quiet hours.
     pub fault: bool,
     pub beacon_refused: bool,
+    /// Planned contacts: proposals and answers, the reminder and the start.
+    /// The last two are shown in quiet hours too.
+    pub plan: bool,
+    /// How many minutes before a planned contact the reminder comes: 5 to 60, or 0 for none.
+    pub plan_minutes: u32,
     /// The operating system's default notification sound (never the radio's audio devices).
     pub sound: bool,
     /// Leave the message text out of message notifications.
@@ -53,6 +58,8 @@ impl Default for NotifyPrefs {
             heard_any: false,
             fault: true,
             beacon_refused: false,
+            plan: true,
+            plan_minutes: 10,
             sound: true,
             hide_text: false,
             quiet_start: None,
@@ -83,6 +90,9 @@ impl NotifyPrefs {
         }
         if self.quiet_start.is_some() != self.quiet_end.is_some() {
             errors.push(FieldError { field: "quietEnd".into(), message: "Give quiet hours a start and an end".into() });
+        }
+        if self.plan_minutes != 0 && !(5..=60).contains(&self.plan_minutes) {
+            errors.push(FieldError { field: "planMinutes".into(), message: "5 to 60 minutes, or 0 for none".into() });
         }
         if errors.is_empty() {
             Ok(())

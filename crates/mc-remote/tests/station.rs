@@ -8,8 +8,8 @@ mod modems;
 
 use mc_core::app::files::{TransferState, TransferView};
 use mc_core::app::{
-    spawn_app, AppCommand, AppHandle, AppOptions, AppSnapshot, ChannelState, CommandOk, ModemState, RigConfig,
-    RigLinkView, RigPttView, WaitKind, WaitTiming,
+    spawn_app, AppCommand, AppHandle, AppOptions, AppSnapshot, ChannelState, CommandOk, ModemState, NetAction,
+    NetTraffic, RigConfig, RigLinkView, RigPttView, WaitKind, WaitTiming,
 };
 use mc_core::files::PhotoSize;
 use mc_core::profile::{ModemTarget, StationProfile};
@@ -121,7 +121,11 @@ async fn serve_as(app: &AppHandle, dir: &Path, needs_operator: bool) -> Station 
 async fn bench() -> Bench {
     let dir = tempfile::tempdir().unwrap();
     let net = FakeNet::start().await;
-    let app = app(dir.path(), US, modems::target(ModemDriver::Mercury, net.a_base)).await;
+    let mut modem = modems::target(ModemDriver::Mercury, net.a_base);
+    if let ModemTarget::Existing { broadcast_port, .. } = &mut modem {
+        *broadcast_port = Some(net.a_bcast);
+    }
+    let app = app(dir.path(), US, modem).await;
     let station = serve(&app, dir.path()).await;
     Bench { station, app, net, dir }
 }
@@ -392,17 +396,33 @@ async fn remote_access_is_kept_on_and_off() {
     ended(&mut rx).await;
     assert!(matches!(d.refused().await, ConnectError::Unreachable));
     h.set(Settings { on: true, port, by_itself: false }).await.unwrap();
+    assert_eq!(view.borrow().error, None);
     drop(h);
+    port_is_free(port).await;
 
     // After a restart it is on again, and knows its device.
     let h = host();
     h.resume().await;
+    assert_eq!(h.view().borrow().error, None);
     d.connect().await;
     let json = serde_json::to_value(h.view().borrow().clone()).unwrap();
     assert_eq!(
         (&json["on"], &json["devices"][0]["name"], &json["devices"][0]["role"]),
         (&json!(true), &json!("Phone"), &json!("view"))
     );
+}
+
+/// The port is let go before the next service asks for it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_changed_setting_never_finds_its_own_port_taken() {
+    let b = bench().await;
+    let port = free_port().await;
+    let h = Host::new(b.app.clone(), b.dir.path().join("host"), APP.into());
+    let view = h.view();
+    for n in 0..100 {
+        h.set(Settings { on: true, port, by_itself: n % 2 == 0 }).await.unwrap();
+        assert_eq!(view.borrow().error, None, "change {n}");
+    }
 }
 
 async fn sees(v: &Viewer, what: &str, pred: impl Fn(&ViewerView) -> bool) -> ViewerView {
@@ -483,6 +503,16 @@ async fn a_station_stays_on_the_screen() {
     assert!(!v.is_on() && v.view().borrow().link.is_none() && v.view().borrow().stations.len() == 1);
     v.forget(&id).unwrap();
     assert!(v.view().borrow().stations.is_empty() && start().view().borrow().stations.is_empty());
+}
+
+/// A service that was dropped closes its port a moment later.
+async fn port_is_free(port: u16) {
+    let free = async {
+        while tokio::net::TcpListener::bind(("0.0.0.0", port)).await.is_err() {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(common::secs(20), free).await.expect("the port is still taken");
 }
 
 async fn free_port() -> u16 {
@@ -805,6 +835,38 @@ async fn a_waiting_cq_is_dropped_when_its_device_goes_silent() {
     assert!(snapshot(&b.app).await.tx_wait.is_some());
 }
 
+// ---- Nets ----
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_device_runs_a_net_and_fetches_its_list() {
+    let b = bench().await;
+    let d = paired(&b.station, "Phone", Role::Operate).await;
+    let (c, _rx) = d.connect().await;
+    let act = |action| AppCommand::NetDo { action };
+    c.call(&act(NetAction::Open { name: "Sunday".into() })).await.unwrap();
+    let end = Instant::now() + common::secs(15);
+    let id = loop {
+        let CommandOk::Nets { current, .. } = b.app.call(AppCommand::Nets).await.unwrap() else { panic!() };
+        if let Some(n) = current {
+            break n.id;
+        }
+        assert!(Instant::now() < end, "the net never opened");
+        // It opens once its message was on the air.
+        if !b.net.broadcast_log().is_empty() {
+            b.net.send_control(0, "PTT ON");
+            sleep(Duration::from_millis(100)).await;
+            b.net.send_control(0, "PTT OFF");
+        }
+        sleep(Duration::from_millis(50)).await;
+    };
+    c.call(&act(NetAction::Add { call: PEER.into(), traffic: NetTraffic::None })).await.unwrap();
+    c.call(&act(NetAction::Close { silently: true })).await.unwrap();
+    let mut list = Vec::new();
+    let f = c.fetch(Fetch::Net { id }, &mut list).await.unwrap();
+    assert_eq!((f.count, f.size), (Some(1), list.len() as u64));
+    assert!(String::from_utf8_lossy(&list).contains(PEER));
+}
+
 // ---- A device that only watches ----
 
 #[tokio::test(flavor = "multi_thread")]
@@ -822,7 +884,8 @@ async fn a_device_that_watches_gets_the_news_and_nothing_else() {
     b.app.call(AppCommand::SetReceiveOnly { on: false }).await.unwrap();
     // Longer than an operator's device may be silent.
     sleep(timing().gone * 3 / 2).await;
-    assert!(rx.try_recv().is_err());
+    let got = rx.try_recv();
+    assert!(got.is_err(), "{got:?}");
     assert_eq!(b.station.view().borrow().connected.len(), 1);
 
     // It may look and stop, and do nothing else.
@@ -860,21 +923,31 @@ async fn what_a_device_left_running_stops_while_it_watches() {
     c.call(&AppCommand::Snapshot).await.unwrap();
 }
 
+/// A screen in `dir` that shows `station`, and the station's id there.
+async fn screen_on(station: &Station, dir: &Path) -> (Viewer, String) {
+    let v = Viewer::new(dir.into(), APP.into());
+    let code = station.open_pairing(Role::Operate, vec!["127.0.0.1".into()]).text();
+    let mut asking = station.view();
+    let operator = async {
+        let id = asking.wait_for(|v| v.asking.is_some()).await.unwrap().asking.clone().unwrap().id;
+        station.answer(&id, Some(Role::Operate));
+    };
+    let (id, ()) = tokio::join!(v.pair(&code, "Phone"), operator);
+    let id = id.unwrap();
+    v.show(Some(&id)).unwrap();
+    sees(&v, "a connection", up).await;
+    (v, id)
+}
+
+fn up(v: &ViewerView) -> bool {
+    matches!(v.link, Some(Link::Up { .. }))
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_screen_put_away_watches_and_comes_back() {
     let b = bench().await;
     let screen = tempfile::tempdir().unwrap();
-    let v = Viewer::new(screen.path().into(), APP.into());
-    let code = b.station.open_pairing(Role::Operate, vec!["127.0.0.1".into()]).text();
-    let mut asking = b.station.view();
-    let operator = async {
-        let id = asking.wait_for(|v| v.asking.is_some()).await.unwrap().asking.clone().unwrap().id;
-        b.station.answer(&id, Some(Role::Operate));
-    };
-    let (id, ()) = tokio::join!(v.pair(&code, "Phone"), operator);
-    v.show(Some(&id.unwrap())).unwrap();
-    let up = |v: &ViewerView| matches!(v.link, Some(Link::Up { .. }));
-    sees(&v, "a connection", up).await;
+    let (v, _) = screen_on(&b.station, screen.path()).await;
     let first = v.client().unwrap();
 
     assert!(v.watch(true).await);
@@ -1104,6 +1177,76 @@ async fn operates_aether() {
 #[tokio::test(flavor = "multi_thread")]
 async fn operates_data2g() {
     over(ModemDriver::Data2g).await;
+}
+
+// ---- The radio's own spectrum ----
+
+/// The radio sends it only while a screen shows it, and a connection that ends
+/// counts as no longer showing it.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn the_radios_own_spectrum_goes_to_a_device_that_shows_it() {
+    use mc_core::app::{BandPicture, BandState, FreqControl};
+    use mercury_adapter::cat::fake_icom::{power_on, Icom};
+    let (port, radio, _power) = power_on(Icom::default()).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let mut opts = options(dir.path());
+    opts.managed_listen = Some(mercury_adapter::fake_rig::listen_addr());
+    let app = spawn_app(Store::open_in_memory().unwrap(), opts);
+    let mut profile = StationProfile::new_existing(US);
+    profile.modem = modems::target(ModemDriver::Mercury, net.a_base);
+    let CommandOk::Profile(p) = app.call(AppCommand::SaveProfile { profile }).await.unwrap() else { panic!() };
+    app.call(AppCommand::SelectProfile { id: Some(p.id) }).await.unwrap();
+    let mut config = RigConfig { freq_control: FreqControl::CatFile, ..RigConfig::default() };
+    config.cat.radio = "Icom IC-7300".into();
+    config.cat.serial_port = port;
+    config.cat.baud = 115_200;
+    app.call(AppCommand::SetRigConfig { config }).await.unwrap();
+
+    let station = serve(&app, dir.path()).await;
+    let looks = paired(&station, "Phone", Role::View).await;
+    let (c, mut rx) = looks.connect().await;
+    assert!(!radio.lock().unwrap().sending, "nobody asked");
+    assert!(c.band(true, Duration::ZERO).await.unwrap());
+    let picture = async {
+        loop {
+            if let ClientEvent::Band(v) = rx.recv().await.expect("connected") {
+                let p: BandPicture = serde_json::from_value(v).unwrap();
+                if p.state == BandState::On && !p.points.is_empty() {
+                    return p;
+                }
+            }
+        }
+    };
+    let p = tokio::time::timeout(common::secs(10), picture).await.expect("a picture");
+    assert_eq!((p.low_hz, p.high_hz, p.points.len()), (14_006_500, 14_206_500, 950));
+    // A device that only looks changes nothing on the radio.
+    assert!(c.call(&AppCommand::SetBandSpan { hz: 25_000 }).await.is_err());
+    assert_eq!(radio.lock().unwrap().span_hz, 100_000);
+    drop((c, rx));
+    let sends = async |on: bool, what: &str| {
+        let end = Instant::now() + common::secs(10);
+        while radio.lock().unwrap().sending != on {
+            assert!(Instant::now() < end, "{what}");
+            sleep(Duration::from_millis(50)).await;
+        }
+    };
+    sends(false, "still sent to nobody").await;
+
+    // A phone put away does not ask for it again when its connection is renewed.
+    let screen = tempfile::tempdir().unwrap();
+    let (v, id) = screen_on(&station, screen.path()).await;
+    assert!(v.band(true).await);
+    sends(true, "not sent to the screen").await;
+    assert!(v.watch(true).await);
+    sends(false, "still sent to a phone put away").await;
+    v.show(Some(&id)).unwrap();
+    sees(&v, "the station again", up).await;
+    sleep(Duration::from_millis(1000)).await;
+    assert!(!radio.lock().unwrap().sending, "sent to a phone put away");
+    v.watch(false).await;
+    sends(true, "not sent once the operator is back").await;
 }
 
 // ---- The spectrum ----

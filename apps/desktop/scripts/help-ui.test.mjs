@@ -28,8 +28,10 @@ const middle = (p, selector) => p.locator(selector).first().evaluate((e) => {
 
 const scenarios = {
   async "asking about everything on each page changes nothing"(p) {
-    for (const rail of ["operate", "chats", "files", "broadcasts", "logbook", "games", "map", "propagation", "settings"]) {
+    for (const rail of ["operate", "chats", "files", "broadcasts", "logbook", "games", "map", "band", "propagation", "settings"]) {
       await p.click(`.rail [data-rail=${rail}]`);
+      // This page's code is loaded when it is first opened.
+      if (rail === "games") await p.locator("section.games").waitFor();
       await p.waitForTimeout(250);
       const before = await state(p);
       await p.click(".help-toggle");
@@ -321,6 +323,86 @@ const scenarios = {
     assert.equal(await p.evaluate(() => window.store.onAirLog.pttSince), null);
   },
 
+  async "the band page: a click tunes, the picture stands still on the air, and a gap in it is explained"(p) {
+    const sent = () => p.evaluate(() => window.sent.join());
+    const show = (picture) => p.evaluate((q) => window.shell("mc://band", q ?? window.bandPicture(14_105_000)), picture);
+    await p.click(".rail [data-rail=band]");
+    await p.locator(".band-page .none").waitFor();
+    assert.equal(await sent(), "band true");
+    for (const [state, button] of [["tooSlow", ".open-rig"], ["refused", ".again"], ["noData", ".again"], ["stopped", ".again"]]) {
+      await show({ state, lowHz: 0, highHz: 0, centred: false, points: "" });
+      await p.locator(`.none[data-why=${state}] ${button}`).waitFor();
+    }
+    await p.click(".again");
+    await p.waitForFunction(() => window.sent.length === 3);
+    assert.equal(await sent(), "band true,band false,band true");
+    await show();
+    const fall = p.locator(".fall canvas");
+    await fall.waitFor();
+    await p.waitForTimeout(100);
+    const picture = () => p.locator(".spectrum canvas").evaluate((c) => c.toDataURL());
+    assert.ok(await fall.evaluate((c) => c.width > 600 && c.getContext("2d").getImageData(5, 1, 1, 1).data[3] > 0), "the first picture is drawn");
+    assert.equal(await p.locator(".width[aria-pressed=true]").innerText(), "±25");
+    const box = await p.locator(".picture").boundingBox();
+    const at = (hz) => box.x + ((hz - 14_080_000) / 50_000) * box.width;
+    await p.evaluate(() => { window.asked = []; const f = window.__TAURI_INTERNALS__.invoke; window.__TAURI_INTERNALS__.invoke = (n, a) => (n === "app_call" && window.asked.push(a.cmd), f(n, a)); });
+    await p.mouse.click(at(14_119_000), box.y + 60);
+    const asked = (type) => p.evaluate((q) => window.asked.filter((c) => c.type === q), type);
+    const [tuned] = await asked("rigSet");
+    assert.equal(tuned.change.type, "frequency");
+    assert.ok(Math.abs(tuned.change.hz - 14_117_500) <= 100, String(tuned.change.hz));
+    await p.locator(".width").nth(4).click();
+    assert.deepEqual(await asked("setBandSpan"), [{ type: "setBandSpan", hz: 50_000 }]);
+    // On the air: nothing new is drawn, and a click tunes nothing.
+    await p.evaluate(() => window.coreSays({ type: "rig", rig: { ...window.store.snapshot.value.rig, modemKeyed: true } }));
+    const before = await picture();
+    await show();
+    await p.waitForTimeout(100);
+    assert.ok((await picture()) === before, "it moved while transmitting");
+    await p.mouse.click(at(14_093_200), box.y + 60);
+    assert.equal((await asked("rigSet")).length, 1);
+    await p.locator(".band-page .err").waitFor();
+    assert.match(await p.locator(".hint").innerText(), /transmitting/);
+    await p.evaluate(() => window.coreSays({ type: "rig", rig: { ...window.store.snapshot.value.rig, modemKeyed: false } }));
+    await show();
+    await p.waitForTimeout(100);
+    assert.ok((await picture()) !== before, "it goes on afterwards");
+    await p.click(".rail [data-rail=map]");
+    await p.waitForFunction(() => window.sent.at(-1) === "band false");
+  },
+
+  async "the band page marks clear spots, and a click in one keeps the signal inside"(p) {
+    await p.click(".rail [data-rail=band]");
+    await p.evaluate(() => window.shell("mc://band", window.bandPicture(14_105_000)));
+    assert.equal(await p.locator(".spot").count(), 0, "marked before anything was heard");
+    await p.evaluate(() => window.bandFor(14_105_000));
+    await p.locator(".spot").first().waitFor();
+    assert.ok((await p.locator(".spot").count()) >= 3);
+    // Nothing lies under a signal, the strongest one here.
+    const box = await p.locator(".picture").boundingBox();
+    const hzOf = (x) => 14_080_000 + ((x - box.x) / box.width) * 50_000;
+    const spots = (await p.locator(".spot").evaluateAll((all) => all.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }))).map((r) => r.map(hzOf));
+    assert.ok(spots.every(([low, high]) => high < 14_118_000 || low > 14_120_000), JSON.stringify(spots));
+    await p.evaluate(() => { window.asked = []; const f = window.__TAURI_INTERNALS__.invoke; window.__TAURI_INTERNALS__.invoke = (n, a) => (n === "app_call" && window.asked.push(a.cmd), f(n, a)); });
+    await p.mouse.click(box.x + ((spots[0][0] + 100 - 14_080_000) / 50_000) * box.width, box.y + 60);
+    const dial = await p.evaluate(() => window.asked.find((c) => c.type === "rigSet").change.hz);
+    assert.ok(Math.abs(dial + 1500 - 1150 - spots[0][0]) <= 200, `${dial} for ${spots[0]}`);
+    await p.locator(".mark-clear").uncheck();
+    assert.equal(await p.locator(".spot").count(), 0);
+  },
+
+  async "the band page is offered only for a radio that supports it"(p) {
+    const rig = (more) => p.evaluate((m) => window.coreSays({ type: "rig", rig: { ...window.store.snapshot.value.rig, ...m } }), more);
+    const band = p.locator(".rail [data-rail=band]");
+    assert.deepEqual((await p.locator(".rail [data-rail]").evaluateAll((all) => all.map((e) => e.dataset.rail))).slice(0, 3), ["operate", "band", "chats"]);
+    await band.click();
+    await rig({ bandScope: false });
+    await p.locator(".station-home").waitFor();
+    assert.equal(await band.count(), 0);
+    await rig({ bandScope: true });
+    await band.waitFor();
+  },
+
   async "with reduced motion the header lights up and stands still"(p) {
     const picture = () => p.locator("header .tx-wave").evaluate((c) => c.toDataURL());
     await p.emulateMedia({ reducedMotion: "reduce" });
@@ -338,6 +420,38 @@ const scenarios = {
     assert.ok(!(await painted()));
   },
 
+  async "finished contacts say what became of them, and only what can go is sent"(p) {
+    await p.click(".rail [data-rail=logbook]");
+    assert.deepEqual(await p.locator("tbody td.sent").allTextContents(), ["Sent", "Failed", "No band", "Not sent"]);
+    await p.click(".send-unsent");
+    await p.locator("tbody tr").nth(2).click();
+    assert.ok(await p.locator(".send-again").isDisabled(), "a contact with no band has nothing to send");
+    assert.ok(await p.locator("input[name=rstSent]").isDisabled(), "a finished record stays as it is");
+    assert.ok(await p.locator(".qso-save").isDisabled());
+    await p.locator(".qso-form input:enabled").fill("14.110");
+    await p.click(".qso-save");
+    await p.click(".rail [data-rail=settings]");
+    await p.click("#tab-logging");
+    await p.locator(".test-place").first().click();
+    assert.deepEqual(await p.evaluate(() => window.sent), ["sendQsos", "updateQso", "testLogTarget"]);
+  },
+
+  async "the GPS shows where the station is, and what is wrong with it"(p) {
+    await p.click(".rail [data-rail=settings]");
+    assert.match(await p.locator(".gps-in-use").innerText(), /KG44cg/, "the typed locator is not in use");
+    await p.click("#tab-gps");
+    assert.equal(await p.locator(".gps-place").innerText(), "25.74790° S, 28.22930° E");
+    const tell = (change) => p.evaluate((c) => window.coreSays({ type: "gps", gps: { ...window.store.snapshot.value.gps, ...c } }), change);
+    await tell({ state: "problem", problem: "lost" });
+    await p.waitForFunction(() => document.querySelector(".gps-state.err")?.textContent.includes("gone"));
+    assert.match(await p.locator(".gps-locator").innerText(), /KG44cg/, "the last one stays");
+    await p.selectOption(".gps-kind", "network");
+    await p.fill(".gps-host", "192.168.1.30");
+    await p.click(".gps-save");
+    await p.uncheck(".gps-on", { force: true }).catch(() => {}); // it follows the core, which says nothing here
+    assert.deepEqual(await p.evaluate(() => window.sent), ["setGps", "setGpsOn"]);
+  },
+
   async "the first page offers a station somewhere else"(p) {
     await p.click(".open-connect");
     assert.equal(await p.locator(".device-name").inputValue(), "Garden laptop");
@@ -351,11 +465,14 @@ const scenarios = {
     assert.deepEqual(await p.evaluate(() => window.sent), ['remote_answer {"id":"c3","role":null}', 'remote_answer {"id":"c3","role":"view"}']);
   },
 };
-const OPTIONS = { "during a link the chat's own buttons stay in reach": "?linked", "during the setup guide": "?new",
+const OPTIONS = { "the band page marks clear spots, and a click in one keeps the signal inside": "?band", "the band page: a click tunes, the picture stands still on the air, and a gap in it is explained": "?band", "the band page is offered only for a radio that supports it": "?band",
+  "asking about everything on each page changes nothing": "?band",
+   "during a link the chat's own buttons stay in reach": "?linked", "during the setup guide": "?new",
   "remote access shows its devices, and removing one is asked first": "?remote=code", "a device that asks to connect is let in only by Allow": "?remote=ask",
   "another station is on the screen, and what this device may not do is off": "?viewer=view", "a lost station says so, and the way back is one press": "?viewer=operate",
   "a station that has not answered yet holds the page, not the window": "?viewer=first", "a station is paired with by its code": "?viewer=known",
-  "the first page offers a station somewhere else": "?new" };
+  "the first page offers a station somewhere else": "?new", "finished contacts say what became of them, and only what can go is sent": "?contacts",
+  "the GPS shows where the station is, and what is wrong with it": "?gps" };
 
 const server = await createServer({ server: { port: 0, strictPort: false, host: "127.0.0.1", hmr: false } });
 await server.listen();

@@ -98,6 +98,7 @@
     "gamesNew": "{n} game move since you last looked | {n} game moves since you last looked",
     "label": "Sections",
     "operate": "Operate",
+    "band": "Band",
     "conversations": "History",
     "settings": "Settings",
     "diagnostics": "Diagnostics",
@@ -109,7 +110,9 @@
     "propagation": "Propagation",
     "relay": "Relay",
     "relayDecide": "{n} message waits for your decision | {n} messages wait for your decision",
-    "manual": "Manual"
+    "manual": "Manual",
+    "planned": "Planned",
+    "plannedAnswer": "{n} proposal waits for your answer | {n} proposals wait for your answer"
   },
   "modemLaunch": {
     "title": "Modem startup",
@@ -541,6 +544,8 @@
       "beacon": "Beacon",
       "chat": "Chat",
       "files": "Files",
+      "logging": "Logging",
+      "gps": "GPS",
       "modem": "Modem",
       "encryption": "Encryption & signing",
       "computer": "This computer",
@@ -900,6 +905,8 @@
     "finalise": "Log QSO",
     "saved": "Saved",
     "finalNote": "Finalised: this record can no longer be changed.",
+    "finalNoFreq": "Finalised, but without a frequency most logging programs refuse it. You can still add one.",
+    "saveFreq": "Save the frequency",
     "freqNone": "Frequency unavailable",
     "freqInvalid": "Enter the frequency in MHz, for example 7.105",
     "freqKept": "A frequency can be changed but not removed.",
@@ -947,6 +954,110 @@
       "modeHint": "The MODE your logger expects for Mercury contacts. DYNAMIC is ADIF's mode for adaptive data modems; some loggers, such as Log4OM, need a mode added to their list first.",
       "modeInvalid": "Use 1 to 20 letters, digits or -, e.g. DYNAMIC.",
       "missingBand": "{n} QSO has no band or frequency: most loggers will skip it. Add the band in its record first. | {n} QSOs have no band or frequency: most loggers will skip them. Add the band in their records first."
+    }
+  },
+  "logging": {
+    "title": "Logging programs",
+    "what": "Each contact goes to these places by itself when its record is finalised. Contacts stay on this computer or your own network. This works with every modem.",
+    "noAnswer": "Logging programs do not answer, so IonHamChat can tell that a contact was sent, not that it was saved. Look in your logging program after the first one.",
+    "none": "Contacts are not sent anywhere yet.",
+    "file": "ADIF file",
+    "format": {
+      "adif": "ADIF message",
+      "wsjtx": "WSJT-X message"
+    },
+    "formatHint": {
+      "adif": "For programs that take ADIF over UDP, such as Log4OM. Switch that on in the program and use the port it shows.",
+      "wsjtx": "For programs that already listen to WSJT-X, such as N3FJP. Use the port that WSJT-X would use. Choose only one of the two for a program, or it may log each contact twice."
+    },
+    "test": "Test",
+    "testProgram": "Sent, and nothing said the port is closed. No contact was logged.",
+    "testFile": "The file can be written.",
+    "remove": "Remove",
+    "removeAria": "Remove {name}",
+    "onAria": "Send contacts to {name}",
+    "addProgram": "Add a program",
+    "sendAs": "Send as",
+    "host": "Address",
+    "port": "Port",
+    "hostHint": "127.0.0.1 is this computer. For another computer on your network, type its address in numbers.",
+    "hostWrong": "That address does not work here. Type numbers, such as 192.168.1.20, of a computer on your own network.",
+    "portRange": "The port must be a whole number from 1 to 65535.",
+    "add": "Add",
+    "addFile": "Add to an ADIF file",
+    "fileHint": "Each contact is added at the end. An existing file is kept, even if this computer asks whether to replace it.",
+    "chooseFile": "Choose the file…",
+    "failure": {
+      "nobodyListening": "No program is listening there. Start your logging program and check the port.",
+      "notSent": "It could not be sent.",
+      "notWritten": "The file could not be written.",
+      "noBand": "Held back: the contact has no band or frequency. Add the frequency in its record."
+    },
+    "column": "Log",
+    "state": {
+      "sent": "Sent",
+      "failed": "Failed",
+      "noBand": "No band",
+      "notSent": "Not sent"
+    },
+    "sentAt": "sent {time} UTC",
+    "sendAll": "Send {n} contact not sent yet | Send {n} contacts not sent yet",
+    "again": "Send again",
+    "send": "Send",
+    "twice": "Contacts already go there.",
+    "nowhere": "Switch on a logging program under Settings → Logging first.",
+    "practice": "Practice contacts with the simulator are not sent to logging programs."
+  },
+  "gps": {
+    "title": "GPS",
+    "what": "A GPS receiver keeps your locator right when you move. Its locator takes the place of the one you typed: in beacons, station information, the logbook, PSK Reporter and on the map. This works with every modem.",
+    "switch": "Use a GPS receiver",
+    "position": "Position",
+    "locator": "Locator in use",
+    "typed": "(typed, until the GPS has a position)",
+    "none": "None until the GPS has a position.",
+    "private": "Only your own screens show the exact position. It is not sent, reported or logged. Your beacon and sharing settings still decide who gets the locator.",
+    "inUse": "GPS is on: {locator} is used instead of the locator typed here.",
+    "receiver": "Receiver",
+    "source": "Type of receiver",
+    "kind": {
+      "serial": "USB or serial receiver",
+      "gpsd": "gpsd",
+      "network": "Network address"
+    },
+    "kindHint": {
+      "serial": "For receivers that send standard NMEA text. Never pick the port of your radio: opening it can start a transmission. IonHamChat refuses the ports in your radio settings and opens no port that you did not pick.",
+      "gpsd": "The usual GPS service on Linux and the Raspberry Pi. It runs on this computer unless you set it up elsewhere.",
+      "network": "For a phone app that serves its position as NMEA over TCP on the same Wi-Fi. The app shows the address and the port."
+    },
+    "serialPort": "Serial port",
+    "speed": "Speed",
+    "exact": "How exact the locator is",
+    "chars": {
+      "4": "4 characters (about 100 by 200 km)",
+      "6": "6 characters (about 5 by 9 km)",
+      "8": "8 characters (about 500 by 900 m)"
+    },
+    "exactHint": "Everyone who hears your beacon can see the locator. It changes once you have been outside the old square for 30 seconds.",
+    "save": "Use this receiver",
+    "saved": "Saved.",
+    "noPort": "Choose the port of the receiver first.",
+    "radioPort": "That port is in your radio settings. Opening it could start a transmission, so choose another.",
+    "state": {
+      "opening": "Opening the receiver…",
+      "searching": "The receiver works and is looking for satellites. It needs a view of the sky.",
+      "lost": "No signal. The last position stays in use.",
+      "fix": "The receiver knows where it is."
+    },
+    "problem": {
+      "portFailed": "The port could not be opened. Another program may be using it.",
+      "radioPort": "This is the port of your radio now, so it is not opened. Choose another port.",
+      "otherDevice": "Another device is on this port now. Choose the port of the receiver again.",
+      "notReached": "Nothing answers at this address. It is tried again by itself.",
+      "lost": "The receiver is gone. It is tried again by itself.",
+      "silent": "Nothing comes from the receiver.",
+      "notGps": "What comes is not from a GPS. Check the port and the speed.",
+      "noReceiver": "gpsd is running, but it has no receiver."
     }
   },
   "macros": {
@@ -1061,17 +1172,21 @@
       "heardFavourite": "A favourite station heard",
       "heardAny": "Any station newly heard (CQ or beacon)",
       "fault": "Modem faults and recovery (shown in quiet hours too)",
-      "beaconRefused": "A beacon that was not sent"
+      "beaconRefused": "A beacon that was not sent",
+      "plan": "Planned contacts and nets (the reminder, the start and your turn are shown in quiet hours too)"
     },
     "howLegend": "How",
     "sound": "Play the system's notification sound",
     "hideText": "Hide message text in notifications",
-    "quiet": "Quiet hours (faults still show)",
+    "quiet": "Quiet hours (faults, planned contacts and nets still show)",
     "quietFrom": "From",
     "quietTo": "To",
     "lab": "Also for Virtual Audio Lab stations",
     "note": "Your operating system asks once, when you turn a notification on. Sounds never go to the radio's audio devices.",
-    "denied": "The operating system does not allow notifications from IonHamChat; allow them in its settings."
+    "denied": "The operating system does not allow notifications from IonHamChat; allow them in its settings.",
+    "planMinutes": "Remind me of a planned contact or net",
+    "planBefore": "{n} minute before | {n} minutes before",
+    "planNever": "Only at the start"
   },
   "notify": {
     "game": {
@@ -1113,7 +1228,36 @@
       "title": "A beacon was not sent",
       "more": "{n} more beacon not sent | {n} more beacons not sent"
     },
-    "reason": "{reason}"
+    "reason": "{reason}",
+    "plan": {
+      "offered": "{callsign} proposes a contact",
+      "accepted": "{callsign} accepted your planned contact",
+      "declined": "{callsign} declined your planned contact",
+      "full": "{callsign} has no room for more planned contacts",
+      "cancelled": "{callsign} called off your planned contact",
+      "unsupported": "{callsign} has a version without planned contacts",
+      "expired": "The planned contact with {callsign} was not answered in time",
+      "soon": "Planned contact with {callsign} soon",
+      "start": "Time for your contact with {callsign}",
+      "missed": "You missed the planned contact with {callsign}",
+      "notMoved": "The radio was not moved for {callsign}: the station was busy",
+      "when": "{time} UTC, {freq} kHz",
+      "more": "{n} more change to planned contacts or nets | {n} more changes to planned contacts or nets"
+    },
+    "netPlan": {
+      "offered": "A net is announced: {name}",
+      "soon": "Net soon: {name}",
+      "start": "Time for the net: {name}",
+      "missed": "You missed the net: {name}",
+      "notMoved": "The radio was not moved for the net {name}: the station was busy"
+    },
+    "net": {
+      "open": "A net is open: {name}",
+      "turn": "Your turn in the net: {name}",
+      "next": "You are next in the net: {name}",
+      "closed": "The net is closed: {name}",
+      "notSent": "Your message to the net {name} did not go out"
+    }
   },
   "rig": {
     "refused": {
@@ -2041,6 +2185,8 @@
     "zoomOut": "Zoom out",
     "fit": "Fit stations",
     "world": "Whole world",
+    "night": "Day and night",
+    "nightAt": "Night shown for {time} UTC",
     "aria": "World map with {n} stations",
     "source": {
       "heard": "heard",
@@ -2287,6 +2433,38 @@
     "installFailed": "Could not install the update: {reason}",
     "coreStopped": "The installer did not start, and radio control was already stopped for it. Restart IonHamChat to get it back. ({reason})"
   },
+  "band": {
+    "title": "Band",
+    "from": "What your radio itself hears",
+    "width": "Width, kHz",
+    "span": "±{khz}",
+    "hint": "Click a signal to tune to it. The shaded part is what your modem uses, {hz} Hz.",
+    "tuneTo": "Click to tune to {freq} MHz.",
+    "onAir": "You are transmitting, so the picture stands still.",
+    "scale": "Strength: the radio's own scale",
+    "spectrumAria": "Spectrum: signal strength against frequency on the band",
+    "waterfallAria": "Waterfall: the band over time, newest at the top",
+    "mark": "Mark clear spots",
+    "clearNote": "Nothing was heard here in the last 10 seconds, and your modem fits. It is a hint only: listen before you send.",
+    "clearNone": "No clear spot wide enough for your modem.",
+    "clearWait": "Listening for clear spots…",
+    "clearTooWide": "Clear spots are marked at ±50 kHz or less.",
+    "openRig": "Open the radio settings",
+    "again": "Try again",
+    "why": {
+      "starting": "Waiting for the radio's spectrum…",
+      "linkDown": "The radio does not answer. The spectrum appears when it does.",
+      "tooSlow": "This radio sends its spectrum only at 115200 baud, and your radio is set up with a lower speed. Change it on both sides:",
+      "refused": "The radio answered that it will not send its spectrum. Check these settings:",
+      "noData": "The radio agreed to send its spectrum, but nothing came. Check these settings:",
+      "stopped": "The spectrum was switched off, because the radio stopped answering commands while it was sent. Tuning and PTT come first."
+    },
+    "step": {
+      "link": "On the radio, open MENU, SET, Connectors, CI-V, and set CI-V USB Port to “Unlink from [REMOTE]”, if it is there.",
+      "baud": "In the same place, set CI-V USB Baud Rate to 115200, if it is there.",
+      "app": "In IonHamChat, choose 115200 under Settings → Rig."
+    }
+  },
   "propagation": {
     "title": "Propagation",
     "estimateNote": "An estimate from the time of day, the season and a typical solar cycle. It is not a forecast, and real conditions vary.",
@@ -2434,6 +2612,223 @@
       "held": "Most messages held at once",
       "heldRange": "Between 1 and {max} messages.",
       "rules": "Check what your licence says about passing on messages for other stations before you turn this on."
+    }
+  },
+  "plans": {
+    "menu": "Plan a contact with {callsign}…",
+    "intro": "Agree with another station on a time, a frequency and who calls, or run a net with several stations. IonHamChat reminds you and can move your radio. It never calls a station or opens a net by itself: you do.",
+    "empty": "Nothing planned yet.",
+    "group": {
+      "offers": "Waiting for your answer",
+      "coming": "Coming up",
+      "waiting": "Waiting for their answer",
+      "past": "Past"
+    },
+    "state": {
+      "proposed": "Proposed",
+      "offered": "Needs your answer",
+      "agreed": "Agreed",
+      "own": "Only for me",
+      "declined": "Declined",
+      "cancelled": "Called off",
+      "replaced": "Another time proposed",
+      "expired": "Not answered in time",
+      "done": "Past",
+      "missed": "Missed"
+    },
+    "detail": {
+      "unsupported": "{peer} uses a version of IonHamChat without planned contacts. Agree on it in the chat, then press Only for me to keep the reminder.",
+      "full": "{peer} has no room for more planned contacts.",
+      "notSent": "Goes out the next time you are linked with {peer}.",
+      "untold": "{peer} hears of this the next time you are linked.",
+      "them": "By {peer}",
+      "me": "By you"
+    },
+    "repeat": {
+      "never": "Once",
+      "daily": "Every day",
+      "weekly": "Every week"
+    },
+    "time": {
+      "missing": "Give a date and a time.",
+      "passed": "That time has passed.",
+      "tooFar": "At most a year ahead."
+    },
+    "local": "{time} on this computer",
+    "clock": "The clocks of {peer} and this computer differ by {n} minute. Check yours. | The clocks of {peer} and this computer differ by {n} minutes. Check yours.",
+    "youCall": "You call",
+    "theyCall": "{peer} calls",
+    "moveRadio": "Move my radio when it is time",
+    "onlyMe": "Only for me",
+    "accept": "Accept",
+    "another": "Suggest another time",
+    "decline": "Decline",
+    "cancel": "Call it off",
+    "sure": "Call it off?",
+    "sureThem": "Call it off? {peer} will be told.",
+    "keep": "Keep it",
+    "remove": "Remove from the list",
+    "refused": {
+      "gone": "That has changed meanwhile.",
+      "unsupported": "That station's version of IonHamChat has no planned contacts. Agree on it in the chat and use Only for me.",
+      "full": "At most 100 contacts can be planned.",
+      "untold": "The other station has still to be told."
+    },
+    "form": {
+      "title": "Plan a contact",
+      "another": "Suggest another time",
+      "peer": "Station",
+      "self": "That is this station.",
+      "date": "Date (UTC)",
+      "time": "Time (UTC)",
+      "freq": "Frequency",
+      "otherFreq": "Another frequency…",
+      "typedFreq": "In MHz",
+      "mode": "Radio mode",
+      "modeAny": "Leave as it is",
+      "who": "Who calls",
+      "iCall": "I call",
+      "theyCall": "They call",
+      "repeat": "How often",
+      "note": "Note (optional)",
+      "bytes": "The note is too long: {used} of {max} bytes.",
+      "moveHint": "One minute before the start, and only while the station is idle.",
+      "sharing": "Propose sends this to the other station now if you are linked, or else on your next link. Only for me keeps it on this computer.",
+      "send": "Propose",
+      "modem": "Modem",
+      "modemAny": "Not said"
+    },
+    "now": {
+      "title": "Planned contact with {peer}",
+      "youCall": "You call {peer}.",
+      "theyCall": "{peer} calls you. Stay on the frequency and wait.",
+      "tune": "Tune your radio to {freq}.",
+      "receiveOnly": "Receive only is on, so {peer} cannot connect.",
+      "modem": "You agreed to use {modem}.",
+      "noModem": "You agreed to use {modem}, which is not set up here.",
+      "switch": "Switch to {modem}",
+      "back": "Go back to {freq}",
+      "finish": "Finish",
+      "missed": "The planned contact with {peer} on {time} UTC passed while the app was closed.",
+      "moving": "Your radio goes to {freq} as soon as the station is idle."
+    }
+  },
+  "nets": {
+    "unnamed": "Net of {call}",
+    "byYou": "Run by you ({call})",
+    "by": "Run by {call}",
+    "since": "open since {time} UTC",
+    "ended": {
+      "closed": "closed at {time} UTC",
+      "silent": "not heard any more ({time} UTC)",
+      "ended": "ended here at {time} UTC"
+    },
+    "state": {
+      "own": "Planned",
+      "offered": "Announced"
+    },
+    "openNow": "Open a net now…",
+    "open": "Open the net",
+    "openHint": "Broadcasts that the net is open, on the frequency your radio is on. Everyone in the net uses the same modem.",
+    "openAgain": "Say again that it is open",
+    "name": "Name of the net",
+    "nameBytes": "The name is too long: {used} of {max} bytes.",
+    "plan": "Plan a net",
+    "planSave": "Save",
+    "planHint": "This stays on your computer until you announce the net from the Planned page.",
+    "announce": "Announce",
+    "announceHint": "Broadcast the next date and frequency. Stations that hear it can add the net with one click.",
+    "announced": "Handed to the modem",
+    "addPlan": "Add it",
+    "notInterested": "Not interested",
+    "close": "Close the net",
+    "closeTell": "Close it and tell everyone",
+    "closeSilent": "End it here without sending",
+    "goOn": "Go on",
+    "putAside": "Done",
+    "leave": "Leave the net",
+    "takeBack": "Do not check in",
+    "youLeft": "You left this net. You can check in again.",
+    "invite": "{call} opened a net and stations can check in.",
+    "checkIn": "Check in",
+    "checkInAgain": "Check in again",
+    "checkInHint": "Sent after a random wait of up to 90 seconds, so that stations do not all send at once.",
+    "traffic": {
+      "label": "Messages to pass on",
+      "none": "None",
+      "traffic": "Has traffic",
+      "priority": "Priority"
+    },
+    "me": {
+      "waiting": "Your check-in goes out in a moment.",
+      "sent": "You checked in. {call} has not confirmed it yet.",
+      "in": "You are number {n}.",
+      "next": "You are number {n}, and next.",
+      "turn": "It is your turn."
+    },
+    "stations": "Stations · {n}",
+    "nobody": "No station on the list has been heard yet.",
+    "nobodyMine": "No station has checked in yet.",
+    "byHand": "added by hand",
+    "stand": {
+      "new": "New, not confirmed yet",
+      "again": "Checked in again, confirm again",
+      "left": "Left",
+      "now": "Its turn now",
+      "done": "✓ Done",
+      "next": "Next",
+      "silent": "Not heard in its turn",
+      "waiting": "Waiting"
+    },
+    "next": "Next: {call}",
+    "nextNone": "Nobody is waiting for a turn",
+    "confirm": "Nothing to confirm | Confirm {n} | Confirm {n}",
+    "add": "Add a station…",
+    "addYes": "Add",
+    "give": "Give it the turn",
+    "remove": "Remove",
+    "removeCall": "Remove {call} from the net",
+    "pace": "One message a minute. Up to four stations are confirmed at a time.",
+    "say": "Your report",
+    "sayMine": "Say something to the net",
+    "onTurn": "Send this when it is my turn",
+    "sendNow": "Send now",
+    "heard": "Heard in this net",
+    "nothing": "Nothing yet.",
+    "says": {
+      "open": "The net is open",
+      "in": "Checks in",
+      "traffic": "Checks in with traffic",
+      "priority": "Checks in with priority traffic",
+      "ok": "On the list: {list}",
+      "next": "Your turn: {call}",
+      "nextThen": "Your turn: {call}, then {then}",
+      "out": "Leaves the net",
+      "close": "The net is closed"
+    },
+    "csv": "Save the list…",
+    "saved": "The list is saved.",
+    "past": "Past nets",
+    "count": "no stations | {n} station | {n} stations",
+    "now": {
+      "title": "Net: {name}",
+      "youOpen": "You open it.",
+      "theyOpen": "{call} opens it. Stay on the frequency and wait.",
+      "missed": "The net {name} on {time} UTC passed while the app was closed.",
+      "checkIn": "{call} opened a net.",
+      "turn": "It is your turn.",
+      "next": "You are next.",
+      "confirm": "Your net is open. | Your net is open. {n} station waits to be confirmed. | Your net is open. {n} stations wait to be confirmed.",
+      "running": "Your net is open.",
+      "look": "Have a look",
+      "show": "Go to the net"
+    },
+    "refused": {
+      "gone": "That has changed meanwhile.",
+      "tooLong": "Not sent: it does not fit in one broadcast of this modem.",
+      "inAnother": "You are in another net. Leave it first.",
+      "full": "A net can have at most 200 stations.",
+      "tooFar": "A net can be announced at most 28 days ahead."
     }
   },
   "remote": {
@@ -2588,7 +2983,10 @@
       "rig-address": "Host and port",
       "audio": "Sound card",
       "station-key": "Your key",
-      "language": "Language"
+      "language": "Language",
+      "plan-now": "A planned contact now",
+      "net": "The net",
+      "net-now": "A net now"
     },
     "text": {
       "nothing": "Click a button, a box or a setting, or look it up in the manual.",
@@ -2616,11 +3014,16 @@
       "broadcasts": "What you sent to everyone, and the messages other stations broadcast. No station confirms a broadcast, so nobody can tell who received it.",
       "logbook": "A record of every contact. Click one to see it or add to it. A closed record can no longer be changed.",
       "games": "Turn-based games with another station. Moves travel as ordinary chat lines and wait until you are linked, so a game can last for days.",
-      "map": "The stations you have heard or worked, placed by the grid square they gave. Turn the mouse wheel to zoom, drag to move, and click a pin for that station.",
+      "map": "The stations you have heard or worked, placed by the grid square they gave. Turn the mouse wheel to zoom, drag to move, and click a pin for that station. The shaded part is where it is night now, darker as the sun gets lower.",
+      "band": "The part of the band around your frequency, as the radio itself hears it, with the last half minute in the waterfall. Click a signal to tune to it. It works with the Icom IC-7300, some other Icom radios and Built-in radio control, with every modem.",
+      "band-width": "How much of the band you see on each side of your frequency. The radio's own screen changes too, and goes back to what it was when you leave this page.",
+      "clear-spots": "Green marks under the spectrum show where your modem fits and nothing was heard in the last 10 seconds. A click there tunes so that all of your signal lies inside. It is a hint only: a weak or silent station can be missed.",
       "propagation": "An estimate of which bands are likely open, hour by hour in UTC. It comes from the time, the season and a typical solar cycle, not from live data. It needs your locator.",
       "diagnostics": "Technical details for finding faults. You do not need this page to operate.",
       "manual": "The whole user manual, inside the app. You can search it, and keep it open beside what you are doing.",
       "logbook-export": "Saves your contacts as ADIF for a logging program, or as CSV for a spreadsheet.",
+      "logging": "Sends each finished contact to your logging program by itself, or adds it to an ADIF file. It stays on this computer or your own network. The programs do not answer, so \"sent\" means that it left, not that it was saved.",
+      "gps": "A GPS receiver keeps your locator right when you move. The locator takes the place of the one you typed. Your exact position is only shown here.",
       "heard": "Stations heard since the app started, and how. Click one to open its chat: that sends nothing. A station you hear may not hear you.",
       "star": "Marks this station as a favourite. You can get a notification when it is heard, and choose to relay messages for favourites only.",
       "station-menu": "What else you can do with this station, such as pinging it, suggesting another frequency or saving the chat. A call, a ping and a suggestion transmit.",
@@ -2665,7 +3068,7 @@
       "ptt-test": "This transmits: it keys your radio with a test tone, to show that PTT and sound work. Connect an antenna or dummy load, choose a clear frequency you may use, and set low power first.",
       "cat": "Choose your radio, the serial port it is on, and the same speed as in the radio's own menu. Leave the other values as they are, unless your radio's manual says otherwise. Then save and test.",
       "cat-import": "Adds radios from a text file. Such a file decides what is sent to your radio, so import only files from people you trust.",
-      "rig-test": "Saves these settings and tries the link. It only reads from the radio and never transmits. A tick marks each part that works. The first line without one shows where to look.",
+      "rig-test": "Saves these settings and tries the link. It only reads from the radio and never transmits. A tick marks each part that works. The first cross shows where to look. A dash means that the part was not checked.",
       "cat-log": "What was sent to the radio and what it answered. Copy it when you ask for help with a radio.",
       "frequency-control": "How the app reads and sets the radio's frequency. Hamlib suits most radios. Choose None if there is no cable to the radio: you then tune by hand.",
       "rig-reading": "The offset is added to the frequency the radio reports, for a transverter or a radio that is a little off. Then come how often the radio is asked, and the mode the app puts it in before it transmits data.",
@@ -2696,7 +3099,12 @@
       "about": "The version you run, links to the project, the tour and the manual.",
       "licences": "The free software IonHamChat is built on, with the licence of each part.",
       "diagnostics-file": "A file to send along when you report a problem. You see what is in it before you save it. It never holds your messages, your files or your email address.",
-      "connect-station": "Shows a station that is somewhere else in this window, over an encrypted connection. Pair once with the code from the station's Settings → Remote access."
+      "connect-station": "Shows a station that is somewhere else in this window, over an encrypted connection. Pair once with the code from the station's Settings → Remote access.",
+      "planned": "Contacts you agreed on with other stations, nets, and proposals that wait for an answer. All times are in UTC, with this computer's time beside them.",
+      "plan-form": "When and where. For a contact, also who calls: the other station gets the proposal on this link or the next one and can accept, decline or suggest another time.",
+      "plan-now": "The time of a planned contact or net has come. Nothing is sent until an operator calls or opens the net. Finish ends it here, and Go back returns the radio to where it was.",
+      "net": "The stations in the net, by number, and whose turn it is. One operator runs the net and decides every step. Net messages are plain-text broadcasts that anyone can read, at most one a minute.",
+      "net-now": "A net that was heard on this frequency, or the one you are in. Go to it to check in, follow the list or send your report."
     }
   }
 }

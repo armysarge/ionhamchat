@@ -2,7 +2,7 @@
 //! groups below, and a new command that is in none does not compile: nothing
 //! becomes remote by accident.
 
-use mc_core::app::{AppCommand, AppSnapshot, RigChange, RigConfig, WaitKind};
+use mc_core::app::{AppCommand, AppSnapshot, GpsSource, GpsView, LogPlace, RigChange, RigConfig, WaitKind};
 use serde::{Deserialize, Serialize};
 
 /// The level the operator gave a device.
@@ -54,7 +54,7 @@ commands! {
     VIEW => [
         Snapshot, Conversations, History, SearchHistory, Heard, HeardBroadcasts, HeardObservations,
         MapStations, Activity, BeaconContent, PreviewBeaconFields, Qsos, Macros, Frequencies, BandLevels,
-        RelayItems, RelaySettings, AwaySettings, ShareSettings, Transfers, FileSettings, RigSettings,
+        RelayItems, RelaySettings, Plans, Nets, AwaySettings, ShareSettings, Transfers, FileSettings, RigSettings,
         AudioSettings, BuiltInInfo, GetWizard,
     ]
     // Uses the station: calls, chat, broadcasts, the radio.
@@ -63,13 +63,14 @@ commands! {
         SendChat, RetryChat, SaveDraft, Typing, React, SendViaRelay, CancelRelay, DecideRelay,
         SendCq, SetBeacon, SetBeaconInterval, SendBeaconNow, SetBeaconContent, SetBeaconFields,
         SendBroadcastMessage, SendNow, CancelWait, SetIgnoreBusy, SendUnencrypted,
-        SetFavourite, UpdateQso, FinaliseQso, SaveMacro, DeleteMacro, ExpandMacro,
+        SetFavourite, UpdateQso, FinaliseQso, SendQsos, SaveMacro, DeleteMacro, ExpandMacro,
         // Asks PSK Reporter over the internet, in the station's name.
         PskSpots,
-        RigSet, DismissRigBanner, Tune, SetTuneLevel, TuneToEntry,
+        RigSet, SetBandSpan, DismissRigBanner, Tune, SetTuneLevel, TuneToEntry,
         SaveFrequency, DeleteFrequency, RestoreSuggested,
         SetAway, SetAwaySettings, RequestInfo, SendEmail,
         ProposeQsy, AnswerQsy, QsyTuned, SuggestQsy, TuneSuggested,
+        ProposePlan, AnswerPlan, CancelPlan, FinishPlan, SetPlanRadio, KeepPlan, DismissPlan, NetDo,
         DiscardPrepared, SendFile, AcceptFile, DeclineFile, ExtendFile, CancelFile,
     ]
     // Changes how the station is set up.
@@ -78,7 +79,8 @@ commands! {
         SetRigConfig, TestRig, SerialPorts, HamlibModels, CatRadios, ImportCatFile, CatLog, SetBandLevels,
         SetAudio, SetBusyDetect, SetBusySettings, StartBusyCalibration, ClearBusyCalibration,
         SetRegion, SetSchedule, SetRelaySettings, SetShareSettings, SetFileSettings,
-        SetFinaliseOnDisconnect, SetAdifMode, SetPskReporter, SetPskLookup,
+        SetFinaliseOnDisconnect, SetAdifMode, SaveLogProgram, SetLogTarget, DeleteLogTarget, TestLogTarget,
+        SetGps, SetGpsOn, SetPskReporter, SetPskLookup,
         AcknowledgeEncryptionNotice, SetEncryptionOn, SetSigningOn, SetWizard,
     ]
     Need::Station => [
@@ -86,7 +88,7 @@ commands! {
         GetModemLaunch, SetModemLaunch,
         // Names a file on the station. A device sends or fetches the contents
         // instead (wire::Up::Upload and Open).
-        PrepareFile, ExportLogbook, ExportConversation, ExportPublicKey, ReadPublicKey,
+        PrepareFile, ExportLogbook, SaveLogFile, ExportConversation, ExportNet, ExportPublicKey, ReadPublicKey,
         AddTrustedStation, SaveDiagnostics,
         // The station's private key and whom it trusts. Deleting a station
         // deletes its key.
@@ -154,6 +156,8 @@ pub fn stops(cmd: &AppCommand) -> bool {
             | AppCommand::DeclineFile { .. }
             | AppCommand::CancelRelay { .. }
             | AppCommand::DecideRelay { pass: false, .. }
+            | AppCommand::CancelPlan { .. }
+            | AppCommand::AnswerPlan { accept: false, .. }
             | AppCommand::SetBeacon { on: false }
             | AppCommand::SetAutoConnect { on: false, .. }
             | AppCommand::SetIgnoreBusy { on: false }
@@ -181,6 +185,7 @@ pub fn logged(cmd: &AppCommand) -> bool {
             AppCommand::Typing { .. }
                 | AppCommand::SaveDraft { .. }
                 | AppCommand::SetTuneLevel { .. }
+                | AppCommand::SetBandSpan { .. }
                 | AppCommand::ExpandMacro { .. }
                 | AppCommand::ValidateProfile { .. }
                 | AppCommand::DismissRigBanner { .. }
@@ -198,6 +203,7 @@ pub fn may_wait_as(cmd: &AppCommand) -> Option<WaitKind> {
         AppCommand::SendCq => WaitKind::Cq,
         AppCommand::SendBeaconNow => WaitKind::Beacon,
         AppCommand::SendBroadcastMessage { .. } => WaitKind::Message,
+        AppCommand::NetDo { action } if action.sends() => WaitKind::Message,
         AppCommand::SuggestQsy { .. } => WaitKind::Qsy,
         cmd if starts_tune(cmd) => WaitKind::Tune,
         _ => return None,
@@ -224,16 +230,53 @@ pub fn rig_config_allowed(new: &RigConfig, now: &RigConfig, listed: &[String]) -
         && port(&new.ptt.ptt_port, &now.ptt.ptt_port)
 }
 
-/// A screen that only looks does not get the operator's email address.
+fn file_name(path: &str) -> String {
+    path.rsplit(['/', '\\']).next().unwrap_or_default().to_string()
+}
+
+/// A screen that only looks does not get the operator's email address, and no
+/// device gets more than the name of a file on the station.
 pub fn redact(role: Role, snapshot: &mut AppSnapshot) {
+    for t in &mut snapshot.log_targets {
+        if let LogPlace::File { path } = &mut t.place {
+            *path = file_name(path);
+        }
+    }
     if role == Role::View {
         snapshot.profiles.iter_mut().for_each(|p| p.email = None);
+        hide_position(&mut snapshot.gps);
+    }
+}
+
+/// The locator is what the station tells anyone; the exact place is not.
+pub fn hide_position(gps: &mut GpsView) {
+    (gps.lat, gps.lon) = (None, None);
+}
+
+/// The receiver a device may choose: one on a port that the station lists, or
+/// the one it has.
+pub fn gps_allowed(new: &GpsSource, now: &GpsSource, listed: &[String]) -> bool {
+    match new {
+        GpsSource::Serial { port, .. } => {
+            listed.contains(port) || matches!(now, GpsSource::Serial { port: p, .. } if p == port)
+        }
+        GpsSource::Gpsd { .. } | GpsSource::Network { .. } => true,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_device_picks_a_gps_only_on_a_port_the_station_lists() {
+        let serial = |p: &str| GpsSource::Serial { port: p.into(), baud: 9600 };
+        let (now, listed) = (serial("/dev/serial0"), ["/dev/ttyACM0".to_string()]);
+        assert!(gps_allowed(&serial("/dev/ttyACM0"), &now, &listed));
+        assert!(gps_allowed(&serial("/dev/serial0"), &now, &listed), "the one it has");
+        assert!(!gps_allowed(&serial("/etc/passwd"), &now, &listed));
+        assert!(!gps_allowed(&serial("/dev/ttyACM1"), &GpsSource::Gpsd { host: "::1".into(), port: 2947 }, &listed));
+    }
 
     /// The names are the ones the window uses (the generated TypeScript type).
     #[test]
@@ -306,6 +349,14 @@ mod tests {
         for by_itself in [AppCommand::SetAway { on: true, auto: true }, AppCommand::CatLog, AppCommand::Snapshot] {
             assert!(!takes_over(&by_itself), "{by_itself:?}");
         }
+    }
+
+    #[test]
+    fn a_device_may_send_contacts_but_not_name_a_file() {
+        assert_eq!(need(&AppCommand::SaveLogFile { id: None, path: "/x.adi".into() }), Need::Station);
+        assert_eq!(need(&AppCommand::SendQsos { id: None }), OPERATE);
+        assert_eq!(file_name("/home/pat/logs/my.adi"), "my.adi");
+        assert_eq!(file_name("C:\\Users\\pat\\my.adi"), "my.adi");
     }
 
     #[test]

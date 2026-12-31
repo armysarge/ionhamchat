@@ -9,7 +9,9 @@ import {
   callStation, closeChat, closeMenu, exportChat, hasHistory, menuNote, openChat, star, stationMenu, suggestQsy,
 } from "../stationMenu";
 import { extrasUi, pingStation } from "../chatExtrasState";
+import { planWith } from "../planForm";
 import { activeProfile, app, canCall, discovery } from "../store";
+import { can } from "../viewerState";
 
 const { t } = useI18n();
 const menu = ref<HTMLElement | null>(null);
@@ -32,6 +34,7 @@ const items = computed<Item[]>(() => {
     run: () => pingStation(c),
   });
   list.push({ action: "suggest-qsy", label: t("qsy.suggestAria", { callsign: c }), disabled: !activeProfile.value, run: () => suggestQsy(c) });
+  list.push({ action: "plan", label: t("plans.menu", { callsign: c }), disabled: !activeProfile.value || !can("proposePlan"), run: () => planWith(c) });
   if (heard) {
     list.push({
       action: "star",

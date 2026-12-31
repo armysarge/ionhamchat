@@ -99,6 +99,7 @@
     "gamesNew": "{n} jogada nova desde a última vez | {n} jogadas novas desde a última vez",
     "label": "Seções",
     "operate": "Operar",
+    "band": "Banda",
     "conversations": "Histórico",
     "settings": "Configurações",
     "diagnostics": "Diagnóstico",
@@ -110,7 +111,9 @@
     "propagation": "Propagação",
     "relay": "Retransmissão",
     "relayDecide": "{n} mensagem espera sua decisão | {n} mensagens esperam sua decisão",
-    "manual": "Manual"
+    "manual": "Manual",
+    "planned": "Planejados",
+    "plannedAnswer": "{n} proposta espera sua resposta | {n} propostas esperam sua resposta"
   },
   "modemLaunch": {
     "title": "Inicialização do modem",
@@ -542,6 +545,8 @@
       "beacon": "Beacon",
       "chat": "Chat",
       "files": "Arquivos",
+      "logging": "Log",
+      "gps": "GPS",
       "modem": "Modem",
       "encryption": "Criptografia e assinatura",
       "computer": "Este computador",
@@ -901,6 +906,8 @@
     "finalise": "Registrar QSO",
     "saved": "Salvo",
     "finalNote": "Finalizado: este registro não pode mais ser alterado.",
+    "finalNoFreq": "Finalizado, mas sem frequência a maioria dos programas de log o recusa. Você ainda pode adicionar uma.",
+    "saveFreq": "Salvar a frequência",
     "freqNone": "Frequência indisponível",
     "freqInvalid": "Digite a frequência em MHz, por exemplo 7.105",
     "freqKept": "A frequência pode ser alterada, mas não removida.",
@@ -948,6 +955,110 @@
       "modeHint": "O MODE que seu programa de log espera para contatos Mercury. DYNAMIC é o modo ADIF para modems de dados adaptativos; alguns programas, como o Log4OM, precisam que o modo seja adicionado à lista antes.",
       "modeInvalid": "Use de 1 a 20 letras, dígitos ou -, por ex. DYNAMIC.",
       "missingBand": "{n} QSO não tem banda nem frequência: a maioria dos programas de log vai ignorá-lo. Adicione a banda no registro antes. | {n} QSOs não têm banda nem frequência: a maioria dos programas de log vai ignorá-los. Adicione a banda nos registros antes."
+    }
+  },
+  "logging": {
+    "title": "Programas de log",
+    "what": "Cada contato vai sozinho para estes destinos quando o registro é finalizado. Os contatos ficam neste computador ou na sua própria rede. Funciona com todos os modems.",
+    "noAnswer": "Os programas de log não respondem: o IonHamChat sabe que um contato foi enviado, não que foi salvo. Confira no seu programa depois do primeiro.",
+    "none": "Os contatos ainda não são enviados a lugar nenhum.",
+    "file": "Arquivo ADIF",
+    "format": {
+      "adif": "Mensagem ADIF",
+      "wsjtx": "Mensagem do WSJT-X"
+    },
+    "formatHint": {
+      "adif": "Para programas que recebem ADIF por UDP, como o Log4OM. Ative isso no programa e use a porta que ele mostra.",
+      "wsjtx": "Para programas que já escutam o WSJT-X, como o N3FJP. Use a porta que o WSJT-X usaria. Escolha só um dos dois para cada programa, ou ele pode registrar cada contato duas vezes."
+    },
+    "test": "Testar",
+    "testProgram": "Enviado, e nada indicou que a porta esteja fechada. Nenhum contato foi registrado.",
+    "testFile": "O arquivo pode ser gravado.",
+    "remove": "Remover",
+    "removeAria": "Remover {name}",
+    "onAria": "Enviar contatos para {name}",
+    "addProgram": "Adicionar um programa",
+    "sendAs": "Enviar como",
+    "host": "Endereço",
+    "port": "Porta",
+    "hostHint": "127.0.0.1 é este computador. Para outro computador da sua rede, digite o endereço em números.",
+    "hostWrong": "Esse endereço não serve aqui. Digite números, como 192.168.1.20, de um computador da sua própria rede.",
+    "portRange": "A porta deve ser um número inteiro de 1 a 65535.",
+    "add": "Adicionar",
+    "addFile": "Adicionar a um arquivo ADIF",
+    "fileHint": "Cada contato é adicionado no fim. Um arquivo que já existe é mantido, mesmo que este computador pergunte se deve substituí-lo.",
+    "chooseFile": "Escolher o arquivo…",
+    "failure": {
+      "nobodyListening": "Nenhum programa está escutando ali. Abra o seu programa de log e confira a porta.",
+      "notSent": "Não foi possível enviar.",
+      "notWritten": "Não foi possível gravar o arquivo.",
+      "noBand": "Retido: o contato não tem banda nem frequência. Adicione a frequência no registro."
+    },
+    "column": "Log",
+    "state": {
+      "sent": "Enviado",
+      "failed": "Falhou",
+      "noBand": "Sem banda",
+      "notSent": "Não enviado"
+    },
+    "sentAt": "enviado {time} UTC",
+    "sendAll": "Enviar {n} contato pendente | Enviar {n} contatos pendentes",
+    "again": "Enviar de novo",
+    "send": "Enviar",
+    "twice": "Os contatos já vão para lá.",
+    "nowhere": "Ative antes um programa de log em Configurações → Log.",
+    "practice": "Contatos de treino com o simulador não são enviados aos programas de log."
+  },
+  "gps": {
+    "title": "GPS",
+    "what": "Um receptor GPS mantém o seu localizador certo quando você se desloca. Ele substitui o que você digitou: nos beacons, nas informações da estação, no logbook, no PSK Reporter e no mapa. Funciona com todos os modems.",
+    "switch": "Usar um receptor GPS",
+    "position": "Posição",
+    "locator": "Localizador em uso",
+    "typed": "(digitado, até o GPS ter uma posição)",
+    "none": "Nenhum até o GPS ter uma posição.",
+    "private": "Só as suas próprias telas mostram a posição exata. Ela não é enviada, informada nem registrada. As suas configurações de beacon e de compartilhamento continuam decidindo quem recebe o localizador.",
+    "inUse": "O GPS está ligado: {locator} é usado no lugar do localizador digitado aqui.",
+    "receiver": "Receptor",
+    "source": "Tipo de receptor",
+    "kind": {
+      "serial": "Receptor USB ou serial",
+      "gpsd": "gpsd",
+      "network": "Endereço de rede"
+    },
+    "kindHint": {
+      "serial": "Para receptores que enviam texto NMEA padrão. Nunca escolha a porta do seu rádio: abri-la pode iniciar uma transmissão. O IonHamChat recusa as portas das suas configurações de rádio e não abre nenhuma que você não escolheu.",
+      "gpsd": "O serviço de GPS habitual no Linux e no Raspberry Pi. Ele roda neste computador, a menos que você o tenha instalado em outro.",
+      "network": "Para um aplicativo de celular que oferece a posição como NMEA por TCP no mesmo Wi-Fi. O aplicativo mostra o endereço e a porta."
+    },
+    "serialPort": "Porta serial",
+    "speed": "Velocidade",
+    "exact": "Precisão do localizador",
+    "chars": {
+      "4": "4 caracteres (cerca de 100 por 200 km)",
+      "6": "6 caracteres (cerca de 5 por 9 km)",
+      "8": "8 caracteres (cerca de 500 por 900 m)"
+    },
+    "exactHint": "Todos que ouvem o seu beacon podem ver o localizador. Ele muda depois de 30 segundos fora do quadrado anterior.",
+    "save": "Usar este receptor",
+    "saved": "Salvo.",
+    "noPort": "Escolha antes a porta do receptor.",
+    "radioPort": "Essa porta está nas suas configurações de rádio. Abri-la poderia iniciar uma transmissão: escolha outra.",
+    "state": {
+      "opening": "Abrindo o receptor…",
+      "searching": "O receptor funciona e está procurando satélites. Ele precisa ver o céu.",
+      "lost": "Sem sinal. A última posição continua em uso.",
+      "fix": "O receptor sabe onde está."
+    },
+    "problem": {
+      "portFailed": "Não foi possível abrir a porta. Outro programa pode estar usando.",
+      "radioPort": "Esta agora é a porta do seu rádio, por isso não é aberta. Escolha outra porta.",
+      "otherDevice": "Agora há outro dispositivo nesta porta. Escolha de novo a porta do receptor.",
+      "notReached": "Nada responde neste endereço. Uma nova tentativa é feita sozinha.",
+      "lost": "O receptor sumiu. Uma nova tentativa é feita sozinha.",
+      "silent": "Não chega nada do receptor.",
+      "notGps": "O que chega não é de um GPS. Confira a porta e a velocidade.",
+      "noReceiver": "O gpsd está rodando, mas não tem receptor."
     }
   },
   "macros": {
@@ -1062,17 +1173,21 @@
       "heardFavourite": "Uma estação favorita ouvida",
       "heardAny": "Qualquer estação ouvida pela primeira vez (CQ ou beacon)",
       "fault": "Falhas e recuperação do modem (também no horário de silêncio)",
-      "beaconRefused": "Um beacon que não foi enviado"
+      "beaconRefused": "Um beacon que não foi enviado",
+      "plan": "Contatos planejados e redes (o lembrete, o início e a sua vez também no horário de silêncio)"
     },
     "howLegend": "Como",
     "sound": "Tocar o som de notificação do sistema",
     "hideText": "Ocultar o texto das mensagens nas notificações",
-    "quiet": "Horário de silêncio (falhas ainda aparecem)",
+    "quiet": "Horário de silêncio (falhas, contatos planejados e redes ainda aparecem)",
     "quietFrom": "Das",
     "quietTo": "Às",
     "lab": "Também para estações do Laboratório de áudio virtual",
     "note": "O sistema operacional pergunta uma vez, quando você liga uma notificação. Os sons nunca vão para os dispositivos de áudio do rádio.",
-    "denied": "O sistema operacional não permite notificações do IonHamChat; permita-as nas configurações dele."
+    "denied": "O sistema operacional não permite notificações do IonHamChat; permita-as nas configurações dele.",
+    "planMinutes": "Lembrar-me de um contato ou rede",
+    "planBefore": "{n} minuto antes | {n} minutos antes",
+    "planNever": "Só no início"
   },
   "notify": {
     "game": {
@@ -1114,7 +1229,36 @@
       "title": "Um beacon não foi enviado",
       "more": "Mais {n} beacon não enviado | Mais {n} beacons não enviados"
     },
-    "reason": "{reason}"
+    "reason": "{reason}",
+    "plan": {
+      "offered": "{callsign} propõe um contato",
+      "accepted": "{callsign} aceitou seu contato planejado",
+      "declined": "{callsign} recusou seu contato planejado",
+      "full": "{callsign} não tem espaço para mais contatos planejados",
+      "cancelled": "{callsign} cancelou o contato planejado",
+      "unsupported": "{callsign} tem uma versão sem contatos planejados",
+      "expired": "O contato planejado com {callsign} ficou sem resposta a tempo",
+      "soon": "Em breve: contato planejado com {callsign}",
+      "start": "Hora do seu contato com {callsign}",
+      "missed": "Você perdeu o contato planejado com {callsign}",
+      "notMoved": "O rádio não foi mudado para {callsign}: a estação estava ocupada",
+      "when": "{time} UTC, {freq} kHz",
+      "more": "mais {n} mudança em contatos planejados ou redes | mais {n} mudanças em contatos planejados ou redes"
+    },
+    "netPlan": {
+      "offered": "Uma rede foi anunciada: {name}",
+      "soon": "Rede em breve: {name}",
+      "start": "Hora da rede: {name}",
+      "missed": "Você perdeu a rede: {name}",
+      "notMoved": "O rádio não foi mudado para a rede {name}: a estação estava ocupada"
+    },
+    "net": {
+      "open": "Uma rede está aberta: {name}",
+      "turn": "Sua vez na rede: {name}",
+      "next": "Você é o próximo na rede: {name}",
+      "closed": "A rede foi encerrada: {name}",
+      "notSent": "Sua mensagem à rede {name} não saiu"
+    }
   },
   "rig": {
     "refused": {
@@ -2042,6 +2186,8 @@
     "zoomOut": "Afastar",
     "fit": "Enquadrar estações",
     "world": "Mundo todo",
+    "night": "Dia e noite",
+    "nightAt": "Noite às {time} UTC",
     "aria": "Mapa-múndi com {n} estações",
     "source": {
       "heard": "ouvida",
@@ -2288,6 +2434,38 @@
     "installFailed": "Não foi possível instalar a atualização: {reason}",
     "coreStopped": "O instalador não iniciou, e o controle do rádio já tinha sido parado para ele. Reinicie o IonHamChat para recuperá-lo. ({reason})"
   },
+  "band": {
+    "title": "Banda",
+    "from": "O que o seu próprio rádio ouve",
+    "width": "Largura, kHz",
+    "span": "±{khz}",
+    "hint": "Clique em um sinal para sintonizá-lo. A parte sombreada é o que o seu modem usa, {hz} Hz.",
+    "tuneTo": "Clique para sintonizar {freq} MHz.",
+    "onAir": "Você está transmitindo, então a imagem fica parada.",
+    "scale": "Intensidade: a escala do próprio rádio",
+    "spectrumAria": "Espectro: intensidade do sinal contra a frequência na banda",
+    "waterfallAria": "Cascata: a banda ao longo do tempo, o mais recente no topo",
+    "mark": "Marcar espaços livres",
+    "clearNote": "Nada foi ouvido aqui nos últimos 10 segundos, e o seu modem cabe. É só uma dica: escute antes de transmitir.",
+    "clearNone": "Nenhum espaço livre com largura para o seu modem.",
+    "clearWait": "Escutando para achar espaços livres…",
+    "clearTooWide": "Os espaços livres são marcados com ±50 kHz ou menos.",
+    "openRig": "Abrir as configurações do rádio",
+    "again": "Tentar de novo",
+    "why": {
+      "starting": "Aguardando o espectro do rádio…",
+      "linkDown": "O rádio não responde. O espectro aparece quando ele responder.",
+      "tooSlow": "Este rádio envia o espectro só a 115200 baud, e o seu rádio está configurado com uma velocidade menor. Mude dos dois lados:",
+      "refused": "O rádio respondeu que não vai enviar o espectro. Confira estas configurações:",
+      "noData": "O rádio aceitou enviar o espectro, mas nada chegou. Confira estas configurações:",
+      "stopped": "O espectro foi desligado, porque o rádio parou de responder aos comandos enquanto o enviava. A sintonia e o PTT vêm primeiro."
+    },
+    "step": {
+      "link": "No rádio, abra MENU, SET, Connectors, CI-V e coloque CI-V USB Port em “Unlink from [REMOTE]”, se aparecer.",
+      "baud": "No mesmo lugar, coloque CI-V USB Baud Rate em 115200, se aparecer.",
+      "app": "No IonHamChat, escolha 115200 em Configurações → Rádio."
+    }
+  },
   "propagation": {
     "title": "Propagação",
     "estimateNote": "Uma estimativa pela hora do dia, pela estação do ano e por um ciclo solar típico. Não é uma previsão, e as condições reais variam.",
@@ -2435,6 +2613,223 @@
       "held": "Máximo de mensagens guardadas ao mesmo tempo",
       "heldRange": "Entre 1 e {max} mensagens.",
       "rules": "Verifique o que sua licença diz sobre repassar mensagens de outras estações antes de ligar."
+    }
+  },
+  "plans": {
+    "menu": "Planejar um contato com {callsign}…",
+    "intro": "Combine com outra estação um horário, uma frequência e quem chama, ou conduza uma rede com várias estações. O IonHamChat avisa você e pode mudar a frequência do rádio. Ele nunca chama nem abre uma rede sozinho: isso é com você.",
+    "empty": "Nada planejado ainda.",
+    "group": {
+      "offers": "Esperando sua resposta",
+      "coming": "Próximos",
+      "waiting": "Esperando a resposta da outra estação",
+      "past": "Passados"
+    },
+    "state": {
+      "proposed": "Proposto",
+      "offered": "Precisa da sua resposta",
+      "agreed": "Combinado",
+      "own": "Só para mim",
+      "declined": "Recusado",
+      "cancelled": "Cancelado",
+      "replaced": "Outro horário proposto",
+      "expired": "Sem resposta a tempo",
+      "done": "Passado",
+      "missed": "Perdido"
+    },
+    "detail": {
+      "unsupported": "{peer} usa uma versão do IonHamChat sem contatos planejados. Combine pela conversa e clique em Só para mim para manter o lembrete.",
+      "full": "{peer} não tem espaço para mais contatos planejados.",
+      "notSent": "Será enviado no próximo link com {peer}.",
+      "untold": "{peer} ficará sabendo no próximo link.",
+      "them": "Por {peer}",
+      "me": "Por você"
+    },
+    "repeat": {
+      "never": "Uma vez",
+      "daily": "Todos os dias",
+      "weekly": "Toda semana"
+    },
+    "time": {
+      "missing": "Informe uma data e um horário.",
+      "passed": "Esse horário já passou.",
+      "tooFar": "No máximo um ano à frente."
+    },
+    "local": "{time} neste computador",
+    "clock": "Os relógios de {peer} e deste computador diferem em {n} minuto. Confira o seu. | Os relógios de {peer} e deste computador diferem em {n} minutos. Confira o seu.",
+    "youCall": "Você chama",
+    "theyCall": "{peer} chama",
+    "moveRadio": "Mudar meu rádio na hora marcada",
+    "onlyMe": "Só para mim",
+    "accept": "Aceitar",
+    "another": "Propor outro horário",
+    "decline": "Recusar",
+    "cancel": "Cancelar contato",
+    "sure": "Cancelar?",
+    "sureThem": "Cancelar? {peer} será avisado.",
+    "keep": "Manter",
+    "remove": "Tirar da lista",
+    "refused": {
+      "gone": "Isso mudou nesse meio-tempo.",
+      "unsupported": "A versão do IonHamChat daquela estação não tem contatos planejados. Combine pela conversa e use Só para mim.",
+      "full": "É possível planejar no máximo 100 contatos.",
+      "untold": "A outra estação ainda precisa ser avisada."
+    },
+    "form": {
+      "title": "Planejar um contato",
+      "another": "Propor outro horário",
+      "peer": "Estação",
+      "self": "Essa é esta estação.",
+      "date": "Data (UTC)",
+      "time": "Horário (UTC)",
+      "freq": "Frequência",
+      "otherFreq": "Outra frequência…",
+      "typedFreq": "Em MHz",
+      "mode": "Modo do rádio",
+      "modeAny": "Deixar como está",
+      "who": "Quem chama",
+      "iCall": "Eu chamo",
+      "theyCall": "A outra estação chama",
+      "repeat": "Com que frequência",
+      "note": "Nota (opcional)",
+      "bytes": "A nota é longa demais: {used} de {max} bytes.",
+      "moveHint": "Um minuto antes do início, e só com a estação parada.",
+      "sharing": "Propor envia isto à outra estação agora, se houver um link, ou então no próximo. Só para mim guarda neste computador.",
+      "send": "Propor",
+      "modem": "Modem",
+      "modemAny": "Não informado"
+    },
+    "now": {
+      "title": "Contato planejado com {peer}",
+      "youCall": "Você chama {peer}.",
+      "theyCall": "{peer} chama você. Fique na frequência e espere.",
+      "tune": "Sintonize seu rádio em {freq}.",
+      "receiveOnly": "Somente recepção está ligado, então {peer} não consegue conectar.",
+      "modem": "Vocês combinaram usar {modem}.",
+      "noModem": "Vocês combinaram usar {modem}, que não está configurado aqui.",
+      "switch": "Mudar para {modem}",
+      "back": "Voltar para {freq}",
+      "finish": "Encerrar",
+      "missed": "O contato planejado com {peer} em {time} UTC passou com o aplicativo fechado.",
+      "moving": "Seu rádio irá para {freq} assim que a estação estiver parada."
+    }
+  },
+  "nets": {
+    "unnamed": "Rede de {call}",
+    "byYou": "Conduzida por você ({call})",
+    "by": "Conduzida por {call}",
+    "since": "aberta desde {time} UTC",
+    "ended": {
+      "closed": "encerrada às {time} UTC",
+      "silent": "não é mais ouvida ({time} UTC)",
+      "ended": "terminada aqui às {time} UTC"
+    },
+    "state": {
+      "own": "Planejada",
+      "offered": "Anunciada"
+    },
+    "openNow": "Abrir uma rede agora…",
+    "open": "Abrir a rede",
+    "openHint": "Transmite a todos que a rede está aberta, na frequência do seu rádio. Todos na rede usam o mesmo modem.",
+    "openAgain": "Repetir que está aberta",
+    "name": "Nome da rede",
+    "nameBytes": "O nome é longo demais: {used} de {max} bytes.",
+    "plan": "Planejar uma rede",
+    "planSave": "Salvar",
+    "planHint": "Isto fica no seu computador até você anunciar a rede na página Planejados.",
+    "announce": "Anunciar",
+    "announceHint": "Transmite a todos a próxima data e a frequência. Quem ouvir pode adicionar a rede com um clique.",
+    "announced": "Entregue ao modem",
+    "addPlan": "Adicionar",
+    "notInterested": "Não tenho interesse",
+    "close": "Encerrar a rede",
+    "closeTell": "Encerrar e avisar todos",
+    "closeSilent": "Terminar aqui sem transmitir",
+    "goOn": "Continuar",
+    "putAside": "Pronto",
+    "leave": "Sair da rede",
+    "takeBack": "Não entrar",
+    "youLeft": "Você saiu desta rede. Pode entrar de novo.",
+    "invite": "{call} abriu uma rede e as estações podem entrar.",
+    "checkIn": "Entrar na rede",
+    "checkInAgain": "Entrar de novo",
+    "checkInHint": "Enviado após uma espera aleatória de até 90 segundos, para que as estações não transmitam todas ao mesmo tempo.",
+    "traffic": {
+      "label": "Mensagens a passar",
+      "none": "Nenhuma",
+      "traffic": "Tem tráfego",
+      "priority": "Prioridade"
+    },
+    "me": {
+      "waiting": "Seu aviso de entrada sai em instantes.",
+      "sent": "Você avisou. {call} ainda não confirmou.",
+      "in": "Você é o número {n}.",
+      "next": "Você é o número {n} e o próximo.",
+      "turn": "É a sua vez."
+    },
+    "stations": "Estações · {n}",
+    "nobody": "Nenhuma estação da lista foi ouvida ainda.",
+    "nobodyMine": "Nenhuma estação entrou ainda.",
+    "byHand": "adicionada à mão",
+    "stand": {
+      "new": "Nova, ainda não confirmada",
+      "again": "Entrou de novo, confirme outra vez",
+      "left": "Saiu",
+      "now": "É a vez dela",
+      "done": "✓ Feito",
+      "next": "Próxima",
+      "silent": "Não foi ouvida na vez dela",
+      "waiting": "Aguardando"
+    },
+    "next": "Próxima: {call}",
+    "nextNone": "Ninguém espera a vez",
+    "confirm": "Nada a confirmar | Confirmar {n} | Confirmar {n}",
+    "add": "Adicionar uma estação…",
+    "addYes": "Adicionar",
+    "give": "Dar a vez",
+    "remove": "Retirar",
+    "removeCall": "Retirar {call} da rede",
+    "pace": "Uma mensagem por minuto. Até quatro estações são confirmadas de cada vez.",
+    "say": "Seu relato",
+    "sayMine": "Dizer algo à rede",
+    "onTurn": "Enviar quando for a minha vez",
+    "sendNow": "Enviar agora",
+    "heard": "Ouvido nesta rede",
+    "nothing": "Nada ainda.",
+    "says": {
+      "open": "A rede está aberta",
+      "in": "Entra na rede",
+      "traffic": "Entra com tráfego",
+      "priority": "Entra com tráfego prioritário",
+      "ok": "Na lista: {list}",
+      "next": "Sua vez: {call}",
+      "nextThen": "Sua vez: {call}, depois {then}",
+      "out": "Sai da rede",
+      "close": "A rede está encerrada"
+    },
+    "csv": "Salvar a lista…",
+    "saved": "A lista foi salva.",
+    "past": "Redes passadas",
+    "count": "nenhuma estação | {n} estação | {n} estações",
+    "now": {
+      "title": "Rede: {name}",
+      "youOpen": "Você abre.",
+      "theyOpen": "{call} abre. Fique na frequência e espere.",
+      "missed": "A rede {name} em {time} UTC passou com o aplicativo fechado.",
+      "checkIn": "{call} abriu uma rede.",
+      "turn": "É a sua vez.",
+      "next": "Você é o próximo.",
+      "confirm": "Sua rede está aberta. | Sua rede está aberta. {n} estação espera confirmação. | Sua rede está aberta. {n} estações esperam confirmação.",
+      "running": "Sua rede está aberta.",
+      "look": "Ver a rede",
+      "show": "Ir para a rede"
+    },
+    "refused": {
+      "gone": "Isso mudou nesse meio-tempo.",
+      "tooLong": "Não enviado: não cabe em uma transmissão a todos deste modem.",
+      "inAnother": "Você está em outra rede. Saia dela primeiro.",
+      "full": "Uma rede pode ter no máximo 200 estações.",
+      "tooFar": "Uma rede pode ser anunciada com no máximo 28 dias de antecedência."
     }
   },
   "remote": {
@@ -2589,7 +2984,10 @@
       "rig-address": "Host e porta",
       "audio": "Placa de som",
       "station-key": "Sua chave",
-      "language": "Idioma"
+      "language": "Idioma",
+      "plan-now": "Um contato planejado agora",
+      "net": "A rede",
+      "net-now": "Uma rede agora"
     },
     "text": {
       "nothing": "Clique em um botão, um campo ou um ajuste, ou procure no manual.",
@@ -2617,11 +3015,16 @@
       "broadcasts": "O que você enviou a todos e as mensagens que outras estações transmitiram. Nenhuma estação confirma, então não dá para saber quem recebeu.",
       "logbook": "Um registro de cada contato. Clique em um para ver ou completar. Um registro fechado não pode mais ser alterado.",
       "games": "Jogos por turnos com outra estação. As jogadas viajam como linhas comuns de conversa e esperam até haver link, então um jogo pode durar dias.",
-      "map": "As estações que você ouviu ou contatou, posicionadas pela quadrícula que informaram. Gire a roda do mouse para ampliar, arraste para mover e clique em um ponto para ver a estação.",
+      "map": "As estações que você ouviu ou contatou, posicionadas pela quadrícula que informaram. Gire a roda do mouse para ampliar, arraste para mover e clique em um ponto para ver a estação. A parte sombreada é onde é noite agora, mais escura quanto mais baixo está o sol.",
+      "band": "A parte da banda em volta da sua frequência, como o próprio rádio a ouve, com o último meio minuto na cascata. Clique em um sinal para sintonizá-lo. Funciona com o Icom IC-7300, alguns outros rádios Icom e o controle de rádio integrado, com todos os modems.",
+      "band-width": "Quanto da banda você vê de cada lado da sua frequência. A tela do rádio também muda, e volta a ser como era quando você sai desta página.",
+      "clear-spots": "As marcas verdes sob o espectro mostram onde o seu modem cabe e nada foi ouvido nos últimos 10 segundos. Um clique ali sintoniza para que todo o seu sinal fique dentro. É só uma dica: uma estação fraca ou em silêncio pode passar despercebida.",
       "propagation": "Uma estimativa de quais bandas devem estar abertas, hora a hora em UTC. Vem da hora, da estação do ano e de um ciclo solar típico, não de dados ao vivo. Precisa do seu localizador.",
       "diagnostics": "Detalhes técnicos para achar falhas. Você não precisa desta página para operar.",
       "manual": "O manual completo, dentro do aplicativo. Você pode pesquisar nele e deixá-lo aberto ao lado do que está fazendo.",
       "logbook-export": "Salva seus contatos como ADIF para um programa de log, ou como CSV para uma planilha.",
+      "logging": "Envia cada contato finalizado para o seu programa de log, ou o adiciona a um arquivo ADIF. Tudo fica neste computador ou na sua própria rede. Os programas não respondem: \"enviado\" quer dizer que saiu, não que foi salvo.",
+      "gps": "Um receptor GPS mantém o seu localizador certo quando você se desloca. Ele substitui o que você digitou. A sua posição exata só aparece aqui.",
       "heard": "Estações ouvidas desde que o aplicativo abriu, e como. Clique em uma para abrir a conversa: isso não envia nada. Uma estação que você ouve pode não ouvir você.",
       "star": "Marca esta estação como favorita. Você pode receber um aviso quando ela for ouvida e escolher retransmitir só para favoritas.",
       "station-menu": "O que mais você pode fazer com esta estação, como um ping, sugerir outra frequência ou salvar a conversa. Uma chamada, um ping e uma sugestão transmitem.",
@@ -2666,7 +3069,7 @@
       "ptt-test": "Isto transmite: aciona o seu rádio com um tom de teste, para mostrar que o PTT e o som funcionam. Conecte uma antena ou carga fantasma, escolha uma frequência livre que você possa usar e ajuste antes uma potência baixa.",
       "cat": "Escolha o seu rádio, a porta serial em que ele está e a mesma velocidade do menu do rádio. Deixe os outros valores como estão, a menos que o manual do rádio diga outra coisa. Depois salve e teste.",
       "cat-import": "Acrescenta rádios a partir de um arquivo de texto. Esse arquivo decide o que é enviado ao seu rádio, então importe só arquivos de pessoas em quem você confia.",
-      "rig-test": "Salva estes ajustes e testa a ligação. Só lê do rádio e nunca transmite. Uma marca indica cada parte que funciona. A primeira linha sem ela mostra onde olhar.",
+      "rig-test": "Salva estes ajustes e testa a ligação. Só lê do rádio e nunca transmite. Uma marca indica cada parte que funciona. A primeira cruz mostra onde olhar. Um traço significa que a parte não foi verificada.",
       "cat-log": "O que foi enviado ao rádio e o que ele respondeu. Copie quando pedir ajuda com um rádio.",
       "frequency-control": "Como o aplicativo lê e ajusta a frequência do rádio. O Hamlib serve para a maioria. Escolha Nenhum se não há cabo até o rádio: você então sintoniza à mão.",
       "rig-reading": "O deslocamento é somado à frequência que o rádio informa, para um transversor ou um rádio um pouco fora. Depois vêm de quanto em quanto o rádio é consultado e o modo em que o aplicativo o coloca antes de transmitir dados.",
@@ -2697,7 +3100,12 @@
       "about": "A versão que você usa, links para o projeto, o tour e o manual.",
       "licences": "O software livre em que o IonHamChat se baseia, com a licença de cada parte.",
       "diagnostics-file": "Um arquivo para enviar junto quando você relata um problema. Você vê o que há nele antes de salvar. Ele nunca contém suas mensagens, seus arquivos nem seu e-mail.",
-      "connect-station": "Mostra nesta janela uma estação que está em outro lugar, por uma conexão criptografada. O pareamento é feito uma vez, com o código da estação em Configurações → Acesso remoto."
+      "connect-station": "Mostra nesta janela uma estação que está em outro lugar, por uma conexão criptografada. O pareamento é feito uma vez, com o código da estação em Configurações → Acesso remoto.",
+      "planned": "Os contatos combinados com outras estações, as redes e as propostas que esperam resposta. Todos os horários são em UTC, com o deste computador ao lado.",
+      "plan-form": "Quando e onde. Para um contato, também quem chama: a outra estação recebe a proposta neste link ou no próximo e pode aceitar, recusar ou propor outro horário.",
+      "plan-now": "Chegou a hora de um contato ou de uma rede. Nada é transmitido até um operador chamar ou abrir a rede. Encerrar termina aqui, e Voltar leva o rádio para onde estava.",
+      "net": "As estações da rede, por número, e de quem é a vez. Um operador conduz a rede e decide cada passo. As mensagens da rede são transmissões a todos em texto aberto que qualquer um pode ler, no máximo uma por minuto.",
+      "net-now": "Uma rede ouvida nesta frequência, ou a em que você está. Vá até ela para entrar, acompanhar a lista ou enviar seu relato."
     }
   }
 }

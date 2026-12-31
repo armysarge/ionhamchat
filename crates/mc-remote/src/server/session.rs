@@ -8,6 +8,7 @@ use crate::keys::Fingerprint;
 use crate::policy::{self, Role};
 use crate::wire::{self, Down, Frame, FrameReader, Goodbye, SmallSpectrum, Up, WireError, PROTOCOL};
 use mc_core::app::files::{TransferDirection, TransferState};
+use mc_core::app::BandFeed;
 use mc_core::app::{AppCommand, AppError, AppEvent, AppSnapshot, CommandOk, ModemState};
 use serde_json::Value;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -98,16 +99,19 @@ pub(super) async fn run(
         beat: 0,
         beat_ms: u32::try_from(inner.timing.beat.as_millis()).unwrap_or(u32::MAX),
         watch_ms: u32::try_from(inner.timing.watch.as_millis()).ok(),
+        band: true,
     };
     let _ = out.send(wire::message(&welcome)).await;
     let mut writer = tokio::spawn(write_all(write, queue));
     let (spectrum, wanted) = watch::channel(None);
+    let (band, band_wanted) = watch::channel(None);
     let watching = watch::channel(watches).0;
     // These end with the connection.
     let mut side = JoinSet::new();
-    side.spawn(send_events(events, watching.subscribe(), out.clone()));
+    side.spawn(send_events(events, device.role, watching.subscribe(), out.clone()));
     side.spawn(send_beats(beats.clone(), inner.timing.watch, watching.subscribe(), out.clone()));
     side.spawn(send_spectrum(inner.app.spectrum(), wanted, out.clone()));
+    side.spawn(send_band(inner.app.band(), band_wanted, out.clone()));
 
     let mut conn = Connection {
         inner: inner.clone(),
@@ -116,6 +120,7 @@ pub(super) async fn run(
         out: out.clone(),
         beats,
         spectrum,
+        band,
         watching: watching.clone(),
         files: Files::default(),
         at_once: Arc::new(Semaphore::new(AT_ONCE)),
@@ -218,24 +223,36 @@ fn is_news(e: &AppEvent) -> bool {
 
 async fn send_events(
     mut events: broadcast::Receiver<mc_core::app::EventEnvelope>,
+    role: Role,
     watching: watch::Receiver<bool>,
     out: Out,
 ) {
     loop {
+        let mut news = true;
         let m = match events.recv().await {
             Ok(env) if *watching.borrow() && !is_news(&env.event) => continue,
-            Ok(env) => match serde_json::to_value(&env) {
-                Ok(envelope) => Down::Event { envelope },
-                Err(e) => {
-                    tracing::warn!("station service: an event could not be sent: {e}");
-                    Down::Missed
+            Ok(mut env) => {
+                if let (Role::View, AppEvent::Gps { gps }) = (role, &mut env.event) {
+                    policy::hide_position(gps);
                 }
-            },
+                news = is_news(&env.event);
+                match serde_json::to_value(&env) {
+                    Ok(envelope) => Down::Event { envelope },
+                    Err(e) => {
+                        tracing::warn!("station service: an event could not be sent: {e}");
+                        Down::Missed
+                    }
+                }
+            }
             Err(broadcast::error::RecvError::Lagged(_)) => Down::Missed,
             Err(broadcast::error::RecvError::Closed) => return,
         };
-        if out.send(wire::message(&m)).await.is_err() {
-            return;
+        let Ok(place) = out.reserve().await else { return };
+        // The device may have been put away meanwhile. Held until the event is
+        // on its way: nothing but news follows the answer to that.
+        let watches = watching.borrow();
+        if news || !*watches {
+            place.send(wire::message(&m));
         }
     }
 }
@@ -288,6 +305,26 @@ async fn send_spectrum(
     }
 }
 
+/// The radio's own spectrum while the device shows it. The radio sends it only
+/// while someone looks: this device counts from its asking until it stops or
+/// its connection ends.
+async fn send_band(mut feed: BandFeed, mut wanted: watch::Receiver<Option<Duration>>, out: Out) {
+    loop {
+        let Ok(every) = wanted.wait_for(Option::is_some).await.map(|w| w.expect("waited for one")) else { return };
+        let _looking = feed.view();
+        while *wanted.borrow_and_update() == Some(every) {
+            if out.send(wire::message(&Down::Band { picture: plain(&feed.picture()) })).await.is_err() {
+                return;
+            }
+            tokio::time::sleep(every).await;
+            tokio::select! {
+                changed = wanted.changed() => if changed.is_err() { return },
+                more = feed.changed() => if !more { return },
+            }
+        }
+    }
+}
+
 fn refused(reason: &'static str, message: &str) -> AppError {
     AppError::Refused { reason, message: message.into() }
 }
@@ -303,6 +340,7 @@ struct Connection {
     out: Out,
     beats: Arc<Beats>,
     spectrum: watch::Sender<Option<Duration>>,
+    band: watch::Sender<Option<Duration>>,
     watching: watch::Sender<bool>,
     files: Files,
     at_once: Arc<Semaphore>,
@@ -342,6 +380,10 @@ impl Connection {
             Up::Spectrum { on, every_ms } => {
                 let every = Duration::from_millis(every_ms.into()).clamp(SPECTRUM_FASTEST, SPECTRUM_SLOWEST);
                 self.spectrum.send_replace(on.then_some(every));
+            }
+            Up::Band { on, every_ms } => {
+                let every = Duration::from_millis(every_ms.into()).clamp(SPECTRUM_FASTEST, SPECTRUM_SLOWEST);
+                self.band.send_replace(on.then_some(every));
             }
             Up::Upload { id, name, size } => {
                 let r = match self.may_operate() {
@@ -384,6 +426,7 @@ impl Connection {
     async fn watch(&self, id: u64, on: bool) {
         if on {
             self.spectrum.send_replace(None);
+            self.band.send_replace(None);
         } else {
             self.inner.lock().heard.insert(self.key, Instant::now());
         }
@@ -518,6 +561,15 @@ async fn check_paths(inner: &Inner, cmd: &AppCommand) -> Result<(), AppError> {
                 _ => false,
             };
             fine.then_some(()).ok_or_else(at_station)
+        }
+        AppCommand::SetGps { source, .. } => {
+            let CommandOk::Snapshot(s) = inner.app.call(AppCommand::Snapshot).await? else {
+                return Err(at_station());
+            };
+            let CommandOk::SerialPorts { ports } = inner.app.call(AppCommand::SerialPorts).await? else {
+                return Err(at_station());
+            };
+            policy::gps_allowed(source, &s.gps.source, &ports).then_some(()).ok_or_else(at_station)
         }
         AppCommand::SetFileSettings { settings } => match inner.app.call(AppCommand::FileSettings).await? {
             CommandOk::FileSettings(now) if now.receive_dir == settings.receive_dir => Ok(()),

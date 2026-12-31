@@ -2,6 +2,7 @@
 // and the layout. Views read it; every change to the core goes through a
 // typed command (api.ts) and comes back as an event.
 import { computed, reactive, ref, watch } from "vue";
+import { newerRecord } from "./logSend";
 import { call, describeError, Mirror, type View } from "./api";
 import { can, why } from "./viewerState";
 import { askToCall } from "./callConfirmState";
@@ -25,8 +26,13 @@ import type { Conversation } from "./bindings/Conversation";
 import type { HeardStation } from "./bindings/HeardStation";
 import type { MacroDef } from "./bindings/MacroDef";
 import type { NotifyPrefs } from "./bindings/NotifyPrefs";
+import type { GpsSource } from "./bindings/GpsSource";
+import type { LogFormat } from "./bindings/LogFormat";
 import type { Qso } from "./bindings/Qso";
 import type { QsoEdit } from "./bindings/QsoEdit";
+import type { NetAction } from "./bindings/NetAction";
+import type { NetView } from "./bindings/NetView";
+import type { PlanView } from "./bindings/PlanView";
 import type { RelayItem } from "./bindings/RelayItem";
 import type { RelayPolicy } from "./bindings/RelayPolicy";
 import type { AppCommand } from "./bindings/AppCommand";
@@ -40,7 +46,7 @@ import { isGameMove } from "./games/frame.ts";
 export const MAX_BYTES = 4096; // CHT-01
 export const PAGE = 50; // messages per history page
 
-export type ViewName = "games" | "operate" | "conversations" | "files" | "logbook" | "map" | "propagation" | "broadcasts" | "relay" | "settings" | "diagnostics";
+export type ViewName = "games" | "operate" | "conversations" | "files" | "logbook" | "map" | "band" | "propagation" | "broadcasts" | "relay" | "planned" | "settings" | "diagnostics";
 export type Drawer = "peers" | "session" | null;
 
 export const app = reactive({
@@ -73,6 +79,8 @@ export const activeProfile = computed(() => {
   const s = snapshot.value;
   return s?.profiles.find((p) => p.id === s.activeProfileId) ?? null;
 });
+/** The locator the station uses: the GPS's once it has one, else the typed one. */
+export const stationGrid = computed(() => snapshot.value?.gps?.locator ?? activeProfile.value?.grid ?? null);
 export const modemCapabilities = computed(() => {
   const s = snapshot.value;
   return s?.activeProfileId ? s.modemCapabilities?.[s.activeProfileId] : undefined;
@@ -224,6 +232,8 @@ export const mirror = new Mirror((v) => (app.view = v), {
     if (applyTransfer(files.t, v)) transfersSince?.set(v.id, v);
   },
   relayChanged: () => void reloadRelay(),
+  plansChanged: () => void reloadPlans(),
+  netsChanged: () => void reloadNets(),
   event: (e) => eventListeners.forEach((fn) => fn(e)),
   resynced: () => {
     gameRevision.value++;
@@ -236,6 +246,8 @@ export const mirror = new Mirror((v) => (app.view = v), {
     void reloadLogbook();
     void reloadTransfers();
     void reloadRelay();
+    void reloadPlans();
+    void reloadNets();
   },
 });
 
@@ -302,6 +314,90 @@ export async function sendViaRelay(peer: string, text: string, via: string, hour
 
 /** Take back a message no relay has yet. */
 export const cancelRelay = (m: ChatMessage) => act(() => call({ type: "cancelRelay", peer: m.peer, id: m.id }));
+
+// ---- planned contacts (plan/1)
+
+export const plans = reactive({
+  items: [] as PlanView[],
+  /** What the last press did not do, shown on the page. */
+  error: "",
+});
+/** As relayAsked. */
+let plansAsked = 0;
+
+export async function reloadPlans() {
+  const asked = ++plansAsked;
+  if (!activeProfile.value) {
+    Object.assign(plans, { items: [], error: "" });
+    return;
+  }
+  try {
+    const r = await call({ type: "plans" });
+    if (asked === plansAsked && r.type === "plans") plans.items = r.plans;
+  } catch {
+    // Shown as it was; the next event or resync fills it.
+  }
+}
+
+type PlanCommand = Extract<AppCommand, { type: "proposePlan" | "answerPlan" | "cancelPlan" | "finishPlan" | "setPlanRadio" | "keepPlan" | "dismissPlan" }>;
+
+/** Do something with a planned contact; "" or why not, in words. */
+export async function planDo(command: PlanCommand): Promise<string> {
+  plans.error = "";
+  const station = activeProfile.value?.id;
+  const asked = ++plansAsked;
+  try {
+    const r = await call(command);
+    if (asked === plansAsked && r.type === "plans") plans.items = r.plans;
+    return "";
+  } catch (e) {
+    void reloadPlans();
+    const why = describeError(e);
+    if (activeProfile.value?.id === station) plans.error = why;
+    return why;
+  }
+}
+
+// ---- nets
+
+export const nets = reactive({
+  /** The one that runs, or has just ended. */
+  current: null as NetView | null,
+  past: [] as NetView[],
+  error: "",
+});
+let netsAsked = 0;
+
+export async function reloadNets() {
+  const asked = ++netsAsked;
+  if (!activeProfile.value) {
+    Object.assign(nets, { current: null, past: [], error: "" });
+    return;
+  }
+  try {
+    const r = await call({ type: "nets" });
+    if (asked === netsAsked && r.type === "nets") Object.assign(nets, { current: r.current, past: r.past });
+  } catch {
+    // As reloadPlans.
+  }
+}
+
+/** A step in a net; "" or why not, in words. */
+export async function netDo(action: NetAction): Promise<string> {
+  nets.error = "";
+  const station = activeProfile.value?.id;
+  const asked = ++netsAsked;
+  try {
+    const r = await call({ type: "netDo", action });
+    if (asked === netsAsked && r.type === "nets") Object.assign(nets, { current: r.current, past: r.past });
+    return "";
+  } catch (e) {
+    void reloadNets();
+    const why = describeError(e);
+    if (activeProfile.value?.id === station) nets.error = why;
+    return why;
+  }
+}
 
 // ---- files (M4): the transfers, the send dialog, the settings
 
@@ -693,6 +789,10 @@ export function forgetStation() {
   chat.conversations = [];
   relayAsked++;
   Object.assign(relay, { settings: null, items: [], error: "" });
+  plansAsked++;
+  Object.assign(plans, { items: [], error: "" });
+  netsAsked++;
+  Object.assign(nets, { current: null, past: [], error: "" });
   files.sending = null;
   chat.open = "";
   chat.messages = [];
@@ -857,7 +957,7 @@ export const logbook = reactive({ qsos: [] as Qso[], error: "" });
 function upsertQso(q: Qso) {
   qsosSince?.set(q.id, q);
   const i = logbook.qsos.findIndex((x) => x.id === q.id);
-  if (i >= 0) logbook.qsos.splice(i, 1, q);
+  if (i >= 0) logbook.qsos.splice(i, 1, newerRecord(logbook.qsos[i], q));
   else logbook.qsos.unshift(q);
 }
 
@@ -906,6 +1006,33 @@ export async function setFinaliseOnDisconnect(on: boolean) {
   await call({ type: "setFinaliseOnDisconnect", on });
   // No event carries this setting: keep the local copy in step with the core.
   mirror.patch({ finaliseOnDisconnect: on });
+}
+
+/** Settings → GPS. Its events carry what changes. */
+export const setGps = (source: GpsSource, chars: number) => call({ type: "setGps", source, chars });
+export const setGpsOn = (on: boolean) => call({ type: "setGpsOn", on });
+
+/** Settings → Logging: no event carries the places, so they are read again after a change. */
+async function changeLogTargets(cmd: AppCommand) {
+  await call(cmd);
+  const r = await call({ type: "snapshot" });
+  if (r.type === "snapshot") mirror.patch({ logTargets: r.logTargets });
+}
+export const saveLogProgram = (format: LogFormat, host: string, port: number) => changeLogTargets({ type: "saveLogProgram", id: null, format, host, port });
+export const saveLogFile = (path: string) => changeLogTargets({ type: "saveLogFile", id: null, path });
+export const setLogTarget = (id: string, on: boolean) => changeLogTargets({ type: "setLogTarget", id, on });
+export const deleteLogTarget = (id: string) => changeLogTargets({ type: "deleteLogTarget", id });
+
+export async function testLogTarget(id: string) {
+  const r = await call({ type: "testLogTarget", id });
+  if (r.type !== "logTest") throw new Error(r.type);
+  return r;
+}
+
+/** Send one finished contact again, or (with none) all not sent yet; how many times one goes out. */
+export async function sendQsos(id: string | null): Promise<number> {
+  const r = await call({ type: "sendQsos", id });
+  return r.type === "qsosQueued" ? r.count : 0;
 }
 
 /** The MODE an ADIF export writes (owner, 24 Nov: Log4OM does not know DYNAMIC). */

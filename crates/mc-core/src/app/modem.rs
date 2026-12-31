@@ -24,7 +24,7 @@ use mercury_adapter::kiss::KissFrame;
 use mercury_adapter::sound::{self, SoundInputs, SoundSource};
 use mercury_adapter::telemetry::{Spectrum, TelemetryClient, TelemetryCmd, TelemetryLink, TelemetryMsg};
 use mercury_adapter::xara_page;
-use mercury_adapter::{BusySettings, Callsign, Command, CommandError, Endpoint, ModemDriver, TuneArg};
+use mercury_adapter::{AttachError, BusySettings, Callsign, Command, CommandError, Endpoint, ModemDriver, TuneArg};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -358,6 +358,9 @@ const FILES_END_WAIT: Duration = Duration::from_secs(3);
 /// After a hand-over, how long an attach that finds Mercury still occupied
 /// (by the predecessor's just-closed sockets) is retried.
 const HANDOVER_ATTACH: Duration = Duration::from_secs(5);
+/// How long an attach to the built-in Mercury is retried when it is not there:
+/// its keeper restarts it once (2 s, then up to 10 s until it answers).
+const RESTART_ATTACH: Duration = Duration::from_secs(20);
 
 /// The operator's choices a modem task reads whenever it acts on them.
 #[derive(Clone)]
@@ -487,6 +490,8 @@ struct Broadcast {
     port: Option<BroadcastPort>,
     frames: Option<tokio::task::JoinHandle<()>>,
     r: Reporter,
+    /// Why the port could not be opened, as said, until it is.
+    said: Option<String>,
 }
 
 impl Drop for Broadcast {
@@ -495,14 +500,26 @@ impl Drop for Broadcast {
     }
 }
 
+/// How long an idle modem waits before it tries again to open the broadcast port.
+const REOPEN_BROADCAST: Duration = Duration::from_secs(20);
+
 impl Broadcast {
     fn new(target: Option<(String, u16)>, r: &Reporter) -> Broadcast {
-        Broadcast { target, port: None, frames: None, r: r.clone() }
+        Broadcast { target, port: None, frames: None, r: r.clone(), said: None }
     }
 
     /// The open port, for an idle modem to send a beacon through.
     fn port(&self) -> Option<&BroadcastPort> {
         self.port.as_ref().filter(|p| !p.is_closed())
+    }
+
+    /// Resolves when a port that nobody listened on is due another try (one
+    /// that closes again at once belongs to another program: left alone).
+    async fn due(&self) {
+        if self.said.is_none() {
+            std::future::pending::<()>().await;
+        }
+        tokio::time::sleep(REOPEN_BROADCAST).await;
     }
 
     fn close(&mut self) {
@@ -527,7 +544,11 @@ impl Broadcast {
             Ok(opened) => opened,
             Err(e) => {
                 let why = format!("broadcast port {port} unavailable ({e}): beacons are neither heard nor sent");
-                self.r.send(ReportKind::Broadcast(why)).await;
+                // It is tried again and again: said once.
+                if self.said.as_ref() != Some(&why) {
+                    self.r.send(ReportKind::Broadcast(why.clone())).await;
+                    self.said = Some(why);
+                }
                 return;
             }
         };
@@ -541,6 +562,7 @@ impl Broadcast {
         }));
         let abort = bp.abort_handle();
         self.port = Some(bp);
+        self.said = None;
         self.r.send(ReportKind::BroadcastOpened(abort)).await;
         if again {
             self.r.send(ReportKind::Broadcast(format!("broadcast port {port} reopened"))).await;
@@ -688,13 +710,14 @@ async fn run(
                 SpectrumSource::Auto => SideLink::Sound(SoundSource::OfModem { host: host.clone(), control_port }),
             };
             let t = Target { driver, host, control_port, data_port, broadcast_port: Some(kiss_port), side };
-            attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, Duration::ZERO, switches).await
+            attach_when_up(t, &opts, &mut cmds, &r, &station_dir, call, &mut forwarders, Duration::ZERO, &switches)
+                .await
         }
         ModemTarget::Existing { host, control_port, data_port, broadcast_port, telemetry_url } => {
             let side = telemetry_url.map_or(SideLink::Off, SideLink::Mercury);
             let t = Target { driver, host, control_port, data_port, broadcast_port, side };
             let patience = if handed_over { HANDOVER_ATTACH } else { Duration::ZERO };
-            attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, patience, switches).await
+            attach_when_up(t, &opts, &mut cmds, &r, &station_dir, call, &mut forwarders, patience, &switches).await
         }
         // M5 §5.4: IonHamChat's own Mercury (after its rigctld), then attached
         // as any Mercury on 127.0.0.1. The keeper stops it before the slot goes.
@@ -712,7 +735,19 @@ async fn run(
                 side: SideLink::Mercury(format!("ws://127.0.0.1:{}/websocket", ports.ui)),
             };
             // Mercury may still see the start check's connection for a moment.
-            attach(t, &opts, cmds, &r, &station_dir, call, &mut forwarders, HANDOVER_ATTACH, switches).await;
+            attach(
+                &t,
+                &opts,
+                &mut cmds,
+                &r,
+                &station_dir,
+                call,
+                &mut forwarders,
+                HANDOVER_ATTACH,
+                Some(keeper.gave_up.clone()),
+                &switches,
+            )
+            .await;
             keeper.stop().await;
         }
         ModemTarget::Simulator => {
@@ -723,6 +758,7 @@ async fn run(
 }
 
 /// A paired TCP modem and any optional side channels.
+#[derive(Clone)]
 struct Target {
     driver: ModemDriver,
     host: String,
@@ -734,6 +770,7 @@ struct Target {
 
 /// Where the spectrum, and what else the modem tells beside its TNC ports,
 /// comes from.
+#[derive(Clone)]
 enum SideLink {
     Off,
     /// Mercury's telemetry, at this address.
@@ -747,26 +784,78 @@ enum SideLink {
     Sound(SoundSource),
 }
 
-/// Attach to a real modem (MOD-02's endpoint lock held throughout), open
-/// its broadcast port and telemetry, and serve until stopped. An attach that
-/// finds Mercury occupied is retried for `patience`.
+/// How often an external Mercury that is not running is looked for.
+const LOOK_AGAIN: Duration = Duration::from_secs(3);
+/// The longest one look may take (a computer that does not answer at all).
+const LOOK_WITHIN: Duration = Duration::from_secs(5);
+
+/// Whether a modem that was not there is attached to by itself once it is.
+/// Only Mercury turns a second program away: another modem could be started
+/// for another program, which our connection would push out.
+fn reattaches(driver: ModemDriver) -> bool {
+    driver.adapter().auto_reconnect()
+}
+
+/// Attach to a modem IonHamChat does not run itself, now or whenever it is
+/// started. While waiting nothing is held: no lock, no station data.
 #[allow(clippy::too_many_arguments)]
-async fn attach(
+async fn attach_when_up(
     t: Target,
     opts: &ModemOptions,
-    mut cmds: mpsc::Receiver<ModemCmd>,
+    cmds: &mut mpsc::Receiver<ModemCmd>,
+    r: &Reporter,
+    station_dir: &Path,
+    call: Callsign,
+    forwarders: &mut Forwarders,
+    mut patience: Duration,
+    switches: &Switches,
+) {
+    loop {
+        let ended = attach(&t, opts, cmds, r, station_dir, call.clone(), forwarders, patience, None, switches).await;
+        if ended == Ended::Over || !reattaches(t.driver) {
+            return;
+        }
+        let there = async {
+            loop {
+                tokio::time::sleep(LOOK_AGAIN).await;
+                let look = tokio::net::TcpStream::connect((t.host.as_str(), t.control_port));
+                if matches!(tokio::time::timeout(LOOK_WITHIN, look).await, Ok(Ok(_))) {
+                    return;
+                }
+            }
+        };
+        tokio::select! {
+            _ = there => {}
+            _ = stopped(cmds, r) => return,
+        }
+        // Mercury may still see the look's own connection for a moment.
+        patience = HANDOVER_ATTACH;
+    }
+}
+
+/// Attach to a real modem (MOD-02's endpoint lock held throughout), open
+/// its broadcast port and telemetry, and serve until stopped. An attach that
+/// finds Mercury occupied is retried for `patience`. `gave_up` is the built-in
+/// Mercury's: one that stops while being attached to is waited for until its
+/// keeper has given up on it (and said why).
+#[allow(clippy::too_many_arguments)]
+async fn attach(
+    t: &Target,
+    opts: &ModemOptions,
+    cmds: &mut mpsc::Receiver<ModemCmd>,
     r: &Reporter,
     station_dir: &Path,
     call: Callsign,
     forwarders: &mut Forwarders,
     patience: Duration,
-    switches: Switches,
-) {
-    let Target { driver, host, control_port, data_port, broadcast_port, side } = t;
+    gave_up: Option<Arc<AtomicBool>>,
+    switches: &Switches,
+) -> Ended {
+    let Target { driver, host, control_port, data_port, broadcast_port, side } = t.clone();
     let _lock = match &opts.locks_dir {
         Some(dir) => match crate::lock::lock_endpoint(dir, &host, control_port) {
             Ok(l) => Some(l),
-            Err(e) => return r.fault(e.to_string()).await,
+            Err(e) => return faulted(r, e.to_string()).await,
         },
         None => None,
     };
@@ -776,9 +865,9 @@ async fn attach(
         tokio::select! {
             result = super::modem_launch::start(&endpoint, launch) => match result {
                 Ok(child) => child,
-                Err(e) => return r.fault(format!("could not start {}: {e}", driver.adapter().name())).await,
+                Err(e) => return faulted(r, format!("could not start {}: {e}", driver.adapter().name())).await,
             },
-            _ = stopped(&mut cmds, r) => return,
+            _ = stopped(cmds, r) => return Ended::Over,
         }
     } else {
         None
@@ -791,20 +880,25 @@ async fn attach(
     cfg.relay = opts.relay.clone();
     let mut station = match open_station(cfg).await {
         Ok(s) => s,
-        Err(e) => return r.fault(format!("station data: {e}")).await,
+        Err(e) => return faulted(r, format!("station data: {e}")).await,
     };
     tracing::debug!(%host, control_port, "attach: station data open");
     forwarders.observe(&mut station, r);
     // Mercury may still see a predecessor's sockets for a moment after they
     // close: "occupied" is retried for `patience`.
     let attach = async {
-        let deadline = tokio::time::Instant::now() + patience;
+        let start = tokio::time::Instant::now();
+        let deadline = start + patience;
+        let stopped = || gave_up.as_ref().is_some_and(|g| g.load(Ordering::SeqCst));
         loop {
             let res = station.attach_with_driver(driver).await;
             tracing::debug!(ok = res.is_ok(), err = ?res.as_ref().err(), "attach: tried");
             match res {
-                Err(StationError::Attach(mercury_adapter::AttachError::Occupied { .. }))
-                    if tokio::time::Instant::now() < deadline =>
+                Err(StationError::Attach(AttachError::Occupied { .. })) if tokio::time::Instant::now() < deadline => {
+                    tokio::time::sleep(Duration::from_millis(100)).await
+                }
+                Err(StationError::Attach(_) | StationError::Command(CommandError::Closed))
+                    if gave_up.is_some() && !stopped() && start.elapsed() < RESTART_ATTACH =>
                 {
                     tokio::time::sleep(Duration::from_millis(100)).await
                 }
@@ -814,19 +908,36 @@ async fn attach(
     };
     tokio::select! {
         res = attach => if let Err(e) = res {
+            // Its keeper has said why it stopped, with Mercury's own words.
+            if gave_up.as_ref().is_some_and(|g| g.load(Ordering::SeqCst)) {
+                return Ended::Over;
+            }
             if let (StationError::Wrong(w), Some(why)) = (&e, driver.adapter().bandwidth_refused()) {
                 if w.starts_with("BW") {
-                    return r.fault(why.into()).await;
+                    return faulted(r, why.into()).await;
                 }
             }
-            return r.fault(format!("could not attach to {} at {host}:{control_port}: {e}", driver.adapter().name())).await;
+            let name = driver.adapter().name();
+            let why = format!("could not attach to {name} at {host}:{control_port}: {e}");
+            if !matches!(
+                e,
+                StationError::Attach(AttachError::Connect { .. } | AttachError::ConnectTimeout { .. })
+            ) {
+                return faulted(r, why).await;
+            }
+            r.fault(match reattaches(driver) {
+                true => format!("{why}. Is {name} running? IonHamChat connects once it is"),
+                false => format!("{why}. Start {name}, then press Retry"),
+            })
+            .await;
+            return Ended::Unreachable;
         },
-        _ = stopped(&mut cmds, r) => return,
+        _ = stopped(cmds, r) => return Ended::Over,
     }
     let mut broadcast = Broadcast::new(broadcast_port.map(|p| (host.clone(), p)), r);
     tokio::select! {
         _ = broadcast.open(station.broadcast_command(), false) => {}
-        _ = stopped(&mut cmds, r) => return,
+        _ = stopped(cmds, r) => return Ended::Over,
     }
     tracing::debug!("attach: broadcast port open");
     let _telemetry = Telemetry::start(side, opts, r);
@@ -838,19 +949,23 @@ async fn attach(
     }
     tracing::debug!("attach: tune probed");
     // Mercury hears the switch before Ready, so before it listens or calls.
-    let refused = apply_encryption(&mut station, &switches).await.err();
+    let refused = apply_encryption(&mut station, switches).await.err();
     r.send(ReportKind::ListenMode(station.listen_mode())).await;
     r.state(ModemState::Ready, None).await;
-    serve(&mut station, cmds, r, switches, refused, &mut broadcast).await;
+    let ended = serve(&mut station, cmds, r, switches.clone(), refused, &mut broadcast).await;
     if let Some(child) = &mut child {
         let _ = child.kill().await;
     }
+    ended
 }
 
 /// How long a built-in start waits for its rigctld to answer.
 const RIGCTLD_WAIT: Duration = Duration::from_secs(15);
 /// The wait before the one restart of a built-in Mercury (M5 §5.4).
 const MERCURY_RESTART_AFTER: Duration = Duration::from_secs(2);
+/// A Mercury that ran this long was well: when it exits it is restarted
+/// again, however often that has happened before.
+const MERCURY_STEADY: Duration = Duration::from_secs(600);
 
 /// The built-in Mercury will not run: said in the built-in detail and as a fault.
 async fn mercury_stopped(r: &Reporter, reason: String) {
@@ -884,30 +999,29 @@ async fn start_builtin(
         }
     };
     if let Some(addr) = b.rigctld {
-        let wait = async {
-            let end = tokio::time::Instant::now() + RIGCTLD_WAIT;
-            loop {
-                if mercury_adapter::rigctl::answers_as_rigctld(addr).await {
-                    return true;
-                }
-                if tokio::time::Instant::now() >= end {
-                    return false;
-                }
+        let up = async {
+            while !mercury_adapter::rigctl::answers_as_rigctld(addr).await {
                 tokio::time::sleep(Duration::from_millis(200)).await;
             }
         };
-        tokio::select! {
-            up = wait => if !up {
-                // What rigctld itself said, when it said anything; the CAT log has the rest.
-                let why = b.rigctld_why.lock().ok().and_then(|w| w.clone());
-                let text = match why {
-                    Some(why) => format!("The radio did not answer (rigctld on {addr}: {why}). Is it switched on and connected? See the CAT log"),
-                    None => format!("The radio did not answer (rigctld on {addr}). Is it switched on and connected? See the CAT log"),
-                };
-                mercury_stopped(r, text).await;
-                return None;
-            },
+        tokio::pin!(up);
+        let in_time = tokio::select! {
+            res = tokio::time::timeout(RIGCTLD_WAIT, &mut up) => res.is_ok(),
             _ = stopped(cmds, r) => return None,
+        };
+        if !in_time {
+            // What rigctld itself said, when it said anything; the CAT log has the rest.
+            let why = b.rigctld_why.lock().ok().and_then(|w| w.clone()).map_or_else(String::new, |w| format!(": {w}"));
+            let text = format!(
+                "The radio did not answer (rigctld on {addr}{why}). Is it switched on and connected? Mercury starts once it answers. See the CAT log"
+            );
+            mercury_stopped(r, text).await;
+            tokio::select! {
+                _ = up => {}
+                _ = stopped(cmds, r) => return None,
+            }
+            r.send(ReportKind::BuiltIn(Some(ModemDetail::StartingMercury))).await;
+            r.state(ModemState::Attaching, Some("Starting Mercury…".into())).await;
         }
     }
     let cfg = BuiltInStart {
@@ -933,16 +1047,20 @@ async fn start_builtin(
 }
 
 /// Watches the built-in Mercury for the modem task: one restart after 2 s,
-/// then, if it dies again, its log's last lines and no more (M5 §5.4).
+/// then, if it dies again soon, its log's last lines and no more (M5 §5.4).
 struct Keeper {
     stop: Option<oneshot::Sender<()>>,
     task: tokio::task::JoinHandle<()>,
+    /// Mercury is down for good; the reason has been reported.
+    gave_up: Arc<AtomicBool>,
 }
 
 impl Keeper {
     fn spawn(sup: Supervisor, cfg: BuiltInStart, chosen: Arc<AtomicBool>, r: Reporter) -> Keeper {
         let (tx, rx) = oneshot::channel();
-        Keeper { stop: Some(tx), task: tokio::spawn(keep(sup, cfg, chosen, r, rx)) }
+        let gave_up = Arc::new(AtomicBool::new(false));
+        let task = tokio::spawn(keep(sup, cfg, chosen, r, rx, gave_up.clone()));
+        Keeper { stop: Some(tx), task, gave_up }
     }
 
     /// Stop Mercury (asked, then ended) and return once it has gone.
@@ -967,8 +1085,10 @@ async fn keep(
     chosen: Arc<AtomicBool>,
     r: Reporter,
     mut stop: oneshot::Receiver<()>,
+    gave_up: Arc<AtomicBool>,
 ) {
     let mut restarted = false;
+    let mut since = tokio::time::Instant::now();
     loop {
         let exited = tokio::select! {
             info = sup.exited() => Some(info),
@@ -977,10 +1097,11 @@ async fn keep(
         let Some(info) = exited else { return sup.stop().await };
         let code = info.code.map_or_else(|| "no exit code".to_string(), |c| format!("exit code {c}"));
         tracing::warn!("the built-in Mercury exited ({code})");
-        if restarted {
+        if restarted && since.elapsed() < MERCURY_STEADY {
             let reason =
                 if info.log_tail.trim().is_empty() { format!("Mercury exited ({code})") } else { info.log_tail };
             mercury_stopped(&r, reason).await;
+            gave_up.store(true, Ordering::SeqCst);
             let _ = stop.await;
             return;
         }
@@ -999,10 +1120,12 @@ async fn keep(
             None => return,
             Some(Ok(s)) => {
                 sup = s;
+                since = tokio::time::Instant::now();
                 r.send(ReportKind::BuiltIn(cfg.audio_null.then_some(ModemDetail::ChooseSoundCard))).await;
             }
             Some(Err(e)) => {
                 mercury_stopped(&r, start_error_text(&e)).await;
+                gave_up.store(true, Ordering::SeqCst);
                 let _ = stop.await;
                 return;
             }
@@ -1079,7 +1202,7 @@ async fn simulator(
     if on_air {
         sim.start_peer_broadcasts();
     }
-    serve(&mut sim.station, cmds, &r, switches, refused, &mut broadcast).await;
+    serve(&mut sim.station, &mut cmds, &r, switches, refused, &mut broadcast).await;
 }
 
 #[cfg(not(feature = "sim"))]
@@ -1240,6 +1363,8 @@ enum Idle {
     /// A command went unanswered: Mercury's state is unknown, and the client
     /// refuses every command until the modem is attached again.
     Reattach,
+    /// The broadcast port could not be opened before: once more.
+    OpenBroadcast,
 }
 
 /// What became of a call being placed.
@@ -1273,18 +1398,33 @@ async fn call_interrupted(cmds: &mut mpsc::Receiver<ModemCmd>, r: &Reporter) -> 
     }
 }
 
+/// How a modem connection ended, for the task that made it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Ended {
+    /// Stopped, or a fault that needs the operator.
+    Over,
+    /// Nothing answers at the modem's address (said as a fault): it may be
+    /// started later.
+    Unreachable,
+}
+
+async fn faulted(r: &Reporter, why: String) -> Ended {
+    r.fault(why).await;
+    Ended::Over
+}
+
 /// The attached modem: holds the station (and so its locks) and carries out
 /// the actor's commands until stopped. Idle, it also watches for incoming
 /// links and for the loss of the control connection.
 async fn serve(
     st: &mut Station,
-    mut cmds: mpsc::Receiver<ModemCmd>,
+    cmds: &mut mpsc::Receiver<ModemCmd>,
     r: &Reporter,
     switches: Switches,
     // Why Mercury's encryption setting could not be made what the switch says.
     mut refused: Option<String>,
     broadcast: &mut Broadcast,
-) {
+) -> Ended {
     let receive_only = switches.receive_only.clone();
     let mut listening = false;
     // A LISTEN ON sent mid-link whose answer was not seen.
@@ -1307,6 +1447,7 @@ async fn serve(
             tokio::select! {
                 c = cmds.recv() => Idle::Cmd(c),
                 res = st.wait_incoming(Duration::from_secs(3600)) => Idle::Incoming(res),
+                _ = broadcast.due() => Idle::OpenBroadcast,
             }
         };
         let after = match step {
@@ -1314,19 +1455,23 @@ async fn serve(
                 tracing::warn!("a command went unanswered: attaching to the modem again");
                 After::Recover
             }
-            Idle::Cmd(None | Some(ModemCmd::Shutdown)) => return,
+            Idle::OpenBroadcast => {
+                broadcast.open(st.broadcast_command(), true).await;
+                continue;
+            }
+            Idle::Cmd(None | Some(ModemCmd::Shutdown)) => return Ended::Over,
             Idle::Cmd(Some(ModemCmd::ListenChanged | ModemCmd::EncryptionChanged)) => {
                 // Unanswered: attached again at the top of the loop, not a fault.
                 if let Err(e) = sync_encryption(st, &switches, &mut listening, &mut refused).await {
                     if st.needs_reattach() {
                         continue;
                     }
-                    return r.fault(e).await;
+                    return faulted(r, e).await;
                 }
                 match reconcile(st, &receive_only, refused.is_some(), &mut listening, &mut dirty).await {
                     _ if st.needs_reattach() => {}
                     Ok(detail) => r.state(idle(listening), detail.or_else(|| not_answering(&refused))).await,
-                    Err(e) => return r.fault(e).await,
+                    Err(e) => return faulted(r, e).await,
                 }
                 continue;
             }
@@ -1347,17 +1492,17 @@ async fn serve(
                 };
                 let res = tokio::select! {
                     res = call => Calling::Answered(res),
-                    c = call_interrupted(&mut cmds, r) => c,
+                    c = call_interrupted(cmds, r) => c,
                 };
                 match res {
                     Calling::Stopped => {
                         let _ = st.cancel_call().await;
-                        return;
+                        return Ended::Over;
                     }
                     Calling::Cancelled => {
                         let res = tokio::select! {
                             res = st.cancel_call() => Some(res),
-                            _ = cut_short(&mut cmds, false, r, GateRefusal::Calling) => None,
+                            _ = cut_short(cmds, false, r, GateRefusal::Calling) => None,
                         };
                         match res {
                             Some(Ok(())) => After::Idle(None),
@@ -1371,13 +1516,13 @@ async fn serve(
                         let direction =
                             if info.initiator { SessionDirection::Outgoing } else { SessionDirection::Incoming };
                         info.ping = ping && info.initiator;
-                        link(st, &mut cmds, r, info, direction, &switches, &mut dirty).await
+                        link(st, cmds, r, info, direction, &switches, &mut dirty).await
                     }
                     Calling::Answered(Err(StationError::ControlLost | StationError::Detached)) => After::Recover,
                     Calling::Answered(Err(StationError::BadPeer(p))) => {
                         tokio::select! {
                             a = refuse_link(st, r, &p) => a,
-                            _ = cut_short(&mut cmds, false, r, ENDING_LINK) => After::Stop,
+                            _ = cut_short(cmds, false, r, ENDING_LINK) => After::Stop,
                         }
                     }
                     Calling::Answered(Err(e)) => {
@@ -1493,13 +1638,13 @@ async fn serve(
                 continue;
             }
             Idle::Incoming(Ok(info)) => {
-                link(st, &mut cmds, r, info, SessionDirection::Incoming, &switches, &mut dirty).await
+                link(st, cmds, r, info, SessionDirection::Incoming, &switches, &mut dirty).await
             }
             Idle::Incoming(Err(StationError::Timeout(_))) => continue,
             Idle::Incoming(Err(StationError::BadPeer(p))) => {
                 tokio::select! {
                     a = refuse_link(st, r, &p) => a,
-                    _ = cut_short(&mut cmds, false, r, ENDING_LINK) => After::Stop,
+                    _ = cut_short(cmds, false, r, ENDING_LINK) => After::Stop,
                 }
             }
             Idle::Incoming(Err(StationError::NotOurSession { src, dest, .. })) => {
@@ -1517,7 +1662,7 @@ async fn serve(
             other => other,
         };
         match after {
-            After::Stop => return,
+            After::Stop => return Ended::Over,
             After::Idle(detail) => {
                 // The switch may have changed as a link was coming up.
                 // Unanswered: attached again at the top of the loop, not a fault.
@@ -1525,22 +1670,19 @@ async fn serve(
                     if st.needs_reattach() {
                         continue;
                     }
-                    return r.fault(e).await;
+                    return faulted(r, e).await;
                 }
                 match reconcile(st, &receive_only, refused.is_some(), &mut listening, &mut dirty).await {
                     _ if st.needs_reattach() => {}
                     Ok(extra) => r.state(idle(listening), extra.or(detail).or_else(|| not_answering(&refused))).await,
-                    Err(e) => return r.fault(e).await,
+                    Err(e) => return faulted(r, e).await,
                 }
             }
             After::Recover if !st.driver().adapter().auto_reconnect() => {
                 r.session(None).await;
-                return r
-                    .fault(format!(
-                        "{} disconnected. Check the modem and reselect the profile to reconnect.",
-                        st.driver().adapter().name()
-                    ))
-                    .await;
+                let name = st.driver().adapter().name();
+                let why = format!("{name} disconnected. Check the modem and reselect the profile to reconnect.");
+                return faulted(r, why).await;
             }
             After::Recover => {
                 // A recovered modem is not listening until told to be (below).
@@ -1551,15 +1693,16 @@ async fn serve(
                 // Recovery can take a minute; a stop must not wait for it.
                 let res = tokio::select! {
                     res = st.recover(5) => res,
-                    _ = cut_short(&mut cmds, false, r, RECOVERING) => return,
+                    _ = cut_short(cmds, false, r, RECOVERING) => return Ended::Over,
                 };
                 if let Err(e) = res {
-                    return r.fault(format!("could not recover the modem: {e}")).await;
+                    r.fault(format!("could not recover the modem: {e}")).await;
+                    return Ended::Unreachable;
                 }
                 // A Mercury that restarted closed the broadcast port too.
                 tokio::select! {
                     _ = broadcast.open(st.broadcast_command(), true) => {}
-                    _ = cut_short(&mut cmds, false, r, RECOVERING) => return,
+                    _ = cut_short(cmds, false, r, RECOVERING) => return Ended::Over,
                 }
                 r.send(ReportKind::ListenMode(st.listen_mode())).await;
                 // Mercury forgets ENCRYPT with the client: tell it again first.

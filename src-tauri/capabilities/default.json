@@ -17,6 +17,7 @@
     "allow-ping",
     "allow-open-link",
     "allow-set-waterfall-visible",
+    "allow-set-band-visible",
     "notification:allow-notify",
     "notification:allow-is-permission-granted",
     "notification:allow-request-permission",

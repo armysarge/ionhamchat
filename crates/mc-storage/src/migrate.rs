@@ -33,7 +33,62 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration { to: 14, sql: MIGRATION_14 },
     Migration { to: 15, sql: MIGRATION_15 },
     Migration { to: 16, sql: MIGRATION_16 },
+    Migration { to: 17, sql: MIGRATION_17 },
+    Migration { to: 18, sql: MIGRATION_18 },
+    Migration { to: 19, sql: MIGRATION_19 },
 ];
+
+/// Nets (28 Dec 2026): their lists of stations, running and past (`nets.rs`).
+const MIGRATION_18: &str = r#"
+CREATE TABLE nets (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  opened_utc  TEXT NOT NULL,
+  closed_utc  TEXT,
+  data        TEXT NOT NULL
+);
+"#;
+
+/// Planned contacts (28 Dec 2026), and nets (`kind`): what this station
+/// agreed, proposed, was offered or noted for itself (`plans.rs`). `start_utc`
+/// is the next time it takes place.
+const MIGRATION_17: &str = r#"
+CREATE TABLE plans (
+  peer        TEXT NOT NULL,
+  wire_id     BLOB NOT NULL CHECK (length(wire_id) = 16),
+  kind        TEXT NOT NULL DEFAULT 'contact',
+  state       TEXT NOT NULL,
+  detail      TEXT,
+  start_utc   TEXT NOT NULL,
+  repeat      TEXT NOT NULL,
+  i_call      INTEGER NOT NULL,
+  freq_hz     INTEGER NOT NULL CHECK (freq_hz > 0),
+  mode        TEXT NOT NULL,
+  modem       TEXT NOT NULL,
+  note        TEXT NOT NULL DEFAULT '',
+  replaces    BLOB,
+  cancel_due  INTEGER NOT NULL DEFAULT 0,
+  clock_diff_s INTEGER,
+  move_radio  INTEGER NOT NULL DEFAULT 0,
+  reminded    INTEGER NOT NULL DEFAULT 0,
+  started     INTEGER NOT NULL DEFAULT 0,
+  moved       TEXT NOT NULL DEFAULT 'no',
+  from_hz     INTEGER,
+  from_mode   TEXT,
+  missed_utc  TEXT,
+  created_utc TEXT NOT NULL,
+  updated_utc TEXT NOT NULL,
+  PRIMARY KEY (peer, wire_id)
+);
+CREATE INDEX plans_by_state ON plans(state);
+"#;
+
+/// Whose QSO it was and from where, and what was sent to logging programs
+/// (28 Dec 2026): `log_sent` is a JSON list with one entry per place.
+const MIGRATION_19: &str = r#"
+ALTER TABLE qso_records ADD COLUMN my_call TEXT;
+ALTER TABLE qso_records ADD COLUMN my_grid TEXT;
+ALTER TABLE qso_records ADD COLUMN log_sent TEXT;
+"#;
 
 /// The modem of a QSO, by its name (26 Dec 2026): exports said Mercury for
 /// every contact. None for the records made before it was kept.

@@ -5,7 +5,7 @@ use rusqlite::{params, OptionalExtension};
 
 const QSO_COLUMNS: &str = "id, session_id, peer, start_utc, end_utc, grid, band, freq_hz, freq_source, freq_age_ms,
      bandwidth, tx_modes, rx_modes, rst_sent, rst_rcvd, name, qth, my_power, notes, state,
-     rst_rcvd_source, name_source, qth_source, modem";
+     rst_rcvd_source, name_source, qth_source, modem, my_call, my_grid, log_sent";
 
 fn qso_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<QsoRow> {
     Ok(QsoRow {
@@ -33,6 +33,9 @@ fn qso_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<QsoRow> {
         name_source: r.get(21)?,
         qth_source: r.get(22)?,
         modem: r.get(23)?,
+        my_call: r.get(24)?,
+        my_grid: r.get(25)?,
+        log_sent: r.get(26)?,
     })
 }
 
@@ -61,7 +64,7 @@ impl Store {
             &format!(
                 "INSERT INTO qso_records ({QSO_COLUMNS})
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20,
-                         ?21, ?22, ?23, ?24)"
+                         ?21, ?22, ?23, ?24, ?25, ?26, ?27)"
             ),
             params![
                 q.id,
@@ -87,7 +90,10 @@ impl Store {
                 q.rst_rcvd_source,
                 q.name_source,
                 q.qth_source,
-                q.modem
+                q.modem,
+                q.my_call,
+                q.my_grid,
+                q.log_sent
             ],
         )?;
         Ok(())
@@ -163,6 +169,33 @@ impl Store {
              WHERE id = ?1 AND state = 'draft'",
             params![id, rst_rcvd, name, qth, source],
         )?;
+        self.qso(id)
+    }
+
+    /// Give a final record its frequency and band, if it has neither: without
+    /// one a logging program does not take it. Refused once it has either.
+    pub fn complete_qso(&mut self, id: &str, freq_hz: i64, band: Option<&str>, source: &str) -> Result<QsoRow> {
+        let n = self.conn.execute(
+            "UPDATE qso_records SET freq_hz = ?2, band = ?3, freq_source = ?4, freq_age_ms = NULL
+             WHERE id = ?1 AND state = 'final' AND freq_hz IS NULL AND COALESCE(band, '') = ''",
+            params![id, freq_hz, band, source],
+        )?;
+        let row = self.qso(id)?;
+        if n == 0 {
+            return Err(StorageError::QsoFinal(id.to_string()));
+        }
+        Ok(row)
+    }
+
+    /// One record by its id.
+    pub fn qso_by_id(&self, id: &str) -> Result<QsoRow> {
+        self.qso(id)
+    }
+
+    /// What was sent of a record to logging programs. Not an edit: a final
+    /// record takes it too.
+    pub fn set_qso_log_sent(&mut self, id: &str, log_sent: &str) -> Result<QsoRow> {
+        self.conn.execute("UPDATE qso_records SET log_sent = ?2 WHERE id = ?1", params![id, log_sent])?;
         self.qso(id)
     }
 

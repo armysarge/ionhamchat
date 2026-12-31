@@ -92,6 +92,7 @@ impl App {
             PeerMsg::InfoResponse(id, r) => self.on_info_response(id, *r),
             m @ (PeerMsg::QsyPropose(..) | PeerMsg::QsyAnswer(..)) => self.on_peer_qsy(m),
             m @ (PeerMsg::Typing | PeerMsg::Reaction(..) | PeerMsg::Away(..)) => self.on_peer_extras(m),
+            m @ (PeerMsg::PlanPropose(..) | PeerMsg::PlanAnswer(..) | PeerMsg::PlanCancel(..)) => self.on_peer_plan(m),
         }
     }
 
@@ -108,7 +109,7 @@ impl App {
                     Err(reason) => empty(reason),
                 },
                 InfoWhat::Station => {
-                    let share = match self.active_profile() {
+                    let share = match self.station_now() {
                         Some(p) => station_share(&p, &ShareConfig::load(&self.store, &p.id)),
                         None => StationShare::default(),
                     };

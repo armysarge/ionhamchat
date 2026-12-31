@@ -38,8 +38,12 @@ mod logbook;
 mod macros;
 mod migrate;
 pub use migrate::{Migration, MIGRATIONS};
+mod nets;
+mod plans;
 mod relay;
 mod transfers;
+pub use nets::NetRow;
+pub use plans::{PlanMoved, PlanRow, PlanState, MAX_OPEN_PLANS};
 pub use relay::{RelayRole, RelayRow, RelayState};
 pub use transfers::{Direction, TransferRow, TransferState};
 
@@ -229,6 +233,12 @@ pub struct QsoRow {
     pub qth_source: Option<String>,
     /// The modem's name; none for a record made before it was kept.
     pub modem: Option<String>,
+    /// This station's callsign and locator at the time; none for a record
+    /// made before they were kept.
+    pub my_call: Option<String>,
+    pub my_grid: Option<String>,
+    /// What was sent to logging programs, as JSON.
+    pub log_sent: Option<String>,
 }
 
 /// A partial QSO edit: only `Some` fields are written. An empty RST, name,

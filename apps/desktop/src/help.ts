@@ -42,10 +42,18 @@ export const HELP = {
   chats: toured("chats", "left-side"),
   files: topic("nav.files", "files"),
   relay: topic("nav.relay", "relaying"),
+  planned: topic("nav.planned", "planned"),
+  "plan-form": topic("plans.form.title", "planned"),
+  "plan-now": topic("help.name.plan-now", "planned-start"),
+  net: topic("help.name.net", "nets"),
+  "net-now": topic("help.name.net-now", "nets-taking-part"),
   broadcasts: topic("nav.broadcasts", "broadcast"),
   logbook: topic("nav.logbook", "logbook"),
   games: topic("nav.games", "games"),
   map: topic("nav.map", "map"),
+  band: topic("nav.band", "band"),
+  "band-width": topic("band.width", "band"),
+  "clear-spots": topic("band.mark", "band"),
   propagation: topic("nav.propagation", "propagation"),
   diagnostics: topic("nav.diagnostics", "asking"),
   settings: toured("settings", "settings"),
@@ -91,6 +99,8 @@ export const HELP = {
   "station-details": topic("settings.tabs.station", "your-station"),
   share: topic("stationInfo.share.title", "during-link"),
   psk: topic("psk.title", "your-station"),
+  gps: topic("gps.title", "gps"),
+  logging: topic("logging.title", "logging"),
   "auto-log": topic("logbook.finaliseOnDisconnect", "qso"),
   profiles: topic("settings.stationProfiles", "profiles"),
   "add-station": topic("settings.addStation", "modems"),
@@ -141,7 +151,7 @@ export type HelpId = keyof typeof HELP;
 
 /** The topic of each settings page: its tab, and what is on the page outside its cards. */
 export const SETTINGS_HELP = {
-  station: "station-details", profiles: "profiles", modem: "modem-menu", rig: "cat", audio: "audio", beacon: "beacon-content", chat: "writing",
+  station: "station-details", logging: "logging", gps: "gps", profiles: "profiles", modem: "modem-menu", rig: "cat", audio: "audio", beacon: "beacon-content", chat: "writing",
   files: "file-settings", relay: "relay-settings", remote: "remote", notifications: "notifications", encryption: "encryption", computer: "computer",
   updates: "updates", appearance: "theme", about: "about",
 } as const satisfies Record<string, HelpId>;

@@ -30,7 +30,7 @@ pub(super) fn transmits(cmd: &AppCommand) -> bool {
             | AppCommand::TuneSuggested { .. }
             | AppCommand::TestRig { .. }
             | AppCommand::SuggestQsy { .. }
-    )
+    ) || matches!(cmd, AppCommand::NetDo { action } if action.sends())
 }
 
 impl App {

@@ -3,6 +3,7 @@
 
 mod audio;
 mod autoconnect;
+mod bandscope;
 mod beacon;
 mod broadcast;
 mod broadcast_text;
@@ -22,12 +23,16 @@ pub mod extras;
 pub mod files;
 mod frequencies;
 mod gaps;
+pub mod gps;
 pub mod info;
 mod logbook;
+pub mod logsend;
 pub mod map;
 mod modem;
 mod modem_launch;
+pub mod nets;
 mod notify;
+pub mod plans;
 pub mod psk_lookup;
 pub mod psk_reporter;
 pub mod qsy;
@@ -45,6 +50,7 @@ mod wizard;
 pub use crate::macros::{expand, Expanded, MacroContext, MacroDef};
 pub use audio::{AudioDeviceView, AudioSettingsView, PREFERRED_SYSTEM};
 pub use autoconnect::{AutoConnectStation, AutoConnectTiming};
+pub use bandscope::{BandFeed, BandPicture, BandState};
 pub use beacon::{
     beacon_payload, bytes_left, BeaconContentView, BeaconPrefs, BeaconScheduler, BeaconState, BeaconStatus, Tick,
     DEFAULT_INTERVAL_MIN, MAX_INTERVAL_MIN, MIN_INTERVAL_MIN, SILENT_HOLD,
@@ -66,11 +72,15 @@ pub use events::{
 pub use extras::{AwayView, Decibels, PingWindows, Reactions};
 pub use frequencies::{FrequencyEntry, DEFAULT_MODES, MAX_ENTRY_HZ, PURPOSES, SEEDED_SETTING};
 pub use gaps::{BroadcastGaps, GapTiming, SendGaps};
+pub use gps::{GpsProblem, GpsSource, GpsState, GpsView};
 pub use logbook::{Qso, QsoEdit, FINALISE_SETTING, OPERATOR_SOURCE};
+pub use logsend::{LogFailure, LogFormat, LogPlace, LogSent, LogTarget};
 pub use map::MapStation;
 pub use modem::{ModemCmd, ModemOptions, ModemReport, ReportKind, SpectrumFeed};
 pub use modem_launch::ModemLaunch;
+pub use nets::{NetAction, NetLine, NetMe, NetStation, NetTraffic, NetView};
 pub use notify::{NotifyPrefs, NOTIFY_SETTING};
+pub use plans::{PlanDraft, PlanView};
 pub use psk_reporter::PskView;
 pub use relay::{RelayItem, RelayMark};
 pub use rig::{
@@ -101,6 +111,7 @@ pub fn export_bindings() -> Result<(), ts_rs::ExportError> {
     CommandOk::export_all(&cfg)?;
     contract::AppErrorWire::export_all(&cfg)?;
     EventEnvelope::export_all(&cfg)?;
+    BandPicture::export_all(&cfg)?;
     HeardStation::export_all(&cfg)?;
     HeardBroadcast::export_all(&cfg)?;
     ActivityEntry::export_all(&cfg)?;

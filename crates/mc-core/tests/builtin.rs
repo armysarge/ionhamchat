@@ -605,6 +605,108 @@ async fn a_rigctld_that_cannot_start_says_why() {
     let Some(ModemDetail::MercuryStopped { reason }) = s.builtin_detail else { unreachable!() };
     assert!(reason.contains("did not answer"), "{reason}");
     assert!(reason.contains("could not open COM10"), "carries rigctld's own words: {reason}");
+    // The radio is switched on: Mercury starts by itself.
+    std::fs::remove_file(root.path().join("modem").join("fake-rigctld.fail")).unwrap();
+    let s = snap_until(&st.h, 30, "listening once the radio answers", listening).await;
+    assert_eq!(s.rig.daemon.as_deref(), Some("running"));
+}
+
+/// A Xiegu G90 on a pretend serial port at `path`, until dropped.
+#[cfg(target_os = "linux")]
+fn plug_in_a_g90(path: &Path) -> impl Drop {
+    use serialport::{SerialPort, TTYPort};
+    use std::io::{Read, Write};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    struct Plugged(std::sync::Arc<AtomicBool>, Option<std::thread::JoinHandle<()>>, PathBuf);
+    impl Drop for Plugged {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::SeqCst);
+            let _ = self.1.take().unwrap().join();
+            let _ = std::fs::remove_file(&self.2);
+        }
+    }
+    let (mut radio, app) = TTYPort::pair().unwrap();
+    radio.set_timeout(Duration::from_millis(20)).unwrap();
+    std::os::unix::fs::symlink(app.name().unwrap(), path).unwrap();
+    // Not inherited by the programs the station starts: they would hold it.
+    // SAFETY: the descriptor is open; the call only sets a flag on it.
+    unsafe { libc::fcntl(std::os::fd::AsRawFd::as_raw_fd(&radio), libc::F_SETFD, libc::FD_CLOEXEC) };
+    // Held open, but not locked, or the radio's end reads as gone.
+    let app = std::fs::File::open(path).unwrap();
+    let out = std::sync::Arc::new(AtomicBool::new(false));
+    let pulled = out.clone();
+    let thread = std::thread::spawn(move || {
+        let _app = app;
+        let (mut frame, mut b) = (vec![], [0u8; 1]);
+        while !pulled.load(Ordering::SeqCst) {
+            if !matches!(radio.read(&mut b), Ok(1)) {
+                continue;
+            }
+            frame.push(b[0]);
+            if b[0] == 0xFD {
+                let reply: &[u8] = match frame.get(4) {
+                    Some(3) => &[0xFE, 0xFE, 0xE0, 0xA4, 3, 0, 0x40, 0x07, 0x07, 0, 0xFD],
+                    _ => &[0xFE, 0xFE, 0xE0, 0xA4, 0xFB, 0xFD],
+                };
+                let _ = radio.write_all(&frame).and_then(|()| radio.write_all(reply));
+                frame.clear();
+            }
+        }
+    });
+    Plugged(out, Some(thread), path.to_path_buf())
+}
+
+/// The built-in radio control: a radio that is off or unplugged when the
+/// station starts, and one unplugged later, work again once they are back.
+/// Meanwhile the operator reads which port will not open, and why.
+#[cfg(target_os = "linux")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_radio_that_comes_back_is_used_again() {
+    let root = tempfile::tempdir().unwrap();
+    let st = station(root.path(), test_bundle(root.path()), "").await;
+    let port = root.path().join("ttyRADIO");
+    use mc_core::app::RigLinkView;
+    let up = |s: &AppSnapshot| matches!(s.rig.link, RigLinkView::Up);
+    let lost = |s: &AppSnapshot| matches!(&s.rig.link, RigLinkView::Lost { reason, .. } if reason.contains("ttyRADIO"));
+    st.select().await;
+    snap_until(&st.h, 20, "listening", listening).await;
+    let mut c = RigConfig { freq_control: FreqControl::CatFile, ..RigConfig::default() };
+    c.cat.radio = "Xiegu G90".into();
+    c.cat.serial_port = port.to_str().unwrap().into();
+    c.cat.baud = 19200;
+    c.ptt.method = PttMethod::Cat;
+    st.h.call(AppCommand::SetRigConfig { config: c.clone() }).await.unwrap();
+    snap_until(&st.h, 20, "the port named", lost).await;
+    st.deselect().await;
+    st.select().await;
+    let s = snap_until(&st.h, 40, "Mercury waiting", |s| {
+        matches!(s.builtin_detail, Some(ModemDetail::MercuryStopped { .. }))
+    })
+    .await;
+    let Some(ModemDetail::MercuryStopped { reason }) = s.builtin_detail else { unreachable!() };
+    assert!(reason.contains("ttyRADIO"), "{reason}");
+    snap_until(&st.h, 5, "the port still named", lost).await;
+
+    let radio = plug_in_a_g90(&port);
+    snap_until(&st.h, 60, "the radio, then Mercury", |s| up(s) && listening(s)).await;
+    let test = st.h.call(AppCommand::TestRig { config: c }).await.unwrap();
+    let CommandOk::RigTest { steps } = test else { panic!("{test:?}") };
+    let step = |name| steps.iter().find(|s| s.name == name).unwrap();
+    assert_eq!(step("frequency").ok, Some(true), "{steps:?}");
+    // Nothing was asked of the radio's PTT: no tick.
+    assert_eq!(step("ptt").ok, None, "{steps:?}");
+    let CommandOk::CatLog { lines } = st.h.call(AppCommand::CatLog).await.unwrap() else { panic!() };
+    assert!(lines.iter().any(|l| l.contains("sent FE FE A4 E0 03 FD, answer ")), "{lines:?}");
+    drop(radio);
+    snap_until(
+        &st.h,
+        30,
+        "the radio lost",
+        |s| matches!(&s.rig.link, RigLinkView::Lost { reason, .. } if reason.contains("does not answer")),
+    )
+    .await;
+    let _radio = plug_in_a_g90(&port);
+    snap_until(&st.h, 60, "the radio back", up).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -669,6 +771,67 @@ async fn dead_mercury_restarts_once_then_stops() {
     assert_eq!(st.starts().len(), 2, "one restart only");
     tokio::time::sleep(Duration::from_secs(3)).await;
     assert_eq!(st.starts().len(), 2, "no third start");
+}
+
+/// A Mercury that dies between its start check and our attach is restarted, as
+/// one that dies later, not reported as "connection refused".
+#[tokio::test(flavor = "multi_thread")]
+async fn mercury_dying_before_the_attach_is_restarted() {
+    let root = tempfile::tempdir().unwrap();
+    let st = station(root.path(), test_bundle(root.path()), "--die-once-checked once").await;
+    st.select().await;
+    snap_until(&st.h, 30, "listening after a restart", listening).await;
+    assert_eq!(st.starts().len(), 2);
+}
+
+/// ... and when it dies again, Mercury's own last words are what is said.
+#[tokio::test(flavor = "multi_thread")]
+async fn mercury_that_keeps_dying_before_the_attach_says_why() {
+    let root = tempfile::tempdir().unwrap();
+    let st = station(root.path(), test_bundle(root.path()), "--die-once-checked always").await;
+    st.select().await;
+    let s = snap_until(&st.h, 30, "Mercury stopped", |s| {
+        matches!(s.builtin_detail, Some(ModemDetail::MercuryStopped { .. }))
+    })
+    .await;
+    let Some(ModemDetail::MercuryStopped { reason }) = s.builtin_detail else { unreachable!() };
+    assert!(reason.contains("fake-mercury: dying"), "{reason}");
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let detail = snap(&st.h).await.modem_detail.unwrap_or_default();
+    assert!(!detail.contains("could not attach"), "the reason is not written over: {detail}");
+    assert_eq!(st.starts().len(), 2, "one restart only");
+}
+
+/// Quitting answers only once the Mercury we started has gone.
+#[tokio::test(flavor = "multi_thread")]
+async fn quitting_stops_our_mercury_first() {
+    let root = tempfile::tempdir().unwrap();
+    let st = station(root.path(), test_bundle(root.path()), "").await;
+    st.select().await;
+    snap_until(&st.h, 20, "listening", listening).await;
+    st.h.call(AppCommand::Shutdown).await.unwrap();
+    assert!(tokio::net::TcpStream::connect(("127.0.0.1", st.ports.control)).await.is_err(), "Mercury is gone");
+}
+
+/// Changing to the built-in Mercury: the port our own radio control holds is
+/// not "in use", since it goes over with the station. Anybody else's is.
+#[tokio::test(flavor = "multi_thread")]
+async fn our_own_radio_control_does_not_take_the_built_in_ports() {
+    let root = tempfile::tempdir().unwrap();
+    let st = station(root.path(), test_bundle(root.path()), "").await;
+    st.select().await;
+    snap_until(&st.h, 20, "listening", listening).await;
+    st.h.call(AppCommand::SetRigConfig { config: managed_dummy() }).await.unwrap();
+    snap_until(&st.h, 20, "our rigctld", |s| s.rig.daemon.as_deref() == Some("running")).await;
+    let wanted = BuiltInPorts { rigctld: st.ports.rigctld, ..fresh_ports() };
+    let check = |ports| st.h.call(AppCommand::CheckBuiltInPorts { ports });
+    assert_eq!(check(wanted).await.unwrap(), CommandOk::PortCheck { taken: None, suggestion: None });
+    let theirs = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = theirs.local_addr().unwrap().port();
+    let CommandOk::PortCheck { taken, .. } = check(BuiltInPorts { rigctld: port, ..wanted }).await.unwrap() else {
+        panic!("a port check")
+    };
+    assert_eq!(taken, Some(port));
 }
 
 /// Review Focus 3: Mercury refusing a sound card is its answer, not a crash.

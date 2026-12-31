@@ -440,7 +440,70 @@ fn migration_16_adds_the_modem_of_a_qso() {
     )
     .unwrap();
     let s = Store::open(&path).unwrap();
-    assert_eq!(s.schema_version().unwrap(), 16);
+    assert_eq!(s.schema_version().unwrap(), MIGRATIONS.last().unwrap().to);
     let q = &s.qsos(10).unwrap()[0];
     assert_eq!((q.peer.as_str(), q.notes.as_deref(), q.modem.as_deref()), ("ZS6ABC", Some("first"), None));
+}
+
+/// Planned contacts (28 Dec 2026): what was there stays, with no plans yet.
+#[test]
+fn migration_17_adds_plans() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("station.db");
+    let at16 = MIGRATIONS.iter().position(|m| m.to == 16).unwrap() + 1;
+    drop(Store::open_with_migrations(&path, &MIGRATIONS[..at16]).unwrap());
+    let conn = Connection::open(&path).unwrap();
+    conn.execute(
+        "INSERT INTO messages (wire_id, peer, direction, body, created_utc, state)
+         VALUES (?1, 'ZS6ABC', 'out', 'hello', '2026-12-01T10:00:00.000Z', 'queued')",
+        [&ID[..]],
+    )
+    .unwrap();
+    let s = Store::open(&path).unwrap();
+    assert_eq!(s.schema_version().unwrap(), MIGRATIONS.last().unwrap().to);
+    assert_eq!(s.message("ZS6ABC", &ID).unwrap().unwrap().body, "hello");
+    assert!(s.plans_open().unwrap().is_empty() && s.plans_closed().unwrap().is_empty());
+}
+
+/// Nets (28 Dec 2026): the plans stay.
+#[test]
+fn migration_18_adds_nets() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("station.db");
+    let at17 = MIGRATIONS.iter().position(|m| m.to == 17).unwrap() + 1;
+    drop(Store::open_with_migrations(&path, &MIGRATIONS[..at17]).unwrap());
+    let conn = Connection::open(&path).unwrap();
+    conn.execute(
+        "INSERT INTO plans (peer, wire_id, state, start_utc, repeat, i_call, freq_hz, mode, modem, created_utc, updated_utc)
+         VALUES ('ZS6ABC', ?1, 'own', '2027-01-03T06:30:00.000Z', 'never', 1, 7105000, 'USB', '', '', '')",
+        [&ID[..]],
+    )
+    .unwrap();
+    let s = Store::open(&path).unwrap();
+    assert_eq!(s.schema_version().unwrap(), MIGRATIONS.last().unwrap().to);
+    assert_eq!(s.plans_open().unwrap()[0].kind, "contact");
+    assert!(s.nets().unwrap().is_empty());
+}
+
+/// A contact from before its station was kept stays as it is, and is not sent
+/// anywhere yet.
+#[test]
+fn migration_19_adds_whose_a_qso_was_and_what_was_sent() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("station.db");
+    let at18 = MIGRATIONS.iter().position(|m| m.to == 18).unwrap() + 1;
+    drop(Store::open_with_migrations(&path, &MIGRATIONS[..at18]).unwrap());
+    Connection::open(&path)
+        .unwrap()
+        .execute(
+            "INSERT INTO qso_records (id, peer, start_utc, modem, state)
+             VALUES ('q1', 'ZS6ABC', '2026-12-01T10:00:00.000Z', 'XARA HF', 'final')",
+            [],
+        )
+        .unwrap();
+    let mut s = Store::open(&path).unwrap();
+    assert_eq!(s.schema_version().unwrap(), MIGRATIONS.last().unwrap().to);
+    let q = s.qso_by_id("q1").unwrap();
+    assert_eq!((q.modem.as_deref(), &q.my_call, &q.my_grid, &q.log_sent), (Some("XARA HF"), &None, &None, &None));
+    assert_eq!(s.set_qso_log_sent("q1", "[]").unwrap().log_sent.as_deref(), Some("[]"));
 }

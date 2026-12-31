@@ -6,6 +6,8 @@ import type { BroadcastGaps } from "./BroadcastGaps";
 import type { BusyTuningView } from "./BusyTuningView";
 import type { DiscoveryStats } from "./DiscoveryStats";
 import type { EncryptionState } from "./EncryptionState";
+import type { GpsView } from "./GpsView";
+import type { LogTarget } from "./LogTarget";
 import type { ModemCapabilities } from "./ModemCapabilities";
 import type { ModemDetail } from "./ModemDetail";
 import type { ModemState } from "./ModemState";
@@ -125,6 +127,14 @@ notifyPrefs: NotifyPrefs,
  * The notice about encryption.
  */
 encryption: EncryptionState, 
+/**
+ * Where finished contacts are sent (app-wide; none until one is added).
+ */
+logTargets: Array<LogTarget>, 
+/**
+ * The station's GPS receiver (app-wide; off by default).
+ */
+gps: GpsView, 
 /**
  * Reporting heard stations to PSK Reporter (an app-wide switch, on by default).
  */

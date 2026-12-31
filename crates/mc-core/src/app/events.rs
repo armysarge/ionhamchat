@@ -120,6 +120,25 @@ pub enum AppEvent {
     ProfilesChanged,
     /// The messages carried for others changed (relay/1): read them again.
     RelayChanged,
+    /// The planned contacts changed (plan/1): read them again.
+    PlansChanged,
+    /// Something about a planned contact to tell the operator. `kind`:
+    /// `offered`, `accepted`, `declined`, `full`, `cancelled`, `unsupported`,
+    /// `expired`, `soon`, `start`, `missed`, `moved` or `notMoved`.
+    PlanNotice {
+        kind: String,
+        plan: Box<super::plans::PlanView>,
+    },
+    /// The net on the screen or the past ones changed: read them again.
+    NetsChanged,
+    /// Something about a net to tell the operator. `kind`: `open` (heard),
+    /// `turn` (theirs), `next` (theirs is after this one), `closed` or
+    /// `notSent` (a check-in, or the report written for their turn).
+    NetNotice {
+        kind: String,
+        net_call: String,
+        name: String,
+    },
     /// Receive only (D18) as the snapshot shows it changed: the active
     /// profile's choice, and whether it waits for a call or a session to
     /// end before the modem stops answering calls (lab F2).
@@ -202,6 +221,10 @@ pub enum AppEvent {
     /// A QSO record was drafted, edited, ended or finalised.
     Qso {
         qso: Qso,
+    },
+    /// The GPS receiver: its state, its position or the locator in use changed.
+    Gps {
+        gps: super::gps::GpsView,
     },
     /// Our ping ended (chat extras). `outcome`: `report`, `noReport` or `noAnswer`.
     PingResult {

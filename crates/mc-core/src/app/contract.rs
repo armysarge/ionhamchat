@@ -114,6 +114,10 @@ pub struct AppSnapshot {
     pub notify_prefs: NotifyPrefs,
     /// The notice about encryption.
     pub encryption: Box<super::encryption::EncryptionState>,
+    /// Where finished contacts are sent (app-wide; none until one is added).
+    pub log_targets: Box<[super::logsend::LogTarget]>,
+    /// The station's GPS receiver (app-wide; off by default).
+    pub gps: Box<super::gps::GpsView>,
     /// Reporting heard stations to PSK Reporter (an app-wide switch, on by default).
     pub psk: Box<super::psk_reporter::PskView>,
     /// The rig as IonHamChat reads it through rigctld (M3b).
@@ -274,7 +278,8 @@ pub enum AppCommand {
     Qsos {
         limit: u32,
     },
-    /// Edit a draft record; a final one is refused.
+    /// Edit a draft record. A final one takes only a frequency, and only if it
+    /// has neither that nor a band.
     UpdateQso {
         id: String,
         edit: Box<QsoEdit>,
@@ -292,6 +297,35 @@ pub enum AppCommand {
     SetAdifMode {
         mode: String,
     },
+    /// Send finished contacts to a logging program, at an address on this
+    /// computer or a private network. No `id` adds it.
+    SaveLogProgram {
+        id: Option<String>,
+        format: super::logsend::LogFormat,
+        host: String,
+        port: u16,
+    },
+    /// Add finished contacts at the end of an ADIF file. No `id` adds it.
+    SaveLogFile {
+        id: Option<String>,
+        path: String,
+    },
+    SetLogTarget {
+        id: String,
+        on: bool,
+    },
+    DeleteLogTarget {
+        id: String,
+    },
+    /// Reach a place without logging anything there.
+    TestLogTarget {
+        id: String,
+    },
+    /// Send a finished contact again, or (with no `id`) all that some place
+    /// has not had.
+    SendQsos {
+        id: Option<String>,
+    },
     /// The stations heard and contacted from `from_utc` up to `to_utc` (ISO 8601 UTC),
     /// with the locator each gave, for the Map page.
     MapStations {
@@ -303,6 +337,16 @@ pub enum AppCommand {
     HeardObservations {
         from_utc: String,
         to_utc: String,
+    },
+    /// The GPS receiver and how many characters its locator has: 4, 6 or 8.
+    /// Refused for the radio's port.
+    SetGps {
+        source: super::gps::GpsSource,
+        chars: u8,
+    },
+    /// On: its locator takes the place of the typed one. Off: the typed one is back.
+    SetGpsOn {
+        on: bool,
     },
     /// Switch reporting of heard stations to PSK Reporter on or off (app-wide).
     SetPskReporter {
@@ -420,6 +464,11 @@ pub enum AppCommand {
     /// power. Refused while busy, with the reason (RIG-03).
     RigSet {
         change: RigChange,
+    },
+    /// Show the band `hz` each side of the radio's frequency on the Band page,
+    /// and on the radio's own screen.
+    SetBandSpan {
+        hz: u32,
     },
     /// Take a rig banner down, once it may go.
     DismissRigBanner {
@@ -585,6 +634,61 @@ pub enum AppCommand {
         id: String,
         pass: bool,
     },
+    /// The planned contacts: the open ones soonest first, then the closed.
+    Plans,
+    /// Plan a contact: proposed to the other station, or only noted here.
+    ProposePlan {
+        plan: super::plans::PlanDraft,
+    },
+    /// Accept or decline a proposal.
+    AnswerPlan {
+        peer: String,
+        id: String,
+        accept: bool,
+        /// With `accept`: the radio is to be moved there one minute before.
+        move_radio: bool,
+    },
+    /// Call off a plan; the other station is told now, or on the next link.
+    CancelPlan {
+        peer: String,
+        id: String,
+    },
+    /// This time is over, or will not be: a repeating plan goes on to its next.
+    /// `go_back` first returns the radio to where it was before the plan.
+    FinishPlan {
+        peer: String,
+        id: String,
+        go_back: bool,
+    },
+    /// Whether the radio is moved to the plan's frequency one minute before.
+    SetPlanRadio {
+        peer: String,
+        id: String,
+        on: bool,
+    },
+    /// Keep an unanswered proposal of ours as a note for this station only.
+    KeepPlan {
+        peer: String,
+        id: String,
+    },
+    /// The operator has seen that a time was missed; or, for a closed plan,
+    /// take it off the list.
+    DismissPlan {
+        peer: String,
+        id: String,
+    },
+    /// The net this station runs, takes part in or hears, and the past ones.
+    Nets,
+    /// A step of the operator in a net.
+    NetDo {
+        action: super::nets::NetAction,
+    },
+    /// Write a net's list of stations to `path` as CSV.
+    ExportNet {
+        #[ts(type = "number")]
+        id: i64,
+        path: String,
+    },
     /// The active profile's relay settings.
     RelaySettings,
     SetRelaySettings {
@@ -712,8 +816,24 @@ pub enum CommandOk {
     RelayItems {
         items: Vec<super::relay::RelayItem>,
     },
+    Plans {
+        plans: Vec<super::plans::PlanView>,
+    },
+    Nets {
+        current: Option<Box<super::nets::NetView>>,
+        /// The latest first, without what was said in them.
+        past: Vec<super::nets::NetView>,
+    },
     RelaySettings {
         settings: crate::session::relay::RelayPolicy,
+    },
+    /// `failure` is `null` when nothing went wrong, as far as it can be told.
+    LogTest {
+        failure: Option<super::logsend::LogFailure>,
+        detail: Option<String>,
+    },
+    QsosQueued {
+        count: u32,
     },
     MapStations {
         stations: Vec<super::map::MapStation>,
