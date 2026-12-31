@@ -6,7 +6,7 @@
 [![Platform: Windows and Linux](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-24657D)](https://github.com/armysarge/ionhamchat/releases)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-31595F)](LICENSE)
 
-**[Download](https://github.com/armysarge/ionhamchat/releases)** · **[User manual](manual/IonHamChat-manual.pdf)** · **[Website](https://armysarge.github.io/ionhamchat/)** · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/armysarge/ionhamchat/issues)
+**[Download](https://github.com/armysarge/ionhamchat/releases)** · **[User manual](manual/IonHamChat-manual.pdf)** · **[Website](https://armysarge.github.io/ionhamchat/)** · **[Discord](https://discord.gg/wW6X8cQHJz)** · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/armysarge/ionhamchat/issues)
 
 ![A chat with SIM1 in the dark theme, with delivered messages and the QSO record beside it](design/screenshots/operate-dark.png)
 
@@ -54,6 +54,8 @@ Chess, Battleships, Four in a Row and tic-tac-toe travel as short chat messages.
 ## Testers wanted
 
 IonHamChat is in beta. Only an Icom IC-7300 has been tried on air so far, and contacts between two stations still need field testing. Relaying, signing, encryption, planned contacts and nets have not been tried on air. The new Band page needs testing with a real Icom, GPS with a real receiver, and logging with real programs. If you have another radio, please try it and [tell us how it went](https://github.com/armysarge/ionhamchat/issues), good or bad.
+
+On [Discord](https://discord.gg/wW6X8cQHJz) you can get help and find another station to test with.
 
 ## Coming next
 
