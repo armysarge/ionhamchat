@@ -6,6 +6,7 @@
 //! - `FAKE_RIGCTLD_SPAM=<n>`: after the ready line, print `line 1` .. `line n`.
 //! - `FAKE_RIGCTLD_PTT_FILE=<path>`: write the radio's PTT (`1` or `0`) to `<path>` as each `T` is answered,
 //!   so a test can read what the radio was left at after this process is killed.
+//! - `FAKE_RIGCTLD_QUITS=<ms>`: exit 1 that long after the ready line.
 //! - `-l`: print a short model table in Hamlib's columns and exit.
 
 use mercury_adapter::fake_rig::FakeRigctld;
@@ -47,6 +48,10 @@ async fn main() {
         for i in 1..=n {
             eprintln!("line {i}");
         }
+    }
+    if let Some(ms) = std::env::var("FAKE_RIGCTLD_QUITS").ok().and_then(|ms| ms.parse().ok()) {
+        tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
+        std::process::exit(1);
     }
     std::future::pending::<()>().await;
 }

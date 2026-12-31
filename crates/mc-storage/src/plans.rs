@@ -239,9 +239,19 @@ impl Store {
     }
 
     /// Drop closed plans beyond the newest, keeping those with something still
-    /// to tell; cancellations unconfirmed since `before` are given up first.
-    pub fn plans_tidy(&mut self, before: &str) -> Result<()> {
-        self.conn.execute("UPDATE plans SET cancel_due = 0 WHERE cancel_due AND updated_utc < ?1", [before])?;
+    /// to tell; cancellations unconfirmed since `before` are given up first,
+    /// and answers to proposals whose start has passed at `now`: nobody asks
+    /// for those any more. True: something was given up.
+    pub fn plans_tidy(&mut self, before: &str, now: &str) -> Result<bool> {
+        let given_up =
+            self.conn.execute("UPDATE plans SET cancel_due = 0 WHERE cancel_due AND updated_utc < ?1", [before])?
+                + self.conn.execute(
+                    &format!(
+                        "UPDATE plans SET detail = CASE state WHEN 'declined' THEN 'me' END
+                     WHERE NOT {OPEN} AND detail = 'untold' AND start_utc <= ?1"
+                    ),
+                    [now],
+                )?;
         self.conn.execute(
             &format!(
                 "DELETE FROM plans WHERE NOT cancel_due AND NOT {OPEN} AND rowid NOT IN
@@ -250,6 +260,6 @@ impl Store {
             ),
             [KEEP_CLOSED],
         )?;
-        Ok(())
+        Ok(given_up > 0)
     }
 }

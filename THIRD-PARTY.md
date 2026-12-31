@@ -113,7 +113,7 @@ Settings → About → Licences shows the same list.
 | cssparser-macros | 0.7.1 | MPL-2.0 | https://github.com/servo/rust-cssparser |
 | ctor | 1.0.14 | Apache-2.0 OR MIT | https://github.com/mmastrac/linktime |
 | ctutils | 0.4.9 | Apache-2.0 OR MIT | https://github.com/RustCrypto/utils |
-| curve25519-dalek | 4.1.3 | BSD-3-Clause | https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek |
+| curve25519-dalek | 4.1.4 | BSD-3-Clause | https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek |
 | curve25519-dalek | 5.1.1 | BSD-3-Clause | https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek |
 | curve25519-dalek-derive | 0.1.1 | MIT/Apache-2.0 | https://github.com/dalek-cryptography/curve25519-dalek |
 | darling | 0.24.1 | MIT | https://github.com/TedDriggs/darling |
@@ -593,11 +593,13 @@ Settings → About → Licences shows the same list.
 | windows-future | 0.3.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-implement | 0.60.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-interface | 0.59.3 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
+| windows-link | 0.101.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-link | 0.2.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-numerics | 0.3.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-registry | 0.6.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-result | 0.4.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-strings | 0.5.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
+| windows-sys | 0.101.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-sys | 0.45.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-sys | 0.52.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-sys | 0.59.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
@@ -618,13 +620,13 @@ Settings → About → Licences shows the same list.
 | xattr | 1.7.0 | MIT OR Apache-2.0 | https://github.com/Stebalien/xattr |
 | yoke | 0.8.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | yoke-derive | 0.8.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
-| zbus | 5.19.0 | MIT | https://github.com/z-galaxy/zbus/ |
-| zbus | 6.3.0 | MIT | https://github.com/z-galaxy/zbus/ |
-| zbus_macros | 5.19.0 | MIT | https://github.com/z-galaxy/zbus/ |
-| zbus_macros | 6.3.0 | MIT | https://github.com/z-galaxy/zbus/ |
+| zbus | 5.19.2 | MIT | https://github.com/z-galaxy/zbus/ |
+| zbus | 6.10.0 | MIT | https://github.com/z-galaxy/zbus/ |
+| zbus_macros | 5.19.2 | MIT | https://github.com/z-galaxy/zbus/ |
+| zbus_macros | 6.11.1 | MIT | https://github.com/z-galaxy/zbus/ |
 | zbus_names | 4.3.5 | MIT | https://github.com/z-galaxy/zbus/ |
-| zbus_utils | 6.1.0 | MIT | https://github.com/z-galaxy/zbus/ |
-| zcheapstr | 1.2.0 | MIT | https://github.com/z-galaxy/zcheapstr/ |
+| zbus_utils | 6.2.2 | MIT | https://github.com/z-galaxy/zbus/ |
+| zcheapstr | 1.4.0 | MIT | https://github.com/z-galaxy/zcheapstr/ |
 | zerocopy | 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | https://github.com/google/zerocopy |
 | zerocopy-derive | 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | https://github.com/google/zerocopy |
 | zerofrom | 0.1.8 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
@@ -637,15 +639,17 @@ Settings → About → Licences shows the same list.
 | zip | 9.8.2 | MIT | https://github.com/zip-rs/zip2 |
 | zlib-rs | 0.6.8 | Zlib | https://github.com/trifectatechfoundation/zlib-rs |
 | zmij | 1.0.23 | MIT | https://github.com/dtolnay/zmij |
-| zruntime | 0.2.3 | MIT | https://github.com/z-galaxy/zruntime |
+| zocket | 0.2.3 | MIT | https://github.com/z-galaxy/zocket |
+| zocket | 0.3.0 | MIT | https://github.com/z-galaxy/zocket |
+| zruntime | 0.3.1 | MIT | https://github.com/z-galaxy/zruntime |
 | zstd | 0.13.5 | BSD-3-Clause | https://github.com/gyscos/zstd-rs |
 | zstd-safe | 7.4.1 | BSD-3-Clause | https://github.com/gyscos/zstd-rs |
 | zstd-sys | 2.1.3+zstd.1.5.7 | BSD-3-Clause AND BSD-2-Clause | https://github.com/gyscos/zstd-rs |
 | zune-core | 0.5.3 | MIT OR Apache-2.0 OR Zlib | https://github.com/etemesi254/zune-image |
 | zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib | https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg |
-| zvariant | 5.15.1 | MIT | https://github.com/z-galaxy/zbus/ |
+| zvariant | 5.15.2 | MIT | https://github.com/z-galaxy/zbus/ |
 | zvariant_derive | 5.15.1 | MIT | https://github.com/z-galaxy/zbus/ |
-| zvariant_utils | 4.2.0 | MIT | https://github.com/z-galaxy/zbus/ |
+| zvariant_utils | 4.2.1 | MIT | https://github.com/z-galaxy/zbus/ |
 
 ## JavaScript packages in IonHamChat's window
 

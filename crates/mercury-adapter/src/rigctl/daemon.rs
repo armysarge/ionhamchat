@@ -310,35 +310,36 @@ async fn supervise(
         if *stop.borrow() {
             return;
         }
-        let why =
-            if owned && (answers_as_rigctld(spec.listen).await || std::net::TcpListener::bind(spec.listen).is_err()) {
-                failures = failures.max(1); // no quick restart helps here
-                format!(
-                    "port {} is already in use: a built-in station uses only the rigctld IonHamChat starts",
-                    spec.listen.port()
-                )
-            } else if !owned && answers_as_rigctld(spec.listen).await {
-                let _ = events.send(DaemonState::Reused).await;
-                tokio::select! {
-                    _ = gone(spec.listen) => {}
-                    _ = stopped(&mut stop) => return,
-                }
-                // Whoever ran it has stopped it: ours takes its place.
-                (failures, said) = (0, None);
-                continue;
-            } else {
-                if failures == 0 {
-                    let _ = events.send(DaemonState::Starting).await;
-                }
-                let since = tokio::time::Instant::now();
-                let Some(why) = run_once(&exe, &args, &env, spec.listen, &events, &log, &mut stop).await else {
-                    return; // stopped
-                };
-                if since.elapsed() >= STEADY {
-                    (failures, said) = (0, None);
-                }
-                why
+        let why = if owned
+            && (answers_as_rigctld(spec.listen).await || std::net::TcpListener::bind(spec.listen).is_err())
+        {
+            failures = failures.max(1); // no quick restart helps here
+            format!(
+                "port {} is already in use: a built-in station uses only the rigctld IonHamChat starts",
+                spec.listen.port()
+            )
+        } else if !owned && answers_as_rigctld(spec.listen).await {
+            let _ = events.send(DaemonState::Reused).await;
+            tokio::select! {
+                _ = gone(spec.listen) => {}
+                _ = stopped(&mut stop) => return,
+            }
+            // Whoever ran it has stopped it: ours takes its place.
+            (failures, said) = (0, None);
+            continue;
+        } else {
+            if failures == 0 {
+                let _ = events.send(DaemonState::Starting).await;
+            }
+            let since = tokio::time::Instant::now();
+            let Some(why) = run_once(&exe, &args, &env, spec.listen, &events, &log, &mut stop, &mut said).await else {
+                return; // stopped
             };
+            if since.elapsed() >= STEADY {
+                (failures, said) = (0, None);
+            }
+            why
+        };
         failures += 1;
         let wait = if failures == 1 {
             let _ = events.send(DaemonState::Restarting).await;
@@ -410,6 +411,7 @@ async fn run_once(
     events: &mpsc::Sender<DaemonState>,
     log: &Arc<Mutex<VecDeque<String>>>,
     stop: &mut watch::Receiver<bool>,
+    said: &mut Option<String>,
 ) -> Option<String> {
     // Tied to the app: one left behind by a crash would hold the radio's port.
     let mut cmd = crate::child::command(exe);
@@ -458,6 +460,7 @@ async fn run_once(
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     let _ = events.send(DaemonState::Running).await;
+    *said = None; // a failure after this is news again, whatever its reason
     let status = tokio::select! {
         s = child.wait() => s,
         _ = stopped(stop) => {

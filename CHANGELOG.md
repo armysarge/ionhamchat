@@ -5,6 +5,14 @@
 - **The Band page works.** In 0.6.0-beta.1 it said "Command set_band_visible not allowed by ACL" and showed no picture, because the app refused its own page's request.
 - **The three dots of a chat are inside its card**, in the top right corner, and the card uses the full width of the list.
 - **Fixed:** a chat with only short texts showed them in the middle of its card, with a wide gap on the left.
+- **Fixed:** a planned contact that you kept with "Only for me" and then cancelled was never told to the other station, which went on waiting for you.
+- **Fixed:** another time for a contact that you proposed was refused when that station already had five proposals waiting with you.
+- **Fixed:** an answer to a planned contact that never reached the other station went on being shown as not told, long after the contact's time, and a repeating contact repeated without the other station knowing of it.
+- **Fixed:** a net you took part in was missing from the saved nets when it ended while you were checking in again, and the page went on saying that your check-in was waiting.
+- **Fixed:** a second Ping, refused because one was running, took the result of the first one away.
+- **Fixed:** a radio control program (rigctld) that kept stopping for the same reason was shown as running.
+- **Fixed:** a phone that only watches the station asked for the spectrum again each time its connection was renewed.
+- Libraries with known faults are updated.
 
 ### a radio that answers at some times only
 

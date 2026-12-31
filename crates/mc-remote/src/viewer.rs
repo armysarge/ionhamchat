@@ -310,10 +310,14 @@ impl Inner {
         let client = Arc::new(client);
         let callsign = client.call(&AppCommand::Snapshot).await.ok().and_then(|s| callsign(&s));
         self.up(turn, id, client.clone(), callsign);
-        if self.lock().spectrum {
+        // Nobody looks at a device that was put away: `watch` asks for these
+        // once its operator is back.
+        let wants = |s: &State| (s.spectrum && !s.watching, s.band && !s.watching);
+        let (spectrum, band) = wants(&self.lock());
+        if spectrum {
             let _ = client.spectrum(true, SPECTRUM_EVERY).await;
         }
-        if self.lock().band {
+        if band {
             let _ = client.band(true, SPECTRUM_EVERY).await;
         }
         loop {

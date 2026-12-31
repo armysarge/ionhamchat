@@ -77,9 +77,10 @@ fn too_long() -> AppError {
     refused("nets.refused.tooLong", "not sent: it does not fit in one broadcast of this modem")
 }
 
-/// Worth keeping once it is over: this operator had a part in it.
+/// Worth keeping once it is over: this operator had a part in it. One that is
+/// kept already goes on being written, or it would never end there.
 fn kept(n: &NetView) -> bool {
-    n.mine || matches!(n.me, NetMe::Sent | NetMe::In | NetMe::Left)
+    n.mine || n.id != 0 || matches!(n.me, NetMe::Sent | NetMe::In | NetMe::Left)
 }
 
 impl App {
@@ -104,12 +105,14 @@ impl App {
     /// Read the net that was running when the app was closed.
     pub(super) fn nets_opened(&mut self) {
         let Some(Ok(rows)) = self.chat.as_ref().map(|c| c.nets()) else { return };
+        let me = self.net_station().unwrap_or_default();
         let now = Utc::now();
         for row in rows.into_iter().filter(|r| r.closed_utc.is_none()) {
             let Ok(mut n) = serde_json::from_str::<NetView>(&row.data) else { continue };
             n.id = row.id;
             // Nothing goes out for an operator who has not been back yet.
             n.report_on_turn = false;
+            n.take_back_check_in(&me);
             if self.nets.current.is_some() || n.run_out(now) {
                 n.end(if n.mine { "ended" } else { "silent" }, now);
                 self.net_keep(&mut n);
@@ -245,7 +248,7 @@ impl App {
                 match n.me {
                     NetMe::Waiting => {
                         self.net_stop_waiting(Auto::CheckIn);
-                        n.me = NetMe::No;
+                        n.take_back_check_in(&me);
                         self.net_set(n);
                     }
                     NetMe::Sent | NetMe::In => {
@@ -404,9 +407,9 @@ impl App {
     /// Our own broadcast message will not go out, or was not seen to.
     pub(super) fn net_unsent(&mut self) {
         let Some(what) = self.nets.sending.take() else { return };
-        let Some(mut n) = self.nets.current.clone() else { return };
+        let (Some(mut n), Ok(me)) = (self.nets.current.clone(), self.net_station()) else { return };
         match what {
-            Auto::CheckIn if n.me == NetMe::Waiting => n.me = NetMe::No,
+            Auto::CheckIn if n.me == NetMe::Waiting => n.take_back_check_in(&me),
             Auto::Report => n.report_on_turn = false,
             Auto::CheckIn => return,
         }
@@ -536,5 +539,11 @@ mod tests {
         assert!(!kept(&n));
         n.me = NetMe::Sent;
         assert!(kept(&n));
+        // Checking in again, or given up: what was written of it is kept up to date.
+        n.id = 7;
+        for me in [NetMe::Waiting, NetMe::No] {
+            n.me = me;
+            assert!(kept(&n), "{me:?}");
+        }
     }
 }
