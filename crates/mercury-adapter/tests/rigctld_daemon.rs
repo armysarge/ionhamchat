@@ -240,7 +240,8 @@ mod supervisor {
     /// is not left standing as running.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_rigctld_that_keeps_dying_is_said_to_have_failed_each_time() {
-        let (_d, mut rx) = start(free_addr(), &[("FAKE_RIGCTLD_QUITS", "300")]);
+        // Long enough to be seen running: Windows is slow to tell of a port that just opened.
+        let (_d, mut rx) = start(free_addr(), &[("FAKE_RIGCTLD_QUITS", "3000")]);
         assert_eq!(next(&mut rx).await, DaemonState::Starting);
         assert_eq!(next(&mut rx).await, DaemonState::Running);
         assert_eq!(next(&mut rx).await, DaemonState::Restarting);
