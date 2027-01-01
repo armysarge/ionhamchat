@@ -658,3 +658,64 @@ async fn crossed_offers_one_goes() {
         .next(30, "the winner's file delivered", |e| matches!(e, SessionEvent::FileDelivered { id } if *id == win))
         .await;
 }
+
+/// The peer's yes is on its way while our operator cancels: the link stays,
+/// and the next file goes.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_yes_that_crosses_our_cancel_keeps_the_link() {
+    let dir = tempfile::tempdir().unwrap();
+    let (net, mut a, mut b) = pair(dir.path(), &|_| {}).await;
+    let first = offer(&a, &mut b, prepared(&a, "first.txt", &text(30))).await;
+    let second = ObjectId::random();
+    a.send(SessionCommand::SendFile { id: second, prepared: prepared(&a, "second.txt", &text(20)) }).await;
+    net.set_hold_from(1, true);
+    b.send(SessionCommand::AcceptFile { id: first }).await;
+    let yes = held_until(&net, 1, FrameType::FileAccept).await;
+    a.send(SessionCommand::CancelFile { id: first }).await;
+    b.next(10, "FileCancelled", |e| matches!(e, SessionEvent::FileCancelled { by_peer: true, .. })).await;
+    net.set_hold_from(1, false);
+    net.inject(1, yes);
+    b.next(10, "the next offer", |e| matches!(e, SessionEvent::FileOffered { id, .. } if *id == second)).await;
+    b.send(SessionCommand::AcceptFile { id: second }).await;
+    a.next(30, "FileDelivered", |e| matches!(e, SessionEvent::FileDelivered { id } if *id == second)).await;
+    assert_eq!(a.row(Direction::Out, first).state, TransferState::Cancelled);
+}
+
+/// A file that came whole but could not be kept: the sender hears of it
+/// instead of waiting for a receipt, and both records say so.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_sender_is_told_when_the_file_could_not_be_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_net, mut a, mut b) = pair(dir.path(), &|_| {}).await;
+    let id = offer(&a, &mut b, prepared(&a, "notes.txt", &text(30))).await;
+    rusqlite::Connection::open(b.dir.join("station.db"))
+        .unwrap()
+        .execute_batch(
+            "CREATE TRIGGER full BEFORE UPDATE ON transfers WHEN NEW.state = 'complete'
+             BEGIN SELECT RAISE(ABORT, 'the disk is full'); END",
+        )
+        .unwrap();
+    b.send(SessionCommand::AcceptFile { id }).await;
+    b.next(30, "B's FileFailed", |e| matches!(e, SessionEvent::FileFailed { .. })).await;
+    a.next(30, "A's FileFailed", |e| matches!(e, SessionEvent::FileFailed { .. })).await;
+    assert!(received(&b.rx_dir()).is_empty());
+    for row in [a.row(Direction::Out, id), b.row(Direction::In, id)] {
+        assert_eq!((row.state, row.reason.as_deref()), (TransferState::Failed, Some("write failed")));
+    }
+}
+
+/// A file that cannot be read any more does not hold up the one behind it.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_next_file_goes_after_one_that_vanished() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_net, mut a, mut b) = pair(dir.path(), &|_| {}).await;
+    let gone = prepared(&a, "first.txt", &text(30));
+    let path = gone.path.clone();
+    let first = offer(&a, &mut b, gone).await;
+    let second = ObjectId::random();
+    a.send(SessionCommand::SendFile { id: second, prepared: prepared(&a, "second.txt", &text(20)) }).await;
+    std::fs::remove_file(path).unwrap();
+    b.send(SessionCommand::AcceptFile { id: first }).await;
+    a.next(10, "FileFailed", |e| matches!(e, SessionEvent::FileFailed { id, .. } if *id == first)).await;
+    b.next(10, "the next offer", |e| matches!(e, SessionEvent::FileOffered { id, .. } if *id == second)).await;
+}

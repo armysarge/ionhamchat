@@ -73,6 +73,12 @@ async function stopEdit() {
   await nextTick();
   if (returnPlace !== null) root.value?.querySelector<HTMLElement>(`[data-place="${returnPlace}"]`)?.focus();
 }
+/** The operator went elsewhere (a click, Tab): the focus stays where they put it. */
+function leaveEdit() {
+  if (!editing.value) return; // closed already: this is the field being removed
+  returnPlace = null;
+  void stopEdit();
+}
 function commit() {
   const hz = parseFreqInput(draft.value);
   if (hz === null) {
@@ -133,7 +139,7 @@ onUnmounted(() => {
     :aria-invalid="invalid"
     inputmode="decimal"
     @keydown="onInputKey"
-    @blur="stopEdit"
+    @blur="leaveEdit"
   />
   <span v-else ref="root" :class="['freq-digits', 'big', 'tunable', { refused: !!refusal }]" role="group" :aria-label="aria" :title="title">
     <template v-for="(cell, i) in cells" :key="i">

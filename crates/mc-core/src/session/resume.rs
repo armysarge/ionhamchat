@@ -262,6 +262,12 @@ impl Session<'_> {
         resume: bool,
     ) -> Result<(), SessionEnd> {
         let Some(of) = self.out_file.as_mut().filter(|o| o.id == id && o.state == OutFileState::Offered) else {
+            // The peer's yes may cross our cancel: no reason to end the link.
+            let ours = self.store.transfer(Direction::Out, &id.0).ok().flatten().is_some();
+            if ours && self.out_file.as_ref().is_none_or(|o| o.id != id) {
+                let _ = self.store.log_event("file", &format!("late acceptance of transfer {id}"));
+                return Ok(());
+            }
             return Err(SessionEnd::Protocol("file acceptance for no pending offer".into()));
         };
         if resume && (!of.resumed || offset > of.size) {
@@ -286,7 +292,10 @@ impl Session<'_> {
                     self.emit(SessionEvent::FileProgress { id, bytes: offset, total });
                 }
             }
-            Err(_) => self.fail_out_file(id, "local file vanished"),
+            Err(_) => {
+                self.fail_out_file(id, "local file vanished");
+                self.start_next_file().await;
+            }
         }
         Ok(())
     }

@@ -631,7 +631,7 @@ onUnmounted(() => {
     <NetNow v-if="!setup" />
     <p data-help="notice" v-if="app.view?.callFailed" class="banner err" role="alert">
       {{ t("banner.callFailed", { reason: app.view.callFailed }) }}
-      <button class="quiet" @click="app.view && (app.view.callFailed = null)">{{ t("banner.dismiss") }}</button>
+      <button class="quiet" @click="mirror.dismissCallFailed()">{{ t("banner.dismiss") }}</button>
     </p>
     <p data-help="notice" v-if="otherSession && app.page === 'operate'" class="banner info" role="status">
       <i18n-t keypath="banner.otherSession" tag="span" scope="global">

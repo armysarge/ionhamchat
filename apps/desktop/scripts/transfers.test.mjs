@@ -49,6 +49,21 @@ test("final_states_are_final", () => {
   for (const st of ["offered", "waiting", "sending", "receiving", "verifying"]) assert.ok(!isFinal(st), st);
 });
 
+// A file cut off with the link is resumed, or given up, under the same id:
+// its row used to stay "interrupted" until the window was reloaded.
+test("an_interrupted_file_goes_on", () => {
+  const s = emptyTransfers();
+  applyTransfer(s, v("a", { state: "interrupted", reason: "resume", bytesDone: 300 }));
+  assert.equal(applyTransfer(s, v("a", { state: "sending", bytesDone: 200 })), true);
+  assert.equal(s.byId.a.state, "sending");
+  assert.equal(s.byId.a.bytesDone, 200, "from where the receiver says it got to");
+  applyTransfer(s, v("a", { state: "complete", bytesDone: 600 }));
+  assert.equal(s.byId.a.state, "complete");
+  applyTransfer(s, v("b", { state: "interrupted", reason: "resume" }));
+  applyTransfer(s, v("b", { state: "cancelled", reason: "user" }));
+  assert.equal(s.byId.b.state, "cancelled");
+});
+
 test("airtime_in_words", () => {
   assert.deepEqual(airtime(42), { key: "files.airtime.seconds", n: 42 });
   assert.deepEqual(airtime(60), { key: "files.airtime.minutes", n: 1 });

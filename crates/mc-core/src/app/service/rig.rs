@@ -1132,15 +1132,13 @@ impl App {
             let reason = format!("the rig did not confirm the change ({why}); call again");
             let line = self.discovery.note("rig", format!("call to {} not made: {reason}", h.peer.as_str()));
             self.emit(line);
-            self.emit(AppEvent::CallFailed { peer: h.peer.as_str().to_string(), reason });
+            self.call_failed(h.peer.as_str(), reason);
             return;
         }
         // Then the channel: the call waits for it if busy.
         let peer = h.peer.as_str().to_string();
         if self.send_when_clear(Waiting::Call { peer: h.peer, before: h.before }).is_err() {
-            self.call_unseen = false;
-            self.set_modem(h.before, None);
-            self.emit(AppEvent::CallFailed { peer, reason: "the modem is not accepting commands".into() });
+            self.call_not_accepted(&peer, h.before);
         }
     }
 
@@ -1516,7 +1514,8 @@ impl App {
         let held_tx = self.rig.held_tx.as_ref().map(|(_, until)| *until);
         let tx = self.rig.tx_wait.as_ref().map(|w| w.2);
         let tune = self.rig.tune.until.as_ref().filter(|_| !self.rig.tune.off_sent).map(|u| u.0);
-        let tune = [tune, self.rig.tune.off_retry].into_iter().flatten().min();
+        // A retry set replaces the limit, which has passed by then.
+        let tune = self.rig.tune.off_retry.or(tune);
         let ptt = self.ptt_retry_at();
         [event, held, held_tx, tx, tune, ptt, self.freq.wake(), self.audio.wake()].into_iter().flatten().min()
     }
@@ -1769,8 +1768,9 @@ impl App {
         let secs = self.tune_limit().as_secs_f32();
         let sent = self.command_modem(ModemCmd::Tune(TuneArg::Off)).is_ok();
         if !sent && self.task.is_some() {
-            // The modem's queue is full: the next tick tries again, rather
+            // The modem's queue is full: tried again in a second, rather
             // than calling Tune stopped while it may still be on (audit L4).
+            self.rig.tune.off_retry = Some(now + TUNE_OFF_RETRY);
             return;
         }
         let line = self.discovery.note("rig", format!("Tune stopped after {secs:.0} s"));

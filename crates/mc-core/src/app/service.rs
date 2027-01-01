@@ -421,6 +421,7 @@ pub fn spawn_app(mut store: Store, opts: AppOptions) -> AppHandle {
         if let Some(p) = app.active_profile() {
             app.switch_modem(Some(p));
         }
+        app.sync_psk();
         if app.gps.on() {
             app.start_gps();
         }
@@ -749,6 +750,11 @@ fn qso_error(e: StorageError, id: &str) -> AppError {
 
 impl App {
     fn emit(&mut self, event: AppEvent) {
+        // Spots are only ever reported as the station in use, also when no
+        // screen asks for a snapshot.
+        if matches!(event, AppEvent::ProfilesChanged | AppEvent::ActiveProfileChanged { .. }) {
+            self.sync_psk();
+        }
         let env = self.log.push(event);
         let _ = self.events.send(env); // no subscriber is fine
     }
@@ -2387,11 +2393,7 @@ impl App {
                     self.plans_session_started(&s);
                 }
             }
-            ReportKind::CallFailed { peer, reason } => {
-                self.qsy_call_failed();
-                self.extras_call_failed(&peer);
-                self.emit(AppEvent::CallFailed { peer, reason })
-            }
+            ReportKind::CallFailed { peer, reason } => self.call_failed(&peer, reason),
             ReportKind::Message(message) => {
                 self.telemetry.on_message(&message);
                 self.auto.traffic(tokio::time::Instant::now());

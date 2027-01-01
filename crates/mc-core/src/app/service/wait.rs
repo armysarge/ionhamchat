@@ -255,11 +255,7 @@ impl App {
             }
             Waiting::Call { peer, before } => {
                 if self.modem_call(peer.clone()).is_err() {
-                    let reason = "the modem is not accepting commands".to_string();
-                    self.call_unseen = false;
-                    self.set_modem(before, None);
-                    self.emit(AppEvent::CallFailed { peer: peer.as_str().to_string(), reason: reason.clone() });
-                    Err(conflict(reason))
+                    Err(conflict(self.call_not_accepted(peer.as_str(), before)))
                 } else {
                     Ok(())
                 }
@@ -321,9 +317,7 @@ impl App {
                 self.set_modem(before, None);
                 let line = self.discovery.note("busy", format!("call to {} not made: {why}", peer.as_str()));
                 self.emit(line);
-                self.extras_call_failed(peer.as_str());
-                self.emit(AppEvent::CallFailed { peer: peer.as_str().to_string(), reason: why });
-                self.qsy_call_failed();
+                self.call_failed(peer.as_str(), why);
             }
             Waiting::Tune => {
                 let why = match how {
@@ -335,6 +329,22 @@ impl App {
                 self.emit(line);
             }
         }
+    }
+
+    /// Told to what waits for the call (a ping, a QSY's new link) and to the operator.
+    pub(super) fn call_failed(&mut self, peer: &str, reason: String) {
+        self.qsy_call_failed();
+        self.extras_call_failed(peer);
+        self.emit(AppEvent::CallFailed { peer: peer.to_string(), reason });
+    }
+
+    /// A call whose turn came, but the modem took no command: back to `before`.
+    pub(super) fn call_not_accepted(&mut self, peer: &str, before: ModemState) -> String {
+        let reason = "the modem is not accepting commands".to_string();
+        self.call_unseen = false;
+        self.set_modem(before, None);
+        self.call_failed(peer, reason.clone());
+        reason
     }
 
     /// A broadcast message that will not go is never reported as sent.

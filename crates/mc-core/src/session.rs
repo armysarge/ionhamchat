@@ -1102,6 +1102,10 @@ impl<'a> Session<'a> {
         // File chunks only while the queue holds under ~12 s of airtime (M4
         // C4), and only when no chat/protocol frame is waiting.
         loop {
+            // ABORT came during the last write: the rest was not sent.
+            if self.halted.load(Ordering::SeqCst) {
+                break;
+            }
             let est = self.modem_reported + self.written_since_report;
             let Some(of) = self.out_file.as_mut() else { break };
             if of.state != OutFileState::Sending || !self.pacer.may_send(est) {
@@ -1122,6 +1126,7 @@ impl<'a> Session<'a> {
             if file.read_exact(&mut chunk).await.is_err() {
                 let id = of.id;
                 self.fail_out_file(id, "local file read failed");
+                self.start_next_file().await;
                 break;
             }
             let offset = of.sent;
@@ -1659,6 +1664,7 @@ impl<'a> Session<'a> {
     /// discarded when it returns: nothing is published, no receipt (M4).
     async fn cancel_in_file(&mut self, id: ObjectId, by_peer: bool) {
         self.unhold(id, FrameType::FileAccept);
+        self.unhold(id, FrameType::FileResumeAt);
         let Some(inf) = self.in_file.as_mut().filter(|i| i.id == id) else { return };
         let received = inf.received;
         if inf.verifying {
@@ -1750,6 +1756,16 @@ impl<'a> Session<'a> {
         self.start_next_file().await;
     }
 
+    /// All of it came, but it could not be kept: recorded, and the sender,
+    /// which waits for a receipt, is told.
+    fn not_received(&mut self, id: ObjectId, received: u64, code: &str, why: &str) {
+        let _ = self.store.transfer_set_state(Direction::In, &id.0, TransferState::Failed, received, Some(code));
+        if let Ok(fr) = Reason::new(code, why).to_frame(FrameType::FileCancel, id) {
+            self.q_proto.push_back(fr);
+        }
+        self.emit(SessionEvent::FileFailed { id, reason: format!("{code}: {why}") });
+    }
+
     async fn publish_verified(&mut self, id: ObjectId, verdict: Verdict) {
         let Some(inf) = self.in_file.take_if(|i| i.id == id) else { return };
         let _ = tokio::fs::remove_file(&inf.wire).await;
@@ -1759,12 +1775,7 @@ impl<'a> Session<'a> {
         }
         if let Err((code, why)) = verdict {
             let _ = tokio::fs::remove_file(&inf.out).await;
-            let _ =
-                self.store.transfer_set_state(Direction::In, &id.0, TransferState::Failed, inf.received, Some(&code));
-            if let Ok(fr) = Reason::new(&code, &why).to_frame(FrameType::FileCancel, id) {
-                self.q_proto.push_back(fr);
-            }
-            self.emit(SessionEvent::FileFailed { id, reason: format!("{code}: {why}") });
+            self.not_received(id, inf.received, &code, &why);
             return;
         }
         let (part, dir, name) = (inf.out.clone(), self.cfg.files_dir.clone(), sanitize_name(&inf.name));
@@ -1775,14 +1786,7 @@ impl<'a> Session<'a> {
             Ok(target) => target,
             Err(e) => {
                 let _ = tokio::fs::remove_file(&inf.out).await;
-                let _ = self.store.transfer_set_state(
-                    Direction::In,
-                    &id.0,
-                    TransferState::Failed,
-                    inf.received,
-                    Some("publish"),
-                );
-                self.emit(SessionEvent::FileFailed { id, reason: format!("publish failed: {e}") });
+                self.not_received(id, inf.received, "write failed", &e.to_string());
                 return;
             }
         };
@@ -1796,7 +1800,7 @@ impl<'a> Session<'a> {
         // Completion is stored before FILE_RECEIPT is sent (FIL-03).
         if let Err(e) = self.store.transfer_complete(Direction::In, &id.0, Some((&saved, &path_s))) {
             let _ = tokio::fs::remove_file(&target).await;
-            self.emit(SessionEvent::FileFailed { id, reason: format!("storage failed, no receipt: {e}") });
+            self.not_received(id, inf.received, "write failed", &e.to_string());
             return;
         }
         self.q_proto.push_back(Frame::empty(FrameType::FileReceipt, id));

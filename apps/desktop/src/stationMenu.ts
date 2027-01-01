@@ -5,7 +5,7 @@
 import { reactive } from "vue";
 import { describeError } from "./api";
 import { exportConversation } from "./exports";
-import { app, chat, closePeer, openPeer, placeCall, setFavourite } from "./store";
+import { app, chat, callStation as placeCallTo, closePeer, openPeer, setFavourite } from "./store";
 
 /** Where the menu was opened: a list row, or the open conversation's header. */
 export type MenuFrom = "heard" | "chats" | "header";
@@ -66,7 +66,8 @@ export async function openChat(peer: string) {
 
 export async function callStation(peer: string) {
   await openChat(peer);
-  await placeCall();
+  // To the station picked, by name: another conversation may be open by now.
+  await placeCallTo(peer);
 }
 
 /** The QSY form for `peer`, in the Heard list (opened as a drawer when narrow). */

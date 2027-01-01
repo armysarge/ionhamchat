@@ -4208,28 +4208,28 @@
  },
  {
   "name": "zbus",
-  "version": "5.19.2",
+  "version": "5.19.3",
   "licence": "MIT",
   "kind": "rust",
   "url": "https://github.com/z-galaxy/zbus/"
  },
  {
   "name": "zbus",
-  "version": "6.10.0",
+  "version": "6.12.0",
   "licence": "MIT",
   "kind": "rust",
   "url": "https://github.com/z-galaxy/zbus/"
  },
  {
   "name": "zbus_macros",
-  "version": "5.19.2",
+  "version": "5.19.3",
   "licence": "MIT",
   "kind": "rust",
   "url": "https://github.com/z-galaxy/zbus/"
  },
  {
   "name": "zbus_macros",
-  "version": "6.11.1",
+  "version": "6.12.0",
   "licence": "MIT",
   "kind": "rust",
   "url": "https://github.com/z-galaxy/zbus/"
@@ -4243,7 +4243,7 @@
  },
  {
   "name": "zbus_utils",
-  "version": "6.2.2",
+  "version": "6.3.0",
   "licence": "MIT",
   "kind": "rust",
   "url": "https://github.com/z-galaxy/zbus/"
@@ -4338,13 +4338,6 @@
   "licence": "MIT",
   "kind": "rust",
   "url": "https://github.com/dtolnay/zmij"
- },
- {
-  "name": "zocket",
-  "version": "0.2.3",
-  "licence": "MIT",
-  "kind": "rust",
-  "url": "https://github.com/z-galaxy/zocket"
  },
  {
   "name": "zocket",
