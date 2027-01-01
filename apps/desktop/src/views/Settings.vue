@@ -47,6 +47,9 @@ import { restartWizard, wizard } from "../wizardState";
 import { askToSwitch } from "../switchConfirmState";
 import { SETTINGS_HELP } from "../help";
 import { can, otherStation } from "../viewerState";
+import LayoutPicker from "../components/LayoutPicker.vue";
+import { hasSetting } from "../layout";
+import { layout } from "../layoutState";
 
 const { t } = useI18n();
 
@@ -80,16 +83,18 @@ watch(tab, (v) => {
     // Storage may be unavailable: the tab then lasts for this run only.
   }
 });
+/** The pages of this layout, and always the one that is open: a button elsewhere may have led to it. */
+const tabs = computed(() => TABS.filter((name) => hasSetting(layout.value, name, name === tab.value)));
 const tabList = ref<HTMLElement | null>(null);
 /** Arrow keys, Home and End move between tabs (and choose them). */
 async function onTabKey(e: KeyboardEvent) {
-  const tabs = TABS;
-  const i = tabs.indexOf(tab.value);
-  const moves: Record<string, number> = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 };
+  const all = tabs.value;
+  const i = all.indexOf(tab.value);
+  const moves: Record<string, number> = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 };
   const next = moves[e.key];
   if (next === undefined) return;
   e.preventDefault();
-  tab.value = tabs[(next + tabs.length) % tabs.length];
+  tab.value = all[(next + all.length) % all.length];
   await nextTick();
   tabList.value?.querySelector<HTMLElement>(`[aria-selected="true"]`)?.focus();
 }
@@ -156,7 +161,7 @@ async function runSetup() {
     <h1>{{ t("settings.title") }}</h1>
     <div ref="tabList" class="tabs" role="tablist" :aria-label="t('settings.tabs.aria')" @keydown="onTabKey">
       <button
-        v-for="name in TABS"
+        v-for="name in tabs"
         :id="`tab-${name}`"
         :key="name"
         role="tab"
@@ -167,6 +172,7 @@ async function runSetup() {
         @click="tab = name"
       >{{ t(`settings.tabs.${name}`) }}</button>
     </div>
+    <p v-if="layout !== 'full'" class="muted small fewer">{{ t("layout.fewerSettings") }} <button type="button" data-help="layout" class="quiet small all-settings" @click="layout = 'full'">{{ t("layout.toFullTitle") }}</button></p>
     <!-- Whose settings these are, while the window shows another station. -->
     <p v-if="otherStation && !OWN_TABS.includes(tab)" class="small whose" role="status">
       {{ t("viewer.settingsOf", { name: otherStation.name }) }} <template v-if="otherStation.role !== 'settings'">{{ t("viewer.levelNeeded") }}</template>
@@ -177,6 +183,7 @@ async function runSetup() {
       <LanguagePicker />
       <p class="muted small">{{ t("appearance.hint") }}</p>
     </section>
+    <LayoutPicker />
     <ThemePicker />
     </div>
     <div v-show="tab === 'station'" :data-help="SETTINGS_HELP.station" id="panel-station" class="panel" role="tabpanel" aria-labelledby="tab-station">

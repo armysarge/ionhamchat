@@ -2274,7 +2274,8 @@
       },
       "onAir": {
         "title": "À l'antenne",
-        "body": "Tout ce que cette station a émis et entendu depuis le lancement : CQ, balises, diffusions, discussions et identifications, chacun avec son heure, son mode et son résultat. La ligne au-dessus montre ce qui se passe maintenant. Tout, Envoyé et Entendu filtrent la liste ; Pause la fige pendant que vous lisez."
+        "body": "Tout ce que cette station a émis et entendu depuis le lancement : CQ, balises, diffusions, discussions et identifications, chacun avec son heure, son mode et son résultat. La ligne au-dessus montre ce qui se passe maintenant. Tout, Envoyé et Entendu filtrent la liste ; Pause la fige pendant que vous lisez.",
+        "bodySimple": "Ce qui se passe maintenant et, en dessous, ce que cette station a envoyé et entendu : CQ, diffusions, discussions et fichiers, avec l’heure et le résultat."
       },
       "heard": {
         "title": "Stations entendues",
@@ -2308,11 +2309,16 @@
       },
       "settings": {
         "title": "Réglages",
-        "body": "Votre station et son locator, les profils, le modem, la radio et l'audio, les balises, la discussion, les fichiers, les notifications, le chiffrement, cet ordinateur, l'apparence et À propos. Refaites la visite quand vous voulez depuis Réglages → À propos."
+        "body": "Votre station et son locator, les profils, le modem, la radio et l'audio, les balises, la discussion, les fichiers, les notifications, le chiffrement, cet ordinateur, l'apparence et À propos. Refaites la visite quand vous voulez depuis Réglages → À propos.",
+        "bodySimple": "Votre station et votre locator, les profils, le modem, le poste et l’audio, la discussion, les notifications, l’apparence et À propos. Refaites la visite à tout moment depuis Réglages → À propos."
       },
       "done": {
         "title": "C’est tout",
         "body": "Vous êtes prêt à émettre. 73 !"
+      },
+      "fullLayout": {
+        "title": "Tout le reste",
+        "body": "Voici la disposition simple. Cliquez ici pour afficher tout IonHamChat : fichiers, contacts planifiés, diffusions, balises et plus encore. Vous pouvez y revenir dans Réglages → Apparence."
       }
     }
   },
@@ -3105,7 +3111,30 @@
       "plan-form": "Quand et où. Pour un contact, aussi qui appelle : l'autre station reçoit la proposition sur cette liaison ou la suivante ; elle peut accepter, refuser ou proposer une autre heure.",
       "plan-now": "L'heure d'un contact ou d'un réseau planifié est venue. Rien n'est émis tant qu'un opérateur n'appelle pas ou n'ouvre pas le réseau. Terminer le clôt ici et Revenir remet la radio où elle était.",
       "net": "Les stations du réseau, par numéro, et à qui est le tour. Un opérateur dirige le réseau et décide de chaque étape. Les messages du réseau sont des diffusions en clair que chacun peut lire, une par minute au plus.",
-      "net-now": "Un réseau entendu sur cette fréquence, ou celui où vous êtes. Allez-y pour vous annoncer, suivre la liste ou envoyer votre compte rendu."
+      "net-now": "Un réseau entendu sur cette fréquence, ou celui où vous êtes. Allez-y pour vous annoncer, suivre la liste ou envoyer votre compte rendu.",
+      "layout": "Ce que la fenêtre montre de l’application. Simple contient le nécessaire pour un contact, Complète contient tout. Rien n’est désactivé et vous pouvez changer à tout moment."
+    }
+  },
+  "layout": {
+    "title": "Disposition",
+    "name": {
+      "simple": "Simple",
+      "full": "Complète"
+    },
+    "about": {
+      "simple": "Le nécessaire pour un contact : les stations entendues, l’appel CQ, vos discussions, le carnet de trafic et la carte.",
+      "full": "Tout : fichiers, contacts planifiés et réseaux, diffusions, balises, jeux, chiffrement et tous les réglages."
+    },
+    "hint": "La disposition simple ne désactive rien. Ce qu’elle masque réapparaît quand vous devez agir, par exemple si une proposition attend votre réponse.",
+    "toFull": "Vue complète",
+    "toFullTitle": "Tout afficher",
+    "fewerSettings": "La disposition simple masque certaines pages.",
+    "steps": {
+      "title": "Établir un contact",
+      "call": "Choisissez une station entendue et appuyez sur Appeler.",
+      "callNoAsk": "Choisissez une station entendue et appuyez sur Appeler. L’émission commence aussitôt.",
+      "cq": "Ou appuyez sur Appel CQ et attendez qu’une station vous appelle.",
+      "chat": "Une fois connecté, écrivez votre message et appuyez sur Envoyer. Appuyez sur Déconnecter pour terminer."
     }
   }
 }

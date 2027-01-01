@@ -142,12 +142,13 @@
 <p>If you keep it running in the tray, the station keeps listening, answering calls and sending its scheduled beacons with no window open. Use {{tray.quit}} in the tray icon's menu to stop it.</p>
 
 <h2>8. Done</h2>
-<p>Press {{wizard.finish}}. The app then offers a short tour that points out the main controls. Nothing is sent during the tour, and you can take it again from {{nav.settings}} → {{settings.tabs.about}}.</p>
+<p>Choose the <a href="#layouts">simple or the full layout</a>; you can change it at any time. Then press {{wizard.finish}}. The app then offers a short tour that points out the main controls. Nothing is sent during the tour, and you can take it again from {{nav.settings}} → {{settings.tabs.about}}.</p>
 <p>During the guide too, the question mark at the top right explains whatever you click next. See <a href="#help">Help inside the app</a>.</p>
 
 <h1 id="around">Finding your way around</h1>
 <shot name="home" class="wide" alt="The Operate page: heard stations on the left, the CQ, Broadcast and Beacons buttons, the spectrum and the On air list">The {{nav.operate}} page. This practice station has no spectrum; yours shows the band.</shot>
 <h2 id="left-side">The left side</h2>
+<p>This chapter describes the full layout. The <a href="#layouts">simple layout</a> has fewer parts.</p>
 <table>
   <tr><th>{{nav.operate}}</th><td>The station's home: call CQ, broadcast, beacons, the spectrum and what is happening on the air.</td></tr>
   <tr><th>{{nav.band}}</th><td>The band around your frequency, as your Icom radio sees it. Click a signal to tune to it. It is there only for <a href="#band-setup">a radio that supports it</a>.</td></tr>
@@ -189,6 +190,22 @@
   <li>The list with your callsign switches between your stations, if you have more than one.</li>
 </ul>
 <p>The frequency cannot be changed during a call or while transmitting. Press Escape to close the panel.</p>
+
+<h2 id="layouts">The simple layout</h2>
+<p>If the window shows more than you need, choose {{layout.name.simple}} under {{nav.settings}} → {{settings.tabs.appearance}} → {{layout.title}}, or on the last page of the setup guide. It applies at once, on this computer only.</p>
+<shot name="simple" class="wide" alt="The Operate page in the simple layout: heard stations, Call CQ with three steps for making a contact, the spectrum and a short On air list">The {{nav.operate}} page in the simple layout.</shot>
+<table>
+  <tr><th>On the left</th><td>{{nav.operate}}, {{nav.chats}}, {{nav.logbook}}, {{nav.map}}, {{nav.settings}}, {{layout.toFull}} and {{nav.manual}}.</td></tr>
+  <tr><th>{{nav.operate}}</th><td>{{home.cqTitle}}, the steps for making a contact, the spectrum, and a shorter {{onAir.title}} list.</td></tr>
+  <tr><th>A chat</th><td>Calling, messages, macros and files work as always. The panel with the QSO record stays closed until you press {{operate.qsoRecord}}.</td></tr>
+  <tr><th>{{nav.settings}}</th><td>The pages for your station, modem, radio, sound, chats, notifications, updates and how it looks.</td></tr>
+</table>
+<p><b>Nothing is switched off.</b> The app goes on working as before, and a part that is left out comes back while it needs you:</p>
+<ul>
+  <li>{{nav.planned}}, {{nav.relay}}, {{nav.broadcasts}} and {{nav.games}} are on the left while something new or unanswered waits there.</li>
+  <li>{{beacon.title}} and the encryption switch are shown while they are on, so that you can turn them off.</li>
+</ul>
+<p>Press {{layout.toFull}} on the left to show everything again.</p>
 
 <h2 id="help">Help inside the app</h2>
 <p><b>To ask what something is,</b> click the question mark at the top right, or press F1, and then click the thing: a button, a number, a setting, a message. A box explains it. That click only shows the help. It presses nothing, changes nothing and sends nothing, so you can ask about {{strip.tune}} or {{operate.call}} safely, and also about a button that is switched off.</p>
@@ -703,7 +720,7 @@
   <tr><th>{{settings.tabs.encryption}}</th><td>Your key, trusted stations, signing and encryption.</td></tr>
   <tr><th>{{settings.tabs.computer}}</th><td>Starting at sign-in, and what closing the window does.</td></tr>
   <tr><th>{{settings.tabs.updates}}</th><td>The daily check, and checking now.</td></tr>
-  <tr><th>{{settings.tabs.appearance}}</th><td>Language, theme, density and text size.</td></tr>
+  <tr><th>{{settings.tabs.appearance}}</th><td>Language, the <a href="#layouts">simple or full layout</a>, theme, density and text size.</td></tr>
   <tr><th>{{settings.tabs.about}}</th><td>Links, the tour, the manual, licences and the diagnostics file.</td></tr>
 </table>
 <shot name="settings-station" class="wide" alt="The settings window with its pages as tabs along the top and the Station page open">The pages are the tabs along the top.</shot>

@@ -15,6 +15,7 @@ import { spell } from "../spellState";
 import { draftChanged, messageSent } from "../chatExtrasState";
 import { currentLocale } from "../i18n";
 import { relayBlock } from "../relay";
+import { shows } from "../layoutState";
 import { chat, linkPeer, MAX_BYTES, pickFile, saveDraft, send, sendFileBlock, session, snapshot } from "../store";
 
 const { t } = useI18n();
@@ -130,6 +131,7 @@ async function submit(e?: Event) {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12.5 12.6 20a5 5 0 0 1-7.1-7.1l8-8a3.4 3.4 0 0 1 4.8 4.8l-8 8a1.8 1.8 0 0 1-2.5-2.5l7.2-7.2" /></svg>
       </button>
       <button
+        v-if="shows('relay-send')"
         type="button"
         v-needs="'sendViaRelay'" data-help="relay-send" class="via-relay-btn quiet icon-btn"
         :disabled="!!viaBlock"

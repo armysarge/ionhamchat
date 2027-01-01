@@ -142,6 +142,7 @@ export const HELP = {
   updates: topic("updates.title", "updating"),
   language: topic("help.name.language", "look"),
   theme: topic("theme.title", "look"),
+  layout: topic("layout.title", "layouts"),
   about: topic("settings.tabs.about", "asking"),
   licences: topic("licences.title", "asking"),
   "diagnostics-file": topic("diagnostics.file.title", "asking"),

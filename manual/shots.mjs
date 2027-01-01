@@ -83,6 +83,7 @@ export const remoteRun = [
   { name: "remote-allow", query: "?remote=ask", clip: ".modal" },
   { name: "remote-connect", query: "?viewer=known", tab: "remote", clip: ".connect-station" },
   { name: "remote-controlling", query: "?viewer=operate" },
+  { name: "simple", query: "?layout=simple" },
   { name: "band", query: "?band", band: 14_105_000 },
 ];
 /** Every picture the manual may use. */

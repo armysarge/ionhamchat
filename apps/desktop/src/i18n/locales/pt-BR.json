@@ -2274,7 +2274,8 @@
       },
       "onAir": {
         "title": "No ar",
-        "body": "Tudo o que esta estação enviou e ouviu nesta execução: CQs, beacons, difusões, chats e identificações, cada um com hora, modo e resultado. A linha de cima mostra o que acontece agora. Tudo, Enviado e Ouvido filtram a lista; Pausar a congela enquanto você lê."
+        "body": "Tudo o que esta estação enviou e ouviu nesta execução: CQs, beacons, difusões, chats e identificações, cada um com hora, modo e resultado. A linha de cima mostra o que acontece agora. Tudo, Enviado e Ouvido filtram a lista; Pausar a congela enquanto você lê.",
+        "bodySimple": "O que acontece agora e, abaixo, o que esta estação enviou e ouviu: CQs, difusões, conversas e arquivos, cada um com hora e resultado."
       },
       "heard": {
         "title": "Estações ouvidas",
@@ -2308,11 +2309,16 @@
       },
       "settings": {
         "title": "Configurações",
-        "body": "Sua estação e localizador, perfis, o modem, o rádio e o áudio, beacon, chat, arquivos, notificações, criptografia, este computador, a aparência e Sobre. Faça o tour de novo quando quiser em Configurações → Sobre."
+        "body": "Sua estação e localizador, perfis, o modem, o rádio e o áudio, beacon, chat, arquivos, notificações, criptografia, este computador, a aparência e Sobre. Faça o tour de novo quando quiser em Configurações → Sobre.",
+        "bodySimple": "Sua estação e seu localizador, os perfis, o modem, o rádio e o áudio, a conversa, as notificações, a aparência e Sobre. Refaça o tour quando quiser em Configurações → Sobre."
       },
       "done": {
         "title": "É isso",
         "body": "Você está pronto para ir ao ar. 73!"
+      },
+      "fullLayout": {
+        "title": "Todo o resto",
+        "body": "Este é o layout simples. Clique aqui para mostrar todo o IonHamChat: arquivos, contatos planejados, difusões, beacons e mais. Você pode voltar em Configurações → Aparência."
       }
     }
   },
@@ -3105,7 +3111,30 @@
       "plan-form": "Quando e onde. Para um contato, também quem chama: a outra estação recebe a proposta neste link ou no próximo e pode aceitar, recusar ou propor outro horário.",
       "plan-now": "Chegou a hora de um contato ou de uma rede. Nada é transmitido até um operador chamar ou abrir a rede. Encerrar termina aqui, e Voltar leva o rádio para onde estava.",
       "net": "As estações da rede, por número, e de quem é a vez. Um operador conduz a rede e decide cada passo. As mensagens da rede são transmissões a todos em texto aberto que qualquer um pode ler, no máximo uma por minuto.",
-      "net-now": "Uma rede ouvida nesta frequência, ou a em que você está. Vá até ela para entrar, acompanhar a lista ou enviar seu relato."
+      "net-now": "Uma rede ouvida nesta frequência, ou a em que você está. Vá até ela para entrar, acompanhar a lista ou enviar seu relato.",
+      "layout": "Quanto do app a janela mostra. Simples tem o necessário para um contato e Completo tem tudo. Nada é desligado, e você pode mudar quando quiser."
+    }
+  },
+  "layout": {
+    "title": "Layout",
+    "name": {
+      "simple": "Simples",
+      "full": "Completo"
+    },
+    "about": {
+      "simple": "O necessário para um contato: as estações que você ouve, Chamar CQ, suas conversas, o logbook e o mapa.",
+      "full": "Tudo: arquivos, contatos planejados e redes, difusões, beacons, jogos, criptografia e todas as configurações."
+    },
+    "hint": "O layout simples não desliga nada. O que ele oculta volta a aparecer quando precisa de você, por exemplo se uma proposta espera sua resposta.",
+    "toFull": "Layout completo",
+    "toFullTitle": "Mostrar tudo",
+    "fewerSettings": "O layout simples oculta algumas páginas.",
+    "steps": {
+      "title": "Como fazer um contato",
+      "call": "Escolha uma estação que você ouviu e pressione Chamar.",
+      "callNoAsk": "Escolha uma estação que você ouviu e pressione Chamar. A transmissão começa na hora.",
+      "cq": "Ou pressione Chamar CQ e espere uma estação chamar você.",
+      "chat": "Quando estiver conectado, escreva sua mensagem e pressione Enviar. Pressione Desconectar para terminar."
     }
   }
 }

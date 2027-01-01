@@ -59,6 +59,8 @@ import { isVoiceMode } from "./voiceMode";
 import { builtin, loadBuiltin, settingsTabRequest } from "./builtin";
 import { formatDigits } from "./components/freqStep";
 import { stripOpen } from "./stripState";
+import { hasPage } from "./layout";
+import { layout, shows } from "./layoutState";
 import { keepFitted } from "./headerFit";
 import { badgeText, type BadgeItem } from "./badges";
 import { away, noteInput, setAway, startExtras, stopExtras } from "./chatExtrasState";
@@ -137,8 +139,11 @@ const showRelay = computed(() => !!relay.settings?.on || relay.items.some(isHeld
 const showBand = computed(() => !!snapshot.value?.rig.bandScope);
 // Another radio was chosen while the page was open: there is nothing left on it.
 watch(showBand, (there) => { if (!there && snapshot.value && app.page === "band") app.page = "operate"; });
-/** The rail as shown: Diagnostics only in development builds (owner, 26 Dec). */
-const railItems = computed(() => RAIL.filter((r) => (r.id !== "diagnostics" || showDiagnostics(info.value)) && (r.id !== "relay" || showRelay.value) && (r.id !== "band" || showBand.value)));
+/** The rail as shown: Diagnostics only in development builds (owner, 26 Dec), and what the layout
+ *  leaves out only while it is open or something on it waits. */
+const railItems = computed(() => RAIL.filter((r) =>
+  (r.id !== "diagnostics" || showDiagnostics(info.value)) && (r.id !== "relay" || showRelay.value) && (r.id !== "band" || showBand.value) &&
+  hasPage(layout.value, r.id, railOn(r), railCount(r.id))));
 /** The rail item for where the operator is. */
 function railOn(r: RailItem): boolean {
   if (r.id === "operate") return atHome.value;
@@ -551,7 +556,7 @@ onUnmounted(() => {
         </span>
         <span v-if="!setup" class="chevron" aria-hidden="true">{{ stripOpen ? "▴" : "▾" }}</span>
       </button>
-      <ModemPicker v-if="activeProfile && !inWizard && !setup" />
+      <ModemPicker v-if="activeProfile && !inWizard && !setup && shows('modem-menu')" />
       <span data-help="answering" v-if="activeProfile && !inWizard" v-needs="'setReceiveOnly'" class="station-mode" role="status" aria-live="polite">
         <span :class="['mode-word', { rx: receiveOnly }]">{{ t(modeWordKey) }}</span>
         <label class="switch warn" :title="t(switchTitleKey)">
@@ -559,8 +564,8 @@ onUnmounted(() => {
           <span class="track" aria-hidden="true"></span>
         </label>
       </span>
-      <EncryptionSwitch v-if="!inWizard && !setup" @failed="encryptionError = $event" />
-      <BroadcastMenu v-if="!inWizard && !setup" />
+      <EncryptionSwitch v-if="!inWizard && !setup && shows('encryption-switch', snapshot?.encryption.on)" @failed="encryptionError = $event" />
+      <BroadcastMenu v-if="!inWizard && !setup && shows('broadcast-menu')" />
       <!-- "I'm away" (chat extras): the badge while it is on; a click ends it. -->
       <button v-if="away.on && !inWizard && !setup" data-help="away" v-needs="'setAway'" class="away-badge small" :title="t('extras.away.badgeTitle')" @click="setAway(false)">
         <svg class="narrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3.5 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0" /></svg>
@@ -654,6 +659,11 @@ onUnmounted(() => {
           <span v-if="railCount(r.id)" :id="`rail-${r.id}-new`" :key="railCount(r.id)" :class="['rail-badge', `rail-badge-${r.id}`]">
             <span aria-hidden="true">{{ badgeText(railCount(r.id)) }}</span><span class="sr-only">{{ t(railWords(r.id), railCount(r.id)) }}</span>
           </span>
+        </button>
+        <!-- The way back from a layout with fewer parts: one press, on every page. -->
+        <button v-if="layout !== 'full' && !setup" data-rail="full" data-help="layout" :title="t('layout.toFullTitle')" @click="layout = 'full'">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg>
+          {{ t("layout.toFull") }}
         </button>
         <!-- Not a page: it opens beside the one that is on screen. -->
         <button data-rail="manual" data-help="manual" :aria-expanded="help.manual" :title="t('nav.manual')" @click="help.manual ? (help.manual = false) : openManual()">

@@ -457,6 +457,62 @@ const scenarios = {
     assert.equal(await p.locator(".device-name").inputValue(), "Garden laptop");
   },
 
+  async "the simple layout has the parts for a contact, and one press brings back the rest"(p) {
+    const rail = () => p.locator(".rail [data-rail]").evaluateAll((all) => all.map((e) => e.dataset.rail));
+    const simple = ["operate", "chats", "logbook", "map", "settings", "full", "manual"];
+    assert.deepEqual(await rail(), simple);
+    for (const gone of [".broadcast-menu", ".modem-picker", ".encryption-switch", ".open-broadcast", ".open-beacons", ".station-state", ".on-air .filters", ".on-air .ignore-busy"]) assert.equal(await p.locator(gone).count(), 0, gone);
+    for (const there of [".send-cq", ".station-mode input", "header .state", ".on-air .now", ".on-air .channel", ".first-steps"]) assert.equal(await p.locator(there).count(), 1, there);
+    await p.evaluate(() => { window.store.chat.open = "N1TEST"; });
+    await p.locator(".composer-box").waitFor();
+    assert.equal(await p.locator(".via-relay-btn").count(), 0);
+    assert.ok(await p.locator(".peer-header .primary").isVisible());
+    // Settings: fewer pages, and one that something else led to is there while it is open.
+    await p.click(".rail [data-rail=settings]");
+    const tabs = () => p.locator(".settings [role=tab]").evaluateAll((all) => all.map((e) => e.id.slice(4)));
+    assert.equal((await tabs()).length, 10);
+    await p.evaluate(async () => { (await import("/src/builtin.ts")).settingsTabRequest.value = "encryption"; });
+    await p.locator("#tab-encryption[aria-selected=true]").waitFor();
+    await p.click("#tab-appearance");
+    assert.ok(!(await tabs()).includes("encryption"));
+    // And back: kept, and nothing was sent.
+    await p.click(".rail [data-rail=full]");
+    assert.ok((await rail()).length > 9 && !(await rail()).includes("full"));
+    assert.equal((await tabs()).length, 18);
+    assert.equal(await p.evaluate(() => localStorage.getItem("mc.layout")), "full");
+    await p.check(".layout-picker input[value=simple]");
+    assert.deepEqual(await rail(), simple);
+    assert.equal(await p.evaluate(() => window.sent.join()), "");
+  },
+
+  async "what the simple layout leaves out is there while it is on or waits for an answer"(p) {
+    // ?full: beacons and encryption are in use; ?plans: two proposals wait for an answer.
+    assert.equal(await p.locator(".open-beacons").count(), 1, "beacons are on: the way to stop them");
+    assert.equal(await p.locator(".beacon-in").count(), 1);
+    await p.evaluate(() => { window.store.app.view.snapshot.ignoreBusyUntilUtc = new Date(Date.now() + 3_600_000).toISOString(); });
+    await p.locator(".on-air .stop-ignoring").waitFor();
+    await p.locator("#rail-planned-new").waitFor();
+    await p.click(".rail [data-rail=planned]");
+    await p.evaluate(() => { window.store.app.view.snapshot.encryption.on = true; });
+    await p.locator(".encryption-switch").waitFor();
+    await p.evaluate(() => { window.store.app.view.snapshot.encryption.on = false; window.store.app.view.snapshot.beacon.active = false; });
+    await p.locator(".encryption-switch").waitFor({ state: "detached" });
+    await p.click(".rail [data-rail=operate]");
+    await p.locator(".send-cq").waitFor();
+    assert.equal(await p.locator(".open-beacons").count(), 0);
+  },
+
+  async "the tour in the simple layout points only at what is there"(p) {
+    await p.evaluate(async () => (await import("/src/tourState.ts")).startTour());
+    const total = Number(/(\d+)\D*$/.exec(await p.locator(".tour-card").innerText().then((s) => s.split("\n").find((l) => /of/.test(l))))[1]);
+    for (let i = 1; i < total; i++) {
+      await p.locator("#tour-body").waitFor({ state: "visible" });
+      await p.waitForTimeout(950);
+      if (i > 1) assert.ok((await p.locator(".tour-spot").boundingBox())?.width > 12, `step ${i}: ${await p.locator(".tour-card").innerText()}`);
+      await p.keyboard.press("ArrowRight");
+    }
+  },
+
   async "a device that asks to connect is let in only by Allow"(p) {
     assert.ok(await p.locator(".ask-no").evaluate((e) => e === document.activeElement), "Don't allow has the focus");
     await p.keyboard.press("Escape");
@@ -465,7 +521,8 @@ const scenarios = {
     assert.deepEqual(await p.evaluate(() => window.sent), ['remote_answer {"id":"c3","role":null}', 'remote_answer {"id":"c3","role":"view"}']);
   },
 };
-const OPTIONS = { "the band page marks clear spots, and a click in one keeps the signal inside": "?band", "the band page: a click tunes, the picture stands still on the air, and a gap in it is explained": "?band", "the band page is offered only for a radio that supports it": "?band",
+const OPTIONS = { "the simple layout has the parts for a contact, and one press brings back the rest": "?layout=simple", "what the simple layout leaves out is there while it is on or waits for an answer": "?layout=simple&plans&full",
+  "the tour in the simple layout points only at what is there": "?layout=simple", "the band page marks clear spots, and a click in one keeps the signal inside": "?band", "the band page: a click tunes, the picture stands still on the air, and a gap in it is explained": "?band", "the band page is offered only for a radio that supports it": "?band",
   "asking about everything on each page changes nothing": "?band",
    "during a link the chat's own buttons stay in reach": "?linked", "during the setup guide": "?new",
   "remote access shows its devices, and removing one is asked first": "?remote=code", "a device that asks to connect is let in only by Allow": "?remote=ask",

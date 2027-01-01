@@ -2274,7 +2274,8 @@
       },
       "onAir": {
         "title": "En el aire",
-        "body": "Todo lo que esta estación envió y oyó en esta sesión: CQ, balizas, difusiones, chats e identificaciones, cada uno con su hora, modo y resultado. La fila de arriba muestra lo que pasa ahora. Todo, Enviado y Oído filtran la lista; Pausar la detiene mientras lees."
+        "body": "Todo lo que esta estación envió y oyó en esta sesión: CQ, balizas, difusiones, chats e identificaciones, cada uno con su hora, modo y resultado. La fila de arriba muestra lo que pasa ahora. Todo, Enviado y Oído filtran la lista; Pausar la detiene mientras lees.",
+        "bodySimple": "Lo que ocurre ahora y, debajo, lo que esta estación ha enviado y oído: CQ, difusiones, chats y archivos, cada uno con su hora y resultado."
       },
       "heard": {
         "title": "Estaciones oídas",
@@ -2308,11 +2309,16 @@
       },
       "settings": {
         "title": "Ajustes",
-        "body": "Su estación y localizador, perfiles, el módem, la radio y el audio, balizas, chat, archivos, notificaciones, cifrado, este equipo, el aspecto y Acerca de. Repita el recorrido cuando quiera desde Ajustes → Acerca de."
+        "body": "Su estación y localizador, perfiles, el módem, la radio y el audio, balizas, chat, archivos, notificaciones, cifrado, este equipo, el aspecto y Acerca de. Repita el recorrido cuando quiera desde Ajustes → Acerca de.",
+        "bodySimple": "Tu estación y localizador, los perfiles, el módem, el equipo y el audio, el chat, las notificaciones, el aspecto y Acerca de. Repite el recorrido cuando quieras desde Ajustes → Acerca de."
       },
       "done": {
         "title": "Eso es todo",
         "body": "Ya puedes salir al aire. ¡73!"
+      },
+      "fullLayout": {
+        "title": "Todo lo demás",
+        "body": "Esta es la disposición sencilla. Haz clic aquí para mostrar todo IonHamChat: archivos, contactos planificados, difusiones, balizas y más. Puedes volver en Ajustes → Apariencia."
       }
     }
   },
@@ -3105,7 +3111,30 @@
       "plan-form": "Cuándo y dónde. Para un contacto, también quién llama: la otra estación recibe la propuesta en este enlace o en el próximo y puede aceptar, rechazar o proponer otra hora.",
       "plan-now": "Ha llegado la hora de un contacto o de una red. No se transmite nada hasta que un operador llame o abra la red. Terminar lo cierra aquí y Volver devuelve la radio a donde estaba.",
       "net": "Las estaciones de la red, por número, y de quién es el turno. Un operador dirige la red y decide cada paso. Los mensajes de la red son transmisiones a todos en texto claro que cualquiera puede leer, una por minuto como máximo.",
-      "net-now": "Una red que se oyó en esta frecuencia, o en la que estás. Ve a ella para unirte, seguir la lista o enviar tu informe."
+      "net-now": "Una red que se oyó en esta frecuencia, o en la que estás. Ve a ella para unirte, seguir la lista o enviar tu informe.",
+      "layout": "Cuánto de la aplicación muestra la ventana. Sencilla tiene lo necesario para un contacto y Completa lo tiene todo. No se desactiva nada y puedes cambiarla cuando quieras."
+    }
+  },
+  "layout": {
+    "title": "Disposición",
+    "name": {
+      "simple": "Sencilla",
+      "full": "Completa"
+    },
+    "about": {
+      "simple": "Lo necesario para un contacto: las estaciones que oyes, Llamar CQ, tus chats, el libro de guardia y el mapa.",
+      "full": "Todo: archivos, contactos planificados y redes, difusiones, balizas, juegos, cifrado y todos los ajustes."
+    },
+    "hint": "La disposición sencilla no desactiva nada. Lo que oculta vuelve a aparecer cuando te necesita, por ejemplo si una propuesta espera tu respuesta.",
+    "toFull": "Vista completa",
+    "toFullTitle": "Mostrar todo",
+    "fewerSettings": "La disposición sencilla oculta algunas páginas.",
+    "steps": {
+      "title": "Hacer un contacto",
+      "call": "Elige una estación que hayas oído y pulsa Llamar.",
+      "callNoAsk": "Elige una estación que hayas oído y pulsa Llamar. Transmite de inmediato.",
+      "cq": "O pulsa Llamar CQ y espera a que una estación te llame.",
+      "chat": "Cuando estés conectado, escribe tu mensaje y pulsa Enviar. Pulsa Desconectar para terminar."
     }
   }
 }

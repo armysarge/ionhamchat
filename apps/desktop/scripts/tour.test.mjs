@@ -47,6 +47,16 @@ test("twenty steps with a conversation, seventeen without; broadcast before beac
   assert.equal(tourSteps(true).at(-1).target, null);
 });
 
+test("the simple layout's tour leaves out what is not there, and shows the way to the rest", () => {
+  const ids = tourSteps(true, "simple").map((s) => s.id);
+  for (const gone of ["encryption", "broadcast", "beacons", "more"]) assert.ok(!ids.includes(gone), gone);
+  assert.equal(ids[ids.indexOf("settings") - 1], "fullLayout");
+  assert.equal(ids.length, tourSteps(true).length - 3);
+  assert.equal(bodyKey("onAir", true, "simple"), "tour.step.onAir.bodySimple");
+  assert.equal(bodyKey("call", false, "simple"), "tour.step.call.bodyNoAsk");
+  assert.equal(bodyKey("onAir"), "tour.step.onAir.body");
+});
+
 test("a step whose control can be missing has a fallback that is there", () => {
   const byId = Object.fromEntries(tourSteps(true).map((s) => [s.id, s]));
   // The right panel is closed at narrow widths; encryption's switch shows once it is set up.
@@ -59,8 +69,8 @@ test("every step's title and body exist in all four locales", () => {
   const get = (o, k) => k.split(".").reduce((x, p) => x?.[p], o);
   for (const l of ["en", "es", "fr", "pt-BR"]) {
     const j = JSON.parse(readFileSync(new URL(`../src/i18n/locales/${l}.json`, import.meta.url), "utf8"));
-    for (const s of [...tourSteps(true), ...tourSteps(false)]) {
-      for (const k of [titleKey(s.id), bodyKey(s.id)]) assert.equal(typeof get(j, k), "string", `${l} ${k}`);
+    for (const s of [...tourSteps(true), ...tourSteps(false), ...tourSteps(true, "simple")]) {
+      for (const k of [titleKey(s.id), bodyKey(s.id), bodyKey(s.id, true, "simple")]) assert.equal(typeof get(j, k), "string", `${l} ${k}`);
     }
   }
 });

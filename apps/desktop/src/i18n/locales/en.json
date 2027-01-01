@@ -2273,7 +2273,8 @@
       },
       "onAir": {
         "title": "On air",
-        "body": "Everything this station sent and heard this run: CQs, beacons, broadcasts, chats and station IDs, each with its time, mode and result. The row above shows what is happening now. All, Sent and Heard filter the list; Pause holds it still while you read."
+        "body": "Everything this station sent and heard this run: CQs, beacons, broadcasts, chats and station IDs, each with its time, mode and result. The row above shows what is happening now. All, Sent and Heard filter the list; Pause holds it still while you read.",
+        "bodySimple": "What is happening now, and below it what this station sent and heard: CQs, broadcasts, chats and files, each with its time and result."
       },
       "heard": {
         "title": "Stations heard",
@@ -2307,11 +2308,16 @@
       },
       "settings": {
         "title": "Settings",
-        "body": "Your station and locator, profiles, the modem, rig and audio, beacons, chat, files, notifications, encryption, this computer, how it looks, and About. Take the tour again any time from Settings → About."
+        "body": "Your station and locator, profiles, the modem, rig and audio, beacons, chat, files, notifications, encryption, this computer, how it looks, and About. Take the tour again any time from Settings → About.",
+        "bodySimple": "Your station and locator, profiles, the modem, rig and audio, chat, notifications, how it looks, and About. Take the tour again any time from Settings → About."
       },
       "done": {
         "title": "That’s it",
         "body": "You are ready to go on the air. 73!"
+      },
+      "fullLayout": {
+        "title": "Everything else",
+        "body": "This is the simple layout. Click here to show all of IonHamChat: files, planned contacts, broadcasts, beacons and more. You can come back in Settings → Appearance."
       }
     }
   },
@@ -3104,7 +3110,30 @@
       "plan-form": "When and where. For a contact, also who calls: the other station gets the proposal on this link or the next one and can accept, decline or suggest another time.",
       "plan-now": "The time of a planned contact or net has come. Nothing is sent until an operator calls or opens the net. Finish ends it here, and Go back returns the radio to where it was.",
       "net": "The stations in the net, by number, and whose turn it is. One operator runs the net and decides every step. Net messages are plain-text broadcasts that anyone can read, at most one a minute.",
-      "net-now": "A net that was heard on this frequency, or the one you are in. Go to it to check in, follow the list or send your report."
+      "net-now": "A net that was heard on this frequency, or the one you are in. Go to it to check in, follow the list or send your report.",
+      "layout": "How much of the app the window shows. Simple has the parts for a contact, and Full has everything. Nothing is switched off, and you can change it at any time."
+    }
+  },
+  "layout": {
+    "title": "Layout",
+    "name": {
+      "simple": "Simple",
+      "full": "Full"
+    },
+    "about": {
+      "simple": "The parts you need for a contact: the stations you hear, Call CQ, your chats, the logbook and the map.",
+      "full": "Everything: files, planned contacts and nets, broadcasts, beacons, games, encryption and every setting."
+    },
+    "hint": "Nothing is switched off by the simple layout. What it leaves out comes back while it needs you, such as a proposal that waits for your answer.",
+    "toFull": "Full layout",
+    "toFullTitle": "Show everything",
+    "fewerSettings": "The simple layout leaves some pages out.",
+    "steps": {
+      "title": "Making a contact",
+      "call": "Pick a station you have heard and press Call.",
+      "callNoAsk": "Pick a station you have heard and press Call. It transmits at once.",
+      "cq": "Or press Call CQ, and wait for a station to call you.",
+      "chat": "Once you are connected, type your message and press Send. Press Disconnect to end."
     }
   }
 }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A simple layout for new operators.** It shows only what a contact needs: the stations you hear, Call CQ with the steps for making a contact, your chats, the logbook, the map and the main settings. Choose it in Settings → Appearance or at the end of the setup guide. One press on Full layout, on the left, shows everything again.
+- **The simple layout switches nothing off.** What it leaves out comes back while it needs you, such as a proposal that waits for your answer, or beacons that are on.
 - **The Band page works.** In 0.6.0-beta.1 it said "Command set_band_visible not allowed by ACL" and showed no picture, because the app refused its own page's request.
 - **The three dots of a chat are inside its card**, in the top right corner, and the card uses the full width of the list.
 - **Fixed:** a chat with only short texts showed them in the middle of its card, with a wide gap on the left.

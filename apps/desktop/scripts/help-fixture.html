@@ -11,6 +11,8 @@
   localStorage.clear();
   // ?shots: for the manual's pictures, without the offer of a tour over the page.
   if (options.has("shots")) localStorage.setItem("mc.tourOffered", "1");
+  // ?layout=simple: the window with fewer parts (src/layout.ts).
+  if (options.has("layout")) localStorage.setItem("mc.layout", options.get("layout"));
   window.sent = [];
   const at = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
   const read = (value) => ({ value, source: "rig", atUtc: at(0), ageMs: 0 });
