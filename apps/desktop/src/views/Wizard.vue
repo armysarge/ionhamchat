@@ -17,6 +17,7 @@ import type { WizardState } from "../bindings/WizardState";
 import type { WizardStep } from "../bindings/WizardStep";
 import AudioSettings from "../components/AudioSettings.vue";
 import LanguagePicker from "../components/LanguagePicker.vue";
+import LayoutPicker from "../components/LayoutPicker.vue";
 import ProfileForms from "../components/ProfileForms.vue";
 import RigSettings from "../components/RigSettings.vue";
 import SoundSettings from "../components/SoundSettings.vue";
@@ -333,6 +334,7 @@ const titleOf = (s: WizardStep) => t(`wizard.steps.${s}`);
         <h1>{{ t("wizard.done.title") }}</h1>
         <p class="muted">{{ t("wizard.done.body") }}</p>
         <p v-if="state.skipped.some((s) => s !== 'tour')" class="small">{{ t("wizard.done.skipped", { steps: state.skipped.filter((s) => s !== "tour").map(titleOf).join(", ") }) }}</p>
+        <LayoutPicker />
         <section data-help="about" class="card stack tour-offer" aria-labelledby="h-tour">
           <h2 id="h-tour">{{ t("wizard.done.tourAsk") }}</h2>
           <div><button class="quiet tour-toggle" :aria-expanded="touring" @click="touring = !touring">{{ touring ? t("wizard.done.tourHide") : t("wizard.done.tourShow") }}</button></div>

@@ -93,7 +93,7 @@ These were planned for after 1.0 and moved before it (owner's decision, 23 Decem
     - **Safety:** an SDR that shares the transmitting antenna can be destroyed by the radio's own signal. It needs its own antenna or an automatic transmit/receive switch, and the setup guide will warn about this before anything else.
 13. **Planned contacts:** agree with another station on a time, a frequency, a modem and who calls, once or every day or week. IonHamChat reminds both operators and can move the radio; the operator makes the call. Works with every modem. *In 0.6.0-beta.1. Tested with simulated stations only, not on the air.*
 14. **Nets:** a page for running a net: the list of stations that checked in, whose turn it is and what is still to be passed on, with the net's times announced in plain text so that stations with other programs can read them. Works with every modem. *In 0.6.0-beta.1. Tested with simulated stations only, not on the air.*
-15. **Simple layout:** a window with only the parts a new operator needs, with the rest one switch away.
+15. **Simple layout:** a window with only the parts a new operator needs, with the rest one switch away. *Built, for the next 0.6.0 beta.*
 16. **Emergency layout:** large, plain controls for passing messages quickly, built on relay, planned contacts and nets.
 
 ## More modems

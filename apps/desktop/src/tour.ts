@@ -4,6 +4,8 @@
 // what ends it, and where its spotlight and card go. Tour.vue draws it and
 // App.vue does the navigating. Nothing here, or in the tour, transmits.
 
+import type { Layout } from "./layout.ts";
+
 /** Set once the tour was offered (either answer) or taken: it is not offered again. */
 export const OFFER_KEY = "mc.tourOffered";
 
@@ -12,7 +14,7 @@ export type TourView = "keep" | "home" | "heard" | "chats" | "latestChat" | "map
 
 export type TourStepId =
   | "welcome" | "station" | "frequency" | "profiles" | "answering" | "status" | "encryption" | "cq" | "broadcast" | "beacons"
-  | "onAir" | "heard" | "call" | "compose" | "qso" | "chats" | "map" | "more" | "settings" | "done";
+  | "onAir" | "heard" | "call" | "compose" | "qso" | "chats" | "map" | "more" | "fullLayout" | "settings" | "done";
 
 export interface TourStep {
   id: TourStepId;
@@ -57,16 +59,24 @@ const END: TourStep[] = [
   step("done", null, "keep"),
 ];
 
+/** What the simple layout does not have, and the button it has instead. */
+const NOT_IN_SIMPLE: readonly TourStepId[] = ["encryption", "broadcast", "beacons"];
+const inSimple = (s: TourStep): TourStep => (s.id === "more" ? step("fullLayout", '[data-rail="full"]', "home") : s);
+
 /** The steps in order. With no conversation yet, Call, the composer and the
  *  right panel have nothing to show: the Heard step says how a chat starts. */
-export function tourSteps(hasConversation: boolean): TourStep[] {
-  return [...START, ...(hasConversation ? WITH_CHAT : []), ...END];
+export function tourSteps(hasConversation: boolean, layout: Layout = "full"): TourStep[] {
+  const all = [...START, ...(hasConversation ? WITH_CHAT : []), ...END];
+  return layout === "simple" ? all.filter((s) => !NOT_IN_SIMPLE.includes(s.id)).map(inSimple) : all;
 }
+
+/** Steps that say less in the simple layout, where less is there. */
+const SIMPLE_BODY: readonly TourStepId[] = ["onAir", "settings"];
 
 export const titleKey = (id: TourStepId) => `tour.step.${id}.title`;
 /** The Heard and Call steps say "Call asks first" only while it does. */
-export const bodyKey = (id: TourStepId, asksFirst = true) =>
-  !asksFirst && (id === "heard" || id === "call") ? `tour.step.${id}.bodyNoAsk` : `tour.step.${id}.body`;
+export const bodyKey = (id: TourStepId, asksFirst = true, layout: Layout = "full") =>
+  layout === "simple" && SIMPLE_BODY.includes(id) ? `tour.step.${id}.bodySimple` : !asksFirst && (id === "heard" || id === "call") ? `tour.step.${id}.bodyNoAsk` : `tour.step.${id}.body`;
 
 /** Offered once, after setup, only while the station is idle and the tour is not already open. */
 export function shouldOffer(s: { offered: boolean; setup: boolean; hasStation: boolean; idle: boolean; tourOpen: boolean }): boolean {

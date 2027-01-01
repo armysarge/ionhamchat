@@ -11,6 +11,8 @@ import { nowCell } from "../channelWait";
 import IgnoreBusy from "./IgnoreBusy.vue";
 import { formatSize } from "../transfers";
 
+/** `brief` (the simple layout): what goes on now, the channel and the list, without the modem's figures. */
+defineProps<{ brief?: boolean }>();
 const { t } = useI18n();
 
 const filter = ref<AirFilter>("all");
@@ -103,10 +105,10 @@ function result(r: AirRow): string {
       <h2 id="on-air-title">{{ t("onAir.title") }}</h2>
       <span class="muted small">{{ t("onAir.hint") }}</span>
       <span class="grow"></span>
-      <div class="filters" role="group" :aria-label="t('onAir.filterAria')">
+      <div v-if="!brief" class="filters" role="group" :aria-label="t('onAir.filterAria')">
         <button v-for="f in AIR_FILTERS" :key="f" type="button" class="seg" :data-filter="f" :aria-pressed="filter === f" @click="filter = f">{{ t(`onAir.filter.${f}`) }}</button>
       </div>
-      <button type="button" class="quiet small pause" :aria-pressed="paused" @click="togglePause">
+      <button v-if="!brief" type="button" class="quiet small pause" :aria-pressed="paused" @click="togglePause">
         {{ paused ? t("onAir.resume", { n: waiting }, waiting) : t("onAir.pause") }}
       </button>
     </div>
@@ -116,20 +118,20 @@ function result(r: AirRow): string {
         <dt>{{ t("onAir.live.now") }}</dt>
         <dd><span class="dot" aria-hidden="true"></span>{{ nowText }}</dd>
       </div>
-      <div class="cell">
+      <div v-if="!brief" class="cell">
         <dt>{{ t("onAir.live.modes") }}</dt>
         <dd class="mono">{{ tel?.txMode ?? none }} / {{ tel?.rxMode ?? none }}</dd>
       </div>
-      <div class="cell">
+      <div v-if="!brief" class="cell">
         <dt>{{ t("onAir.live.snr") }}</dt>
         <dd class="mono">{{ snrNow }}</dd>
       </div>
       <div data-help="channel" :class="['cell', 'channel', channel]">
         <dt>{{ t("onAir.live.channel") }}</dt>
         <!-- Ignore busy sits by the channel it overrides (wait-for-clear design). -->
-        <dd><span class="state">{{ t(`onAir.channel.${channel}`) }}</span><IgnoreBusy /></dd>
+        <dd><span class="state">{{ t(`onAir.channel.${channel}`) }}</span><IgnoreBusy v-if="!brief || snapshot?.ignoreBusyUntilUtc" /></dd>
       </div>
-      <div class="cell">
+      <div v-if="!brief" class="cell">
         <dt>{{ t("onAir.live.queue") }}</dt>
         <dd class="mono">{{ queue }}</dd>
       </div>
@@ -144,7 +146,7 @@ function result(r: AirRow): string {
             <th scope="col">{{ t("onAir.col.dir") }}</th>
             <th scope="col">{{ t("onAir.col.what") }}</th>
             <th scope="col">{{ t("onAir.col.detail") }}</th>
-            <th scope="col">{{ t("onAir.col.mode") }}</th>
+            <th v-if="!brief" scope="col">{{ t("onAir.col.mode") }}</th>
             <th scope="col" class="num">{{ t("onAir.col.result") }}</th>
           </tr>
         </thead>
@@ -157,7 +159,7 @@ function result(r: AirRow): string {
               <span class="text" :title="detail(r)">{{ detail(r) }}</span>
               <span v-if="r.progress !== null" class="bar" aria-hidden="true"><span :style="{ width: `${r.progress}%` }"></span></span>
             </td>
-            <td class="mono muted">{{ modeText(r.mode) }}</td>
+            <td v-if="!brief" class="mono muted">{{ modeText(r.mode) }}</td>
             <td class="mono num result">{{ result(r) }}</td>
           </tr>
         </TransitionGroup>
@@ -165,7 +167,7 @@ function result(r: AirRow): string {
       <p v-else class="muted small empty">{{ filter === "all" ? t("onAir.empty") : t("onAir.emptyFiltered") }}</p>
     </div>
 
-    <p class="muted small foot">{{ t("onAir.foot") }}</p>
+    <p v-if="!brief" class="muted small foot">{{ t("onAir.foot") }}</p>
   </section>
 </template>
 

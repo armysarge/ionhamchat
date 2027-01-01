@@ -21,6 +21,8 @@ import GapTime from "./GapTime.vue";
 import Modal from "./Modal.vue";
 import OnAirPanel from "./OnAirPanel.vue";
 import Waterfall from "./Waterfall.vue";
+import { askBeforeCall } from "../chatPrefs";
+import { shows } from "../layoutState";
 
 const { t } = useI18n();
 const now = ref(Date.now());
@@ -62,7 +64,7 @@ const beaconSub = computed(() => (beacon.value?.active ? t("home.beaconsOn") : t
 
 <template>
   <section class="station-home" :aria-label="t('home.aria')">
-    <div class="top">
+    <div :class="['top', { brief: !shows('station-state') }]">
       <p v-if="modemCapabilities?.broadcast === false" class="muted">{{ t("features.noBroadcast") }}</p>
       <div v-else class="actions" role="group" :aria-label="t('home.actionsAria')">
         <button v-needs="'sendCq'" type="button" data-help="cq" class="action send-cq" :disabled="!canSend || !!gapLeftFor('cq')" :title="gapTitle('cq') || t('home.cqBody')" @click="sendCq">
@@ -71,13 +73,14 @@ const beaconSub = computed(() => (beacon.value?.active ? t("home.beaconsOn") : t
           <span class="sub">{{ discovery.onAir === "cq" ? t("home.onAirNow") : t("home.cqSub") }}</span>
           <span v-if="encrypting" class="sub clear">{{ t("encryption.link.inClear") }}</span>
         </button>
-        <button v-needs="'sendBroadcastMessage'" type="button" data-help="broadcast" class="action open-broadcast" aria-haspopup="dialog" :disabled="modemDown" :title="modemDown ? t('home.modemDown') : undefined" @click="box = 'broadcast'">
+        <button v-if="shows('broadcast')" v-needs="'sendBroadcastMessage'" type="button" data-help="broadcast" class="action open-broadcast" aria-haspopup="dialog" :disabled="modemDown" :title="modemDown ? t('home.modemDown') : undefined" @click="box = 'broadcast'">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l6 4V6L7 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11" /></svg>
           <span class="name">{{ t("home.broadcast") }}</span>
           <span class="sub">{{ t("home.broadcastSub") }}</span>
           <span v-if="encrypting" class="sub clear">{{ t("encryption.link.inClear") }}</span>
         </button>
-        <button v-needs="'setBeacon'" type="button" data-help="beacons" :class="['action', 'open-beacons', { on: beacon?.active }]" aria-haspopup="dialog" :disabled="modemDown" :title="modemDown ? t('home.modemDown') : undefined" @click="box = 'beacons'">
+        <!-- Beacons go out by themselves: while they are on, the way to stop them is here. -->
+        <button v-if="shows('beacons', beacon?.active)" v-needs="'setBeacon'" type="button" data-help="beacons" :class="['action', 'open-beacons', { on: beacon?.active }]" aria-haspopup="dialog" :disabled="modemDown" :title="modemDown ? t('home.modemDown') : undefined" @click="box = 'beacons'">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1M9 21h6M10 21l1-9h2l1 9M8 12h8" /></svg>
           <span class="name">{{ t("beacon.title") }}</span>
           <span class="sub">{{ beaconSub }}</span>
@@ -86,7 +89,15 @@ const beaconSub = computed(() => (beacon.value?.active ? t("home.beaconsOn") : t
         <p v-if="discoveryError.cq" class="warn small cq-error" role="alert">{{ discoveryError.cq }}</p>
       </div>
 
-      <section data-help="station-state" class="card station-state" :aria-label="t('home.stateAria')">
+      <section v-if="!shows('station-state')" data-help="operate" class="card first-steps" aria-labelledby="h-first-steps">
+        <h2 id="h-first-steps">{{ t("layout.steps.title") }}</h2>
+        <ol>
+          <li>{{ t(askBeforeCall ? "layout.steps.call" : "layout.steps.callNoAsk") }}</li>
+          <li v-if="modemCapabilities?.broadcast !== false">{{ t("layout.steps.cq") }}</li>
+          <li>{{ t("layout.steps.chat") }}</li>
+        </ol>
+      </section>
+      <section v-else data-help="station-state" class="card station-state" :aria-label="t('home.stateAria')">
         <dl>
           <div class="fact next-beacon">
             <dt>{{ t("beacon.next") }}</dt>
@@ -112,7 +123,7 @@ const beaconSub = computed(() => (beacon.value?.active ? t("home.beaconsOn") : t
       <Waterfall :shown="true" large />
     </div>
 
-    <OnAirPanel />
+    <OnAirPanel :key="String(shows('on-air-details'))" :brief="!shows('on-air-details')" />
 
     <Modal help="broadcast" :open="box === 'broadcast'" :title="t('broadcast.title')" @close="box = null">
       <BroadcastMessage @sent="box = null" />
@@ -165,9 +176,16 @@ const beaconSub = computed(() => (beacon.value?.active ? t("home.beaconsOn") : t
 .fact.channel dd { white-space: normal; }
 .channel.unknown dd, .channel.off dd { color: var(--text-2); }
 
+/* The simple layout: as many buttons as there are, and how a contact starts beside them. */
+.brief .actions { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.top.brief { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); }
+.first-steps { padding: calc(var(--space) * 1.5) calc(var(--space) * 2); }
+.first-steps h2 { margin: 0 0 var(--space); font-size: calc(15px * var(--font-scale)); }
+.first-steps ol { margin: 0; padding-left: 1.4em; display: grid; gap: 4px; }
+
 .beacon-now { justify-self: start; }
 @media (max-width: 1100px) {
-  .top { grid-template-columns: minmax(0, 1fr); }
+  .top, .top.brief { grid-template-columns: minmax(0, 1fr); }
   .station-state dl { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 }
 @media (max-width: 560px) {

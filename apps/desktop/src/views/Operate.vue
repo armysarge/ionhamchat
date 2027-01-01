@@ -20,6 +20,8 @@ import ChatGameButton from "../games/ChatGameButton.vue";
 import Transcript from "../components/Transcript.vue";
 import WaitNotice from "../components/WaitNotice.vue";
 import { fileOnLink } from "../transfers";
+import { layout, shows } from "../layoutState";
+import { qsy } from "../extras";
 import {
   abort, app, cancelCall, canAbort, canCall, chat, disconnect, files, inSession, linkPeer, modemState, placeCall, session, txWait,
 } from "../store";
@@ -36,15 +38,23 @@ onMounted(() => wideQuery.addEventListener("change", onWide));
 onUnmounted(() => wideQuery.removeEventListener("change", onWide));
 /** The docked panel can be hidden too (canvas: the "QSO record" toggle); remembered. */
 const read = () => { try { return localStorage.getItem("mc.qsoPanelHidden") === "1"; } catch { return false; } };
-const panelHidden = ref(read());
+const hiddenInFull = ref(read());
+/** The simple layout starts without the panel; the button opens it for as long as the page is open. */
+const openInSimple = ref(false);
+/** A change of frequency to agree on is answered in the panel: it is there then. */
+const panelHidden = computed(() => (layout.value === "full" ? hiddenInFull.value : !openInSimple.value && !qsy.value));
 const panelShown = computed(() => (wide.value ? !panelHidden.value : app.drawer === "session"));
 function toggleSession() {
   if (!wide.value) {
     app.drawer = app.drawer === "session" ? null : "session";
     return;
   }
-  panelHidden.value = !panelHidden.value;
-  try { localStorage.setItem("mc.qsoPanelHidden", panelHidden.value ? "1" : "0"); } catch { /* per-viewer convenience only */ }
+  if (layout.value !== "full") {
+    openInSimple.value = panelHidden.value;
+    return;
+  }
+  hiddenInFull.value = !hiddenInFull.value;
+  try { localStorage.setItem("mc.qsoPanelHidden", hiddenInFull.value ? "1" : "0"); } catch { /* per-viewer convenience only */ }
 }
 
 /** The header's station: the open conversation's, else a live link's (Abort stays reachable). */
@@ -97,7 +107,7 @@ const subtitle = computed(() => {
           >{{ t("operate.disconnect") }}</button>
           <!-- Abort (owner, 24 Nov: hide it): only while a disconnect is still draining, the way out of a stuck close. -->
           <button v-if="modemState === 'draining'" v-needs="'abort'" class="abort danger" :disabled="!canAbort" @click="abort">{{ t("operate.abort") }}</button>
-          <ChatGameButton />
+          <ChatGameButton v-if="shows('games')" />
           <button data-help="qso" class="toggle-session quiet" :aria-pressed="panelShown" @click="toggleSession">{{ t("operate.qsoRecord") }}</button>
           <button
             data-help="station-menu" class="more quiet"

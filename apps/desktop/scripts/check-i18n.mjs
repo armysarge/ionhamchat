@@ -354,6 +354,8 @@ for (const f of vueFiles) scanTemplate(f, templateOf(readFileSync(f, "utf8")));
       return [...block.matchAll(/:\s*"(\w+)"/g)].map((m) => m[1]);
     },
     // The On air log (owner, 1 Dec): its lists live in onAirLog.ts.
+    "layout.name.": () => constOf("layout.ts", "LAYOUTS"),
+    "layout.about.": () => constOf("layout.ts", "LAYOUTS"),
     "onAir.filter.": () => constOf("onAirLog.ts", "AIR_FILTERS"),
     "onAir.dir.": () => constOf("onAirLog.ts", "AIR_DIRS"),
     "onAir.kind.": () => constOf("onAirLog.ts", "AIR_KINDS"),

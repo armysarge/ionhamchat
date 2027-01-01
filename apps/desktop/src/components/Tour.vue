@@ -12,6 +12,7 @@ import { stripOpen } from "../stripState";
 import { bodyKey, linkCutsTour, nextIndex, placeCard, spotlight, titleKey, tourSteps, type Rect, type TourStep, type TourView } from "../tour";
 import { tour } from "../tourState";
 import { askBeforeCall } from "../chatPrefs";
+import { layout as layoutNow } from "../layoutState";
 
 const props = defineProps<{ go: (view: TourView) => Promise<void> }>();
 const emit = defineEmits<{ begin: []; end: [restore: boolean] }>();
@@ -217,7 +218,7 @@ watch(
       return;
     }
     emit("begin");
-    steps.value = tourSteps(chat.conversations.length > 0);
+    steps.value = tourSteps(chat.conversations.length > 0, layoutNow.value);
     window.addEventListener("resize", layout);
     window.addEventListener("scroll", layout, true);
     document.addEventListener("keydown", onKey, true);
@@ -264,7 +265,7 @@ const cardStyle = computed(() => (cardPos.value && revealed.value ? { left: `${c
       >
         <p class="tour-count small muted">{{ t("tour.count", { n: index + 1, total: steps.length }) }}</p>
         <h2 id="tour-title">{{ t(titleKey(step.id)) }}</h2>
-        <p id="tour-body">{{ t(bodyKey(step.id, askBeforeCall)) }}</p>
+        <p id="tour-body">{{ t(bodyKey(step.id, askBeforeCall, layoutNow)) }}</p>
         <div class="tour-buttons">
           <button type="button" class="quiet tour-skip" @click="finish(true)">{{ t("tour.skip") }}</button>
           <span class="grow"></span>
