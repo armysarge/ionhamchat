@@ -3131,7 +3131,7 @@
     "fewerSettings": "La disposition simple masque certaines pages.",
     "steps": {
       "title": "Établir un contact",
-      "call": "Choisissez une station entendue et appuyez sur Appeler. Une confirmation est demandée, car un appel émet.",
+      "call": "Choisissez une station entendue et appuyez sur Appeler.",
       "callNoAsk": "Choisissez une station entendue et appuyez sur Appeler. L’émission commence aussitôt.",
       "cq": "Ou appuyez sur Appel CQ et attendez qu’une station vous appelle.",
       "chat": "Une fois connecté, écrivez votre message et appuyez sur Envoyer. Appuyez sur Déconnecter pour terminer."

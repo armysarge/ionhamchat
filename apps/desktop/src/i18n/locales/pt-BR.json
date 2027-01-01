@@ -3131,7 +3131,7 @@
     "fewerSettings": "O layout simples oculta algumas páginas.",
     "steps": {
       "title": "Como fazer um contato",
-      "call": "Escolha uma estação que você ouviu e pressione Chamar. O app pergunta antes, porque chamar transmite.",
+      "call": "Escolha uma estação que você ouviu e pressione Chamar.",
       "callNoAsk": "Escolha uma estação que você ouviu e pressione Chamar. A transmissão começa na hora.",
       "cq": "Ou pressione Chamar CQ e espere uma estação chamar você.",
       "chat": "Quando estiver conectado, escreva sua mensagem e pressione Enviar. Pressione Desconectar para terminar."

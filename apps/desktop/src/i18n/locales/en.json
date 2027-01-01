@@ -3130,7 +3130,7 @@
     "fewerSettings": "The simple layout leaves some pages out.",
     "steps": {
       "title": "Making a contact",
-      "call": "Pick a station you have heard and press Call. It asks first, because calling transmits.",
+      "call": "Pick a station you have heard and press Call.",
       "callNoAsk": "Pick a station you have heard and press Call. It transmits at once.",
       "cq": "Or press Call CQ, and wait for a station to call you.",
       "chat": "Once you are connected, type your message and press Send. Press Disconnect to end."

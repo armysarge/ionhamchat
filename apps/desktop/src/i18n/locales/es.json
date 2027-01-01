@@ -3131,7 +3131,7 @@
     "fewerSettings": "La disposición sencilla oculta algunas páginas.",
     "steps": {
       "title": "Hacer un contacto",
-      "call": "Elige una estación que hayas oído y pulsa Llamar. Antes pregunta, porque llamar transmite.",
+      "call": "Elige una estación que hayas oído y pulsa Llamar.",
       "callNoAsk": "Elige una estación que hayas oído y pulsa Llamar. Transmite de inmediato.",
       "cq": "O pulsa Llamar CQ y espera a que una estación te llame.",
       "chat": "Cuando estés conectado, escribe tu mensaje y pulsa Enviar. Pulsa Desconectar para terminar."
