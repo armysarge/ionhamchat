@@ -74,6 +74,7 @@ watch(query, (q) => {
   const wanted = q.trim();
   if (wanted.length < 2 || !activeProfile.value) {
     hits.value = [];
+    searchError.value = "";
     return;
   }
   searchTimer = setTimeout(async () => {
@@ -84,7 +85,7 @@ watch(query, (q) => {
         searchError.value = "";
       }
     } catch (e) {
-      searchError.value = describeError(e);
+      if (query.value.trim() === wanted) searchError.value = describeError(e);
     }
   }, 250);
 });

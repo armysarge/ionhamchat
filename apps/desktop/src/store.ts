@@ -842,13 +842,22 @@ export async function act(step: () => Promise<unknown>) {
  *  same conversation is still open (its draft may be cleared). */
 export async function send(text: string): Promise<boolean> {
   const current = chatContext();
+  const peer = chat.open;
+  const key = draftKey(peer);
   // The message itself arrives as MessageChanged events, which may overtake
   // the reply: never apply the reply's "queued" over a newer state.
   chat.error = "";
   try {
-    await call({ type: "sendChat", peer: chat.open, text });
+    await call({ type: "sendChat", peer, text });
     playSound("sent", transmitting.value).catch(() => {});
-    return current();
+    if (current()) return true;
+    // Another conversation was opened meanwhile: the composer no longer shows
+    // this text, and must not show it again as if it were unsent.
+    if (key === draftKey(peer) && draftFor(peer) === text) {
+      if (chat.open === peer) chat.draft = "";
+      keepDraft(peer, "");
+    }
+    return false;
   } catch (e) {
     if (current()) chat.error = describeError(e);
     return false;
@@ -883,8 +892,9 @@ function storeDraft(d: { profile: string; peer: string; text: string }) {
 
 /** Keep the draft for the peer it was typed for (debounced per peer); never
  *  sent. Showing a peer's own draft again saves nothing. */
-export function saveDraft(text: string) {
-  const forPeer = chat.open;
+export const saveDraft = (text: string) => keepDraft(chat.open, text);
+
+function keepDraft(forPeer: string, text: string) {
   if (!activeProfile.value || !forPeer) return;
   const key = draftKey(forPeer);
   if (draftFor(forPeer) === text && !draftTimers.has(key)) return;

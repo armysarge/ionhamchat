@@ -13,6 +13,18 @@
 - **Fixed:** a radio control program (rigctld) that kept stopping for the same reason was shown as running.
 - **Fixed:** a phone that only watches the station asked for the spectrum again each time its connection was renewed.
 - **A phone that only watches the station is told of planned contacts and nets too**: the reminder, the start, a proposal, and your turn in a net.
+- **Fixed:** Call in the menu of a station could call another station, if you opened that one's chat while the first was still loading.
+- **Fixed:** a file that the other station accepted just as you cancelled it ended the whole connection.
+- **Fixed:** a file that could not be saved here (a full disk, for example) was never reported to the sender, whose next files then waited for nothing.
+- **Fixed:** when a file you were sending had disappeared from your disk, the files after it were never offered.
+- **Fixed:** an interrupted file went on being shown as interrupted after it was resumed or given up.
+- **Fixed:** a Ping whose call was given up before it went out (the radio did not confirm the frequency) ran on, and could end a later call.
+- **Fixed:** after a change of station, spots for PSK Reporter could still go out as the station before.
+- **Fixed:** the notice that a call failed came back after you closed it.
+- **Fixed:** text you had just sent was shown again as not yet sent, if you opened another chat at that moment.
+- **Fixed:** the Map, Propagation and the Logbook kept showing or holding on to the last station after a change of station, and a Map left open overnight stayed on yesterday.
+- **Fixed:** a click away from the frequency field did not take the cursor with it.
+- **Fixed:** Save and test waited 15 seconds for nothing when it used a rigctld that was already running.
 - Libraries with known faults are updated.
 
 ### a radio that answers at some times only

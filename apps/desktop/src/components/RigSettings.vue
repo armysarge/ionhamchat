@@ -257,7 +257,7 @@ async function saveAndTest() {
   // The save restarts it: wait for it to be up again before reading.
   await new Promise((r) => setTimeout(r, 500));
   // Built-in radio control has no rigctld to report: its link coming up says so.
-  const up = () => (config.value.freqControl === "catFile" ? rig.value?.link.type === "up" : rig.value?.daemon === "running");
+  const up = () => (config.value.freqControl === "catFile" ? rig.value?.link.type === "up" : rig.value?.daemon === "running" || rig.value?.daemon === "reused");
   while (!up() && Date.now() < end) await new Promise((r) => setTimeout(r, 250));
   await test();
 }

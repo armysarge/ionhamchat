@@ -212,6 +212,27 @@ async fn a_frequency_set_the_rig_never_confirms_fails_the_held_call() {
     wait_for(&h, 3, "the call given up", |s| s.modem == ModemState::Listening).await;
 }
 
+/// The same for the call of a ping: it ends there, instead of waiting for an
+/// answer and at its cap cancelling whatever call is going on then.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_ping_whose_held_call_is_given_up_ends_at_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let net = FakeNet::start().await;
+    let rig = FakeRigctld::start().await;
+    let (h, mut rx) = ready(dir.path(), existing(&net), rigctld(&rig)).await;
+    rig.delay(Duration::from_millis(1500));
+    set(&h, RigChange::Frequency { hz: 7_105_000 }).await.unwrap();
+    h.call(AppCommand::Ping { peer: "ZS6XYZ".into() }).await.unwrap();
+    let ended = async {
+        loop {
+            if let AppEvent::PingResult { outcome, .. } = rx.recv().await.unwrap().event {
+                return outcome;
+            }
+        }
+    };
+    assert_eq!(tokio::time::timeout(Duration::from_secs(8), ended).await.expect("the ping ended"), "noAnswer");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_list_pick_holds_a_call_until_the_mode_is_set_too() {
     // Final review #3: a list pick sends F then M; the call waits for both.

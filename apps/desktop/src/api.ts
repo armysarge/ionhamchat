@@ -152,6 +152,14 @@ export class Mirror {
     this.publish();
   }
 
+  /** The operator closed the "call failed" notice: gone from the local copy
+   *  too, so the next event does not bring it back. */
+  dismissCallFailed(): void {
+    if (!this.view) return;
+    this.view.callFailed = null;
+    this.publish();
+  }
+
   stop(): void {
     this.unlisten?.();
     this.unlisten = null;
@@ -211,12 +219,15 @@ export class Mirror {
       case "modemState":
         v.snapshot.modem = ev.state;
         v.snapshot.modemDetail = ev.detail;
+        // A new call is going out: what became of the last one is old news.
+        if (ev.state.type === "calling") v.callFailed = null;
         break;
       case "builtIn":
         v.snapshot.builtinDetail = ev.detail;
         break;
       case "activeProfileChanged":
         v.snapshot.activeProfileId = ev.id;
+        v.callFailed = null;
         break;
       case "receiveOnly":
         v.snapshot.receiveOnly = ev.on;

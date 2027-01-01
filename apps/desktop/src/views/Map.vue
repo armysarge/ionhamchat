@@ -39,7 +39,10 @@ function window_(): { from: string; to: string } {
   from.setUTCDate(from.getUTCDate() - range.value);
   return { from: from.toISOString(), to: end.toISOString() };
 }
+/** Only the last request's answer shows: the day, or the station, may change meanwhile. */
+let asked = 0;
 async function load() {
+  const mine = ++asked;
   error.value = "";
   try {
     // An emptied date box makes no window: say so, and show no old pins.
@@ -50,18 +53,36 @@ async function load() {
     }
     const { from, to } = window_();
     const r = await call({ type: "mapStations", fromUtc: from, toUtc: to });
-    if (r.type === "mapStations") stations.value = r.stations;
+    if (mine === asked && r.type === "mapStations") stations.value = r.stations;
   } catch (e) {
-    error.value = describeError(e);
+    if (mine === asked) error.value = describeError(e);
   }
+}
+/** A map left open on today stays on today after 00:00 UTC. */
+let lastToday = day.value;
+function tick() {
+  now.value = new Date();
+  const was = lastToday;
+  lastToday = today();
+  if (day.value === was && lastToday !== was) day.value = lastToday; // the watch below loads it
+  else void load();
 }
 let timer: ReturnType<typeof setInterval> | undefined;
 onMounted(() => {
   void load();
-  timer = setInterval(() => { now.value = new Date(); void load(); }, 60_000);
+  timer = setInterval(tick, 60_000);
 });
 onUnmounted(() => clearInterval(timer));
 watch([day, range], load);
+// Another station's pins are its own.
+watch(
+  () => activeProfile.value?.id,
+  () => {
+    stations.value = [];
+    picked.value = null;
+    void load();
+  },
+);
 
 // ---- day and night, now: on unless switched off, per computer
 const NIGHT_KEY = "mc.mapNight";

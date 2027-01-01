@@ -103,6 +103,126 @@ const scenarios = {
     return syncs;
   },
 
+  // Another conversation opened while the picked station's history is still
+  // loading (a slow remote link): the call goes to the station picked.
+  async call_goes_to_the_station_picked(peer) {
+    const menu = await import("/src/stationMenu.ts");
+    const calling = menu.callStation(peer);
+    const other = store.openPeer("ZS5OTHER");
+    reply("history", { messages: [] });
+    reply("history", { messages: [] });
+    await Promise.all([other, tick()]);
+    (await import("/src/callConfirmState.ts")).answerCall(true);
+    await tick();
+    reply("call", { type: "done" });
+    await calling;
+    return window.sent.filter((c) => c.type === "call").map((c) => c.peer);
+  },
+
+  // Text sent just before another conversation is opened is not shown again
+  // as an unsent draft; text typed since then is kept.
+  async sent_text_leaves_no_draft(peer) {
+    snap.tune = { active: false, supported: true };
+    const type = (text) => { store.chat.draft = text; store.saveDraft(text); };
+    const go = async (typed) => {
+      void store.openPeer(peer);
+      type("73 and good luck");
+      const sending = store.send("73 and good luck");
+      if (typed) type(typed);
+      void store.openPeer("ZS5OTHER");
+      reply("sendChat", { type: "done" });
+      await sending;
+      void store.openPeer(peer);
+      return store.chat.draft;
+    };
+    return [await go(""), await go("one more thing")];
+  },
+
+  // "Call failed" once closed stays closed at the next event, and goes by
+  // itself when a new call goes out.
+  async call_failed_notice_stays_closed() {
+    let view;
+    const mirror = new api.Mirror((v) => (view = v));
+    const start = mirror.resync();
+    reply("snapshot", { ...snap, seq: 1 });
+    await start;
+    let seq = 1;
+    const event = (e) => mirror.receive({ seq: ++seq, generation: 1, event: e });
+    const shown = [];
+    await event({ type: "callFailed", peer: "ZS5OTHER", reason: "no answer" });
+    shown.push(view.callFailed);
+    mirror.dismissCallFailed();
+    await event({ type: "fault", message: "x" });
+    shown.push(view.callFailed);
+    await event({ type: "callFailed", peer: "ZS5OTHER", reason: "no answer" });
+    await event({ type: "modemState", state: { type: "calling" }, detail: null });
+    shown.push(view.callFailed);
+    return shown;
+  },
+
+  // The Map follows a change of station.
+  async map_shows_the_new_stations_pins() {
+    const { default: MapView } = await import("/src/views/Map.vue");
+    mountDialog(MapView);
+    await tick();
+    snap.activeProfileId = "2";
+    await tick();
+    window.pending.reverse();
+    const at = (callsign) => ({ callsign, grid: "KG33", source: "heard", lastUtc: "2027-01-01T00:00:00Z", count: 1 });
+    reply("mapStations", { stations: [at("ZS9NEW")] });
+    reply("mapStations", { stations: [at("ZS1OLD")] });
+    await tick();
+    await tick();
+    const text = document.body.textContent;
+    return [text.includes("ZS9NEW"), text.includes("ZS1OLD")];
+  },
+
+  // A record with unsaved edits goes with its station: the new station's
+  // records open.
+  async logbook_edits_do_not_hold_the_next_station() {
+    const { default: Logbook } = await import("/src/views/Logbook.vue");
+    const qso = (id, peer) => ({ id, peer, state: "draft", startUtc: "2027-01-01T00:00:00Z", endUtc: null, freq: null, logSent: [] });
+    snap.logTargets = [];
+    store.logbook.qsos = [qso("old", "ZS1OLD")];
+    mountDialog(Logbook);
+    await tick();
+    const row = (peer) => [...document.querySelectorAll("tbody tr")].find((r) => r.textContent.includes(peer));
+    const open = (peer) => (row(peer).querySelector("button") ?? row(peer)).click();
+    open("ZS1OLD");
+    await tick();
+    document.querySelector(".qso-form").dispatchEvent(new Event("input", { bubbles: true }));
+    await tick();
+    store.logbook.qsos = [qso("new", "ZS9NEW")];
+    await tick();
+    await tick();
+    open("ZS9NEW");
+    await tick();
+    return !!document.querySelector(".qso-form");
+  },
+
+  // Leaving the frequency field for another one leaves the focus there.
+  async frequency_field_gives_the_focus_up() {
+    const { default: FreqDigits } = await import("/src/components/FreqDigits.vue");
+    const other = document.body.appendChild(document.createElement("input"));
+    mountDialog(FreqDigits, { hz: 7105000, ageMs: 100, editable: true, refusal: "" });
+    const press = (key) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    const digit = () => document.querySelector('[data-place="3"]');
+    const open = async () => {
+      digit().focus();
+      press("Enter");
+      await tick();
+    };
+    await open();
+    const opened = document.activeElement.className.includes("freq-input");
+    other.focus();
+    await tick();
+    const left = document.activeElement === other;
+    await open();
+    press("Escape");
+    await tick();
+    return { opened, left, back: document.activeElement === digit() };
+  },
+
   // The send dialog: a second file dropped on it stops Send until it is
   // ready, and a new link closes it, discarding what was prepared for the old.
   async modem_picker_preserves_chat_and_blocks_ptt(peer) {
@@ -233,6 +353,12 @@ const expected = {
       kind: "xara", host: "127.0.0.1", controlPort: 8300, kissPort: 8100, spectrum: { from: "input", name: "USB Codec" } } }],
     gone: "USB Codec (not connected)",
   },
+  call_goes_to_the_station_picked: [PEER],
+  sent_text_leaves_no_draft: ["", "one more thing"],
+  call_failed_notice_stays_closed: ["ZS5OTHER: no answer", null, null],
+  map_shows_the_new_stations_pins: [true, false],
+  logbook_edits_do_not_hold_the_next_station: true,
+  frequency_field_gives_the_focus_up: { opened: true, left: true, back: true },
   send_dialog_follows_file_and_link: { sendOff: true, discarded: ["one", "two"], open: null },
 };
 

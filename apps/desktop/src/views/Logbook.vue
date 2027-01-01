@@ -4,7 +4,7 @@
 // record opens the same form as the QSO card; a finalised record is
 // read-only. Export (M5 §7): ADIF for a logger such as Log4OM, or CSV, all
 // records or the finalised ones, saved where the operator chooses.
-import { computed, nextTick, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { describeError } from "../api";
 import type { ExportFormat } from "../bindings/ExportFormat";
@@ -64,6 +64,13 @@ const rows = computed(() =>
   }),
 );
 const chosen = computed(() => logbook.qsos.find((q) => q.id === selected.value) ?? null);
+// The open record went with its station: its edits hold nothing up any more.
+watch(chosen, (q) => {
+  if (q) return;
+  selected.value = null;
+  formDirty.value = false;
+  held.value = false;
+});
 
 function sort(c: Column) {
   if (sortBy.value === c) ascending.value = !ascending.value;

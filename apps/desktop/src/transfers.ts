@@ -15,7 +15,9 @@ export function emptyTransfers(): Transfers {
 
 const FINAL: readonly TransferState[] = ["complete", "rejected", "cancelled", "failed", "interrupted"];
 
-/** A final state never changes again (G6: it never turns back into "sending"). */
+/** The transfer is over, as far as anyone can see now (G6: a final state never
+ *  turns back into "sending"). Only an interrupted one may go on: it is
+ *  resumed, or given up, under the same id. */
 export function isFinal(s: TransferState): boolean {
   return FINAL.includes(s);
 }
@@ -41,7 +43,8 @@ export function loadTransfers(t: Transfers, newestFirst: TransferView[]): void {
 
 /**
  * One event's view of a transfer. False when it changes nothing shown: the
- * transfer already ended, so the update is stale. Progress never goes
+ * transfer already ended, so the update is stale. An interrupted one starts
+ * again from what the core says it has. Progress never goes
  * backwards (a throttled event may arrive after a later one).
  */
 export function applyTransfer(t: Transfers, v: TransferView): boolean {
@@ -49,6 +52,10 @@ export function applyTransfer(t: Transfers, v: TransferView): boolean {
   if (!old) {
     t.byId[v.id] = v;
     t.order.push(v.id);
+    return true;
+  }
+  if (old.state === "interrupted") {
+    t.byId[v.id] = v;
     return true;
   }
   if (isFinal(old.state)) return false;

@@ -21,16 +21,26 @@ let ticker: ReturnType<typeof setInterval> | undefined;
 // Every time a station was heard in the last 24 hours, with its band. Read when the page opens and
 // each minute; until it arrives (or if it fails) the heard list's latest-row-per-station is used.
 const history = ref<HeardObservation[] | null>(null);
+let asked = 0;
 async function loadHistory() {
+  const mine = ++asked;
   const to = new Date();
   const from = new Date(to.getTime() - 24 * 3600_000);
   try {
     const r = await call({ type: "heardObservations", fromUtc: from.toISOString(), toUtc: new Date(to.getTime() + 60_000).toISOString() });
-    if (r.type === "heardObservations") history.value = r.observations;
+    if (mine === asked && r.type === "heardObservations") history.value = r.observations;
   } catch {
-    history.value = null;
+    if (mine === asked) history.value = null;
   }
 }
+// Another station has heard others.
+watch(
+  () => activeProfile.value?.id,
+  () => {
+    history.value = null;
+    void loadHistory();
+  },
+);
 onMounted(() => {
   void loadHistory();
   ticker = setInterval(() => { now.value = new Date(); void loadHistory(); }, 30_000);

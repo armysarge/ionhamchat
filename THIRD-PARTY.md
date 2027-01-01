@@ -620,12 +620,12 @@ Settings → About → Licences shows the same list.
 | xattr | 1.7.0 | MIT OR Apache-2.0 | https://github.com/Stebalien/xattr |
 | yoke | 0.8.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | yoke-derive | 0.8.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
-| zbus | 5.19.2 | MIT | https://github.com/z-galaxy/zbus/ |
-| zbus | 6.10.0 | MIT | https://github.com/z-galaxy/zbus/ |
-| zbus_macros | 5.19.2 | MIT | https://github.com/z-galaxy/zbus/ |
-| zbus_macros | 6.11.1 | MIT | https://github.com/z-galaxy/zbus/ |
+| zbus | 5.19.3 | MIT | https://github.com/z-galaxy/zbus/ |
+| zbus | 6.12.0 | MIT | https://github.com/z-galaxy/zbus/ |
+| zbus_macros | 5.19.3 | MIT | https://github.com/z-galaxy/zbus/ |
+| zbus_macros | 6.12.0 | MIT | https://github.com/z-galaxy/zbus/ |
 | zbus_names | 4.3.5 | MIT | https://github.com/z-galaxy/zbus/ |
-| zbus_utils | 6.2.2 | MIT | https://github.com/z-galaxy/zbus/ |
+| zbus_utils | 6.3.0 | MIT | https://github.com/z-galaxy/zbus/ |
 | zcheapstr | 1.4.0 | MIT | https://github.com/z-galaxy/zcheapstr/ |
 | zerocopy | 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | https://github.com/google/zerocopy |
 | zerocopy-derive | 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | https://github.com/google/zerocopy |
@@ -639,7 +639,6 @@ Settings → About → Licences shows the same list.
 | zip | 9.8.2 | MIT | https://github.com/zip-rs/zip2 |
 | zlib-rs | 0.6.8 | Zlib | https://github.com/trifectatechfoundation/zlib-rs |
 | zmij | 1.0.23 | MIT | https://github.com/dtolnay/zmij |
-| zocket | 0.2.3 | MIT | https://github.com/z-galaxy/zocket |
 | zocket | 0.3.0 | MIT | https://github.com/z-galaxy/zocket |
 | zruntime | 0.3.1 | MIT | https://github.com/z-galaxy/zruntime |
 | zstd | 0.13.5 | BSD-3-Clause | https://github.com/gyscos/zstd-rs |

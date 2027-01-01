@@ -43,6 +43,11 @@ watch(
   () => session.value?.sessionId,
   () => (extras.peerInfo = null),
 );
+// What was said to the last station is not for the new one.
+watch(
+  () => activeProfile.value?.id,
+  () => Object.assign(extras, { notice: null, suggestion: null, error: "" }),
+);
 
 onAppEvent((e) => {
   if (e.type === "qsyNotice") extras.notice = { key: e.key, peer: e.peer, original: e.original };
