@@ -9,7 +9,7 @@
 //!   modem is busy is skipped, and the next one is one jittered interval
 //!   after the suppression ends. There is never a catch-up.
 //! * A beacon that falls due while the channel does not allow it waits, then
-//!   goes (wait-for-clear, 7 Dec: VarAC's minute of clear channel). The
+//!   goes (wait-for-clear, 7 Dec: a minute of clear channel). The
 //!   actor sets that gate from its `ChannelWatch` ([`BeaconScheduler::set_channel`]).
 //! * Beacons are armed for one run only. Start-up, a profile switch and a
 //!   recovery all leave them disarmed (RF-02): the stored preference is only

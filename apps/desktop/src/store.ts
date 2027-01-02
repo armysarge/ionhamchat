@@ -930,7 +930,7 @@ export const abort = () => act(() => call({ type: "abort" }));
 export const sendNow = () => act(() => call({ type: "sendNow" }));
 /** What waits for a clear channel is not sent. */
 export const cancelWait = () => act(() => call({ type: "cancelWait" }));
-/** Ignore busy for 2 hours (VarAC's Ignore DCD), or stop. */
+/** Ignore busy for 2 hours, or stop. */
 export const setIgnoreBusy = (on: boolean) => act(() => call({ type: "setIgnoreBusy", on }));
 
 /** Bytes waiting to go to the open peer (queued, submitting, awaiting receipt). */

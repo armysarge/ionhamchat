@@ -492,7 +492,7 @@ async fn busy_after_the_call_went_out_changes_nothing() {
     assert_eq!(h.call(AppCommand::CancelCall).await.unwrap(), CommandOk::Done);
 }
 
-// ---- Ignore busy (VarAC's Ignore DCD) -----------------------------------------
+// ---- Ignore busy -----------------------------------------
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ignore_busy_sends_what_waits_and_ends_by_itself() {

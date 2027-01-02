@@ -135,8 +135,8 @@ pub fn typing_frame() -> Frame {
     Frame::empty(FrameType::Typing, ObjectId::ZERO)
 }
 
-/// The reactions an `extras/1` station sends and shows (VarAC's LIKE!, HIHI!,
-/// TU!, BYE! and COOL!). Anything else is refused; a later `extras/2` widens it.
+/// The reactions an `extras/1` station sends and shows (like, laugh,
+/// thanks, bye and cool). Anything else is refused; a later `extras/2` widens it.
 pub const REACTIONS: [&str; 5] = ["👍", "😄", "🙏", "👋", "😎"];
 
 /// REACTION (0x13); the frame id is the message's id. `None` takes it back.

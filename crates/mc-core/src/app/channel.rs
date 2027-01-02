@@ -23,11 +23,11 @@ use ts_rs::TS;
 pub struct WaitTiming {
     /// Clear this long before a send the operator started goes.
     pub settle: Duration,
-    /// Clear this long before a beacon goes (VarAC's minute).
+    /// Clear this long before a beacon goes (a minute).
     pub beacon_clear: Duration,
     /// A send the operator started gives up after this long.
     pub limit: Duration,
-    /// Ignore busy lasts this long (VarAC's "Ignore DCD": 2 hours).
+    /// Ignore busy lasts this long (2 hours).
     pub ignore_for: Duration,
 }
 

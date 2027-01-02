@@ -56,7 +56,7 @@
 //   S3 a custom entry added in Settings appears in the strip's frequency list
 //   S4 a suggested entry deleted comes back with Restore suggested (added 1)
 //   S5 the chosen tab survives a window reload
-// M3b.1 Task 8 (Settings → Rig in VarAC's layout; Settings → Audio):
+// M3b.1 Task 8 (Settings → Rig in two columns; Settings → Audio):
 //   S6 Rig is two columns in a desktop-sized window; the sim station reads as "External rigctld";
 //      switching (unsaved) to the managed rigctld shows the CAT box and hides the
 //      external one, and FLRig takes CAT out of the PTT choices
@@ -339,7 +339,7 @@ try {
   if (stepsShown.some((x) => !x.endsWith(":ok"))) throw new Error(`rig test: ${stepsShown.join(", ")}`);
   results.push(`PASS rig test: ${stepsShown.join(", ")}`);
 
-  // ---- S6. Rig in VarAC's layout (nothing saved: the choices go back before leaving)
+  // ---- S6. Rig in two columns (nothing saved: the choices go back before leaving)
   const layout = await s.eval(`(() => {
     const cols = [...document.querySelector('.rig-settings .cols').children].map(c => Math.round(c.getBoundingClientRect().left));
     const legends = [...document.querySelectorAll('.rig-settings legend')].map(l => l.textContent.trim());

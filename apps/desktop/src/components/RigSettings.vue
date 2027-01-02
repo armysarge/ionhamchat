@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { invoke } from "@tauri-apps/api/core";
-// Settings → Rig (M3b.1 design §5), laid out after VarAC's rig screen (owner,
+// Settings → Rig (M3b.1 design §5), laid out in two columns (owner,
 // 21 Nov 2026): PTT and Frequency control as two dropdowns, IonHamChat's own
 // rigctld's CAT settings, the external rigctld and FLRig boxes, a PTT test
 // (Mercury's Tune) and a frequency test, and the CAT log. Mercury keys the

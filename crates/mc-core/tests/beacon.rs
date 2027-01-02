@@ -649,7 +649,7 @@ mod service {
         assert_eq!(beacon(&h).await.channel, ChannelState::Clear);
     }
 
-    /// Wait-for-clear (7 Dec), VarAC's rule: a due beacon waits for a minute
+    /// Wait-for-clear (7 Dec): a due beacon waits for a minute
     /// of clear channel, however long the channel stays busy.
     #[tokio::test(flavor = "current_thread")]
     async fn a_due_beacon_waits_for_a_minute_of_clear() {
@@ -683,7 +683,7 @@ mod service {
         assert_eq!(sent(&net), 1);
     }
 
-    /// Ignore busy (VarAC's Ignore DCD): a beacon waiting for the channel goes.
+    /// Ignore busy: a beacon waiting for the channel goes.
     #[tokio::test(flavor = "current_thread")]
     async fn ignore_busy_lets_a_waiting_beacon_go() {
         let net = FakeNet::start().await;
