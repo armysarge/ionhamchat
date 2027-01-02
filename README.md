@@ -1,6 +1,6 @@
 # <img align="absmiddle" src="apps/desktop/public/ionhamchat.svg" width="60" height="60" alt="IonHamChat logo" /> IonHamChat
 
-**Chat over HF radio, on Windows and Linux.** An open-source alternative to VarAC, developed by ZS6SHZ. Formerly MercuryChat.
+**Chat over HF radio, on Windows and Linux.** Open source, developed by ZS6SHZ. Formerly MercuryChat.
 
 [![Status: Beta](https://img.shields.io/badge/status-beta-B45309)](ROADMAP.md)
 [![Platform: Windows and Linux](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-24657D)](https://github.com/armysarge/ionhamchat/releases)
