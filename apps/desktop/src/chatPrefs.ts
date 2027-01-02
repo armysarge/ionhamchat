@@ -25,7 +25,7 @@ watch(spellcheck, (v) => {
 
 const TYPING_KEY = "mc.typing";
 
-/** Send "is typing" to a linked station (chat extras): on by default, as in VarAC. */
+/** Send "is typing" to a linked station (chat extras): on by default. */
 export const sendTyping = ref(
   (() => {
     try {

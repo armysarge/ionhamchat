@@ -376,7 +376,7 @@ pub enum AppCommand {
     StartBusyCalibration,
     /// Stop measuring, or put the last result away.
     ClearBusyCalibration,
-    /// Ignore busy for 2 hours (VarAC's "Ignore DCD"), or stop: nothing waits
+    /// Ignore busy for 2 hours, or stop: nothing waits
     /// for a clear channel meanwhile. IonHamChat's side only (Mercury's
     /// detector stays on); it ends by itself, at a profile switch and when
     /// the app stops, and is never stored. Needs Listen before transmit on

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Ignore busy for 2 hours (VarAC's "Ignore DCD"; wait-for-clear design, 7 Dec
+// Ignore busy for 2 hours (wait-for-clear design, 7 Dec
 // 2026): for a channel that reads busy with nothing on it. Nothing waits for
 // the channel meanwhile; it ends by itself, at a profile switch and when the
 // app stops. Shown while Listen before transmit is on (always, for a modem that
